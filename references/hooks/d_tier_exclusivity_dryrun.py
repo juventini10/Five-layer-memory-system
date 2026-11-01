@@ -293,7 +293,7 @@ def sticky_wordleg_checks():
     而词面腿「启动童灵」写的笔是 `mode=json, w1=True` → 进不了 180min 粘滞窗 → 逐轮清零重判
     （10-11 根治只搬了事件腿那半边）。
     断言分布：t1/t2 词面 D3 下轮须被粘滞撑起；t3 超窗负例不反噬；t4 跨 sid 不串档；
-    t5/t6 安全词（安静模式/闭眼执行）可打断不锁死；m1/m2 代码面钉住两条泛化腿（防"实现漂回文档"）。
+    t5 安全词（安静模式）可打断不锁死；t6 闭眼执行已退出安全词→不打断（2026-11-01 你裁）；m1/m2 代码面钉住泛化腿与词表收窄（防"实现漂回文档"）。
     夹具纪律：每例独立 `DOENGLINGZ_CONFIG_DIR` 临时目录——STATE_FILE 与 quiet flag 均隔离，
     ⛔不碰真台账，⛔共享 tmpcfg（flag 是 per-config-root 全局态，共享会让 t5 之后全体假绿）。
     ⛔词面判别（文件头同款坑）：按段首行定性。
@@ -370,12 +370,12 @@ def sticky_wordleg_checks():
     g5 = tiers_for("安静模式", env, SID + "t5")
     say("t5 安静模式打断粘滞→D1",
         "" if tiers_of(g5) == {"D1"} else "安静模式未打断粘滞，仍=%s（锁死风险）" % sorted(tiers_of(g5)))
-    # t6 闭眼执行打断粘滞→D1（2026-10-19 安静模式机制的闭眼执行扩展·06 §2.2.1）
+    # t6 闭眼执行已退出安全词→不打断粘滞（2026-11-01 你裁「现在就只有安静模式」·原期望 D1 翻转）
     cfg, env = fresh()
     tiers_for("启动童灵", env, SID + "t6")
     g6 = tiers_for("闭眼执行", env, SID + "t6")
-    say("t6 闭眼执行打断粘滞→D1",
-        "" if tiers_of(g6) == {"D1"} else "闭眼执行未打断粘滞，仍=%s（声明⊃实现复发）" % sorted(tiers_of(g6)))
+    say("t6 闭眼执行退出安全词→粘滞保持 D3",
+        "" if tiers_of(g6) == {"D3"} else "闭眼执行仍打断粘滞=%s（收窄未生效·检查 QUIET_ENTER_WORDS）" % sorted(tiers_of(g6)))
     # m1/m2 代码面：两条泛化腿必须在盘上（行为绿了但实现被回退＝下一轮必红的前置哨）
     src = open(TARGET, encoding="utf-8").read()
     _i = src.find("def _d3_sticky_legs")
@@ -383,10 +383,11 @@ def sticky_wordleg_checks():
     fn = src[_i:_j2 if _j2 > 0 else len(src)]
     say("m1 粘滞函数含 w1 泛化（代码面）",
         "" if 'and not d.get("w1")' in fn else "粘滞函数缺 w1 泛化腿（回退只认 skill_event＝K007 复发）")
-    _k = src.find("QUIET_ENTER_WORDS")
-    say("m2 quiet门含闭眼执行（代码面）",
-        "" if (_k > 0 and "闭眼执行" in src[_k:src.find(")", _k) + 1])
-        else "quiet 进入词表无「闭眼执行」（安全词退出口未实装）")
+    _k = src.find("QUIET_ENTER_WORDS = (")
+    _seg = src[_k:src.find(")", _k) + 1] if _k > 0 else ""
+    say("m2 quiet门已收窄至安静模式（代码面·2026-11-01 你裁）",
+        "" if (_k > 0 and "安静模式" in _seg and "闭眼执行" not in _seg)
+        else "quiet 进入词表未收窄（闭眼执行仍在或安静模式缺失·收窄回退）")
     return results
 
 

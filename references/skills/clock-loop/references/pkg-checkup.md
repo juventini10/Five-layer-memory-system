@@ -161,6 +161,40 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
   - 实证：`技能配置/triwich/pages/manifest.json` 的 `"bytes"` 因占位符比作者机路径长短不同而差 7-9 字节 ⇒ D2 恒红。
   - 来源：`[来源: D2 时红时绿排查 | 日期: 2026-10-27 | 反哺标题: 派生量不是内容——指纹/字节数/生成时间随脱敏必变]`
 
+- Step B1.5o：策展快照新鲜度对账（2026-11-01·V2.2.12 发布前清障实证·检查⑪拦出的第二层·条文 44 ①同族第二型）
+  - 缘起：规则三模板（铁律/摘要/详解）的包内投影 src=`buluotuo-release-sync/assets/rules-curation/` **策展快照**（非 记忆规则/ 原件直投）。2026-11-01 实证：源侧已 v8.51 而快照停 v8.50——若只改源侧，**现有全部门禁绿**（三层自洽查包内三件互一致、检查⑪查承诺可达，快照层无人看）＝结构性旁路；当时靠安装器内容门禁「承诺路径可达性」实拦（快照旧版带不可达承诺）才暴露——纯记账型源侧变更（不带路径）将全绿放行。
+  - ✅DO 三对件版本行逐一相同（不同=快照滞后·🔴阻断发布）：
+    `for n in 铁律版 摘要版; do diff <(grep -m1 "版本：v8" [记忆共享中心]/记忆规则/用户基本规则-$n.md) <(grep -m1 "版本：v8" [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-$n.md) >/dev/null || echo "🔴快照滞后:$n"; done; diff <(grep -m1 "版本：v8" [记忆共享中心]/记忆规则/用户基本规则-详解存档版.md) <(grep -m1 "版本：v8" [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-详解存档.md) >/dev/null || echo "🔴快照滞后:详解"`——发布者侧对账腿·端用户 N/A（快照层住发布者工具链 assets/rules-curation·端机无此对象·检查⑪声明位）
+  - ✅DO 源侧规则三层变更**同轮义务**：改 记忆规则/ 三件时，assets/rules-curation 快照同轮同款落（铁律-036 登记同轮全本律）；策展差异（包专属增写·如「号位策略」节）只增不删。
+  - ⛔DO NOT 以「sync 报无变化」当快照新鲜——sync 比较的是快照↔包（两者都旧=假绿），快照↔**源侧**这一段无任何闸，本腿是唯一观察窗；修复走 `mirror-sync --force --only template-rules-*`（快路径假一致实证·本日三犯同源）。
+  - 来源：`[来源: 发布前清障实证 | 日期: 2026-11-01 | 反哺标题: 策展快照旁路——规则三模板 src 走 assets 快照层，源侧更新无闸传导]`
+- Step B1.5p：Skill 记账自洽（SKILL version ≡ CHANGELOG 顶条·2026-11-01·daily-buddy 3.54.4 案）
+  - 缘起：daily-buddy 源侧 SKILL.md=3.54.1 而 CHANGELOG 顶条=v3.54.4（实装已落·记账未抬）＋v3.54.1 段重复登记两回＋段序乱（3.54.2 排在 3.54.3 前）——awaken CHANGELOG 头部声明「最新条目=当前版本，与 SKILL.md frontmatter 对齐」有声明无机械；包门禁全绿放行（skill_version_check.py 是装机端对比工具，不管包内自洽）。
+  - ✅DO 逐 Skill 三判据（version≡顶条／同版本段唯一／段号降序）：
+    `python3 - <<'PY'`
+    ```
+    import re, pathlib, collections
+    pkg = pathlib.Path("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills").expanduser()
+    bad = []
+    for sk in sorted(pkg.iterdir()):
+        sm = sk / "SKILL.md"
+        if not sm.exists(): continue
+        m = re.search(r'^version:\s*"?([^"\n]+)"?', sm.read_text(encoding="utf-8"), re.M)
+        cl = next((c.read_text(encoding="utf-8") for c in (sk/"references"/"CHANGELOG.md", sk/"CHANGELOG.md") if c.exists()), None)
+        if not (m and cl): bad.append(f"{sk.name}: 缺SKILL version或CHANGELOG"); continue
+        top = re.findall(r'^### (v[\d.]+)', cl, re.M)
+        if not top: bad.append(f"{sk.name}: CHANGELOG 无段头"); continue
+        if top[0][1:] != m.group(1): bad.append(f"{sk.name}: SKILL={m.group(1)} ≠ 顶条={top[0]}")
+        dup = [k for k, c in collections.Counter(top).items() if c > 1]
+        if dup: bad.append(f"{sk.name}: 重复段 {dup}")
+        nums = [[int(x) for x in s[1:].split('.')] for s in top]
+        if any(nums[i] < nums[i+1] for i in range(len(nums)-1)): bad.append(f"{sk.name}: 段序非降序")
+    print("\n".join(bad) if bad else "✅ 全部 Skill 记账自洽")
+    ```
+    输出非空=🔴记账欠账，同轮抬齐（SKILL 抬版或 CHANGELOG 补条·按实装真相定方向）。首跑实录（2026-11-01·11 skill）：clock-loop/growth-box/system-logger/triwich 四件有重复段+段序欠账——**判据有牙的证词=首跑即抓存量**。
+  - ⛔DO NOT 以「CHANGELOG 顶条比 SKILL 新=别人 WIP」当常态豁免——归属轮要抬就同轮抬齐；发布时包内必须自洽（投影面全等·2026-11-01 本案即此形态带病进发布窗口被清障拦下）。
+  - 来源：`[来源: 发布前清障实证 | 日期: 2026-11-01 | 反哺标题: Skill 记账自洽——SKILL frontmatter 与 CHANGELOG 顶条对账入尺]`
+
 - Step B2：衍生加强包巡检（防静默死守卫·2026-08-11 反哺）
   - ✅DO 遍历 `[记忆共享中心]/发布库/五层记忆系统/` 下所有 `*加强包*` 目录（如 千问办公加强包 / Qoder系加强包(Desktop+QoderWork)），对每个衍生包执行：
     - `bash "<衍生包>/_sync-check.sh" --check`（资产漂移自检：手动副本 vs 权威源指纹比对，`0 FAIL` = 同步健康）
