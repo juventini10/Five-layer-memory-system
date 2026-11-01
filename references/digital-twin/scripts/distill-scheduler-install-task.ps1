@@ -1,4 +1,4 @@
-# distill-scheduler-install-task.ps1 — 注册 Windows Task Scheduler 蒸馏调度月拍守护（G2装机对等件·2026-10-21）
+﻿# distill-scheduler-install-task.ps1 — 注册 Windows Task Scheduler 蒸馏调度月拍守护（G2装机对等件·2026-10-21）
 # 等价 macOS 侧 com.buluotuo.distill-scheduler.plist.template（执行体同一份平台中性 python·单一真源⛔ps1逻辑副本）
 # ─────────────────────────────────────────────────────────────
 # 加固模式镜像 slice-watch-install-task.ps1（0xC000013A 对症三连：python 全路径/S4U/防重入）。
@@ -15,7 +15,11 @@ $TaskDesc = '蒸馏调度月拍守护——每日幂等检查账行并刷新待�
 # 记忆共享中心根：env 优先，缺省=本脚本装机落点 <MC>/数字分身/scripts/ 上溯两级
 $MC = $env:DISTILL_SCHED_MC
 if (-not $MC) { $MC = (Get-Item $PSScriptRoot).Parent.Parent.FullName }
-$Scheduler = Join-Path $MC '脚本中心\记忆蒸馏\distillation_scheduler.py'
+# 2026-10-26 可达性对齐：安装器①生成脚本中心 采用平铺落点（子目录层级不交付），但 Win 侧平铺证据未取证
+# ⇒ 双候选探测：先试平铺（与 Mac 交付事实一致），不存在再回退作者机子目录布局；两处都无则显形抛错⛔不静默建任务
+$_flat = Join-Path $MC '脚本中心\distillation_scheduler.py'
+$_sub  = Join-Path $MC '脚本中心\记忆蒸馏\distillation_scheduler.py'
+$Scheduler = if (Test-Path $_flat) { $_flat } elseif (Test-Path $_sub) { $_sub } else { throw "distillation_scheduler.py 在 $_flat 与 $_sub 均缺失——拒绝注册静默失败的计划任务（装包缺陷，非配置问题）" }
 
 if ($Uninstall) {
     $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue

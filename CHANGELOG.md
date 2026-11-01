@@ -35,8 +35,27 @@
 
 <!-- LAST-PUBLISHED: 2.2.10 (GitHub release v2.2.10 · 2026-10-23 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。2026-10-27 补记：v2.2.10 发布时本行漏上移（停 2.2.9）＝issue#8 实证的版本漂移一环，本批追认上移。） -->
 
-## [2.2.11] — 顶段（下一次发版的号·§4.1 v3.3：段头恒写具体号·发布状态只住 LAST-PUBLISHED 锚行）
+## [2.2.12] — 2026-10-29
 
+- **知识检索：下钻通道接通**——注入锚点新增「源文件」行：蓝图卡给 `source_files`（含锚点）、概念卡把 `source_cards` 的「系统日志/日记感悟 YYYY-MM-DD」解析成真实文件路径（实测 505 条源 0 缺失）；立场/技能/读书卡自足或源为 PDF，不注入（防假下钻）。
+- **CE 精排（cross-encoder）定性为可选工具·默认关**：实测价值真实（模糊题 Hit@5 5→9·NDCG 0.172→0.405·moved_top5 4~5），但单次 5~7s 不可降（候选 15→10 效果退光已回滚、max_len 256 伤精确题）⇒ 默认关，`KB_RERANK=1` 或 `--rerank` 显式启用。
+- **注入链路**：fallback（意图门未命中→语义兜底）显式免 CE 慢代价；serve 启动加 CE 后台预热（开时立即可用）。
+- **门0 验收口径根治**：基线重定 `v0.4.1-gate0-exact-split`（精确 62%/NDCG 0.519·模糊另计·带池容 4835 与数据截止日），消除「跨题集比较」造成的假退化告警；Q1/C3-Q4/F-Q1 三题改 ALL 口径。
+- 休眠件清点：真休眠 3 件（feedback_suggest / gap_damage_observer / kb_copy_fingerprint_guard），未删待裁。
+- **WB端成长箱反哺收口批（2026-11-01·10 条逐条实查后按类落地：4 根治+2 半修收口+2 随批归位+2 已在位）**——
+  ① **A1 `init_distillation_center.py` 缺件根治**：脚本自 `记忆蒸馏/` 归位 `脚本中心/`（脚本家·单一副本），mirror-sync 新条目随包投递（装机全量面自动落 `[记忆共享中心]/脚本中心/`）；system-logger D4 / daily-buddy 月报第7步 / growth-box C6 三处活引用同步改指。此前引用面在包而件不在＝新装兜底分支执行不存在的脚本（WB 全包 find 0 命中实证）。
+  ② **A2 `log_kb_feedback.py` 缺件根治**：检索反馈 P0 写入器 mirror-sync 新条目随包（deident 后落 `[记忆共享中心]/脚本中心/`，`feedback_detect` 三候选域即接住）。此前端上检出反馈必报「未落账」，闭环断在最后一环。
+  ③ **B3 蒸馏结论枚举语义过载根治**：`growth_box_schema_check.py` v2.4.0 结论枚举按门禁分支——E3.5 保持反哺三值，C3.5 新增蒸馏四值（晋升/合并/保持/进知识层·flow-C §C3.5 官方词表）＋联动腿「C3.5 成行=三子步骤已过·签名须✅」。此前 C3.5 无值可填，WB 实测四轮才过闸、报告留 6 行反语义「❌不可反哺」。self-test 17→19 夹具全绿。
+  ④ **B1 NONE 语义过载半修收口**：`awaken_distill_due_check.py` v8.5.4「0 可解析行」stderr 显形 `NO_ROWS`（stdout 契约不动·防炸 patrol 消费链），patrol.md §2 补输出语义段——schema 漂移不再伪装"无待办"静默（WB 实测逾期 23 天全程无告警）。
+  ⑤ **C1 stats 口径随输出自报**：`stats.py` v1.3.0 输出头部打印计数口径行（记录块计1/类比豁免语法/扫描根），口径声明与实现同面可质证（WB 实证 PAT-050 机械 4+ 实为独立 2 次须人工拆解）。
+  ⑥ **D1 周蒸馏节律定义**：定机制不替无主类型编造归属——patrol.md §2 / 蒸馏中心两骨架（安装器骨架规则4·init 脚本 v1.2 规则6）/ system-logger D4 显式声明「自定义蒸馏类型合法·『下次』填 YYYY-MM-DD 即纳入三级到期检测（周蒸馏建议节律=完成日+7天）」；`distill_due_core` 对任意类型+日期天然支持。
+  ⑦ **实查已在位**：A3（changelog_guard 路径·V2.2.10 代 B4 根治）/A4（骨架 --out 防错句·daily-buddy v3.12.1）/C2（扫描根已同 `成长箱/learnings`）不重复修；**B2（extract_concepts skipped_sources 同码）包源未复现**——现行两语义已分通道（ingest skip 独立文案族／skipped_sources=AI 显式声明+系统日志禁跳强校验），待 WB 端附行号+版本号回溯。
+
+## [2.2.11] — 2026-10-26
+- **记忆琥珀监听面收窄根治（守护风暴·作者机实证 2026-10-28 单日 10,881 条 .bak）**：macOS wrapper（`references/记忆琥珀/scripts/amber_fswatch_wrapper.sh`）旧版整目录监听端配置根（~/.workbuddy 等），把守护/工具高频自写文件（automation.log/心跳/cache）算成变化→备份风暴；Win amber-watch.ps1 早已用「白名单文件级监听+噪音排除」（2026-10-08/2026-10-27 双实现），mac 未吸收=平台不对称病根。本批向 Win 语义对齐：①监听面自动从白名单派生（amber-whitelist.txt 单一真源，含 `[端配置根]` 端映射/尾斜杠归一/防递归排除/`[ -e ]` 存在性过滤）②白名单缺失回退旧目录级+显形告警（兼容旧装机）③模式B轮询补 .log/__pycache__/.tmp 噪音排除④候选/最终双清单显形（差值=漂移面可审）。配套：amber-whitelist.txt.template 头部加「监听真源」口径注记；step6.5d 整节重写（废除人肉改 PATHS 旧语义）。沙箱验收 9/9（端映射/收窄/防递归/尾斜杠/回退/噪音各腿）；作者机本机同步止损已落地（kickstart 后 75 秒 .bak delta=0 实证）。真源=~/.openclaw/scripts/amber_fswatch_wrapper.sh 经 mirror-sync 推送包面（非直改）。
+- 同批（发布门禁检出·2026-10-26/27 存量缺陷本轮由 generate_release 拦截暴露后根治）：①awaken-patrol macOS 载体 plist 模板 `/bin/bash -lc "整串"` 形态修——launchd 直 exec 把带空格命令当单文件名，每次触发必死 exit127、用户端静默零成功痕迹（作者机 err.log 双条实证）；改 env 逐 arg 直 exec，真机跑绿（stdout 现「[完成] 巡检结束」）；配套执行体 finish() 补 stdout 收口标记（双轨痕迹：自有日志人类可读+stdout 给 verify 机器判据），verify.sh 4.8 patrol 腿补自有痕兼容+未装 PEND 态。②sucair bp_factory/bp_causal_ab/bp_semantic_dedup 三件 `.venv-st` 解释器路径补平台分支（`_venv_py()`：unix=bin/python，Win=Scripts\python.exe，跨平台门禁判据）+ bp_causal_ab 工架目录 `qoder-cn-work` 写死中性化；沙盒 py_compile+CLI 冒烟全绿。
+- **成就链 Windows 必炸根治（用户实测反馈·2026-10-27）**：`update_diary_achievement.py` 原守卫判据「`scripts/achievement_tracker.py` 必须是指向真源的软链，否则 SystemExit」在发布包形态下必然触发——发布包构建时该文件本就复制为普通文件（同族共享组件·见 daily-buddy CHANGELOG 软链归属声明），且安装器从不创建该软链，故**任何平台干净安装后成就模块都无法由脚本渲染**（Windows 只是额外断掉了 `rm + ln -s` 自救路径，非 Windows 专属缺陷）。沙箱三态实证：实体副本 exit=1 拦截 / 软链 exit=0 放行 / 0 字节 exit=1 拦截。
+  改造为「内容仲裁 + 真源自愈」：①软链指向非真源仍拦（防护不削弱）②副本与真源内容不一致 → 告警并回退真源 ③副本缺失 / 0 字节 → 自动回退真源。新增四态回归 `references/skills/daily-buddy/tests/test_achievement_chain.py`（含软链指错负例）。**版本号未进位**——按作者 2026-10-27 裁定，本次改动并入 2.2.11 未发布内容，发版窗口统一处理。
 - **GitHub issues #1-#8 外部用户反馈根治批（tiger5325·2026-10-26 报·Windows 11 真机·八连报全采纳）**：qodercn_config_guard v0.28 + doenglingz_level_declare_guard v1.12 + skill_write_gate_guard v0.11 + edit_heading_guard v0.3（各三副本同 blob 同改·md5 一致性复核通过）——
   ① #1 Windows 判活全红根治（6/6 实挂全报 NEVER_RAN 而产品回执 hits=1007）：`_needle_of` 认不出带引号脚本 token + 回执 display_text 转义未还原（两处叠加）⇒ 去引号再判后缀 + `_unescape_echo`/`_echo_norm` 回执侧归一 + 四处 `_match` 收口前归一 + 同族引号免疫五处补齐（_who/_hook_chain_mtime/_extract_script/mount_args_smoke/_direct_exec_missing_x——同病不漏修）。
   ② #2 查⑥ Windows 结构性失明根治（「红的是夹具、瞎的是判据」）：`SCRIPT_RE` 补盘符分支 `[A-Za-z]:[\/]`（旧式丢盘符⇒exists 恒假⇒untracked/outside 恒空）+ git pathspec 的 relpath 统一正斜杠（git 里 `\` 是转义符）；自测 15/16 在 Windows 恒失败同根。
@@ -49,9 +68,79 @@
 - 自测基线（Mac 作者态实跑）：qodercn 95/0（+11）· level_declare 22/22（+T22）· skill_write_gate 14/14（8+5+MUT）· edit_heading 6/6；Windows 形状模拟（盘符正反斜杠/带引号命令/转义回执）函数面单测通过。
 - 版本传承欠账同批追认：[2.2.10] 段补录（下节）+ LAST-PUBLISHED 锚行上移 2.2.10 + 仓库 description 对齐（v2.2.4→实发布版）。
 
-## [2.2.10] — 2026-10-23（GitHub release v2.2.10·追认补录）
+### 系统文件同步（零版本变更·2026-10-26·Zwork 端·作者令「改包不升版本号·只记更新文件」）
 
-> 发布侧漏做版本传承四件套（本文件段/version.md/LAST-PUBLISHED/仓库 description 停在 2.2.9/2.2.4——2026-10-26 外部用户 tiger5325 issue#8 评论实证），本节为追认补录；变更内容以 GitHub release v2.2.10 release notes 为准：Windows 真机反馈 13 条逐条回源裁定后修复（采纳 9·修正证据 2·证伪 1·环境限制 1）：守护计划任务 Win 可注册（PS5.1/7 触发器正解+去机级触发器）、快照巡检假红清零、分身同步账本装机自举、巡检告警不再残留旧轮、守卫族 Windows 入口落地、软链接件误判修正、成就数据清洗改脱敏保留。每日伙伴保持 3.51.12（改造中不入本版）。Win 真机 harness PASS 49/FAIL 0。校验：shasum -a 256 -c 后解压。
+- **5.5 检索与卡号纪律补齐 ×5**：autoclaw/doubaowork（09-22 版）/qodercn（10-01 版）/traecn（09-22 版）/lobsterai templates 缺上游 2026-10-07 新增段（zwork 10-08 版已在）——按 zwork v1.0-generic 脱敏措辞补插于第 5 条后；各文件 frontmatter 版本随手随动（包版本号不动）。
+- **lobsterai core-soul v1.5**：补「把沉淀当资产」段+行为印证硬路牌行（与 qodercn/hermes/traecn/doubaowork 同条款对齐·此前漏同步）。
+- **zwork capability.yaml 注记**（仅注释·声明键不变）：①agents_full_inject 注释订正（10-26 dist 实证平台每 Run 装配 ~/.pi/agent/AGENTS.md pi-user priority1+工作区链·M1 归因订正=真源不在扫描面·桥=软链）②skills 装载注记补插（外部根直读+审批表·10-26 锁协议排队项清账）。
+- **裁定依据**：回复格式铁律行在包=2026-09-23 用户裁决（lobsterai templates 头注「执行闭环自验格式非审美偏好·原脱敏评估两处误判已纠」）——本轮零删除；表格控宽数值仍按指针化模式（hermes 行/zwork 通用版先例）。
+- **⚠️ 待裁决登记**：Zwork AGENTS.md 标记节「私人偏好边界」注记称回复格式铁律「安装包通用版剥离」与 09-23 包内裁决（进包）冲突——标记节=上游逐字域 ⛔本端不擅改，提请作者裁（上游 customPrompt 归 WB 端）；adapters/execution-guidelines-脱敏评估.md 与包根副本均不在盘（hermes/zwork AGENTS.md 指针失效·疑退役入 存档包/脱敏门禁）。
+- hermes execution-guidelines=指针文档（真身在其端 SOUL·防双本账）·无需补插。
+- **[未发版] 续·装机完整性轮（同日·作者问「用户能完整体验我这边的功能吗」→实答=此前三缺）**：①`adapters/zwork/setup.sh` v0.1→**v0.2**——新增 **[4/4] 装载通道三步**（全部幂等·DRY 支持）：[4a] AGENTS.md 机械桥（~/.pi/agent/AGENTS.md 软链→端真源·三态判定：在位跳过/改指/普通文件 fail-loud ⛔不覆盖用户文件）；[4b] 技能根声明（~/.pi/agent/settings.json skills 幂等 JSON 合并·python3）；[4c] 审批腿（runtime.sqlite declarative_resource_root_approvals INSERT OR IGNORE·owner_id 自发现四级回退：identity_personal_principals→principals→owners→既有审批行·失败显形引导⛔不盲写）。②capability.yaml v0.1→**v0.2**（settings_json 注释澄清：hooks 面仍无·pi-agent settings 仅技能根声明）。**验证**：bash -n ✓＋DRY=1 只看不写 ✓＋本机自装态真跑全幂等跳过 ✓＋settings.json 内容不变 ✓。**诚实边界⏳**：全新机全链首装实测未做；端实体（[MC]/AutoClaw SOUL/AGENTS.md）模板交付缺位=全新机结构性缺口（[2/4] 会 fail-loud 报缺·桥依赖端真源在场）——**待立项**。
+- **[未发版] 续·立项执行（同日·作者令「去做·确保用户完整享受所有功能」）**：①**端实体模板交付落地**——`adapters/zwork/templates/{SOUL,AGENTS}.md` 生成（源=端真源 v1.3/v2.5 程序化脱敏：作者×63→你·薛/皮叔→作者/体系·表格控宽数值→指针化·路径→[记忆共享中心] 占位符·9+9 项自检全绿含标记对 4/4 与署名行端化）；②setup.sh v0.2→**v0.3**：[2/4] 增**首装交付腿**（缺则模板落位·[记忆共享中心]→真 MC·在场=对账 ⛔覆盖·条文48）；③**沙箱全新机全链实测（setup 级）**：隔离 HOME+隔离 MC 实跑——首装交付 ✓（占位符落位·标记对×3·5.5 在场）＋TSL 校验器部署 ✓＋桥已建且指向沙箱真源（内容作者=0）✓＋技能根合并 +2 ✓＋审批腿 🟡 引导路径 ✓（沙箱无 DB=预期）＋二次运行全幂等 ✓；exit ✅。**遗留⏳**：install_scripts.py 全件链+真新机实机实测；K2 切片库/W2 心跳=M7 域随数字分身完整版单装。
+- **[未发版] 续·清零令轮（同日·作者斥「怎么老是遗留？能不能做完」）**：①**孪生台账 §4.8 登记解阻塞**——sh_only 附 basis（launchd 专属·Windows 无守护形态·段内 Darwin/else 自处）；⚠️首改包内投影件 references/twin-sections.json 被 mirror-sync 按源覆盖（投影件纪律再实证）→改源 `脚本中心/守卫/twin-sections.json`＋mirror-sync --force --only scripts-twin-sections-json 推送。②**create_launchd_task 三目录同名异内容根治**（安装器拒装第二阻断）：源 `脚本中心/安装发布/create_launchd_task.sh` 升日志中心默认（$HOME/Library/Logs/buluotuo·与 zhangyan#2/§4.8 同设计）＋manifest 补登 scripts-create-launchd-task-sh（同源双投影）＋--force --only 双推送→两副本一致 ✓。③**安装器全件链沙箱 exit 0**（隔离 HOME+MC）：公共资产部署＋端 setup 委派收口；清单 ❌ 项（数字分身已造芯/Skill 0 个）＝用户 AI 引导步骤设计内非缺陷。④**桥注入验收**＝定时任务真新会话机械探针（已排程·判据=新会话上下文现「🔴 本文件在 Zwork」）。**遗留清零声明**：install_scripts 全件链+沙箱全新机=已做；真新机实机=物理边界（需一台真机·事实非任务）；造芯/Skill 安装=用户引导流程（设计内）；W2 心跳/切片库=M7 设计域（用户机由完整版单装/引导流程建立）。
+- **[未发版] 续·裁决执行（同日）**：①`adapters/execution-guidelines-脱敏评估.md` v2.0 复位重建（现行脱敏规则唯一真源·裁定链+进包/剥离清单+副本治理·脱敏自查无私人数值·原 v1.x 误判版确认不在盘）②hermes eg 指针修（包根→adapters 路径）③各端 AGENTS.md 边界注记订正（「铁律剥离」→「按 09-23 裁决进包」·指针复活·范围=Zwork+旧客户端主 workspace+旧客户端 agents/* workspace·同文替换逐字全等保持）。
+
+### 童灵 D2 收敛同步（零版本变更·2026-10-26·WB 端）
+
+- **童灵 D2 收敛（WB 端·与 Qoder CN 端对齐）**：源注入器 `doenglingz_inject_prompt.py` v1.28→**v1.29**、源守卫 `d_tier_exclusivity_dryrun.py` v1.2→**v1.3**；D2 切片命中由「整本切片正文灌入」收敛为「仅层标题声明（【童灵域切片命中·L_N】·与 D1 标签同构）」，结构统一「声明→③档位产物边界→⑤立场卡检索义务」；守卫 16/16 通过。
+- **哲学回流（包外记忆蓝图侧·已落地）**：`06-跨端适配规范.md` v1.171→**v1.172**（§1.6 三态表 D1/D2/D3 行同步·D2 收敛记插入）＋`数字分身设计哲学/CHANGELOG.md` 续记（2026-10-26 WB 端 D2 收敛回流）。
+- **同步状态⏳**：包内三向副本（devtools/hooks/scripts）待源仓 `个人AI档案` commit 后由 `mirror-sync.py --only <6 条目>` 传播——当前 C37 源脏跳件门禁静默拦住（源码未提交·fail-silent 假绿已识破），**尚未实际同步入包**。
+- **诚实边界**：本记录仅登记变更动作，包版本号不动（作者令「改包不升版本号·只记更新文件」）；待作者在终端跑 `脚本中心/守卫/git_commit_safe.sh` 提交源码后，由我执行 mirror-sync 完成三副本入包，届时回填「同步状态」为真。
+- **触发语**：安装包设计哲学 `02-发版执行手册.md` §十·五 实操记录已记本轮闭环（改源→守卫验证→版本随动→mirror-sync 定向→哲学回流→系统日志）。
+
+
+> 驱动：两位真实用户反馈根治（afeng·技能面 6 缺陷 + zhangyan·安装/守护面 8 缺陷）。主矛盾=验收停在「文件在位」没走到「产物可用」、发布停在「打包完成」没走到「机械门禁」。
+
+### Fixed（用户可感知）
+
+- **macOS 守护必死缺陷修复**（zhangyan#1·P0）：slice-watch 与 awaken-patrol 两个 launchd 模板的 `-lc`+外层引号写法实测 exit 127（launchd 不做 shell 解析），改为 `-c`+去引号；新增机械门禁使该类缺陷不可能再出厂。
+- **守护日志迁出记忆中心**（zhangyan#2+#8）：全部 macOS 守护的 launchd 日志统一落到 `~/Library/Logs/buluotuo/`（launchd 不展开 `~`，渲染为绝对路径；日志写入不再触发记忆中心的监听风暴）；amber 两个高频守护启动时自动截断超 5MB 日志（保留尾 1000 行），日志不再无界增长。
+- **服务可观测性**（zhangyan#4）：`verify.sh` 新增「守护成功痕迹」检查——不问"在运行"，问"成功过几次"；三态分账（已注册+有痕迹=过 / 已注册+零痕迹=真失败 / 未安装=待办不算故障），并顺带报告超 5MB 的守护日志。
+- **备份不再一损俱损**（zhangyan#5）：记忆琥珀备份脚本从"遇错全灭"改为逐文件容错——白名单里某个文件不可读时，其余文件照常备份，失败项逐条记录原因。
+- **版本锚点补全**（zhangyan#6）：装完现在会写 `.install/version` 单文件版本锚（一眼读版本，不必解析 JSON），并预创建守护日志目录。
+- **INSTALL.md 补权限陷阱**（zhangyan#3）：新增「macOS 权限陷阱与装完三问」——完全磁盘访问给系统 shell 授是无效操作（macOS 有意忽略），正确路径=给 Python framework 真身授权；装完三问（服务存在/成功执行过/产物最新）全过才算装完。
+- **运行台账升级保护**（afeng#2）：三明智概念碰撞台账（decision-room.md）列入升级保护名单——升级/重装永不覆盖你已积累的台账数据（包内保持空模板供首装）。
+
+### Added（机械门禁·防复发）
+
+- SKILL.md 正文门禁：出厂包每个 Skill 的 SKILL.md 去掉头部元信息后非空行 ≥50，缺正文的壳文件无法出厂（afeng#1 同型拦截）。
+- plist 参数门禁：全部 launchd 模板禁 `-lc`、禁首尾引号整串（zhangyan#1 同型拦截）。
+
+## [2.2.10] — 2026-10-23
+
+> 驱动：Windows 11 真机装机反馈（WorkBuddy 端 · 记忆中心 `D:\SLcenter`）。13 条逐条回源核实：**采纳 9 + 修正证据后采纳 2 + 证伪撤回 1 + 环境限制 1（降级方案已落）**。证伪项与「不是缺陷」三条一并记入下方，防下轮重复误改。
+
+### 修复 · 装机阻断
+
+- **两个守护计划任务 Win 装不上**：两个 `install-task.ps1` 原给 `-Daily` trigger 赋 `Repetition`（PS 5.1/7 实测该属性不可写），且默认带 `AtLogOn/AtStartup`（非提权账户注册「拒绝访问」）。改为纯时间触发 + `-StartWhenAvailable` 补跑；`awaken-patrol` 走 `-Once -RepetitionInterval 6h`；注释里「文档正解直接赋 ISO8601」的错误说法同步更正。
+- **快照更新脚本恒 exit 1**：`update_snapshot_from_diary.py` 标题判据写死 `###`，而包内模板产 `## 📝 最近变更摘要` ⇒ 每个新装用户巡检每 6h 报「快照缺口」。改为级别 2~6 + 📝 可选 + 名字命中，并支持跳过无表候选标题。与 `awaken_health_dashboard.py` 2026-10-10 B1 属同型孪生腿漏修。
+- **L6 分身同步账本装完不存在**：安装器只部署 `state_bus_sync.py` 不调用 ⇒ `tsl_verify.py` L6 恒显 ⚪。`bootstrap_runtime_state` 补第 4 步：缺账本时以 `DIGITALTWIN_HOME=<MC>/数字分身` 调种子 + `--update`；成功判据＝账本落盘（rc 不看），存量机不覆盖。
+
+### 修复 · 静默失真
+
+- **巡检告警永久残留**：`awaken_patrol.py` 无告警轮直接 return，失败过一次的 pending 永不清。改为成功轮归档 `log/archive/`（带时间戳），pending 正文加生成时间。
+- **成就清洗整行删除**：`data_contamination_check.py` 对命中作者泄露行一律删行，与模板「脱敏替换」口径冲突。改为表格行/引用块脱敏保留（书名、日期），其余内容行仍删除。
+- **跨端守卫装上了却从未检测**：`crossend_guard.py` 读 `<配置根>/rules/cross-end-guard.md`，规则不在部署链 ⇒ 空清单静默 exit 0。新增 `install_end_rules()` 投影规则到端配置根（幂等不覆盖，端路径自动校正）；守卫侧规则缺失/清单为空改为显形提示。
+
+### 修复 · 部署与判据缺口（Windows）
+
+- **守卫族整体空转**：`DT_SUITE["guards"]` 只列 3 个 `.sh`，Windows 入口 `registry_guards.ps1` 不部署 ⇒ `run_registry_guards.ps1` 回退 bash（Win 无 bash）。白名单补 ps1。
+- **`verify.ps1` 软链恒判缺失**：4 处 `(Get-Item).Length` 不解引用（软链 Length=0），用户按提示会重建实体副本破坏三端同源。加 `Get-EffLen` 解引用 Target 后量。
+- **`verify.ps1` 未声明产物域**：路径完整性调用缺 `--only-dirs`，把用户历史日志/成长箱/洞察报告算成装机产物（实测全库 867 件）。对齐 `verify.sh §4.5` 的 15 目录清单 + `--placeholder-files`。
+- **`path_integrity_check.py` SKIP_DIRS 缺 `.venv/_wip`**：暂存区噪声（实测 `_wip` 844 件）掩盖真命中。
+- **`fill_syntax_scan.py` 把 JSONL 当单文档**：按日追加的队列件恒报解析失败。改为先整文件、失败再逐行（顺序不可倒，防格式化 JSON 误判）。
+
+### 证伪 · 不按反馈改（回源核实结论）
+
+- 断言台账 `load_claim_index.py` 的 `status == "活跃"` 与台账 schema **一致**；反馈所称「悬置(未闭合)」是**另一个容器**（悬置区）的 schema，非本脚本判据错。两容器 schema 相近，文档侧待补显式区分。
+- 成就清洗「模板结构行被删」证据不成立：哈希池 26 条＝作者原行（含《太阳之子》），包内模板已脱敏为《待填写》，实测 0 命中；真问题只是删行 vs 脱敏口径冲突（已修）。
+
+### 已知待办
+
+- `references/rules/cross-end-guard.md` 为端规则投影件（包内独有 · manifest 无主副本），待登记 `package_only_files_v2`。
+- `guardians.json` 仅被注释引用、无部署代码，待显式归入 INSTALLER_SIDE，勿长期挂在 MISSING 账上。
+- Windows 端「开机自启」若确需，属提权范围；端侧以时间触发 + `-StartWhenAvailable` 代替。
 
 ## [2.2.9] — 2026-10-22（GitHub release v2.2.9）
 
@@ -109,7 +198,7 @@
 
 - **verify 双端同构缺腿根治+检查⑬孪生形状对账（安装包哲学条文68落地批）**：外部评估点破「verify.sh 有、verify.ps1 没有」——实查坐实 verify.ps1 缺 §3.0 三口径/§4.6 骨架非空/§4.7 三表闭环三面（Mac 10-03~10-15 逐个根治的判据 Win 端失明·ps1 §3 目录名直配仍在中文别名目录假红病下），且既有检测全为文件级配对（L1派生式/P1资产对称），段级同构零机检=校验器的校验器缺位。根治=①判据下沉 `references/scripts/verify_pair_checks.py`（verify.sh 三段改调用壳·行为零变更+仪器未跑分态显形；verify.ps1 补同名三段·Win 端从失明转在场）；②platform_compat 新检查⑬（数据面 references/twin-sections.json·三向判据：neutral缺席红/未登记新段红/空壳豁免红·仪器故障⛔当判据绿）；③loop 安装包 G 路径 Step B1.5g（clock-loop 4.19.1）每轮自动跑；④安装包哲学条文68「孪生同构律」（维护方批「做；批」·编号记：拟号67时并行窗先入册顺68）。检查⑬首跑精准报三缺腿零过报+9测夹具全绿（含三口径中文别名/空壳点名/未登记段/空basis/台账缺失）。真源=脚本中心/守卫×2+mirror-manifest 4条目。Win 真机腿随下次 loop 安装包（T22 并轮）。来源=2026-10-21-verify双端同构缺腿与孪生对账规则-任务卡。
 
-- **蒸馏调度器加「��️ 卡库体检」月拍（R6·闭合"产出无消费=死数据"）**：DISTILLATION_TYPES 新增卡库体检月拍（寄生调度器·⛔不新建 launchd·同资产体检/切片复检先例），执行体=童灵跑 kb_card_stats.py 出僵尸/热卡候选→维护方定归档，首拍 2026-11-01；调度器三落版（references/scripts·hooks·digital-twin/devtools）已 mirror-sync 投影、反向校验源≡包。
+- **蒸馏调度器加「📚 卡库体检」月拍（R6·闭合"产出无消费=死数据"）**：DISTILLATION_TYPES 新增卡库体检月拍（寄生调度器·⛔不新建 launchd·同资产体检/切片复检先例），执行体=童灵跑 kb_card_stats.py 出僵尸/热卡候选→维护方定归档，首拍 2026-11-01；调度器三落版（references/scripts·hooks·digital-twin/devtools）已 mirror-sync 投影、反向校验源≡包。
 - **蒸馏调度器 self-test E1 假红根治**：e2e 自测段原复用被 S 用例 reminder_record 污染过的 state 文件，因周档巧合签名相同致首跑 main 误判"已提醒"→写 0→E1 恒红（HEAD 既红·非生产 bug）。改 e2e 用独立干净 state，生产逻辑零改动，MUT 转 OK（变异测试仍抓到·非侥幸）。
 
 - **构建链 V9 三链接线补齐 + append_log 静默丢字段盲区根治（源面批·发布链两件）**：①generate_release.py 实接 build_strips.inject_console_guard（三写点全挂·幂等）——此前其注释声称「三链共用」而 generate 未接线=声明≠实现（条文68逮出的挂账项销账），实证=修复后真跑 generate 包内 awaken_patrol.py 的 V9 三流守卫存活（此前必被剥）+单元牙检3/3（无guard注入/幂等/非py不动）；②system-logger 3.17.8（源面已落）：append_log_entry 三级机械保证（无###标题层级矫正/字段注入去锚依赖/写前自证闸拒写兜底）根治「## 标题+非粗体条目」静默丢字段错组盲区，夹具 6/6 全绿（假 logdir 零污染）——包面投影按串行纪律由 system-logger 在批窗（v3.17.9 组）定稿时合并带出，本窗不夹带。来源=任务卡2026-10-21-append-log静默丢字段盲区+本窗三令收尾。
@@ -439,7 +528,7 @@
 - `adapters/qodercn/templates/MEMORY.md` v1.2→v1.3：硬路牌节新增「检索与卡号纪律」压缩版（{记忆共享中心} 占位口径随文件既有风格）
 - `capability.yaml`：SOUL/IDENTITY 字节注释按改后实测刷新（防注释与实盘脱钩）
 - **合法性判据**：`mirror-manifest.json` `package_only_files_v2` 实查登记本端 rules/core-soul.md、rules/core-identity.md、templates/MEMORY.md 三件 ⇒ 包=其自身真源，直接改包合法、无源投影不会被镜像冲回
-- **脱敏核验**：作者侧裸路径（/Users/…·~/个人AI档案）扫描 0 命中·FFFD=0·渲染仿真（setup.sh 同式 sed [记忆共享中心]/{}记忆共享中心 → /tmp）占位符替换正常，残留占位仅既有 {Q30} 类答题位（[待填]显形闸既定态）
+- **脱敏核验**：作者侧裸路径（家目录绝对路径·记忆中心名）扫描 0 命中·FFFD=0·渲染仿真（setup.sh 同式 sed [记忆共享中心]/{}记忆共享中心 → /tmp）占位符替换正常，残留占位仅既有 {Q30} 类答题位（[待填]显形闸既定态）
 - 边界：Hermes 端挂起（皮叔令先不管）·ZCode 端自认领中；本 F6 只动 qodercn 适配器与记账面，⛔未碰其他端
 
 ### F7 · ZCode 端检索引用防谎报条入包（作者端 v1.8 脱敏单向回流·单通道一件承载·收 F6 留下的"ZCode 端自认领中"尾巴）
@@ -449,7 +538,7 @@
 - 落位判据：红线段=本端单通道架构的正确承载（AGENTS.md 一件=五系统文件合一·capability.yaml system_file_paths 声明），性质同级（诚实操作硬约束）；措辞自端上 v1.8 条适配⛔逐字照抄——路径换端用户落点（`{记忆共享中心}/脚本中心/` 扁平口径·install_scripts.py:446 deploy_script_center 七端一致）·去版本号字样防漂移，其余纪律句逐字保留
 - 脚本面零重复劳动：`references/{scripts,hooks,digital-twin/devtools}` 三份 search_kb.py 已随 F5 同批 v0.3.14（本日实查三副本版本号一致），本条只动模板不碰脚本
 - 合法性判据：mirror-manifest `package_only_dirs_v2` 实查 `adapters/` 整目录=包独有包直持（2026-09-30 立册·目录前缀登记·新件免逐册）⇒ 直接改包合法、无源投影不冲回
-- 脱敏核验：作者侧裸路径（/Users/…·~/个人AI档案·机器名）扫描 0 命中·FFFD=0·渲染仿真（{记忆共享中心}→/tmp/mc_probe）替换正常，残留占位仅既有 {称呼} 答题位×2（F2 [待填]显形闸既定态）
+- 脱敏核验：作者侧裸路径（家目录绝对路径·记忆中心名·机器名）扫描 0 命中·FFFD=0·渲染仿真（{记忆共享中心}→/tmp/mc_probe）替换正常，残留占位仅既有 {称呼} 答题位×2（F2 [待填]显形闸既定态）
 - 验证：`install_scripts.py --verify --platform zcode` → 30/30 钩子落盘并注册全绿·规则层就位（模板改动不触碰钩子面与指纹册——integrity-fingerprints 实查 0 命中 AGENTS）
 
 ### F8 · 语义增强模型压缩全链配套（能兑现才对外提压缩·装/压两问独立·手册给粘贴即用提示词）
@@ -509,7 +598,7 @@
 
 ### 双实体清理（漂移根因）
 - `脚本中心/router.py` · `route_unknown_unknown.py`：旧实体 → 软链指本体（`Skill路由引擎/scripts/`）
-- 7 件分叉同步（根 → 对照侧）；`gate_runner.py` 对照侧含 `juventini` 绝对路径（不可移植）·根侧正确
+- 7 件分叉同步（根 → 对照侧）；`gate_runner.py` 对照侧含作者机绝对家目录路径（不可移植）·根侧正确
 
 ### 2026-10-05
 
@@ -518,7 +607,7 @@
 > 缘起：Trae Work 端完整性审计报告（`个人AI档案/布洛陀安装包-Trae Work端完整性审计报告-20261005.md`）——1 真实缺陷 + 3 声明级缺口 + 1 脱敏残留，综合完整度约 88%。本次按修复路线图逐条收口。
 
 - **P1-1 切片路径口径收敛（方案C·真实缺陷根治）**：K2/HEXACO 生成器输出**恒定落** `<数字分身>/K2切片蒸馏/slices/`（改 `OUT_DEFAULT`/`SLICES`，不论真身/部署态——真身 `K2切片蒸馏/` 与部署态 `k2-slice-generator/` 同构）；收拢 traework 适配器 5 处偏离引用（`setup.sh` / `README.md` / `templates/doenglingz-core-header.md` / 2 个端专属 Skill）到同一口径。**此前**部署态生成器输出落 `k2-slice-generator/slices`，而安装器 `_detect_existing_twin`、~15 个 hook、`plugin_path_rewrite.py`、端 Skill、《入门指南-通用版》读的**均为** `K2切片蒸馏/slices` ⇒ 跨端"已有分身"检测失效、引导路径指空。**方案C 取最小影响面**：不改 install_scripts/hooks（本就统一在 `K2切片蒸馏/slices`），只改少数偏离文件。四份生成器副本（包内 + 作者态×2）×2 逐字一致；模拟部署态端到端验证产物全部落 `K2切片蒸馏/slices`、无错落。
-- **P1-2 端专属 Skill 去"皮叔"脱敏**：`adapters/traework/skills/` 下 2 个 Skill frontmatter 4 处命中（`author: 皮叔体系`→`布洛陀体系`；`upstream: ...（皮叔 Skill 真源）`→去昵称）。回归 grep `皮叔`/`juventini`/`/Users/` 在 `adapters/traework/` 内**零命中**。
+- **P1-2 端专属 Skill 去"皮叔"脱敏**：`adapters/traework/skills/` 下 2 个 Skill frontmatter 4 处命中（`author: 皮叔体系`→`布洛陀体系`；`upstream: ...（皮叔 Skill 真源）`→去昵称）。回归 grep `皮叔`/`作者机用户名`/`作者机家目录绝对路径` 在 `adapters/traework/` 内**零命中**。
 - **P1-2 延伸·全端脱敏收口（回归新发现·跨端）**：`verify.sh --platform traework` 全包卫生门禁实测报红 2 件——`adapters/doubaowork/skills/` 下 `doenglingz-slice-nav-doubao` / `布洛陀-豆包办公规则` 的**版本变更行**含口语称谓裸词（`pkg_cleanliness_check.py` `PAT_PRIVATE_NAME` 判据命中）。根因：`adapters/` 为**包根直持资产·不经镜像 deident 变换**（`generate_release.py` 载明），须手工脱敏（与 P1-2 同性质，只是落在另一端）。按包内脱敏约定（「作者」，同 `作者令/作者质证` 先例）机械替换为「作者令」（口径=口语称谓裸词→公开署名，⛔本条自身不写真词以免复现同类泄漏）。
 - **P2-3 06 手册 F5-1 补「全量软链端」豁免**：实测全 8 端 capability.yaml 均无 `skills` 键（系统性声明缺口），但功能不缺失——traework 端 setup.sh 对 `<MC>/技能配置/*` 全量软链到 `~/.trae-cn/skills/`。F5-1 加口径订正：`skill_symlink: true` 端**豁免白名单**，改核软链声明+软链结果，⛔不因缺键报假红（铁律-002 不假红不假绿）。
 - **P2-4 05 总纲 F7 行口径消歧**：标注「**用户面**=升级+回滚+完整性校验｜**mirror-sync=发版侧工具（作者域·不随包）**」，消除清单口径与用户面定义的歧义。

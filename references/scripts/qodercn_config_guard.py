@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.30（2026-10-27·Qoder CN·皮叔令「修」·**死形态挂载 + 基准欠账根治**：`suspend_candidate_scan.py` 在 settings.json 挂 `type: "callback"`（产品只认 "command"） ⇒ 从上线起一次没跑且不报错（liveness NEVER_RAN 真因＝形态非低频）＋ BASELINE 未登记 ⇒ 「实挂未入库1」；两账本同轮补齐。⚠️ 同时暴露 check 判据只比**总数**不比**成员** ⇒ 总数相等即报绿（假绿同族·#2 判据不全），本条只补账不扩判据·扩尺另立卡）｜前值 version: v0.29（2026-10-27·Qoder CN·皮叔令「修」·**check 提示路径写死根治**：提示行 `python3 [记忆共享中心]/脚本中心/qodercn_config_guard.py check` 硬写单一路径，而本件在作者机住 `脚本中心/守卫/`、装机端经 installer 扁平落 `<MC>/脚本中心/` ⇒ 照抄即 Errno 2（本轮实锤）。改 `_self_path = os.path.abspath(__file__)` 推导，两侧皆准（先例＝本件 v0.18 `hps` 同目录推导同族根）。自测 95/0 无回归）｜前值 version: v0.28（2026-10-27·GitHub issues #1-#5 外部用户 tiger5325 八连报根治批·作者机假设四连拆）：
+# version: v0.34（2026-10-30·Qoder CN·你批「去推进」·**查⑧端根 env 必带**）：新增 `_missing_root_env`——分身四件（closeout/tree/echo/declare/guard）任一挂在命令里却不带 DOENGLINGZ_CONFIG_DIR／WORKBUDDY_CONFIG_DIR／TSL_INJECT_STATE ⇒ 默认落 ~/.workbuddy、读错根（今日 closeout「tier=无档位」假红的成因）⇒ 进 dead_shape 通道报警。判据只锁读端根的脚本，⛔不泛化（多了就是新假红）。真机 A/B：修后 4 条全 OK 零新红；负例＝去掉 env 的命令立即被点名。｜前值 version: v0.33（2026-10-30·Qoder CN·你批「改」）：**条件型钩子假红根治**——settings.json 的 hook 可带 `if` 字段（如 `Bash(git push *)`），只在条件成立时执行；本守卫把「条件没满足」的零回执与「能跑却不跑」同判 NEVER_RAN，实测 PostToolUse 的 sescan_shim --layer=l3 每周顶一条假红。修=新增 `_condition_of()` 读 if 表达式，liveness 对「零回执 + 有 if + 无任何全史痕迹」单列 `CONDITIONAL_NEVER`（ℹ️ 不计红、不进 rc），判据⛔不整体放宽：无 if 的零回执照报 NEVER_RAN（负例 44b 钉住），有历史的条件钩子仍走 probed/stale。自测 +2（44/44b 双向）。备份=记忆琥珀/qodercn_config_guard_bak-20261030.py。｜前值 version: v0.32（2026-10-28·Qoder CN·皮叔令「必须彻彻底底根治」）：126 风暴根因定案——官方插件注册 qodersec-launch.cmd（Windows 批处理），macOS 无 cmd.exe 必 rc=126；守卫原归因「会话级劣化·重登录自愈」对本案不成立。新增 _known_cause 双向判据：命令含 .cmd 且本端 sescan-engine 镜像 launcher 在位 → KNOWN_CAUSE 不升档；镜像缺失照报FLIP_ALERT。⛔不放宽其他命令。备份=记忆琥珀/qodercn-guard-v031-bak-20261028.py）｜前值 version: v0.31（2026-10-27·Qoder CN·皮叔令「符合愿景最优解处理」·**铁律-026 执行位落地**：新增 Stop 件 `reply_time_truth_guard.py`——产出签名时刻晚于当前真实时刻 ⇒ 必为编造（零假阳性判据·反向不判）× 挂载与基准同轮（第六条教训不再重演）。自测 5/5 含变异承重）｜前值 version: v0.30（2026-10-27·Qoder CN·皮叔令「修」·**死形态挂载 + 基准欠账根治**：`suspend_candidate_scan.py` 在 settings.json 挂 `type: "callback"`（产品只认 "command"） ⇒ 从上线起一次没跑且不报错（liveness NEVER_RAN 真因＝形态非低频）＋ BASELINE 未登记 ⇒ 「实挂未入库1」；两账本同轮补齐。⚠️ 同时暴露 check 判据只比**总数**不比**成员** ⇒ 总数相等即报绿（假绿同族·#2 判据不全），本条只补账不扩判据·扩尺另立卡）｜前值 version: v0.29（2026-10-27·Qoder CN·皮叔令「修」·**check 提示路径写死根治**：提示行 `python3 [记忆共享中心]/脚本中心/qodercn_config_guard.py check` 硬写单一路径，而本件在作者机住 `脚本中心/守卫/`、装机端经 installer 扁平落 `<MC>/脚本中心/` ⇒ 照抄即 Errno 2（本轮实锤）。改 `_self_path = os.path.abspath(__file__)` 推导，两侧皆准（先例＝本件 v0.18 `hps` 同目录推导同族根）。自测 95/0 无回归）｜前值 version: v0.28（2026-10-27·GitHub issues #1-#5 外部用户 tiger5325 八连报根治批·作者机假设四连拆）：
 #   ①#1 Windows 判活全红（6/6 NEVER_RAN vs hits=1007）——_needle_of 认不出带引号脚本 token
 #     （token 以 `.py"` 结尾⇒endswith 判假⇒整条命令当针子⇒与转义回执永不相等）+ 回执侧 display_text
 #     转义未还原。修=_needle_of 先去引号再判后缀 + 新增 _unescape_echo/_echo_norm 并在四处 _match
@@ -244,6 +244,10 @@ BASELINE = {
         #   （settings.json 写 `type: "callback"` 而产品只认 `"command"` ⇒ 挂了不跑·不报错·无痕迹
         #   ⇒ liveness 报 NEVER_RAN 真因是形态不是低频）。挂载与基准同轮补（本条第六次重演教训）。
         "suspend_candidate_scan.py",
+        # v0.31（2026-10-27·Qoder CN）：铁律-026 执行位落地——回复产出签名「未来时刻」判据。
+        #   立据＝本端顺推上一轮时间写 15:42/16:55 而实取 09:22，TSL --since 落进未来窗口
+        #   扫出"L7 全红"假象。判据零假阳性：签名时刻不可能晚于当前真实时刻。
+        "reply_time_truth_guard.py",
         # v0.12（2026-09-26·Qoder CN）：本端补挂 TSL/D 轴两件守卫并同轮登记基准。
         #   ⛔本文件 changelog 已三次写"挂载与基准登记必须同轮，否则新钩子首响即被报⚠️多余1"
         #   （v0.5/v0.8/v0.11），本轮第四次重演——补挂当轮只改了 settings.json 没动基准，
@@ -510,6 +514,47 @@ def _mounted_pairs():
     return pairs
 
 
+_MOUNT_COND_MEM = {"key": None, "val": None}
+
+
+def _condition_of():
+    """settings.json → {判别子串: 条件表达式}（条件型钩子·v0.33）。
+
+    产品 schema 的 hook 支持 `if`（如 `Bash(git push *)`）：**只在条件成立时执行**。
+    这类钩子零回执 = 条件没满足，⛔≠「能跑却不跑」。2026-10-30 实测病灶：PostToolUse 的
+    `sescan_shim.py … --layer=l3` 挂在 `if=Bash(git push *)` 下，一周没 push 就被 liveness
+    每周报一条 NEVER_RAN 假红（用户看到的红牌，其实是"没发生"，不是"坏了"）。
+    读不到 settings.json → None（回落律：无从判定条件=保持旧行为，零回执照报 never）。
+    """
+    key = (_settings_path(), _cfg_mtime())
+    if _MOUNT_COND_MEM["key"] == key:
+        return _MOUNT_COND_MEM["val"]
+    conds = None
+    try:
+        root = json.load(open(key[0], encoding="utf-8"))
+        conds = {}
+        for evt, groups in (root.get("hooks") or {}).items():
+            for g in (groups if isinstance(groups, list) else []):
+                if not isinstance(g, dict):
+                    continue
+                inner = g.get("hooks")
+                src_ = inner if isinstance(inner, list) else [g]
+                for h in src_:
+                    if not isinstance(h, dict):
+                        continue
+                    expr = h.get("if") or h.get("condition")
+                    if not expr:
+                        continue
+                    c = h.get("command", "")
+                    n = _needle_of(c) if c else h.get("name")
+                    if n:
+                        conds[n] = expr
+    except Exception:
+        conds = None
+    _MOUNT_COND_MEM["key"], _MOUNT_COND_MEM["val"] = key, conds
+    return conds
+
+
 def _match(cmd):
     """命令串 → (事件, 判别子串) 取**最长匹配**；均不命中返回 (None, None)。v0.24：ext 账参与归属。
 
@@ -608,6 +653,8 @@ def check():
     mounted = len(live_cmds)
     # v0.27 直执执行位静态探测并入死形态面（同性质：挂了但产品跑不起来；提醒/渲染零改动）
     dead_shape.extend(_direct_exec_missing_x(live_cmds))
+    # v0.34 查⑧：读端根却未声明端根 env（今日假红同类·进 dead_shape 同通道）
+    dead_shape.extend(_missing_root_env(live_cmds))
     base_act, form = _baseline_for(live_cmds)
     _LAST_FORM["form"] = form
     _LAST_FORM["expect"] = sum(len(v) for v in base_act.values())
@@ -623,6 +670,27 @@ def check():
         extra.append("实挂 %d 条 > 基准 %d 条（有新增未登记守卫·须补基准）" % (mounted, expect))
     return missing, dead_shape, extra, mounted
 
+
+# ── 查⑧ 端根 env 必带（v0.34·2026-10-30·你批「去推进」·今日假红根治）──────────────
+# 病灶：分身 Stop/UPS 守卫靠端根 env 定位台账；命令里不写 ⇒ 默认落 ~/.workbuddy ⇒ 读错根、
+#   档位查成空、每轮一条假红（今日 11:2x 实证：closeout「本会话非 D3（tier=无档位）」）。
+# 判据只锁「读端根状态的脚本」四五个，⛔不泛化到所有钩子（多数守卫不读端根，强加会造假红）。
+ROOT_ENV_SCRIPTS = ("tsl_closeout_guard.py", "tsl_tree_hook.py", "tsl_echo_hook.py",
+                    "doenglingz_level_declare_guard.py", "doenglingz_guard.py")
+ROOT_ENV_KEYS = ("DOENGLINGZ_CONFIG_DIR", "WORKBUDDY_CONFIG_DIR", "TSL_INJECT_STATE")
+
+
+def _missing_root_env(cmds):
+    """返回「读端根却未声明端根 env」的命令清单（进 dead_shape 通道＝挂了但跑错）。"""
+    out = []
+    for evt, c in (cmds or []):
+        if not any(sc in c for sc in ROOT_ENV_SCRIPTS):
+            continue
+        if any(k in c for k in ROOT_ENV_KEYS):
+            continue
+        out.append("%s: 缺端根 env（%s）→ 默认落 ~/.workbuddy·判据错根：%s"
+                   % (evt, "/".join(ROOT_ENV_KEYS[:2]), c[-90:]))
+    return out
 
 HARD_EXIT_CODES = (2, 126, 127, 128, 130)  # 2=Stop 侧打不开文件(08-29 实测)；126/127=不可执行/找不到；128/130=信号终止
 
@@ -758,7 +826,7 @@ REC_FIELDS = ("ts", "cmd", "evt", "code", "kind", "stderr")
 
 # 判活结果（2026-09-12 加 detail）：⛔不用裸 8 元组——新增字段会让旧位置解包静默错位，
 # failures 的口径（本轮 delta vs 全量）必须能被消费方显式看到，故 detail 与 failures 同返。
-Liveness = namedtuple("Liveness", "never stale failures blocks skipped hits pending nonzero detail")
+Liveness = namedtuple("Liveness", "never stale failures blocks skipped hits pending nonzero detail conditional")
 
 
 def _clip_err(text, n=120):
@@ -1169,7 +1237,8 @@ def liveness(session_id=None, self_name=None):
         d = _ts_to_dt(stat.get(n, [0, ""])[1])
         if d and (evt_last.get(evt) is None or d > evt_last[evt]):
             evt_last[evt] = d
-    never, stale, pending, probed = [], [], [], []
+    never, stale, pending, probed, conditional = [], [], [], [], []
+    cond_map = _condition_of() or {}     # v0.33：条件型钩子账（if 字段）——判活分级用
     for evt, n in _judge:
         cnt, last = stat.get(n, [0, ""])
         if cnt == 0:
@@ -1196,6 +1265,11 @@ def liveness(session_id=None, self_name=None):
             elif p_dt is not None:
                 stale.append("%s: %s（本链末次 %s·经全史探针）"
                              % (evt, n, p_dt.strftime("%Y-%m-%d %H:%M")))
+            elif cond_map.get(n):
+                # v0.33：条件型钩子——零回执且全史零痕迹，说明触发条件至今没满足。
+                # ⛔不是「能跑却不跑」，不敲门；条件一旦满足并执行，自会转入正常回执判活。
+                conditional.append("%s: %s（条件 %s · 至今未满足＝不该跑）"
+                                   % (evt, n, cond_map[n]))
             else:
                 never.append("%s: %s" % (evt, n))
             continue
@@ -1217,9 +1291,11 @@ def liveness(session_id=None, self_name=None):
         "last_nonzero": max([r[0] for r in rs.records if r[0]] or [""]),
         "gui_last": gui_last,
         "probed": probed,
+        "conditional": conditional,
     }
     return Liveness(never, stale, failures, len(rs.of("block")), skipped,
-                    sum(v[0] for v in stat.values()), pending, len(detail["design"]), detail)
+                    sum(v[0] for v in stat.values()), pending, len(detail["design"]), detail,
+                    conditional)
 
 
 def _hp_ledger_path():
@@ -1266,6 +1342,27 @@ STORM_TTL_MIN = 30      # 扫描缓存（分钟）——hook 每 Stop 都跑，�
 STORM_PAIR_S = 2        # 断言指纹与崩溃行配对窗（秒）——10-20 实测 Δ 0.055-0.615s
 STORM_FLIP_MIN = 3      # 同 run 同命令连崩几条算翻转
 _STORM_HEAD_RE = None
+
+
+# ── 126 已知项归因（2026-10-28 · 根治：官方插件的 Windows 批处理在 macOS 必崩 126）──
+# 病灶实证：插件 qoder-hooks.json 注册 "${QODER_PLUGIN_ROOT}/bin/qodersec-launch.cmd"，
+#   .cmd=DOS 批处理，macOS 无 cmd.exe ⇒ 每次工具调用必 rc=126；重登录/查权限均无效。
+#   本端 sescan_shim.py 已用镜像 sescan-engine/bin/qodersec-launch.sh 经 /bin/sh 代跑，
+#   扫描能力在线 ⇒ 该条属「已知且已兜底」的执行形态错误，不应升档为 🔴。
+# 判据双向：命令含 qodersec-launch.cmd 且镜像 launcher 在位 → KNOWN_CAUSE（不报警）；
+#   镜像缺失则照常 FLIP_ALERT（兜底断了仍要报）。⛔不放宽其它命令的判定。
+_KNOWN_CMD_RE = re.compile(r"qodersec-launch\.cmd")
+_KNOWN_MIRROR = os.path.expanduser("~/.qoder-cn/sescan-engine/bin/qodersec-launch.sh")
+
+
+def _known_cause(cmd):
+    try:
+        if _KNOWN_CMD_RE.search(cmd or "") and os.path.isfile(_KNOWN_MIRROR):
+            return ("官方插件在 macOS 挂 Windows 批处理(.cmd)·本端 sescan_shim 镜像代跑"
+                    "·重登录无效·已在 D31 边界内兜底")
+    except Exception:
+        return None
+    return None
 
 
 def _storm_flip_scan(force=False, files=None):
@@ -1358,7 +1455,12 @@ def _storm_flip_scan(force=False, files=None):
                                      " hard_after=%d" % (cmd, last_r["name"], last_ok,
                                                           len(tail_hard)))
                     l_hard = tail_hard
+            _kc = _known_cause(cmd)
             for line in hit_lines:
+                if _kc:
+                    out.append("KNOWN_CAUSE cmd=%s hard=%d cause=%s"
+                               % (cmd, len(l_hard), _kc))
+                    continue
                 out.append(line)
                 a_ts = [t for r in order for t in r["a_ts"]]
                 if a_ts and l_hard:
@@ -1806,6 +1908,7 @@ def report():
     lv = liveness()
     never, stale, failures, blocks = lv.never, lv.stale, lv.failures, lv.blocks
     skipped, hits, pending, nonzero = lv.skipped, lv.hits, lv.pending, lv.nonzero
+    cond_never = lv.conditional
     d = lv.detail
     untracked, outside = git_backing()
     ir_reds, ir_warns, ir_info = injection_receipt()
@@ -1836,6 +1939,8 @@ def report():
         print("  ⚠️ %s" % it)
     for it in pending:
         print("  ⏳ 待首个周期（未过 %d 小时宽限·不算异常）：%s" % (PENDING_GRACE_HOURS, it))
+    for it in cond_never:
+        print("  ℹ️ 条件型钩子未触发（if 条件至今不成立·非异常·不计红）：%s" % it)
     for it in d.get("probed", []):
         print("  ℹ️ 全史探针命中（低频周期·窗内没轮到，⛔非从未执行·不敲门）：%s" % it)
     if failures:
@@ -2087,13 +2192,24 @@ def self_test():
         ok += 1 if cond else 0
         fail += 0 if cond else 1
 
+    # v0.34 查⑧ 双向（⛔只报不判＝无分辨力；两向各一例）
+    case("查⑧a 缺端根 env → 必报",
+         len(_missing_root_env([("Stop", "python3 /x/tsl_closeout_guard.py")])) == 1)
+    case("查⑧b 带端根 env → 不报",
+         len(_missing_root_env([("Stop", "DOENGLINGZ_CONFIG_DIR=/t python3 /x/tsl_closeout_guard.py")])) == 0)
+
     try:
         sfile = os.path.join(root, "settings.json")
         runs = os.path.join(root, "runs")
         os.makedirs(runs)
         os.environ["QCN_GUARD_STATE"] = os.path.join(root, "state.json")
         # 每条命令单独一组，保证 check 的按事件聚合成立
-        full = {"hooks": {evt: [{"hooks": [{"type": "command", "command": "python3 x/%s" % n}]}
+        # v0.34：夹具的"正常配置"随判据升级——读端根的脚本必须带端根 env，否则不算正常配置
+        def _fx(n):
+            if n in ROOT_ENV_SCRIPTS:
+                return "DOENGLINGZ_CONFIG_DIR=/tmp/fx python3 x/%s" % n
+            return "python3 x/%s" % n
+        full = {"hooks": {evt: [{"hooks": [{"type": "command", "command": _fx(n)}]}
                                 for n in v] for evt, v in BASELINE.items()}}
         os.environ["QCN_SETTINGS"] = sfile
         os.environ["QCN_LOG_RUNS"] = runs
@@ -3065,6 +3181,35 @@ def self_test():
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None
 
+        # 44 条件型钩子（v0.33）：settings.json 的 `if` 条件未满足 ⇒ 零回执属正常，⛔不得报 NEVER_RAN。
+        #    真机病灶：PostToolUse sescan_shim --layer=l3 挂 if=Bash(git push *)，一周没 push 就每周假红。
+        #    双向：无 if 的同形状命令仍须落 never（判据不整体放宽）。
+        _s44 = os.path.join(root, "settings44.json")
+        _keep44 = os.environ.get("QCN_SETTINGS")
+        json.dump({"hooks": {"PostToolUse": [
+            {"matcher": "Bash", "hooks": [
+                {"type": "command", "command": "python3 x/condhook44.py --layer=l3",
+                 "if": "Bash(git push *)"}]},
+            {"matcher": "Bash", "hooks": [
+                {"type": "command", "command": "python3 x/plaincmd44.py"}]}]}},
+            open(_s44, "w", encoding="utf-8"))
+        _t44 = datetime.strptime("2026-08-29T09:00:00", "%Y-%m-%dT%H:%M:%S").timestamp()
+        os.utime(_s44, (_t44, _t44))        # 冻结配置时刻：防「待首个周期」宽限吃掉断言
+        os.environ["QCN_SETTINGS"] = _s44
+        _MOUNT_MEM["key"] = None
+        _PARSE_LIVE_MEM["key"] = None
+        _MOUNT_COND_MEM["key"] = None
+        _lv44 = liveness()
+        case("44 条件型钩子零回执→CONDITIONAL_NEVER 不计红（if 未满足≠从未执行）",
+             any("condhook44" in i for i in _lv44.conditional)
+             and not any("condhook44" in i for i in _lv44.never))
+        case("44b 负例·无 if 的同形状命令仍落 NEVER_RAN（判据不整体放宽）",
+             any("plaincmd44" in i for i in _lv44.never))
+        os.environ["QCN_SETTINGS"] = _keep44
+        _MOUNT_MEM["key"] = None
+        _PARSE_LIVE_MEM["key"] = None
+        _MOUNT_COND_MEM["key"] = None
+
         # 28 本体符号唯一性＝QCN-20260919-003 的物理承接器。撤销/回滚类补丁的病是"后定义遮蔽前定义"，
         #    而自测的输入域由被检代码自己构造（实挂集=基准集）时对两版实现零分辨力——commit e0515508 那次
         #    留了 126 行逐字副本、9 个顶层符号×2，37/37 全绿照样看不出来。只数自己文件的顶层符号，
@@ -3124,6 +3269,8 @@ def main():
         lv = liveness()
         for i in lv.never:
             print("NEVER_RAN " + i)
+        for i in lv.conditional:            # v0.33：条件未满足≠从未执行（ℹ️·不计红）
+            print("CONDITIONAL_NEVER " + i)
         for i in lv.pending:
             print("PENDING_FIRST_CYCLE " + i)
         for i in lv.stale:

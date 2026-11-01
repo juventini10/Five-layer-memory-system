@@ -44,7 +44,13 @@ import datetime
 import hashlib
 
 # 输出协议单一真源（2026-09-04 根治：本端裸文本被产品判"no parsed output"整轮丢弃）
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # 自推导：作者侧=开发工具/·装机态=hooks/（同目录件互见·两环境通用·2026-09-20 根治 devtools 手工同步）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 2026-10-23：补父目录（作者侧真源=脚本中心/·hook_protocol.py 在父目录）
+#   根因：分身/ 直跑时 hook_protocol 不在 sys.path → import 失败被 except 吞成 _hp=None
+#        → 走降级裸文本 → 协议留痕一行不写（成长箱 内部记录）→ L3 收讫判据恒缺
+#   ⚠️ 形态零变化：import 成功后走 hook_protocol.detect()，各端既有判定逐字不变
+#      （WB 指纹=text·Qoder CN argv 声明=json），stdout 与降级裸文本同形，只多回一行留痕
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # 自推导：作者侧=开发工具/·装机态=hooks/（同目录件互见·两环境通用·2026-09-20 根治 devtools 手工同步）
 try:
     import hook_protocol as _hp
 except Exception:
@@ -54,7 +60,8 @@ _PAYLOAD = {}   # 本回合 stdin 载荷（供协议判定/留痕/端归属）
 _SRC_LABEL = ""  # --src argv 端标注（AutoClaw 等插件转发端·台账 src 字段用）
 # 版本机械载体：06 §1.6 与 CHANGELOG 长期以"v1.7"等手写号引用本件，但盘上无版本字段可对账
 # （=守卫编写规范 §3.5「版本悬空引用」同型）。自 v1.8 起版本以本常量为真源，文档引用须与之一致。
-__version__ = "v1.26"  # v1.26(2026-10-19·V2.2.4增量Loop对抗审查根治)：安静模式进入检测四修——①反向话术豁免(关闭/退出类不得翻转成开启·审查4.1)②疑问形态豁免(≤30字问句不当命令·审查4.2)③C类机器块过滤拉平(审查4.4)④全出现位判定(审查4.5)。新增安静用例组入w1_tier_regress。
+__version__ = "v1.38"  # v1.38(2026-10-30·Qoder CN·**D2 第四行＝人话件**·你「认可」)：D2 补一句「这单按命中的切片规矩办；要换域说一声，正式开工说「启动童灵」。」——判据＝这句话必须干前三行没干的事（给出口），⛔复述切片名（上行刚写）、⛔加感叹；与 D1 同句型（我在做什么＋你可以怎么改）。文案由你定稿（候选①），本件只落不改写。上版 v1.37(2026-10-30·Qoder CN·**D2 三行化**·皮叔拍板「切片一多就很容易一坨显示」)：D2 由甲式单行【…（命中域切片：A、B、C · 非上岗）】改为三行一件一段：【童灵·D2 切片模式· 非上岗】／任务域判定：LN·注释（多片顿号连）／已加载切片：LN_xxx（>2 片行末标 🟡执行缺口型），与 D3 同构——治两件事：①切片多了单行挤成一坨 ②判定与加载挤同一行，看不见"判了没加载"的缺口。配套：`doenglingz_guard.sh` 的 ts_l3_slice_report 观测正则改 `切片模式|命中域切片`（双名兼容·观测层非硬闸）；06 v1.179 三态呈现表与启动确认块 D2 段落同步。dryrun 24/24 未破（分段定性按段首行·三行各自成段不误判）。上版 v1.36(2026-10-30·Qoder CN·**照抄可核验**·皮叔质证「知道 D3 的准确格式为什么还一意孤行」)：仪式块实产物落台账新字段 `ritual_block`（D3 行才有·空=非 D3），使 Stop 守卫能做**逐字等值判定**——此前"照抄"只是散文义务，守卫只查六件在不在，查不出"结构齐但自己改一版"（我 12:13 那轮正是拿"我理解的 SSOT"手搓），⛔把形态的最终解释权留在 AI 手里。配套 declare_guard v1.16 `_verbatim_check`＋台账 `verbatim_alarm` 通道。上版 v1.35(2026-10-30·Qoder CN·上岗块落面分行根治·皮叔质证「还是没有独立分行，是模板问题还是什么问题」)：诊断=**呈现载体**不是模板内容——transcript 字节面实锤件间只有裸 \n 且无行尾两空格，Markdown 把单换行按 soft break 折成同一段（两轮界面糊成一段＝同一机制的两次复现，块后模板头因带空行反而分开＝判据自洽）。修法＝分隔符收进脚本单一真源 `RITUAL_SEP="\n\n"`（段落级分离是结构性保证，⛔行尾两空格依赖渲染器宽容度），D3 块与 D1 两行块同时改；指令行改口径为"原样保留空行·⛔压回单换行"；declare_guard 自测的 SSOT 同构断言同步引用 `_inj.RITUAL_SEP`（两侧同构含分隔符，⛔测的是一种排版、生产的是另一种）。配套 06 v1.177 §1.6 SSOT 行加「呈现载体注记」·CHANGELOG v2.79。上版 v1.34(2026-10-30·Qoder CN·上岗形态归真·皮叔质证「你的分身上岗信息为什么总是错的」)：D3 仪式块恢复 **六件齐**（档位标签＋身份句全文／W1 契约在位计数 N-N／任务域判定／已加载切片／树见末段·一行一件），构造权收进新纯函数 `d3_ritual_lines()`——06 §1.6「仪式块形态的 SSOT」行（2026-10-07 你定版·形态只此一条）自 v1.30 起从未回流，v1.33 反而另造了一个三行简版＝第二形态，且同一误判同时写进了 declare_guard v1.13 格B（把 SSOT 的自证行判成"机械件外溢"必红）——生产侧与反查侧一起把错的锁死。归真口径：机械件=W1 契约条款正文，⛔不含在位计数自证行与已加载切片显形行（后者=§1.6 设计判据②「判定≠加载即露馅」的载体，删了用户就看不见标签与实盘不一致）。配套：declare_guard v1.14 首段判据反转（缺件即红·外溢判据撤销）＋**同构断言**（守卫自测 import 本件 `d3_ritual_lines` 实产物喂 `_first_seg_check` 必绿＝"注入器让照抄的东西守卫不许判红"从此机械可审，⛔靠人眼）。上版 v1.33(2026-10-30·呈现分层·已被本版归真·病根与教训保留在此行防第三次犯)：D3 确认块在脚本内分【仪式块】/〔机械层〕两层——【仪式块】（档位标签＋身份句＋任务域判定＋树见末段·AI 照抄进回复）与〔机械层·⛔不进回复〕（火力全开 N/N 条在位·已加载切片），指令行同时点名「模板头须紧随仪式块之后，⛔不得省略」。病根实盘：原式把两层拼成一整块再要求"原样照抄·零改写"，照抄义务把机械件一起拖进回复，而 06 §2.2.6 条文5 早已规定有钩子端机械件由注入保证、复述＝冗余——该冲突 10-28 CHANGELOG 自曝"涉 5 端共脚本·另立项"未修，本次收口。配套：declare_guard v1.13 首段构成两格（缺模板头／机械件外溢·仅 D3 判·含 MUT5）＋`_declare_alarms` 回灌扩读 `first_seg_alarm`。v1.32(2026-10-30·Qoder CN·K007 重落·皮叔令「符合愿景最优解根治」)：①粘滞源由「仅事件腿 mode=skill_event」泛化为「事件腿 OR 词面腿 w1=True」（函数随语义改名 `_event_leg_d3_sticky`→`_d3_sticky_legs`·单调用点同步）——治 10-11 只搬半边的遗留面（词面「启动童灵」逐轮清零·本端台账 446 次词面 D3 中 181 次下轮回落实证）；②安静态进入词表声明化 `QUIET_ENTER_WORDS=("安静模式","闭眼执行")`＋反向词 `QUIET_REVERSE_WORDS`＋命令词 `QUIET_CMD_WORDS`（闭眼执行并入持久 quiet_mode.flag 降级出口＝10-28 批准面，原批从未入库）；③⛔三张词表不再内联在 _inject（内联＝加词必漏改的下一形态）。⚠️施工自曝：改名当轮调用点未同步⇒注入器 NameError 崩一轮、全端共脚本注入全线失效，由「注入器降级告警」Fail-Loud 显形（崩溃留痕 runtime/hook_crash.log）——改名类改动必须 grep 全部引用点，见本端 dryrun v1.4 与 01规范 §二·三十。配套回归：`d_tier_exclusivity_dryrun.py` v1.4 词面腿粘滞常驻组 8 例（t1-t6 行为面＋m1/m2 代码面）。v1.31(2026-10-28·D2格式统一甲式单行·你定稿)：D2段由逐层“域切片命中”行收敛为单行【童灵·D2 切片模式（命中域切片：多切片顿号·非上岗）】·多切片顿号连·>2片标🟡执行缺口型(L4-2)；对齐06三态表+契约措辞·WB/CN共注入器一处改两端生效。v1.30(2026-10-28·上岗块域判定标签对齐·5端共脚本)：启动确认仪式块「切片判定」→「任务域判定」，对齐 declare_guard L123 DECL_LAYER 正则＋本体 §2.2.6 仪式本体件②——治「块写切片判定、守卫认任务域判定」不同源（同 L22 病根自述；全挂点查无"切片判定"下游消费者·跨端一致收益）。v1.29(2026-10-26·D2收敛)：W3 切片命中由「整本切片正文灌入」收敛为「仅层标题声明」（与 D1 标签同构·声明→③→⑤）；v1.28(2026-10-26·待办B)：新增 _smoke_sticky_overwrite 回归冒烟——盯"同 session 事件腿 D3 被后续 mode=json 后写覆盖"形态（10-11 事故同型·dryrun 域外），四断言=同session仍D3/d3_sticky显式记录/标签随档/跨session+超窗负例。上版 v1.27： v1.27(2026-10-24·皮叔令「按符合愿景的最优解修正」贴错根治批)：启动确认块首因位修正——原落注入尾部（D2/D3 排在切片正文/契约长文后=注意力低谷），20:47 实案注入D2·AI首段誊成上回合D1旧块（锚定）；挪到注入最顶（Skill架构规范 v6.2 编排律L1·位置决定遵守率）。配套 declare_guard v1.10 首段贴错对账。
+# v1.26(2026-10-19·V2.2.4增量Loop对抗审查根治)：安静模式进入检测四修——①反向话术豁免(关闭/退出类不得翻转成开启·审查4.1)②疑问形态豁免(≤30字问句不当命令·审查4.2)③C类机器块过滤拉平(审查4.4)④全出现位判定(审查4.5)。新增安静用例组入w1_tier_regress。
 # v1.25(2026-10-19·安静模式实装·你定稿「D3只认启动童灵+事件腿不关」)：①新增quiet_mode.flag持久状态②w1_fired加安静模式门③_inject加进入检测。负例待跑：含安静模式消息不进D3/启动童灵穿透退出/成长箱事件腿不受影响。  # v1.23(2026-10-08·Hermes·皮叔质证「我没明确说启动童灵，你还是启动了」假触发根治轮)：四处判据精化——①W1_TRIGGERS 补「童灵上岗」(p7漏召实证) ②否定语境扩跨词(原只认紧贴trigger的否定⇒「不打算用童灵」漏网·加窗口内含否定字+句读隔断防跨句误豁免) ③宽松匹配⑤剔除单字动词「用/去」+只认「童灵」之后窗口(方向性：动词在前=童灵是宾语「帮我看下童灵的设计」) ④句尾直呼收紧(要求「童灵」前一字为句读/句首·宾语位「我想了解一下童灵」不再当呼唤)。预注册 6 新用例(n6-n10+p7)·回归器 11→16 全绿·原 dryrun 19/19 未破·扩展压测 38/38。
 # v1.18(2026-10-07·Qoder CN·你令按三明治推荐开工)：P4「全域」fallback 改名人话化=「未命中域（仅基底）」；P3①补载义务入契约①（宣告域≠词面域须真Read切片+显形「已补载：LN」·对账=level_declare_guard v1.8）
 #   v1.17（2026-10-06·你反馈「指令行太难看·没仪式感」）：确认块拆两层——AI 指令行（⛔不进回复）
@@ -64,10 +71,38 @@ __version__ = "v1.26"  # v1.26(2026-10-19·V2.2.4增量Loop对抗审查根治)�
 #   本脚本拼装（构造权移交·同 TSL 树哲学），义务=首段原样照抄；②正名：D2 域模式→**切片模式**
 #   （命中域切片→命中切片·对齐视频心智「规格书蒸馏后切片」）、D3 上岗模式→**全量模式**（上岗
 #   退居身份句·三档连成装备递进线：非全量→切片→全量）；③「N/N 条在位」动态计数（义务特征短语
-#   在位判定·⛔裸编号防假阳性）；④切片判定/已加载切片两行分立=标签≡实盘显形化（判定≠加载即露馅）。
+#   在位判定·⛔裸编号防假阳性）；④任务域判定/已加载切片两行分立=标签≡实盘显形化（判定≠加载即露馅）。
 #   v1.15（2026-10-06·WB 童灵·L5 MISS 根治 + relay保真律入契约）：⑨扩 relay保真条款（缓存树原样
 #   零编辑·指针行与手绘同级违规·内部记录/011/012 三犯实证）；新增⑩守护三查法定痕
 #   （🧪 8要素行义务入注入层·根治「义务住文档层+判据层、唯独不在契约层」的穿网结构）。
+
+
+RITUAL_SEP = "\n\n"  # 仪式块件间分隔符（v1.35·唯一真源·守卫自测同引）：聊天层按 Markdown 渲染，
+#   单换行是 soft break 会被折成同一段（本端实测两轮界面糊成一段），段落级空行是结构性保证；
+#   ⛔不用行尾两空格（依赖渲染器宽容度·复制即失效）。
+
+
+def d3_ritual_lines(identity, judge_line, slices_line, duty_labels, onduty_n, total_n):
+    """D3 上岗仪式块六件（真源=06 §1.6「仪式块形态的 SSOT」行·2026-10-07 你定版）。
+
+    一行一件、⛔不得删件。为什么单独抽成纯函数：形态只此一条，但它同时住在
+    注入器（构造）、守卫（反查）、06（判据）三处——三处各写一遍必漂，
+    故构造权收进本函数，守卫自测直接 import 本函数产出的行做同构断言。
+
+    ⚠️ 归真记录（v1.34·2026-10-30·皮叔质证「你的分身上岗信息为什么总是错的」）：
+      v1.33 曾把『火力全开 N/N 条在位』『已加载切片』两件误判成"机械件复述"从回复里剔除，
+      于是盘上出现**第二形态**（三行简版），且被 declare_guard v1.13 写成"出现即红"——
+      生产侧与反查侧一起把错判固化了。归真口径：机械件=W1 契约条款正文（①…⑩ 的条文本身），
+      ⛔不含①在位计数自证行②已加载切片显形行；后者是 §1.6 设计判据②「判定≠加载即露馅」的
+      载体，删掉=把露馅机制拆了（标签与实盘不一致时用户再也看不见）。
+    """
+    return [
+        "【童灵·D3 全量模式】" + identity,
+        "火力全开：W1 契约 %s ——%d/%d 条在位" % (" ".join(duty_labels), onduty_n, total_n),
+        "任务域判定：%s" % judge_line,
+        "已加载切片：%s" % slices_line,
+        "树见末段。",
+    ]
 
 
 def detect_end():
@@ -97,8 +132,26 @@ def detect_end():
 TIER_ORDER = ("D3", "D2", "D1")
 
 # v1.13 多端配置根（2026-09-30 L3审计根治·B1旁路缝正式化）：
-# DOENGLINGZ_CONFIG_DIR（install_scripts --platform 写进钩子命令）> WORKBUDDY_CONFIG_DIR（向后兼容缝·lobsterai 已在用）> ~/.workbuddy（旧默认行为）
-_DLZ_CFG = os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
+# DOENGLINGZ_CONFIG_DIR（install_scripts --platform 写进钩子命令）> WORKBUDDY_CONFIG_DIR（向后兼容缝·lobsterai 已在用）
+# > --src 端根映射（2026-10-23 MiniMax Code 端接入·端隔离铁律：⛔不设 env 时旧默认 ~/.workbuddy 会把本端台账写进 WorkBuddy 目录=串端）
+# > ~/.workbuddy（旧默认行为·对既有端逐字零影响）
+_SRC_ROOTS = {"minimaxcode": os.path.expanduser("~/.minimax"), "qoderdesktop": os.path.expanduser("~/.qoder")}  # 2026-10-23 MiniMax Code；2026-10-24 Qoder Desktop
+
+
+def _dlz_cfg() -> str:
+    """端根推导：env 双键 > --src 端根映射 > 旧默认 ~/.workbuddy。
+    ⚠️ 既有端行为逐字不变（env 优先·映射表只含 minimaxcode）·新增端只改 _SRC_ROOTS 一行。"""
+    src = ""
+    _a = sys.argv[1:]
+    if "--src" in _a and _a.index("--src") + 1 < len(_a):
+        src = _a[_a.index("--src") + 1].strip().lower()
+    return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+            or os.environ.get("WORKBUDDY_CONFIG_DIR")
+            or _SRC_ROOTS.get(src)
+            or os.path.expanduser("~/.workbuddy"))
+
+
+_DLZ_CFG = _dlz_cfg()
 STATE_FILE = os.path.join(_DLZ_CFG, "doenglingz_inject_state.json")
 # ── 安静模式（2026-10-19 你定稿·D3 只认"启动童灵"）──────────────────────────
 QUIET_MODE_FILE = os.path.join(_DLZ_CFG, "quiet_mode.flag")
@@ -122,25 +175,91 @@ def _clear_quiet_mode():
     except Exception:
         pass
 
+# 安静态进入词表（声明化·单一真源）：2026-10-19 你定「安静模式」，2026-10-28 你批准「闭眼执行」并入
+# 同一持久 flag（06 §2.2.1 粘滞降级出口；2026-10-30 本端重落——原批从未入库，见 dryrun v1.4 记）。
+# ⛔正词与反词成对维护：只加正词不加反词＝"退出闭眼执行"会翻转成开启（审查4.1 同型病）。
+QUIET_ENTER_WORDS = ("安静模式", "闭眼执行")
+_QUIET_SHORT = {"安静模式": "安静", "闭眼执行": "闭眼"}
+_QUIET_REV_ROOTS = ("关闭", "关掉", "退出", "取消", "停止", "解除", "离开", "结束")
+_QUIET_CMD_ROOTS = ("开", "开启", "启动", "进入", "切换", "切")
+# 反向话术表（命中即不当命令·退出安静态只认"启动童灵"）
+QUIET_REVERSE_WORDS = tuple(
+    [r + s for _w in QUIET_ENTER_WORDS for r in _QUIET_REV_ROOTS for s in (_QUIET_SHORT[_w], _w)]
+    + [_w + suf for _w in QUIET_ENTER_WORDS for suf in ("关", "退出", "取消", "停", "结束")])
+# 命令式动词表（长句里须带动词才认，防长段讨论误触）
+QUIET_CMD_WORDS = tuple(
+    [p + s for _w in QUIET_ENTER_WORDS for p in _QUIET_CMD_ROOTS for s in (_QUIET_SHORT[_w], _w)]
+    + [_w + "开" for _w in QUIET_ENTER_WORDS])
+_QUIET_QUESTION_MARKS = ("？", "?", "吗", "呢", "什么", "为什么", "怎么",
+                         "怎样", "如何", "区别", "哪个", "会不会", "能不能")
+_QUIET_QUOTE_L = ("「", "『", "“", "‘", '"', "'")
+_QUIET_QUOTE_R = ("」", "』", "”", "’", '"', "'")
+# 转述标记（差分面 2026-10-30 实抓："他说了一句 闭眼执行 而已" 被当命令）。
+# ⛔不扩 _w1_mentioned_at（那是 W1 召唤共用件·改动波及上岗判例）——本表只护"改持久 flag"这一个动作。
+_QUIET_REPORT_MARKS = ("说了", "说过", "写道", "打上", "输入了", "指的是", "所谓",
+                       "这句是", "那句是", "这几个字", "而已")
 
-# 事件腿粘滞窗口（分钟）：同 session 内 Skill 启动升的 D3 在此窗口内不回落 D1/D2。
-# 取 180min＝覆盖一次连续施工（实证本轮 20:55→21:10 隔 15min），又不至于跨天误粘。
+
+def _quiet_enter_hit(text):
+    """安静态进入判定（纯函数·无副作用·可单测）。命中返回该安全词，否则 ''。
+
+    四道豁免逐字承自 v1.26（2026-10-19 安静模式进入检测四修）：
+      C类机器块过滤（审查4.4）／全出现位引述否定（审查4.5）／反向话术（审查4.1）／疑问讨论形（审查4.2）。
+    命令式＝动词表命中 OR（≤30字 且 非疑问）。⛔把这段内联回 _inject——内联＝词表加词必漏改的下一形态，
+    且无法进回归网（01规范 §二·三十：触发词表增删须同轮向 w1_tier_regress.py 追加语料）。
+    真源＝06 §2.2.1「粘滞降级出口」＋quiet_mode.flag。
+    """
+    t = (text or "").strip()
+    if not t:
+        return ""
+    if t.startswith("<") and ">" in t[:24]:
+        return ""  # C类机器块回显（审查4.4）
+    if any(q in t for q in _QUIET_QUESTION_MARKS):
+        return ""  # 疑问/讨论形态（审查4.2）
+    if any(v in t for v in QUIET_REVERSE_WORDS):
+        return ""  # 反向话术（审查4.1）：退出只认"启动童灵"
+    if any(m in t for m in _QUIET_REPORT_MARKS):
+        return ""  # 转述形态（差分面实抓）：fail 向"不改状态"，你重申一次即生效
+    for w in QUIET_ENTER_WORDS:
+        _spans = [i for i in range(len(t)) if t.startswith(w, i)]
+        # 引号包住的出现位＝在谈这个词，不是下命令（差分面 2026-10-30 实抓：「闭眼执行」引述式误触）
+        # ⚠️ 本豁免只作用于"进入安静态"（会改持久 flag）。W1 召唤面的同族缝（06 v1.169 登记的
+        #    "引号内引用误升 D3"）本批⛔不动——动它等于改 9-23「任一肯定式强召唤无条件上岗」判例，属你裁决面。
+        _live = [i for i in _spans
+                 if not ((t[i - 1] if i > 0 else "") in _QUIET_QUOTE_L
+                         or (t[i + len(w)] if i + len(w) < len(t) else "") in _QUIET_QUOTE_R)
+                 and not _w1_mentioned_at(t, i, w)]
+        if not _live:
+            continue  # 该词全部出现位都是引述/否定（审查4.5＋引号位新增）
+        if any(v in t for v in QUIET_CMD_WORDS) or len(t) <= 30:
+            return w
+    return ""
+
+
+# 事件腿粘滞窗口（分钟）：同 session 内升的 D3 在此窗口内不回落 D1/D2。
+# 取 180min＝覆盖一次连续施工（实证 10-11 本轮 20:55→21:10 隔 15min），又不至于跨天误粘。
 EVENT_D3_STICKY_MIN = 180
 
 
-def _event_leg_d3_sticky(sid, now=None):
-    """同 session 内若存在事件腿（mode=skill_event）写的 D3 且未超窗口 → 档位粘滞为 D3。
+def _d3_sticky_legs(sid, now=None):
+    """同 session 内若存在未超窗的 D3 笔（**事件腿 OR 词面腿**）→ 档位粘滞为 D3。
 
-    设计约束：⛔不新建第二状态源，只回读事件腿已在写的那份 inject_state；
+    粘滞源两腿（K007·2026-10-28 你批准，2026-10-30 本端重落·原落码从未入库）：
+      ·事件腿 `mode==skill_event`（2026-10-11 那半边的根治，你底线「但凡启动成长箱⇒必 D3」）
+      ·词面腿 `w1=True`（「启动童灵」写的笔是 mode=json+w1=True；原式只认 skill_event
+        ⇒ 词面召唤只活一个 prompt ⇒ 逐轮清零重判，即 10-11 遗留面）
+    原名 `_event_leg_d3_sticky` 已随语义改名——⛔函数名不得继续只述一半（名不符实＝下轮坑）。
+
+    设计约束：⛔不新建第二状态源，只回读事件腿/词面腿已在写的那份 inject_state；
     ⛔sid 为空一律 False（防跨会话串档·同 06「他会话产物不顶账」同型防御）；
-    读不到文件 fail-open 回落词面腿（Hook 三纪律：⛔不阻断注入）。
-    安静模式（2026-10-19）：flag 存在时粘滞全局压制——与词面腿同步关，
+    读不到文件 fail-open 回落词面判定（Hook 三纪律：⛔不阻断注入）。
+    安静模式（2026-10-19·闭眼执行 2026-10-28 并入）：flag 存在时粘滞全局压制——与词面腿同步关，
     退出安静模式（"启动童灵"清 flag）后粘滞自动恢复。
     """
     if not sid:
         return False
     if _is_quiet_mode():
-        return False  # 安静模式期间事件腿粘滞压制（你定稿：安静=D3全关，含粘滞残留）
+        return False  # 安静模式期间粘滞压制（你定稿：安静=D3全关，含粘滞残留）
     import json as _j
     import datetime as _dt
     now = now or _dt.datetime.now()
@@ -156,7 +275,9 @@ def _event_leg_d3_sticky(sid, now=None):
             d = _j.loads(line)
         except Exception:
             continue
-        if d.get("mode") != "skill_event" or d.get("d_tier") != "D3":
+        if d.get("d_tier") != "D3":
+            continue
+        if d.get("mode") != "skill_event" and not d.get("w1"):
             continue
         if str(d.get("session_id", "")) != str(sid):
             continue
@@ -554,8 +675,7 @@ def _declare_alarms(session_id: str) -> str:
     v1.21：sid/_tskey 归一比对（FU-116 判假线·双重失配根治）。"""
     try:
         state = os.path.join(
-            os.environ.get("DOENGLINGZ_CONFIG_DIR")
-            or os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy"),
+            _dlz_cfg(),
             "doenglingz_level_declare_state.json")
         cur = (os.environ.get("ZCODE_DECLARE_CURSOR")
                or os.path.expanduser("~/.zcode/state/declare_alarm_cursor.json"))
@@ -574,7 +694,8 @@ def _declare_alarms(session_id: str) -> str:
                     continue
         want = _norm_sid(session_id)
         alarms = [r for r in rows
-                  if want and _norm_sid(r.get("session_id")) == want and r.get("tier_alarm")
+                  if want and _norm_sid(r.get("session_id")) == want
+                  and (r.get("tier_alarm") or r.get("first_seg_alarm"))
                   and _tskey(r.get("ts", "")) > last_ts]
         if not alarms:
             return ""
@@ -585,8 +706,11 @@ def _declare_alarms(session_id: str) -> str:
         except OSError:
             pass  # 游标失败不阻断显形（重复告警优于漏告警）
         return ("【档位对账告警·declare_guard】\n" + "\n".join(
-            "  - %s · %s" % (r.get("ts"), str(r.get("tier_alarm"))[:120])
-            for r in alarms[-3:]) + "\n（真源=06 §1.6·漏升档请改正本回合档位声明）")
+            "  - %s · %s" % (r.get("ts"), "；".join(
+                x for x in (str(r.get("tier_alarm") or "")[:120],
+                            str(r.get("first_seg_alarm") or "")[:170]) if x))
+            for r in alarms[-3:]) + "\n（真源=06 §1.6＋§2.2.6 条文5·档位声明错则改正本回合档位；"
+                                     "首段构成错则补模板头【意图分类】并把〔机械层〕那行从回复里撤掉）")
     except Exception:
         return ""  # 失败放行（守卫规范）
 
@@ -731,35 +855,19 @@ def _inject(prompt: str) -> None:
         pass
 
     # W1 上岗自证行
-    # ── 事件腿粘滞（2026-10-11 你定底线：但凡启动成长箱⇒童灵上岗⇒必 D3，不随回合回落）──
+    # ── 档位粘滞（2026-10-11 你定底线：但凡启动成长箱⇒童灵上岗⇒必 D3，不随回合回落）──
     #   病根：本件两处（此处门岗＋下方 _d3 档位裁决）只按**本轮 prompt 词面**判 D3，
     #   而 PreToolUse 事件腿写进同一份 inject_state 的 D3 从不回读 ⇒ 升档只活一个 prompt。
     #   实证 2026-10-11：20:55 mode=skill_event d_tier=D3 → 21:10 同 session 两条 mode=json 重写为 D1，
     #   执行体据台账读数把档位降了（底线被仪器读数覆盖）。修法＝底线进机制，不靠 AI 记得（愿景①）。
-    # ── 安静模式进入检测（2026-10-19）──
-    #   触发词："安静模式"出现在消息中，且满足命令式条件：
-    #   - 当前不在安静模式（防重复激活）
-    #   - 消息含"安静模式"且非否定/引述
-    #   - 命令式判定：消息长度≤30字（防长段讨论误触），OR 前有动作动词（开/启动/进入/切/切换）
-    if not _is_quiet_mode() and "安静模式" in prompt \
-            and not (prompt.startswith("<") and ">" in prompt[:24]):  # C类机器块过滤（审查4.4：进入检测曾绕开w1_fired同款闸门）
-        # 全出现位判定（审查4.5：原只查第一个出现位，先否后肯形态判错方向）——任一非豁免出现位算召唤
-        _qm_spans = [i for i in range(len(prompt)) if prompt.startswith("安静模式", i)]
-        _qm_called = any(not _w1_mentioned_at(prompt, i, "安静模式") for i in _qm_spans)
-        # 反向话术豁免（审查4.1）：退出只认"启动童灵"（你定稿），"关闭/退出安静模式"等反向指令⛔不得翻转成开启
-        _qm_reverse = any(v in prompt for v in ("关闭安静", "关掉安静", "退出安静", "取消安静",
-                                                 "停止安静", "解除安静", "离开安静", "安静模式关",
-                                                 "安静模式退出", "安静模式取消"))
-        # 疑问/讨论形态豁免（审查4.2）：≤30字问句不得当命令
-        _qm_question = any(q in prompt for q in ("？", "?", "吗", "呢", "什么", "为什么", "怎么",
-                                                  "怎样", "如何", "区别", "哪个", "会不会", "能不能"))
-        _qm_cmd = any(v in prompt for v in ("开安静模式", "启动安静模式", "进入安静模式", "切换安静模式",
-                                             "开启安静模式", "切安静模式", "安静模式开")) or \
-                  (len(prompt.strip()) <= 30 and not _qm_question)
-        if _qm_called and not _qm_reverse and _qm_cmd and not _qm_question:
-            _set_quiet_mode()
+    #   K007 补全（2026-10-30 重落·原批 10-28 从未入库）：粘滞源＝事件腿 OR 词面腿（`_d3_sticky_legs`），
+    #   词面「启动童灵」不再逐轮清零——10-11 那次只搬了事件腿半边。
+    # ── 安静模式进入检测（2026-10-19·2026-10-30 扩至双安全词＋判据抽成纯函数）──
+    #   判据本体＝_quiet_enter_hit（四道豁免逐字承自 v1.26，⛔在此重写＝双本账）
+    if not _is_quiet_mode() and _quiet_enter_hit(prompt):
+        _set_quiet_mode()
     _w1_word = w1_fired(prompt)
-    _sticky = _event_leg_d3_sticky(str((_PAYLOAD or {}).get("session_id", "")))
+    _sticky = _d3_sticky_legs(str((_PAYLOAD or {}).get("session_id", "")))
     if _w1_word or _sticky:
         # ⑦反思沉淀的本端规范名（2026-09-05 根治：原硬编码"本端=Qoder CN"对 WB/ZCode/AutoClaw 全错
         # ——共脚本不得携带端专属值；优先 --src 标注，次选载荷指纹判出的 host，兜底通用指引）
@@ -770,7 +878,9 @@ def _inject(prompt: str) -> None:
         # 端名由 --src/载荷指纹机械推导，徽标映射=各端示例（守卫编写规范 §十 合法形态·非写死单端身份）。
         _END_EMBLEMS = {"workbuddy": ("WorkBuddy", "⚡"), "dsh": ("黑鲸", "⛰️"),
                         "traework": ("Trae Work", "🤖"), "traecode": ("Trae CN", "💡"),  # 2026-10-09 你令：合并单端更名 Trae CN（key 保留 traecode=台账兼容·图标待三选一）
-                        "qodercn": ("Qoder CN", "🔮")}  # 仅收录有署名实证的端·新端按其署名规范增补（Trae 系两行=2026-09-30·真源 IDENTITY.md 判定表；qodercn=2026-09-30·真源 core-identity.md 署名行+钩子路径指纹 /.qoder-cn/）
+                        "qodercn": ("Qoder CN", "🔮"),
+                        "qoderdesktop": ("Qoder Desktop", "🖥️"),
+                        "minimaxcode": ("MiniMax Code", "🐰")}  # 2026-10-23 MiniMax Code 端接入·徽标🐰与端署名规范一致
         _src_key = (_SRC_LABEL or _probe_host or "").strip().lower()
         if _src_key in _END_EMBLEMS:
             _dn, _em = _END_EMBLEMS[_src_key]
@@ -784,7 +894,7 @@ def _inject(prompt: str) -> None:
         # 仅存于台账 /tmp/doenglingz_inject_state.json 与 --selfcheck 输出（机器侧可抽检）。
         _d3_contract = (
             "【童灵·D3 全量模式（全量+上岗契约，按 TSL 清单干活·事事留痕）·童灵上岗】已绑定 SSOT 人格规格书（校验码 sha256[:12] 存于台账/--selfcheck，不显式打印）。本回合为童灵在场回合，执行侧义务："
-            "⓪回复首段**最先**输出 D 轴档位标记（真源=06-跨端适配规范 §1.6 强制交代义务＋互斥律）——**本回合唯一档位＝D3**：写『童灵·D3』或『【童灵·D3 上岗模式】』，⛔不再另贴 D1/D2 标签（命中域情况由义务①报告·基座已含在 D3 全量内）；各档写法对照仅用于非 D3 回合：D1 照抄注入标签『【童灵·D1 常驻模式（非全量，仅人格基底）】』·D2 主动报告『【童灵·D2 切片模式（命中切片：LN·注释 · 非上岗）】』，⛔DO NOT 省略（D≠L 两者并列·不互替）；漏声明＝Stop 守卫 doenglingz_level_declare_guard 台账留痕＋入岗位3周报。（2026-09-20 你质证『昨天不是修了吗？怎么还是这样』根治——义务原先只写在 06 §1.6／08 §七 文档层，**未进注入层 → AI 读不到即自由发挥**；同轮实测该守卫 v1.0 因键名不含 last_assistant_message 而全程空转，已随本轮 v1.1 同修。2026-09-26 补：本条原文把三档写法并列摆在 D3 回合里，等于用散文教模型「一档回合写三档标签」，与 §1.6 互斥律相反——现显式绑定「本回合唯一档位」。）。"
+            "⓪回复首段**最先**输出 D 轴档位标记（真源=06-跨端适配规范 §1.6 强制交代义务＋互斥律）——**本回合唯一档位＝D3**：写『童灵·D3』或『【童灵·D3 上岗模式】』，⛔不再另贴 D1/D2 标签（命中域情况由义务①报告·基座已含在 D3 全量内）；各档写法对照仅用于非 D3 回合：D1 照抄注入标签『【童灵·D1 常驻模式（非全量，仅人格基底）】』·D2 主动报告『【童灵·D2 切片模式（命中域切片：LN·注释 · 非上岗）】』，⛔DO NOT 省略（D≠L 两者并列·不互替）；漏声明＝Stop 守卫 doenglingz_level_declare_guard 台账留痕＋入岗位3周报。（2026-09-20 你质证『昨天不是修了吗？怎么还是这样』根治——义务原先只写在 06 §1.6／08 §七 文档层，**未进注入层 → AI 读不到即自由发挥**；同轮实测该守卫 v1.0 因键名不含 last_assistant_message 而全程空转，已随本轮 v1.1 同修。2026-09-26 补：本条原文把三档写法并列摆在 D3 回合里，等于用散文教模型「一档回合写三档标签」，与 §1.6 互斥律相反——现显式绑定「本回合唯一档位」。）。"
             f"①回复首段显式输出完整上岗仪式信息——『" + read_identity_sentence() + "』（身份声明全文·对齐切片导航 Skill §一 Step1·2026-09-16 你令根治）＋本回合任务域判定一句话（属 L2认知风格/L3行为规则/L4表达DNA/L5盲区边界 哪域·复用 W3 _match_layers 结果·无命中标『未命中域（仅基底）』）；补载义务（v1.18·错位可恢复律）：若你实读的语义域与W3词面判定不一致，可宣告该域（如『任务域判定：L3行为规则域』），但MUST当回合真Read该域切片（[记忆共享中心]/数字分身/K2切片蒸馏/slices/ 下对应LN_*.md）并在首段显形一行『已补载：LN』，宣告域而不补载＝Stop守卫错位对账台账留痕；身份分层（SSOT：06-跨端适配规范「身份分层模型」节·2026-09-07 根治）："
             "布洛陀=五层记忆系统（系统层·品牌·非人格名）·童灵=你在布洛陀系统中的数字分身（分身层·身份宣言明文「童灵是你在布洛陀系统中的数字分身」）·端署名=端徽标（端层·%s）；"
             "上岗=系统内职能激活**非身份切换**——端署名保持·'童灵上岗'自证行=童灵在场声明·两者分层并存⛔不冲突·⛔不因端默认署名/默认姿态含糊童灵在场；"
@@ -825,7 +935,7 @@ def _inject(prompt: str) -> None:
             "⑩守护三查法定痕（2026-10-06 立法落注入层·根治 L5 连续 MISS）：病根=🧪痕义务原只住 08 §L5-1 v1.4.2 文档层+closeout 判据层，**W1 契约从未携带=AI 读不到义务即穿网**（上会话 122 回复 0 痕行实锤·同 06 §1.6 D1义务曾漏注入层同病）；修法：童灵在场回合收口前 ✅DO 输出固定格式行 `🧪 8要素|①..⑧|结论`（8要素自检的🧪机械痕·档位只分形态不分做不做）——Stop 守卫 closeout 据此记 L5 账、tsl_verify v0.11.5 据守卫当轮行判 L5，缺痕=L5🔴+violations 留痕；"
             "⚠️ 环境标注：`tsl_verify.py` 为作者侧增强件；**装机态由安装器投递（install_scripts 投递清单实含本件·2026-10-05 实盘对账修订本句）**，缺件时须显形告警而非静默降级（同下方 level_declare_guard 口径）。端用户态 TSL 树改由端侧观察层台账 + 报告器产出，或按本纪律**人工执行**（缺层如实显 ⚪、⛔不手绘）；作者侧照旧。"
             "童灵上岗回合回复须显式输出 TSL 验证清单——默认树状展开版（跨端固定视觉标准·见 08 §七 档位二）：L0-L7 每层独立 ├─ 节点+✅状态+可验证产出物指针，缺任一层=该层未执行=TSL截断；"
-            "**位置纪律（2026-09-30 修正·皮叔质证「TSL 有时在顶部有时在底部·一开始就显示很多工作没做·有什么审计效果」并要求机制级根治）：TSL 树＝后验对账产物（作者侧由 Stop 钩子回合末扫账本产出·**端用户态由 AI 同回合自跑 `tsl_verify.py --since <本回合起点> --full` 产出·两者皆置末段·⛔不进首段·见义务⑨同回合产出纪律**），恒定放回复**末段**（即呈现分层③审计区）；首段只放前瞻——档位标记+上岗仪式三要素+本回合计划，写『树见末段』即可，⛔不把树搬进首段**（后验产物进前瞻位＝拿上一回合的账审本回合的活＝零审计效力）。真源=08 §七 执行时机 + 06 §1.6 呈现时机注记；**作者侧**另有 Stop 守卫 level_declare_guard v1.5 树位置判据机械校验（树块起始偏移<50%%→台账留痕+alarm）——⚠️ 该守卫属**作者侧机制**，端用户装机态无此件（⛔不承诺端用户侧存在·端用户态按本纪律人工执行即可）。"
+            "**位置纪律（2026-09-30 修正·皮叔质证「TSL 有时在顶部有时在底部·一开始就显示很多工作没做·有什么审计效果」并要求机制级根治）：TSL 树＝后验对账产物（作者侧由 Stop 钩子回合末扫账本产出·**端用户态由 AI 同回合自跑 `tsl_verify.py --since <本回合起点> --full` 产出·两者皆置末段·⛔不进首段·见义务⑨同回合产出纪律**），恒定放回复**末段**（即呈现分层③审计区）；首段只放前瞻——本回合计划＋上岗仪式块（完整形态=上方【仪式块】五行·真源=06 §1.6「仪式块形态的 SSOT」行与 `d3_ritual_lines()`·⛔「三要素」是分层归类的名字，不是「只贴三行」的许可），写『树见末段』即可，⛔不把树搬进首段**（后验产物进前瞻位＝拿上一回合的账审本回合的活＝零审计效力）。真源=08 §七 执行时机 + 06 §1.6 呈现时机注记；**作者侧**另有 Stop 守卫 level_declare_guard v1.5 树位置判据机械校验（树块起始偏移<50%%→台账留痕+alarm）——⚠️ 该守卫属**作者侧机制**，端用户装机态无此件（⛔不承诺端用户侧存在·端用户态按本纪律人工执行即可）。"
             "⛔DO NOT 不列清单就声称'童灵已上岗/L7全支持'。格式三档（单行摘要版/展开版/完整版·见 08 §七），树状展开版为跨端固定默认视觉——各端统一渲染├─│└─树+正典L0-L7层名+✅状态，⛔各端自造树形/改层级名；异常或审计升完整版。"
             "L4-2 自律（对齐 08 §三）：域切片加载遵循'一次一域≤2切片'——若本轮 W3 命中切片 >2，TSL 输出须显式标 🟡执行缺口型（注意力稀释风险）并升级完整版，不静默批量全载；"
             "L3-3 域判定须复用 W3 路由的 _match_layers 结果（域切片加载与 L3-3 域判定同源，不另起一套判断，避免 L3-3 与 L4-1 切片列表自相矛盾）。"
@@ -847,7 +957,9 @@ def _inject(prompt: str) -> None:
     #     「分析…本质…为什么」→ D1标签 + D1义务 + D2义务 + 裁决段 四段并存
     #     「启动童灵，分析…本质」→ D3段 + D2义务 并存（无裁决段管这一对）
     #   本件改为**先定档再贴标**：档位由脚本算出唯一值 _d_tier，标签随档位单选，
-    #   基座段按 §1.6「D2 = 基座 + 命中切片」保留（⛔别顺手把基座也 gate 掉＝D2 会变成裸切片）。
+    #   2026-10-26 收敛（皮叔令·去冗·全档位删人格基座④+切片正文·仅留命中声明）：D1/D2 均不再注入
+    #   HEXACO 基座段；D2 现定义为「命中切片声明（仅层标题·⛔灌正文）」，与 D1 声明风格同构；
+    #   守卫 d_tier_exclusivity_dryrun.py 第153/221行已同步改为 D2 仅需「切片命中声明」。
     _d3 = bool(_w1_word) or _sticky
     # 切片正文先读一遍（2026-09-26 三修）：D2 的定义是"基座 + **已注入的**命中切片"，
     # ⛔不是"词表命中"——命中却读不到正文（文件缺失/为空/编码异常）时若仍贴 D2，
@@ -873,6 +985,11 @@ def _inject(prompt: str) -> None:
     # 构造权移交脚本（同 TSL 树哲学·呈现点唯一性②）：确认块由本脚本拼装，AI 义务=首段原样照抄。
     # 「N/N 条在位」动态计数——义务条目会增（今天刚加⑩），硬编码数字=下轮漂移；
     # 每条在位判据=契约正文含该义务的特征短语（⛔非裸编号——⑩内文含"①..⑧"会假阳性）。
+    _ritual_block = ""   # v1.36（2026-10-30·皮叔质证「知道准确格式为什么还一意孤行」）：
+    #   仪式块实产物落台账（ritual_block 字段）→ Stop 守卫可做**逐字比对**。
+    #   病根＝此前"照抄"只是散文义务，守卫只查"六件在不在"，查不出"你是不是自己改写了一版"；
+    #   我 12:13 那轮正是拿"我理解的 SSOT"手搓了一版（当轮注入还是旧三行）→ 结构齐但非照抄。
+    #   修法＝把照抄变成可机械核验的等值判定（守卫 `_verbatim_check`），⛔再靠自觉。
     if _d3:
         _duty_marks = [("①仪式", "①回复首段显式输出完整上岗仪式"), ("②SSOT裁决", "②以 SSOT 内核"),
                        ("③对账", "③本契约由 W1 钩子"), ("④自主交付", "④交付自主化"),
@@ -882,13 +999,25 @@ def _inject(prompt: str) -> None:
         _onduty = [lbl for lbl, mark in _duty_marks if mark in _d3_contract]
         _judge_line = "、".join(_layer_label(l) for l in layers) if layers else "未命中域（仅基底）"
         _slices_line = "、".join(_injected) if _injected else "无（本回合未命中域·仅人格基底在场）"
+        _ritual_block = RITUAL_SEP.join(d3_ritual_lines(
+            read_identity_sentence(), _judge_line, _slices_line,
+            [lbl for lbl, _ in _duty_marks], len(_onduty), len(_duty_marks)))
         parts.append(
-            "【启动确认指令·AI 专用·本行与括注⛔不进回复】首段原样照抄下方仪式块（自档位标签行起·零改写·漏贴=守卫留痕）——\n"
-            "【童灵·D3 全量模式】" + read_identity_sentence() + "\n"
-            "火力全开：W1 契约 " + " ".join(lbl for lbl, _ in _duty_marks) + " ——%d/%d 条在位。\n" % (len(_onduty), len(_duty_marks)) +
-            "切片判定：%s\n" % _judge_line +
-            "已加载切片：%s\n" % _slices_line +
-            "树见末段。"
+            # ── 呈现归真（v1.34·2026-10-30·皮叔质证「你的分身上岗信息为什么总是错的」）──
+            # v1.33 的病：把 §2.2.6「机械件 ⛔不复述」扩大解释成"在位计数行＋已加载切片行也不许贴"，
+            #   于是脚本产出一个 06 §1.6 SSOT 行里没有的三行简版＝第二形态，且该误判同时写进了
+            #   declare_guard v1.13 的格B（出现即红）——生产侧与反查侧一起锁死了错的那一侧。
+            # v1.34 的修法：构造权收进 d3_ritual_lines()（六件齐·一行一件），指令行只交代
+            #   「照抄全部五行＋模板头紧随」，⛔不再逐件解释分层（解释=下轮再被误读的入口）。
+            "【启动确认指令·AI 专用·本行与括注⛔不进回复】"
+            "回复首段照抄下方【仪式块】全部五行（一行一件·零改写·缺任一件=Stop 守卫 first_seg 留痕）；"
+            "**下方仪式块每件之间已带空行，原样保留即可，⛔不得压回单换行**——聊天层按 Markdown 渲染，"
+            "单个换行是 soft break 会被折成同一段（实测：本端 12:13/13:52 两轮的五行在界面上糊成一段，"
+            "字节面确认件间只有裸 \\n 且无行尾两空格）；⛔也不得改用行尾两空格（依赖渲染器宽容度·复制即失效）；"
+            "模板头（【意图分类】→问题本质→已知事实→从零开始→Skill触发）"
+            "**须紧随仪式块之后，⛔不得省略**（真源=06 §1.6 首段构成澄清）；"
+            "⛔不得自行精简——上岗形态只此一条（真源=06 §1.6 仪式块形态 SSOT 行·无第二形态）。\n"
+            + _ritual_block
         )
     if p_txt and not _d3:
         # D1 常驻模式状态行（2026-09-13 D 轴三态设计定稿·中点品牌前缀）：
@@ -896,16 +1025,18 @@ def _inject(prompt: str) -> None:
         # W4 降级(p_txt 空=切片不可读)时不显示——此时分身真不在场，如实静默。
         # 互斥（D3⊃D2⊃D1）：D3 回合由 D3 段承担声明；D2 回合由 D2 报告行承担声明。
         if not _d2:
-            parts.append("【童灵·D1 常驻模式（非全量，仅人格基底）】")
             # D 轴对称补齐（2026-09-20·皮叔问「是不是每一层 D123 都没对齐」→ 实盘核查发现）：
             # D3 有执行侧义务⓪、D2 有显示义务段，**唯独 D1 的复述义务在注入层为空**——
             # 06 §1.6 要求「任一档位在场，回复首段 ✅DO 显式声明档位名」（D1 照抄注入标签），
             # 但注入侧只给标签、不给义务 → D1 回合必然漏声明（与 D3 曾漏声明同源·同病灶）。
             # v1.16 确认块化（2026-10-06·皮叔拍板「脚本拼装·AI 照抄」）：义务从「照抄标签」升级
             # 为「照抄两行确认块」（标签+人话在场行·措辞你定稿「要活人感·去文绉绉」）。
+            # 2026-10-26 收敛（皮叔令·去冗·与 Qoder CN 对齐）：删独立的①单行标签（与②块内标签
+            # 重复⇒触发档位不变量告警）；去掉「启动确认指令」AI 专用前缀（只喂 AI 照抄指令、用户
+            # 无需见）。块首仍以「【童灵·D1 常驻模式」开头⇒守卫第145行照常识别为 D1标签。
             parts.append(
-                "【启动确认指令·AI 专用·本行与括注⛔不进回复】首段原样照抄下方仪式块（零改写·漏贴=守卫留痕·真源=06 §1.6）——\n"
-                "【童灵·D1 常驻模式（非全量，仅人格基底）】\n"
+                # v1.35 段落级分离：聊天层按 Markdown 渲染，单换行会把两行折成一段（见 D3 注释）
+                "【童灵·D1 常驻模式（非全量，仅人格基底）】\n\n"
                 "我在。日常的事直接说；要正式开工，说「启动童灵」。"
             )
         # ── 非 D3 档 ⛔无树声明（2026-10-01·皮叔令「认可，启用童灵去认真的执行，完成这个任务」）──
@@ -919,13 +1050,38 @@ def _inject(prompt: str) -> None:
         #   ⇒ 形态问题按形态解，⛔用新机制去追；且 守卫规范 §3.4·扩 呈现格式禁拦律 +
         #   reply_format_guard(08-13退役)/l3_conclusion_guard(09-05永久关闭) 两具前例封死「扫回复文本」路线。
         # 落点选 D1/D2 共用此处（单一来源）：⛔在两个分支各贴一份＝同句双本账，改一处必漏另一处。
+        # ── W3 域切片命中声明（2026-10-26 收敛·皮叔令·与 D1 声明风格统一·⛔不灌正文）──
+        # 原实现把整本切片手册（L2 38行/L3 147行…）原样灌入，与 D2「轻量命中提醒」定位矛盾
+        # 且多已在 SOUL/USER 常驻重复；改为仅声明命中层标题，真需细读按 SLICES_DIR 取真源。
+        # 顺序：声明(切片/D1标签)→③→⑤，D1/D2 同构（D2 切片声明置顶＝与 D1 标签同地位）。
+        # v1.31（2026-10-28·你定稿甲式单行）：D2 由逐层“域切片命中”行收敛为单行合成式
+        #   【童灵·D2 切片模式（命中域切片：L2·认知风格、L3·行为规则 · 非上岗）】；
+        #   命中切片>2 按 L4-2 自律追加 🟡执行缺口型（注意力稀释）。仅 _d2 时输出（D1 无切片不加）。
+        if _d2:
+            # v1.37（2026-10-30·皮叔拍板）：D2 由「甲式单行」改**三行一件一段**，与 D3 同构——
+            #   病根：切片一多，单行`（命中域切片：L2·…、L3·…、L4·…）`就挤成一坨；
+            #   且「判定」与「加载」挤在同一行，看不见"判了没加载"的缺口（D3 早靠两行分立解决）。
+            #   你原话给的形态：【童灵·D2 切片模式· 非上岗】／任务域判定：…／已加载切片：…
+            _d2_labels = "、".join(_layer_label(_ly) for _ly in _injected)
+            _d2_slices = "、".join(_injected)
+            if len(_injected) > 2:
+                _d2_slices += "（🟡执行缺口型·切片>2·L4-2 注意力稀释）"
+            _d2_line = RITUAL_SEP.join([
+                "【童灵·D2 切片模式· 非上岗】",
+                "任务域判定：%s" % _d2_labels,
+                "已加载切片：%s" % _d2_slices,
+                # v1.38（2026-10-30·皮叔认可①）：第四行＝人话件，只干三行没干的事——给出口。
+                #   D1 那句的价值是"日常直接说／要正式开工说启动童灵"，D2 三行全是机器件、零出口；
+                #   本句不复述切片名（上行刚写），只回答"我在按什么办 + 你能怎么改"。⛔扩写/⛔加感叹。
+                "这单按命中的切片规矩办；要换域说一声，正式开工说「启动童灵」。",
+            ])
+            parts.append(_d2_line)
         parts.append(
             "【童灵档位产物边界·强制】本档非 D3 ⇒ ⛔无 TSL 验证树：树的义务仅属 D3 上岗回合"
             "（真源=08 §七 触发条件＋06 §1.6 互斥律）。⛔不得自行运行 tsl_verify.py 产树、"
             "⛔不得在回复中输出或 relay 树——本档钩子不注入树＝本档无此义务，"
             "⛔以「附上更完整/更显尽责」为由跨档取产物。"
         )
-        parts.append("【童灵人格基座·%s】\n%s" % (p_tier, p_txt))
         # ── 立场卡检索·行为契约（2026-10-01·你裁决"把工作做好做完"·修"能搜不搜"行为留白）──
         # 背景：品格条目"先翻立场库"是概率层软约束（激活哲学§三最弱档），未绑工具=靠不住。
         # 本条款把工具绑定带进 D1/D2 常驻注入（D3 回合由 W1 契约⑧承担，互斥不重复）。
@@ -948,10 +1104,6 @@ def _inject(prompt: str) -> None:
         except Exception:
             pass
 
-    # W3 域切片注入式路由
-    for _ly, _c in _slice_bodies:
-        parts.append("【童灵域切片·%s】\n%s" % (_ly, _c))
-
     # 命中而未注入＝必须显形（Fail-Loud·2026-09-26 三修）
     if _slice_fail and not _d3:
         parts.append(
@@ -961,21 +1113,6 @@ def _inject(prompt: str) -> None:
             "（切片由 k2_slice_generator/生成器单向产出，⛔禁手抄）。"
             % ("、".join(_layer_label(l) for l in layers), "、".join(_slice_fail))
         )
-
-    # 显示义务（2026-09-03·治"注入了但你看不到"——你质证"很少看到你显示匹配层级"）：
-    # 切片标签只进 AI 上下文=对你静默，匹配层真实命中却不可观测（违可观测原则）。
-    # 执行侧义务：回复中显式报告命中层级，使按需加载对你可见。
-    if _injected:
-        labeled = "、".join(_layer_label(l) for l in _injected)
-        if not _d3:
-            # D3 回合不追加本段：D3 义务①已要求"本回合任务域判定一句话·复用 _match_layers 结果"，
-            # 再贴 D2 报告＝同回合两档（06 §1.6 互斥律·2026-09-26 根治·信息不丢只去重）。
-            parts.append(
-                "【启动确认指令·AI 专用·本行与括注⛔不进回复】首段原样照抄下方仪式块（零改写·漏贴=守卫留痕·⛔同回合不再另贴 D1 标签）——\n"
-                "【童灵·D2 切片模式（命中切片：%s · 非上岗）】\n"
-                "这单活正好踩中「%s」这个切片，我按这个切片的规矩来办。"
-                % (labeled, labeled)
-            )
 
     # D 轴互斥不变量（2026-09-26 根治·替旧"排序裁决段"）：旧裁决段（09-20 better-harness 复盘补）
     #   在 D1 与 D2 义务同现时输出"首段先照抄 D1、紧随其后报 D2"——那是把**叠加**写成制度，
@@ -990,6 +1127,15 @@ def _inject(prompt: str) -> None:
             % (len(_label_heads), _d_tier or "未知")
         )
 
+    # v1.27 首因位修正：启动确认块（AI 首段照抄义务的合同）挪到注入最顶——D2 原排在切片正文
+    #   之后、D3 原排在契约长文之后（物理位≈注入尾部=注意力低谷），20:47 实案即在此位被锚定
+    #   旧块盖过。统一律：确认块恒居 index 0（块内自含完整仪式块·自足）；D1 标签行退居其后
+    #   仍完整（dryrun 双名分类器两路识别不受影响）。
+    for _i, _p in enumerate(parts):
+        if _p.startswith("【启动确认指令") and _i > 0:
+            parts.insert(0, parts.pop(_i))
+            break
+
     if parts:
         mode, host, reason, conflict = _probe()
         import hashlib
@@ -1001,6 +1147,7 @@ def _inject(prompt: str) -> None:
                     "w1": bool(_w1_word),      # 词面腿原值（粘滞不算词面命中·不抹平两腿差异）
                     "d3_sticky": bool(_sticky),   # True=本轮 D3 由事件腿粘滞撑起（2026-10-11 新增）
                     "d_tier": _d_tier,
+                    "ritual_block": _ritual_block,   # v1.36：D3 仪式块实产物（Stop 守卫逐字比对用·空=非 D3）
                     "slices_injected": _injected,   # 2026-09-26 三修：标签实盘绑定的证据字段
                     "slices_failed": _slice_fail,  # 2026-09-26：档位由脚本算出的唯一值·Stop 守卫可比对"回复声明的档==台账档"
                     "w3_layers": layers,
@@ -1109,6 +1256,88 @@ def _smoke_d3():
         "D3 冒烟：末条台账 d_tier=%r（期望 D3·说明段构造未走完或档位判定退化）" % (tiers[-1] if tiers else None)
 
 
+def _smoke_sticky_overwrite():
+    """同 session 后写覆盖回归冒烟（2026-10-26·接续卡待办B·10-11 事故同型回归）。
+
+    病形：2026-10-11 20:55 事件腿写 d_tier=D3，21:10 同 session 两条 mode=json 把档位
+    改写出 D1——"真源定了但末行可被后写覆盖"。当时治法是 _event_leg_d3_sticky（粘滞窗口
+    180min），但**无任何可执行判据盯住这个写序形态**（d_tier_exclusivity_dryrun 只测输出
+    文本互斥，不测台账序列）。本冒烟补该面：四断言缺一即红。
+    夹具同 _smoke_d3（临时台账/_emit 屏蔽），⛔不碰真台账。安静模式 flag 在场时粘滞
+    被压制属既定设计（2026-10-19 你定稿），此时本冒烟不适用——自检不处于安静模式。
+    """
+    global _PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, _emit
+    import io, json as _j, tempfile
+    tmp = tempfile.mkdtemp(prefix="doenglingz_sticky_smoke_")
+    sfile = os.path.join(tmp, "state.jsonl")
+    SID = "sticky_smoke"
+    keep = (_PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, _emit)
+    cap = []
+    try:
+        STATE_FILE = sfile
+        W3_LEDGER = os.path.join(tmp, "w3.jsonl")
+        W4_SAMPLE_FILE = os.path.join(tmp, "w4.jsonl")
+        _SRC_LABEL = "selfcheck_sticky"
+        _emit = lambda ctx: cap.append(ctx)
+
+        def _rows():
+            try:
+                with open(sfile, encoding="utf-8") as f:
+                    return [_j.loads(l) for l in f if l.strip()]
+            except Exception:
+                return []
+
+        def _seed_event_d3(sid, ts):
+            # 事件腿行格式与 doenglingz_skill_onduty_tier_promote._append_row 同构
+            with io.open(sfile, "a", encoding="utf-8") as f:
+                f.write(_j.dumps({"session_id": sid, "ts": ts, "d_tier": "D3",
+                                  "mode": "skill_event", "src": "selfcheck",
+                                  "w1": "skill_start:sticky_smoke", "inject_len": 0,
+                                  "inject_sha": "", "w3_layers": [],
+                                  "slices_injected": 0, "slices_failed": 0},
+                                 ensure_ascii=False) + chr(10))
+
+        import datetime as _dt
+        _now = _dt.datetime.now
+
+        # ①② 同 session 后写覆盖形态：事件腿 D3 → 词面不命中回合 → 末行仍 D3 且标签=D3
+        _seed_event_d3(SID, _now().isoformat(timespec="seconds"))
+        _PAYLOAD = {"prompt": "随便聊聊天气", "session_id": SID}
+        _inject("随便聊聊天气")
+        r = _rows()
+        assert r and r[-1].get("d_tier") == "D3", \
+            "sticky①：事件腿 D3 后同 session 末行=%r（期望 D3·后写覆盖路径复发）" % (r[-1].get("d_tier") if r else None)
+        assert r[-1].get("d3_sticky") is True, \
+            "sticky①b：末行 d3_sticky=%r（期望 True·须显式记录粘滞优先）" % r[-1].get("d3_sticky")
+        _out = "\n\n".join(cap)
+        # ⛔词面判别（dryrun 文件头同款坑·其 L14 明文）：D3 义务正文内嵌 D1 标签
+        #   行作对照说明，子串 grep 必假红——按空行分段、段首行定性。
+        _heads = [b.strip().splitlines()[0] for b in _out.split("\n\n") if b.strip()]
+        assert any(h.startswith("【童灵·D3") for h in _heads) and \
+            not any(h.startswith("【童灵·D1") for h in _heads), \
+            "sticky②：注入标签段未随 _d_tier=D3（档位与标签重新分家）"
+
+        # ③ 跨 session 负例：他会话的 D3 事件不顶本账（sid 不符→不粘滞）
+        cap[:] = []
+        _PAYLOAD = {"prompt": "随便聊聊天气", "session_id": "other_sid"}
+        _inject("随便聊聊天气")
+        r = _rows()
+        assert r[-1].get("d_tier") in ("D1", "D2"), \
+            "sticky③：跨会话串档（他 session 的 D3 顶了本账）=%r" % r[-1].get("d_tier")
+
+        # ④ 超窗负例：事件腿超 180min 应回落（防粘滞变永久 D3）
+        cap[:] = []
+        _old = (_now() - _dt.timedelta(minutes=181)).isoformat(timespec="seconds")
+        _seed_event_d3(SID + "_oldwin", _old)
+        _PAYLOAD = {"prompt": "随便聊聊天气", "session_id": SID + "_oldwin"}
+        _inject("随便聊聊天气")
+        r = _rows()
+        assert r[-1].get("d_tier") in ("D1", "D2"), \
+            "sticky④：超窗仍粘滞（D3 变永动机）=%r" % r[-1].get("d_tier")
+    finally:
+        (_PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, _emit) = keep
+
+
 def _selfcheck() -> None:
     _selfcheck_fail = False
     print("=== doenglingz_inject_prompt.py 挂载自检 ===（版本真源=本件 __version__=%s）" % __version__)
@@ -1184,6 +1413,15 @@ def _selfcheck() -> None:
         print("❌ %s: %s" % (type(_e).__name__, _e))
         print("           ⛔本件 D3 路径不可执行 ⇒ 每次「启动童灵」都会静默失效"
               "（2026-09-30 实证连续崩 7 次·AI 只能自造 D1 标签）")
+        _rc = 1
+    # ── 粘滞覆盖回归冒烟（2026-10-26·待办B·10-11 后写覆盖病形盯哨）──
+    print("  [sticky 冒烟] ", end="")
+    try:
+        _smoke_sticky_overwrite()
+        print("✅ 同 session 事件腿 D3 后写不覆盖 + 跨会话/超窗负例 通过")
+    except Exception as _e:
+        print("❌ %s: %s" % (type(_e).__name__, _e))
+        print("           ⛔粘滞优先规则失守 ⇒ 台账末行可被后写改写回 D1，PAT-069 分叉路径复活")
         _rc = 1
     print("=== 自检结束 ===")
     sys.exit(1 if _selfcheck_fail else _rc)
