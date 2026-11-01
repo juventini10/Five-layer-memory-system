@@ -1,3 +1,10 @@
+### v4.21.12 — 2026-11-01（发布前清障反哺入尺·pkg-checkup 补两腿·皮叔令「有没有可以增加到Loop安装包规则里的」）
+
+- **Step B1.5o 策展快照新鲜度对账**：规则三模板包投影 src=assets/rules-curation 快照层，源侧更新无闸传导（V2.2.12 清障实证：源 v8.51/快照 v8.50 时全门禁绿）——三对件版本行逐一相同判据入尺。
+- **Step B1.5p Skill 记账自洽**：SKILL frontmatter ≡ CHANGELOG 顶条＋同版本段唯一＋段序降序（daily-buddy 3.54.4 案·实装已落记账未抬全绿放行）。
+- 同批工具侧：mirror-sync 反向校验汇总行在 C37 滞后集非空时改口径「0 硬差异（另 N 件滞后…）」（防「源≡包0差异」话术误导）。
+- 两腿均为判据即时生效型（承 B1.5 先例·不依赖脚本改造）；clock-loop 本体执行链零改动。
+
 ### v4.21.11 — 2026-10-27（L3反哺派生落地·SWT评估轮·皮叔令「按符合愿景的最优解推进」）
 
 - **L1低风险反哺派生2项落 skill_eval.py**（来源=L3_沉淀_2026-10-26_SWT轮.md 第四节·授权通道=铁律13 L3反哺派生L1低风险项）：①`eval_ownership_ambiguity_advisory`——归属/分发声明「上述/该等」跨实体指代且无「仅」限定/具名枚举→advisory（SWT L382实证：两名独立审查者+lead同一歧义误读）；②`eval_test_surface_watermark`——tests/trigger-* 版本落后本体→advisory（SWT实证trigger停v1.6.2跨8版）。均不计分·粗筛+人终判。
