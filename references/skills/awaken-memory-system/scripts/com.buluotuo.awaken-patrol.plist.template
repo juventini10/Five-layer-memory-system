@@ -11,9 +11,14 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>/bin/bash</string>
-        <string>-lc</string>
-        <string>"/usr/bin/env -u PYTHONHOME -u PYTHONPATH python3 '[记忆共享中心]/技能配置/awaken-memory-system/scripts/awaken_patrol.py'"</string>
+        <!-- 2026-10-28 形态修（plist 参数门禁 zhangyan#1 同判据）：旧版 /bin/bash -lc "整串" 把带空格命令当单个可执行文件名⇒必死 exit127、静默零痕迹（作者机 err.log 实证）。env 逐 arg 直 exec，语义不变；本形态已经作者机 launchd 真机跑绿（stdout 有「[完成] 巡检结束」痕）。 -->
+        <string>/usr/bin/env</string>
+        <string>-u</string>
+        <string>PYTHONHOME</string>
+        <string>-u</string>
+        <string>PYTHONPATH</string>
+        <string>python3</string>
+        <string>[记忆共享中心]/技能配置/awaken-memory-system/scripts/awaken_patrol.py</string>
     </array>
 
     <key>StartInterval</key>

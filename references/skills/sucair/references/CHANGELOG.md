@@ -3,7 +3,113 @@ name: CHANGELOG
 description: 历史版本变更记录。当前版本信息在 SKILL.md 头部。
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
+### v4.20.0 — 2026-10-28 16:2x（母卡 trust 接通：bp_index_verify 等价机验上线）
 
+- 动因：蓝图卡任务卡 §十-6 挂账——46 母卡写 `trust:` 但引擎 `trust_of()` 只读 `verified:`，声明态≠运行态；皮叔 2026-10-28 授权按愿景自决。
+- 新增 `scripts/bp_index_verify.py` v1.0：母卡 source_files 在位级机验（⛔引文级=过度工程）；夹具 5/5（正/负/空集判红/目录缺/类型不误检）；REG:skip 登记=任务卡§四十八+本条。
+- 真跑读数：47 母卡｜过验 43 双写 `verified:[machine:bp_index_verify v1.0]`｜挂红 4（源文件声明 glob 花括号/迁移旧径不可机械回指=母卡真缺陷，转生成器修复需求，⛔升档）。
+- A/B：精确集 14/21·NDCG 0.545 逐位零退化（备份 记忆琥珀/bpidx-verify-trust-bak-20261028/）；machine-extracted 7 张词表归一等生成器修复后并批。
+- 同轮：脚本架构文末十节产卡 BC0396-0405 出厂（七闸全绿·因果新账 harm=0 gain=+2）。
+
+### v4.19.1 — 2026-10-28 14:16（裁决轮：语义闸豁免位 + 卡对去重 + 显示切片修正）
+
+- 动因：皮叔令「符合愿景最优解处理」——§四十六 闸报 10 对待清，本轮全处置并机制接管。
+- `bp_semantic_dedup.py` v1.0.1→v1.0.2：新增 `adjudicated_pairs()`（抽检单第四节「非重复」判例=豁免唯一真源；文件丢失豁免清零 fail-closed；MERGE 对不豁免防隔离卡回库）；卡对按 (a,b) 去重报一次；显示切片 [5:-3]→[4:-3]。
+- `test_bp_semantic_dedup.py` 新增 T7 三例（正例解析≥7/负例缺文件/变异缺节），全套 12/12 OK。
+- 卡库：MERGE 3 对可逆隔离 `_trash-dedup-adjudged-20261028/`（manifest 在册）；BC0222「标准目录」断言并入 BC0014 v1.0.1（⛔内容丢失）；6 文件悬空引用改指；抽检单第四节 13 行判例落表。
+- 回归：闸 4684 对·豁免 10·违规 0 rc=0；字段机检 371 零违规；bp_quote_verify 323/323；向量 4778 条；真尺两遍一致 14/21·0.545 逐位同基线。
+### v4.19.0 — 2026-10-28 12:0x（蓝图卡语义去重闸上线 + B2 去重门凭证化）
+
+- 动因：任务卡 §四十 根因（跳 B2 去重门致同判断双卡入库；机检层无语义闸，「以卡数替代检索增益」禁令无机制兜底）+ §四十三-1/2 待办。
+- 新增 `scripts/bp_semantic_dedup.py`：新卡 vs 同文件既有卡 bge-large(int8) 余弦 ≥0.87 判红（§四十二标定·本窗重标定复核：干净 6598 对·中位 0.743·≥0.87 唯一 10 对含 §四十二 6 对）；打分尺=检索面 text（模板真源 search_kb L1159-1187·与 build_docs 326/326 字符串恒等实测）；md5 键向量缓存增量嵌；判红对覆盖式写抽检单第三节（判罪权在人工，⛔自动删卡）；--set/--to 变异自检、--threshold 须配 --reason。
+- 新增 `scripts/test_bp_semantic_dedup.py` 夹具 9 例（正例琥珀对必红/负例抽检单内/凭证读写/缺失过期判红/变异重嵌/阈值 1.01 全绿），首轮抓到 build_docs 临时子库失明与抽检单解析器形制漂移两个真 bug。
+- `dedup_recall.py`：blueprint-card 跑完自动写 B2 凭证 `.b2_dedup_evidence.json`（读书卡零扰动·--probe 模式不写防自检冒充证据）。
+- `bp_factory.py`：--ship 增两闸——`step_b2_evidence`（无凭证/超 24h=判红，§四十三-2「不跑即出厂判红」落地）+ `step_semantic_dedup`（闸未跑成判红不降级）；去重门探针改 --probe。
+- `references/flow-read.md` B2：从「应跑」改「强制门」措辞 + 凭证与产卡后闸步骤。
+- 标定发现（入任务卡 §四十六）：上轮打分尺不可复现（脚本未留存），本窗锁定尺=检索面+现模型；同文件配对须按卡路径 set 去重（旧脚本自配对 bug 致 143 组 1.000 虚读数）。
+- 回归：夹具 9/9 OK；test_sucair 14/14；字段机检零违规；bp_quote_verify 326/326。
+### v4.18.0 — 2026-10-27 14:2x（蓝图卡生产线并入：sucair 开 blueprint-design 分支 + 卡面真值机检上线）
+
+- 动因：《2026-10-27-蓝图卡重造-任务卡》——记忆蓝图 417 个有效设计文件覆盖率 9.9%，单目录压缩 56.9 倍，缺口 220~327 张；批次1 试点授权窗内落地生产线。
+- 新增 `note_validator.py` 蓝图卡分支：`BLUEPRINT_CARD_FIELDS`（18 字段·B 族号段 `蓝图卡#BCnnnn`·⛔不设 retrieval_queries[T6 判负]）＋ `validate_blueprint_card`（frontmatter + 正文四段）＋ `build_blueprint_card_frontmatter`（builder 自检·不合格抛 ValueError）＋ `lint_path` 按 type 派发；`_SOURCE_TYPE_SET` 扩 `blueprint-design`。
+- 新增 `dump_frontmatter` 长条目多行序列化：`source_files`/`core_principles` 条目含逗号或超长时转块状数组并逐项引号包裹（原行内形态遇条目内逗号必破坏 parse）；parse↔dump 往返恒等实测通过。
+- 新增 `scripts/bp_quote_verify.py`（蓝图卡真值机检·v1.0.0）：引文逐条回源 + `source_files` 节锚逐条可达。**批次1 实测自证价值**：首跑 8 张判红 5 张，抓出「自造组合节名」与「概括词入引号冒充原文」两类真实缺陷；仪器自身经变异三例（改字/假锚/空集）检验，修掉两处自产假绿（空集判绿、单文件入参判通过）。
+- `dedup_recall.py`：新增 `--type blueprint-card` 召回分支（domain 归一相等 + 关键词子串命中），蓝图卡自此过得了去重门（原 type==reading-card 硬筛会让近似卡门对蓝图卡静默失效）。
+- `flow-read.md`：新增「蓝图卡分支」B1–B5（C1 判断穷举→去重门→生成→写入→机检复测），落点 `10-蓝图索引卡/`，⛔05-知识池；B5 硬闸=bp_quote_verify exit 0 方可升 `trust: machine-confirmed`。
+- `config.yaml`：分档表增 `blueprint-design` 行 + paths 增蓝图卡落点行；表头注释版本归正（原滞留 v4.16.0）。
+- `test_sucair.py`：T8 快照断言随 `_SOURCE_TYPE_SET` 扩集同步。
+- 挤位分型根治（皮叔令「按愿景最优解根治」）：旧放行判据「老题名次不许退化」对新产物**单调判罪**（targets 定在蓝图卡体系之前，结构上不可能含新卡），实测 142 张时精确集 14/21→13/21、NDCG 0.501→0.471。曾拟建语义相似度分型（cosine 判重叠/抢位），**自标定即自否**：跨域对 0.753 > 同域对 0.662，母卡间文风同构使 sim 挤在 0.66~0.77 窄带无区分度 ⇒ 该判据作废，件已移出仓库（⛔留坏仪器供他窗误调）。改为双态判据：因果实验自动生成「蓝图卡挤位待勾队列.md」（题号+名次差+上位卡名+三选一裁决位，⛔分身代勾），真尺闸由二分改三态：✅ 通过 / ⚠️ 退化题已入待勾队列 ⇒ **阻塞批次交付、不阻塞生产线** / ⛔ 无待勾台账 ⇒ 判红且阻塞生产。两态表达式与真出厂接线均实测（队列在位 pend=True、移除=False；`--ship` rc=1 输出 ⚠️ 文案）。
+- 新增 `scripts/bp_causal_ab.py`（真反事实实验件）：物理摘除→重建缓存→跑 33 题真值→还原+三重复验（文件数/读数回归/manifest 兜底 try-finally）。首轮结论（2026-10-27·42 件摘除）：真值题 target 命中 Top5 有卡=16/33、无卡=16/33，挤位 0、增益 0 ⇒ 本生产线当前对既有真值题**因果中性**，越位闸的同现层读数由此获得解释（未伤人），但也暴露正效果尚未出现——因那 12 道模糊题目标卡属数字分身域，本批卡属守卫/检索域（卡 §十五 已记）。
+- 越位同现监控（bp_factory.step_intrusion）：只读 gate0 33 题真值集，计「target 未进 Top5 且 Top5 内有我方卡」的题数，与 `.intrusion_baseline.json` 自比——计数上升即闸红；首跑登记不拦；变异自证（基线置 0 → 本次判红）通过。定性=同现监控非因果结论（B-Q12 该题本就未命中）。设计动机=批次3 放量前需一道「别把新卡挤进他域题」的负向尺，替代不可用的「12 条验收集」（那批 target 全在数字分身域，不测本批）。信任加权接通：`search_kb.trust_of()` 读 `verified` 而非 `trust`，蓝图卡改为双写（`trust` 表语义档 + `verified: machine:<机检件>` 供引擎消费）——`trust` 单独在场时检索面按 unverified×1.0，属「字段在、没人消费」，本轮接通（依据=蓝图卡重造卡§七挂账·皮叔 2026-10-27 令「符合愿景推进」）。
+- 新增 `scripts/bp_factory.py`：出厂一条命令（lint+真值机检+覆盖度台账+(--ship)向量增量/serve 重启/真尺 selfcheck+去重门+**越位同现监控**），`--reserve N` 申请连续 BC 号并写 `.bc_ledger.json` 防多窗口撞号；**覆盖度口径唯一声明处=本件**（记忆蓝图 388 个/7.26MB·排除备份目录与 CHANGELOG/INDEX/进度看板），任务卡原「417 个/8.90MB」经四种口径皆不可复算，已按可复算口径订正并注数据截止日。
+- 新增 `scripts/bp_c1_scan.py`：C1 候选机械预筛（标题/加粗引导/判据词）+ 字节预算分片（实测守卫编写规范 714KB→15 片≤40KB）+ `--gap` 报「有候选无卡」的节；首跑即暴露自身缺陷（切断判据原用「候选间隔>25 行」→规范文档候选过密永不满足→整份合成一片等于整读），已改为按累计字节切。
+- 回归：`unittest` 14/14；存量 05-知识池 2332 文件机检零违规；`10-蓝图索引卡` 56/56 严格解析合法（同轮根治他端生成器 `blueprint_index_generator.py` 裸插值写坏 YAML·3/57 命中）；真尺 14/21·NDCG@5 0.510 与改前逐位相同；延迟 p50=442ms/p95=520ms（基线 822/1268）。
+- 信任加权消费面配套：`蓝图卡schema.md` 升 v1.0.1（`verified` 明列双形态并标注引擎只读该字段；机器侧 `BLUEPRINT_CARD_SCHEMA_VERSION` 同步跟主）。
+- `bp_quote_verify.py` 增第三闸「关联可达」（批次2A 实证：卡内引用未产 BC 号=假指针，人读与前三闸皆不可见）；负例自测 rc=1 通过。
+- 批次2·tranche A 产卡 16 张（BC0009-BC0024·守卫域·源守卫编写规范 L41-393=18.9% 覆盖）；批次2 B/C 片与批次3 未开工，整批判据「12 题进 Top5」待全量后测（⛔以段代批宣称达标）。
+- 边界：发布包四副本与镜像版本号⛔不动（本卡只动本机生产线·任务卡§五·该条适用域已由皮叔 2026-10-27 澄清，本端曾误读为「Skill 自身禁升版」）。
+- 回滚点：记忆琥珀/sucair-蓝图卡改造-bak-20261027/、blueprint-cards-bak-20261027-batch1/、母卡YAML修复-bak-20261027/。
+
+### v4.17.0 — 2026-10-25 21:45（clock-loop Loop 修复批·轮1审查 P1×1+FAIL×2+P2×6 清偿）
+
+- 动因：2026-10-25 Loop 评估（标准26项·基线刷新 4.10.3→4.16.4 你批准）轮1自查+独立审查。自查漏 P1=LESSON-007 同型，审查实测抓出。
+- R2 依赖级联：dependencies shall-we-talk 1.7.6→1.7.7 对齐实盘（v4.18.7 级联律收口）。
+- R3 author 三方统一：note_validator builder 默认 author "皮叔"→"用户"（v4.16.1-2 中立化批只改表述面未联检生产者码——LESSON-006 同型；存量 2199 卡按演化契约"存量旧笔记不动"不回填）。
+- R4 G4 归一假验收更正：dedup-merge-gate ⓪验收用例"三写法必须同集"被实测证伪（"agent memory"≠"Agent记忆"·normalize 无中英映射）→改"同语言变体同集+跨语言 Known Limitation+EMPTY 中英双查"；test_sucair 新增 3 锚点用例（11→14 例），防口径与实盘再脱钩；别名表设计挂账。
+- R5 tests 版本戳 4.14.2→4.17.0 跟主（v4.16.3 负例对账批漏抬戳·模式F）。
+- R6 SKILL.md 定值式数字源口径统一（L120 与 L118 反向清偿：常量=机检真源·config=人读投影）。
+- R7 body 完整性锁措辞诚实化：物理拒绝→frontmatter 机检/body 步序阻断两级（无机检载体不宣称物理级·挂账补强）。
+- R8 杂项口径：flow-read 卡模板 version v1.0.1→v1.0.0 对齐 builder+实盘；validator 文档头 schema v1.3.1→v1.3.4；dedup L60 机检命令 python→python3+补路径参数；flow-read python→python3 ×2；flow_read_gate 自测文案"四锚"→"六锚"（v4.16.3 锚集补全后文案未跟）；SKILL.md 附件索引补 ocr_scan.py/ocr_vision.swift/ocr-corrections.json/test_sucair.py 四行。
+- R9 config：转图格式行加"仅 A2 路"限定（A/B 路 PNG 合法——审查"三方矛盾"根因=config 限定缺失）；ocr_vision.py 幽灵引用→ocr_vision 二进制。
+- R10 assign_kb_no 支持 OBSIDIAN_VAULT/SUCAIR_MAP_DIR env 覆盖（对齐 platform-paths 占位约定）；删重复 import sys；CHANGELOG 中部孤立 H1 清除。
+- 同类扫描核销（纪律②）：全树 grep "皮叔" 非署名面残留=0；`python ` 旧命令形态=0；v1.0.1 残留=0；"四锚"=0；下游 grep `name: sucair` 依赖声明位=除本体外零命中（无级联义务）。
+- 收口复审批（同轮清偿）：flow-read L264 完整性锁笼统句按两级口径改写（复审员抓出的同类扫描漏网·预存文案非新引入）；eval-set 历史链 G2 例数 11→14 刷拍；核销 grep 面补「两者任一缺失都触发」=0。
+- 回滚点：记忆琥珀/技能升级备份/sucair_4.17.0_20261025_212x/（11 件全量 .bak）。
+
+### v4.16.4 — 2026-10-25 00:22（用户面清理：作者侧 orchestration_check 移出附件索引）
+
+- `scripts/orchestration_check.sh` 为作者侧施工质检入口，不随发布包；从 SKILL 附件索引表移除。
+- 源侧脚本保留；判级 patch（文档层清理·功能零变更）。
+
+### v4.16.3 — 2026-10-24（沙箱测试根治批：schema版本归一 P1 + 熔断器锚集补全/守卫副本同步/负例集对账母本 P2×3 + 六项 P3）
+
+起因=2026-10-24 ZCode 端整套沙箱测试（8闸3守卫+2变异探针·记忆档 project-sucair-sandbox-test-20261024），皮叔令「彻底根治所有问题」。改动逐项：
+
+1. **P1 schema 版本两本账归一**：池内实跑 927 张卡已盖 `读书卡片schema v1.3.4`（v1.3.0×1207/v1.3.1×65/v1.3.4×927/v1.3.3×0），v1.3.4 由 v4.16.0 批（git e879eb2d8）经 note_validator.CARD_SCHEMA_VERSION 有意引入，schema 文件台账漏记 → 变异探针实证"按权威现行版 v1.3.3 盖章的卡被自家机检拒收"。修法=**schema 侧补账**（读书卡片schema.md frontmatter v1.3.3→v1.3.4 + 台账补 v1.3.4 补账条目），SKILL.md schema 版本声明 v1.3.1→v1.3.4 三处归一；note_validator 零改动。
+2. **P2① 熔断器锚集补全**：flow_read_gate.py MARKERS 增 `### Step 2`/`### Step 2.0`（生成知识包=本体最重段此前无结构锚，丢段后仍>8000B 放行）→ 六锚；__version__ v1.1，诚实边界措辞同步。
+3. **P2② anchor_reach 副本同步母本 v1.1**：中文字符类（PATH/ANCHOR_PAT 补 `\u4e00-\u9fa5·`）+ --selftest 内嵌（正例+ASCII死锚/中文死锚/死路径三类负例）；diff 验证副本≡母本零差异。
+4. **P2③ wrapper 负例集对账母本十连**：orchestration_check.sh --negative 六变异→十变异（补：重复节/正文引导词行号锚/正文文件指针行号锚/正文规范词行号锚·变异形态对照母本 v1.4 三个 RE 判据设计）。
+5. **P3① 称谓中立补漏（.yaml + scripts 面）**：config.yaml L32「或你明示」→「或用户明示」、L83「停下报告你」→「停下报告用户」；note_validator.py 6 处「你」去主语化/改「用户」——背景：skill_neutrality_check v1.2（14:18 并行会话收编）扩扫描面至 scripts/*.py|.sh 后本件新落闸内判红。**builder 两处 author 默认值裁决记录：`"你"`→`"用户"`（本批）→`"皮叔"`（同日你二次裁决·author=维护者署名=皮叔，增量笔记/卡片 frontmatter 随之·存量卡不动）**。
+6. **P3② frontmatter 补标准规范 §1 必填字段**：`emoji: 📖` + `trigger:`（触发词清单从 description 提取）。
+7. **P3③ 内嵌历史批注清理**：SKILL.md 正文版本号/日期/批号批注 11 处删除（v4.7.0/v3.2.8/v3.3.1/v4.5.2/v3.2.9/v4.2.0/2026-08-17/Loop评估#2/#16/改造文件§十一死指针）；CHANGELOG 载荷先核对（v3.2.8/v3.3.1/v4.6.0=08-17 均在载）；合同值（模板 complies_with/version 示例值）与 CHANGELOG 一行指针（Alternatives→v4.1.0 条目）按规范保留。
+8. **P3④ wrapper 头注释陈旧自引用刷新**：「通用件 v1.0·§13.3」「§1.5」→ 通用件 v1.4·pages/09·pages/05 现行坐标。
+9. **P3⑥（判定不修·挂账守卫族）**：anchor_reach advisory 双计（已验证 path#§ 锚重复落 advisory 名单）——判据真源在通用件母本，副本单独改=制造第四形态分叉，挂账母本下轮演进批。
+
+遗留声明：skill_neutrality_check.py 扫描面不含 .yaml（本批以人工补齐 sucair 侧；守卫族扫描面扩展影响全库 yaml，须按 D9 正例对照流程单独批）。
+
+10. **skill_eval honest_flags 清零（ dependencies 版本漂移归一）**：frontmatter 依赖声明 shall-we-talk 1.6.2→1.7.6、daily-buddy 3.52.5→3.54.0（对齐两 Skill 实盘 frontmatter·skill_eval raw_pass=true 但 honest_flags 拉passed=false 暴露的存量漂移）。
+
+### v4.16.2 — 2026-10-24（references 用户称谓中立化：执行细则人名统一为「用户」·语义零变更）
+
+### v4.16.1 — 2026-10-24（用户称谓中立化：执行文本人名统一为「用户」·语义零变更）
+
+### v4.16.0 — 2026-10-23（架构革命·双刀下沉：四区骨架 + 容量治理一次走完·712→342 行）
+
+起因=皮叔 2026-10-23 令「以发布安装包里面10个Skill为标准……优先度怎么排？」「不要再像我们刚才一样浪费那么多时间了」——sucair 712 行居 D5 危险区，为包内最厚件。范式全复制 system-logger 当日已验证链（四区骨架+容量治理），⛔未新造。
+
+本批改动（minor·结构迁移，行为零变更）：
+1. **刀一（位置）**：新增 `## 🧭 指路牌`（17 节全覆盖·节名锚·禁行号）；T5 十一条（43 行）逐字迁入既有 `references/t5-defense-assessment.md`，主件留 3 行指针+效力声明；对话面呈现模板（5分钟精华 / Step 4 确认）迁 `## 📦 蒸馏输出模板` 终位（L2 在场律·模板@85%）。
+2. **刀二（容量）**：执行本体（Step1-4 + 自检清单 + 文件产物模板）逐字沉 `references/flow-read.md`（380 行），主件留「执行流程」熔断器+步骤路由。**712→342 行（-370·-52%）**，D5 由危险区入安全区（≤400）。
+3. **熔断器先行**：新增 `scripts/flow_read_gate.py`（自测 P1/N1缺件/N2空壳/N3半覆盖/N4截断残件/MUT-a长度/MUT-b锚集全过；真实 check rc=0 才拆主件）；新增 `scripts/orchestration_check.sh`（母本=脚本中心/守卫/orchestration_gate.py·`--negative` 缺节/幽灵节/模板前移/行号锚/分区词/超行六连全红）+ `scripts/anchor_reach_check.py`（通用件副本）。
+4. **判耦同步**：`dedup-merge-gate.md`×3、`config.yaml`×2、`note-template.md`×3 的旧锚（SKILL.md Step/§）改指 flow-read.md；`references/` 索引增 flow-read.md + 三脚本行。⛔知识池落盘格式/摘要命名/引擎逻辑零触碰。
+5. **守恒**：执行本体 370 行逐字在场 + 2 处自引用刷新（模板位置/reading_status 表位）如实登记；K1/K2 模板字节一致（K1 1 行自引用刷新）；T5 11 条逐条在场。附件全检 16 件（references 9 + scripts 7）逐件三值判定落任务卡。
+6. **自引用刷新（复审补）**：`config.yaml` 头标 v4.10.3→v4.16.0；`t5-defense-assessment.md`「本体位置」→「迁移来源」（迁入后本体在此，旧措辞会误导回主件找）；`eval-set.md` 头标补 v4.16.0 迁移注（用例编号/行为口径不变）。
+
+判级：minor（结构迁移非功能新增）。回滚点：SKILL.md / references/flow-read.md（删）/ references/t5-defense-assessment.md（删 §T5 声明段）/ references/dedup-merge-gate.md / config.yaml / note-template.md / scripts/{flow_read_gate.py,orchestration_check.sh,anchor_reach_check.py}（删）。
+
+### v4.15.5 — 2026-10-23（daily-buddy 依赖声明跟至 3.52.5·升版级联收口）
+
+上游 daily-buddy 3.51.12→3.52.5（编排律迁移+P4 四修+骨架 --out 落盘），本 Skill `dependencies` 的 daily-buddy 声明位同批跟至 3.52.5（clock-loop v4.18.7 铁律口径：升版不追下游=给明天的 Loop 造新脱节）。功能零变更，判级 patch 4.15.4→4.15.5。
 
 ### v4.15.4 — 2026-10-21（书精华摘要文件名补书名前缀·对齐自身教义）
 
@@ -76,7 +182,6 @@ clock-loop 完整Loop（串行队列 B-3·脱节跨度最大项 4.10.3→4.14.0�
 ## 2026-10-03 · None：SKILL.md v4.10.1→v4.10.2
 > **变更**：commit `946c705c`「hermes: 修正两处账实脱节·awaken 8.3.0→8.3.1 + sucair 依赖声明对齐」——依赖声明账实对齐。
 > ⚠️ **守卫口径校准留痕**：本轮销账时我一度用「frontmatter 首个 version 行」解析得 `1.6.2` 并判「守卫解析错」——**是我错**。该文件 frontmatter 含**多段**（`---` 出现在 0/33/42 行·0-based 计数·1-based 为 1/34/43 行）·`1.6.2` 是 `dependencies` 内的依赖版本·真版本是 line29（0-based·1-based=line30）的 `4.10.2`。**判据沉淀：解析 frontmatter 版本⛔ 不得假设 `---` 只包裹一段**。
-# 变更日志
 
 ### v4.11.0 — 2026-10-03（G2自动回归载体落地·Y级·F13销账·皮叔令「按符合愿景的最优解处理」）
 

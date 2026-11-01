@@ -131,7 +131,7 @@ def check_conffiles(pkg_root: Path):
       - 无从比较 → 被静默跳过（无害但无用，纯噪声）
       - 更糟：该文件**本该被保护**（用户改过则保留）却因路径写错而按"不在清单内=直接覆盖"
         ⇒ 用户修改被静默覆盖（2026-09-18 实证：`品格设计通用规范.md` 路径漏前缀）
-    ⛔ 判据纪律：`~/个人AI档案/X` 必须先替换为**对应根**再查——包内为 `references/templates/X`
+    ⛔ 判据纪律：`[记忆共享中心]/X` 必须先替换为**对应根**再查——包内为 `references/templates/X`
        及其扁平化 `references/templates/<basename>`；⛔不可当包根相对路径（否则假全红）。
     """
     bad = []
@@ -238,7 +238,12 @@ def scan(pkg_root: Path) -> dict:
             if is_log(f) and "fixtures" not in parts:
                 hits["log"].append(rel)
                 continue
-            if f.endswith(".lock") or ".zcode" in parts:  # 2026-09-30 类级收口：运行时锁(.git-commit.lock)+端工具workflow缓存(.zcode)——与 mirror-sync._source_skipped 同源
+            # `.git-commit.lock` = 本仓 pre-commit 钩子每次 git 操作重建的 0 字节锁，
+            # 属工具链副产物、不是发布包内容（发版 zip 由 generate_release 从干净树出包，不含此件）。
+            # 2026-10-23 V2.2.10 Win 真机 T10 实证：删了被钩子秒重建，只能判据侧豁免。
+            if f == ".git-commit.lock":
+                continue
+            if f.endswith(".lock") or ".zcode" in parts:  # 2026-09-30 类级收口：运行时锁+端工具workflow缓存(.zcode)——与 mirror-sync._source_skipped 同源
                 hits["runtime"].append(rel)
                 continue
             if TOOL_WHITELIST.search(rel):

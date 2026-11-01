@@ -19,6 +19,7 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+import argparse
 import datetime
 import os
 import subprocess
@@ -46,14 +47,19 @@ def _run(script, args=()):
 
 
 class Patrol:
-    def __init__(self):
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
+    def __init__(self, dry=False):
+        self.dry = dry
+        if not dry:
+            LOG_DIR.mkdir(parents=True, exist_ok=True)
         # 一轮一个时间戳（与 .sh 的 NOW 语义一致：四段留痕同轮同刻·dashboard 按日期窗口聚合）
         self.stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         self.alerts = []      # 触达层告警原文（不含 DUE| 技术前缀）
         self.snap_state = "skip"
 
     def log(self, text):
+        if self.dry:
+            print(f"{self.stamp} {text}")
+            return
         with open(LOG_FILE, "a", encoding="utf-8") as f:
             f.write(f"{self.stamp} {text}\n")
 
@@ -66,7 +72,8 @@ class Patrol:
             self.alerts.append("【快照缺口】update_snapshot_from_diary.py 缺失")
             return
         try:
-            r = _run("update_snapshot_from_diary.py")
+            snap_args = ("--dry-run",) if self.dry else ()
+            r = _run("update_snapshot_from_diary.py", snap_args)
         except OSError as exc:
             self.snap_state = "fail"
             self.log(f"[快照] 更新失败（无法启动: {exc}）→ 数据可能滞后")
@@ -119,11 +126,34 @@ class Patrol:
 
     # ── ③ 触达层：有逾期/缺口才出声·无事不打扰（Fogg 补 P·只提醒不写入）──
     # mac=osascript 弹窗（B-1 原设计）；Win/其他=pending 文件留痕，由唤醒轻量会话内转述
-    # （S4U 非交互会话弹不出 toast 是 2026-10-21 任务卡设计决策 a·形态 b 待你拍板可升级）
+    # （S4U 非交互会话弹不出 toast 是 2026-10-21 任务卡设计决策 a·形态 b 待用户拍板可升级）
     # D-3：弹窗/留痕顶部带仪表盘单行摘要（脚本缺失/失败降级=不含摘要不阻塞）
+    def _retire_pending(self):
+        """巡检成功轮退场旧告警：pending 存在则归档（⛔不删·可追溯）。
+
+        2026-10-23 根治（V2.2.9 Win 反馈 P1-3）：原实现只在有告警时写 pending、
+        无告警轮直接 return ⇒ 一次失败留下的告警永久存在，下次「小美」仍按旧告警
+        报假红，端用户无法判断是历史还是当前。成功轮归档 + 归档名带时间戳=新鲜度可判。
+        """
+        if self.dry or not PENDING_FILE.exists():
+            return
+        try:
+            arc_dir = LOG_DIR / "archive"
+            arc_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            PENDING_FILE.replace(arc_dir / ("awaken_patrol_alerts_%s.pending" % ts))
+            self.log("[触达] 旧告警已归档（archive/awaken_patrol_alerts_%s.pending）" % ts)
+        except OSError as exc:
+            self.log("[触达] 旧告警归档失败: %s" % exc)
+
     def touch(self):
+        if self.dry:
+            joined = "、".join(self.alerts) if self.alerts else "无告警"
+            print(f"[dry-run] 触达层跳过（不弹窗/不写 pending）：{joined}")
+            return
         if not self.alerts:
             self.log("[触达] 无事不打扰（静默）")
+            self._retire_pending()
             return
         joined = " ".join(self.alerts)
         dash = ""
@@ -151,7 +181,8 @@ class Patrol:
                 self.log(f"[触达] 弹窗失败（{joined}）·osascript 不可启动: {exc}")
         else:
             try:
-                PENDING_FILE.write_text(msg + "\n", encoding="utf-8")
+                _ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                PENDING_FILE.write_text("生成时间: %s\n\n%s\n" % (_ts, msg), encoding="utf-8")
                 self.log(f"[触达] 告警已记录（{joined}）·pending·待会话内转述")
             except OSError as exc:
                 # 失败显形：连留痕都写不进=巡检异常级告警，进日志显眼
@@ -159,10 +190,21 @@ class Patrol:
 
     def finish(self):
         self.log(f"[完成] 巡检结束（快照={self.snap_state}）")
+        # stdout 收口标记（2026-10-28·launchd 痕迹双轨）：自有日志人类可读，stdout 给
+        # 机器判据（verify 4.8 非零体积/完成标记腿）——旧版 stdout 恒空=装成也假红。
+        print(f"[完成] 巡检结束（快照={self.snap_state}）", flush=True)
 
 
-def main():
-    p = Patrol()
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="awaken_patrol.py",
+        description="记忆健康自动巡检执行体（规格真源 references/patrol.md §3）",
+    )
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只检查不落盘：快照走 --dry-run、不写巡检日志、不弹窗、不动 pending")
+    ap.add_argument("--version", action="version", version="awaken_patrol 1.1.0")
+    args = ap.parse_args(argv)
+    p = Patrol(dry=args.dry_run)
     p.check_snapshot()
     p.check_distill()
     p.touch()

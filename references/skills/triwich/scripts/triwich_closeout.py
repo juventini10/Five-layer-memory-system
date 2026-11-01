@@ -31,11 +31,56 @@ except Exception: pass
 import sys, os, re, json, glob, subprocess, datetime, tempfile, argparse
 
 HOME = os.path.expanduser("~")
-SKILL = os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置", "triwich")
+_SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = _SKILL_ROOT  # 2026-10-23 P10 根治：自我定位改 __file__ 推导；原拼 HOME/个人AI档案，包内脱敏成 [记忆共享中心] 后必失效
 SEAL = os.path.join(SKILL, "scripts", "triwich_seal.py")
 RECEIPT_GUARD = os.path.join(SKILL, "scripts", "page_receipt_guard.py")
 SAMPLING_DEFAULT = os.path.join(os.path.expanduser("[记忆共享中心]"), "自定义层", "待完成工作", "阶段A采样清单-三明智4.0.md")
-APPEND_LOG = os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置", "system-logger", "scripts", "append_log_entry.py")
+def _find_append_log():
+    """2026-10-23 P10：system-logger 宿主件候选探测——未安装态（包内无此件）返回 None，由调用处降级直写。"""
+    for c in (
+        os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置", "system-logger", "scripts", "append_log_entry.py"),
+        os.path.join(os.path.expanduser("[记忆共享中心]"), "脚本中心", "system-logger", "scripts", "append_log_entry.py"),
+    ):
+        if os.path.isfile(c):
+            return c
+    return None
+
+APPEND_LOG = _find_append_log()
+
+# ── 采样台账 seal 凭据自动化（v1.1.0·2026-10-25·MiniMax Code 端根治 S1 告警） ──
+# 病：closeout 写采样行时**不带 seal 指纹** ⇒ triwich_closeout_guard 的 S1
+#     （强凭据判定：台账须含本轮 seal 指纹）恒判 miss ⇒ 每轮真告警，
+#     而手工补行＝每轮靠人记得 ⇒ 违背愿景①全自动化。
+# 治法：closeout 写行时**自动带凭据** —— 指纹取 seal stdout（唯一权威），
+#       链长取 seal.log 中本轮行的位次（与 guard._seal_identity 同口径：非空行计数）。
+#       ⛔ 不编造：指纹取不到 ⇒ 不写凭据且显形（不填假 hex）。
+SEAL_LOG = os.environ.get("TRIWICH_SEAL_LOG") or os.path.join(SKILL, "scripts", "seal.log")
+_SEAL_HEX_RX = re.compile(r"seal=([0-9a-f]{16})")
+
+
+def _seal_credential(seal_stdout):
+    """返回 (hex, chain_len) 或 (None, None)。
+
+    hex 权威源＝seal record 的 stdout（`已记录 seal=<16hex>（链长 N）`）。
+    chain_len 取 seal.log 中**本轮那一行**的位次（非空行计数·与 guard 同口径），
+    而非 stdout 里的链长 —— 后者按「已解析条目数」计，畸形行会与之产生偏差。
+    本轮不是链尾时（他端并发封口），仍写本轮指纹 + 本轮位次 ⇒ 不冒领他人凭据。
+    """
+    m = _SEAL_HEX_RX.search(seal_stdout or "")
+    hexv = m.group(1) if m else None
+    if not hexv or not os.path.isfile(SEAL_LOG):
+        return None, None
+    try:
+        lines = [l for l in open(SEAL_LOG, encoding="utf-8", errors="replace").read().split("\n") if l.strip()]
+    except (IOError, OSError):
+        return hexv, None
+    for i, ln in enumerate(lines):
+        parts = ln.split("|")
+        if len(parts) >= 3 and parts[2] == hexv:
+            return hexv, i + 1
+    return hexv, None
+
 
 def fail(step, done, msg):
     print("CLOSEOUT:FAIL @%s —— 已完成面: %s ｜%s" % (step, "→".join(done) or "无", msg), file=sys.stderr)
@@ -70,6 +115,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     done = []
+    seal_stdout = ""
 
     if not os.path.isfile(a.block_file):
         fail("block-file", done, "读不到 %s" % a.block_file)
@@ -106,6 +152,7 @@ def main():
     if "--followup" in a.seal_args and "FOLLOWUP:FAIL" in r.stdout:
         fail("FU登记", done, "seal 链已进但 FU 卡被拒：" + [l for l in r.stdout.splitlines() if "FOLLOWUP" in l][0][:160] + "（夹具环境须预置 TRIWICH_DECISION_ROOM 文件或去掉 --seal-args 中的 --followup）")
     seal_line = [l for l in r.stdout.splitlines() if "SEAL" in l or "FOLLOWUP" in l]
+    seal_stdout = r.stdout  # v1.1.0：供采样行凭据提取（指纹唯一权威源）
     done.append("seal" + ("+FU" if "--followup" in a.seal_args else ""))
 
     # ①b 键-链互锁回读自证（v1.2·结果导向：linkcheck 现算==链载才认封）
@@ -122,12 +169,22 @@ def main():
         if fields < 4:
             fail("sampling", done, "采样行须 ≥5 段（|分隔·任务|卡点|深度匹配|需回访|已回访），实得 %d 段" % (fields + 1))
         ts = datetime.datetime.now().strftime("%m-%d %H:%M")
-        row = "| %s | %s |\n" % (ts, a.sampling)
+        # v1.1.0（2026-10-25）：采样行**自动带 seal 凭据**（指纹+链长）
+        # ⇒ triwich_closeout_guard S1 强凭据判定（台账须含本轮 seal 指纹）可命中
+        # ⇒ 根治「每轮手工补行」的靠人记得结构（愿景①）。
+        cred = ""
+        hexv, clen = _seal_credential(seal_stdout)
+        if hexv and clen:
+            cred = " · seal %s（链长%d）" % (hexv, clen)
+        elif hexv:
+            cred = " · seal %s" % hexv
+        # 末格并入（⛔不新增列：既有关数与 8 列表头的既存不一致不在本轮扩大）
+        row = "| %s | %s%s |\n" % (ts, a.sampling, cred)
         with open(a.sampling_file, "a", encoding="utf-8") as f:
             f.write(row)
         # 落点自证：行数必须真+1
         now_n = sum(1 for _ in open(a.sampling_file, encoding="utf-8"))
-        done.append("采样台账(+1行·总%d)" % now_n)
+        done.append("采样台账(+1行·总%d%s)" % (now_n, ("·带凭据" if cred else "·⚠无凭据")))
     else:
         if not a.no_sampling_reason:
             fail("sampling", done, "本轮不采须给 --no-sampling-reason（防静默漏登·0915/0917 判例）")
@@ -139,16 +196,29 @@ def main():
         a.block_file, a.log_summary)
     if depth:
         body = "### 三明智 %s 收尾轮\n" % depth.group(1) + body
-    cmd3 = [sys.executable, APPEND_LOG, "--tool", a.tool]
-    if a.logdir:
-        cmd3 += ["--logdir", a.logdir]
-    r3 = subprocess.run(cmd3, input=body, capture_output=True, text=True)  # v1.0.2 修 text 模式 input 类型冲突（夹具 T1 逮出）
     # v1.0.3 判定改结果导向（夹具逮出：子脚本回执行不在其 stdout/stderr 任一流，读流判定必假红/假绿）
     lg_dir = a.logdir or os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "工作日志", "系统日志")
     lg_file = os.path.join(lg_dir, "系统日志_%s.md" % datetime.date.today().strftime("%Y-%m-%d"))
     mark = a.log_summary[:12]
+    tail = ""
+    if APPEND_LOG:
+        cmd3 = [sys.executable, APPEND_LOG, "--tool", a.tool]
+        if a.logdir:
+            cmd3 += ["--logdir", a.logdir]
+        r3 = subprocess.run(cmd3, input=body, capture_output=True, text=True)  # v1.0.2 修 text 模式 input 类型冲突（夹具 T1 逮出）
+        tail = (r3.stdout + r3.stderr)[-120:]
+    else:
+        # 2026-10-23 P10：未安装态降级直写——system-logger 宿主件未随包，装机后自动走正式通道
+        try:
+            os.makedirs(lg_dir, exist_ok=True)
+            prev = open(lg_file, encoding="utf-8").read() if os.path.isfile(lg_file) else ""
+            with open(lg_file, "a", encoding="utf-8") as f:
+                f.write(("\n" if prev and not prev.endswith("\n") else "") + body)
+            tail = "（降级直写·system-logger 未就位）"
+        except Exception as e:
+            tail = "降级直写异常: %s" % e
     if not (os.path.isfile(lg_file) and mark in open(lg_file, encoding="utf-8").read()):
-        fail("系统日志", done, "回读未见结论标记@%s ｜子进程尾:%s" % (lg_file, (r3.stdout + r3.stderr)[-120:]))
+        fail("系统日志", done, "回读未见结论标记@%s ｜子进程尾:%s" % (lg_file, tail))
     done.append("系统日志(回读证实)")
 
     # F7-a（v4.10.0）：L3 耗时自动读数（阶段戳落键文件；⛔人工 mtime 重建）
