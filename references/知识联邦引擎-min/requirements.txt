@@ -1,0 +1,12 @@
+# 知识联邦引擎版本清单（2026-11-16 根治定案）
+# 硬约束：本机 Intel x86_64 macOS → torch 无 ≥2.3 的 x86 wheel，钉死 2.2.2
+# torch 2.2.2 连锁：numpy 必须 <2（_ARRAY_API）；optimum 必须 <2（2.x 引用 torch.rms_norm 不存在）
+# ST 5.x 传 providers 新签名与 optimum 1.x 不兼容 → ST 钉 4.1.0（build_kb_vectors 的 file_name+provider 形态即为此版而写）
+numpy==1.26.4
+torch==2.2.2
+transformers==4.46.0
+optimum==1.24.0
+sentence-transformers==4.1.0
+ml-dtypes==0.5.4
+# 坑1：onnx 1.23.2 要求 ml_dtypes>=0.5.4，而 0.6.0 要求 numpy>=2 → 0.5.4 是唯一平衡点
+# 坑2：卸载 optimum-onnx（ST5 带入）会连带删掉 optimum 1.24 的 optimum/onnxruntime 命名空间文件（__file__=None）→ 修复=pip install --force-reinstall --no-deps optimum==1.24.0

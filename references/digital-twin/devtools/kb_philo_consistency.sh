@@ -127,4 +127,3 @@ printf '{"ts":"%s","green":%d,"yellow":%d,"red":%d,"findings":"%s"}\n' \
 
 # 退出码：0=无RED（失败放行纪律·不拦 patrol 链）；1=有RED（仅供上游日志观察，不阻断）
 [ "$red" -eq 0 ] && exit 0 || exit 1
-

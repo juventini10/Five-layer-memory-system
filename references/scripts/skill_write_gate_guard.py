@@ -18,6 +18,11 @@ except Exception: pass
 #     -> block exit 2 (physical), ok exit 0
 # Scope: 成长箱/ 技能配置/ 数字分身/ 发布库/ ~/.workbuddy/ （个人AI档案下前四者）
 # Exempt: guard自身 / append_log_entry.py / growth-box scripts/（Skill自有引擎）
+# version: v0.12（2026-11-10 WB 端·soft 通道 WB 兼容根治）：软提示原 stderr+exit0，但 WB 平台把
+#   PreToolUse 任何 stderr 渲染为工具错误并阻断（2026-11-10 两起纯读命令实锤：tail|python3 -c 纯读、
+#   shasum/ls/find 纯读均被硬拦文案拦下）⇒ 软提示在 WB 实际=硬拦且守卫无感知。修：主 soft 与包面
+#   soft 两通道改 stdout；自测加 S1（unknown 命中管辖=exit0 且 stderr 必空=WB 兼容判据）。硬拦
+#   通道（stderr+exit2）不变——真写无标记仍物理拦。
 # version: v0.11（2026-10-27 GitHub issue#7 外部反馈根治·tiger5325·2026-10-26 报）：--selftest 空桩假绿根治——
 #   注释宣称「负例夹具 8/8」而 __main__ 的 --selftest 分支体是 pass（跑它恒 exit0 恒「通过」零断言·三副本同病）。
 #   补真实自测：负例 8（Write/cp/rm/软链/重定向 直写四管辖域 + 包面 FREE/持锁未认领 两态·各应 exit2）
@@ -309,7 +314,7 @@ def main():
                         "获取成功后执行 `python3 \"%s\" --claim-package-lock` 认领留痕" % (PKG_ROOT, os.path.abspath(__file__)))
             if severity == "hard":
                 print("⛔ 包面写门禁：" + _pkg_msg, file=sys.stderr); sys.exit(2)
-            print("ℹ️ 包面写门禁（提示·不阻断）：" + _pkg_msg, file=sys.stderr)
+            print("ℹ️ 包面写门禁（提示·不阻断）：" + _pkg_msg)  # v0.12：soft 通道 stdout（WB stderr=阻断·同主 soft 通道修）
             return
         if _h[1] not in _pkg_claimed():
             _pkg_msg = ("包面锁现由「%s」持有（ts=%s）——若贵窗正是持锁窗：认领一次全锁期通行 "
@@ -318,7 +323,7 @@ def main():
                         % (_h[0], _h[1], os.path.abspath(__file__)))
             if severity == "hard":
                 print("⛔ 包面写门禁：" + _pkg_msg, file=sys.stderr); sys.exit(2)
-            print("ℹ️ 包面写门禁（提示·不阻断）：" + _pkg_msg, file=sys.stderr)
+            print("ℹ️ 包面写门禁（提示·不阻断）：" + _pkg_msg)  # v0.12：soft 通道 stdout（WB stderr=阻断·同主 soft 通道修）
             return
     if not blocked:
         return
@@ -338,8 +343,12 @@ def main():
               f"对应 Skill 本会话未启动（无有效启动标记）。{hint}", file=sys.stderr)
         sys.exit(2)
     # soft：Bash 命令判不出读写（如 python -c）→ 只提示、不阻断（v0.4·力度分级·防误伤）
+    # v0.12（2026-11-10 WB 端实证根治）：软提示原走 stderr+exit0——但 WB 平台把 PreToolUse
+    # 的任何 stderr 输出都渲染为工具错误并阻断（当日两起纯读命令被拦实锤：tail|python3 -c、
+    # shasum/ls/find）⇒ 软提示在 WB 实际=硬拦，守卫自身无感知。修法：软通道改 stdout（平台
+    # 不拦·提示仍可达），硬拦通道（stderr+exit2）原样保留。WB 兼容判据入自测 S1（stderr 必空）。
     print(f"ℹ️ Skill写入门卫（提示·不阻断）：该命令可能写 Skill 管辖目录（{domains}），"
-          f"但无法判定读写，故只提醒不拦截。{hint}", file=sys.stderr)
+          f"但无法判定读写，故只提醒不拦截。{hint}")
     return
 
 
@@ -435,6 +444,10 @@ def self_test():
              run(bp('bash "/x/package_lock.sh" release e2e'))[0] == 0)
         case("P4 豁免件放行", run(wp("/somewhere/append_log_entry.py"))[0] == 0)
         case("P5 非管辖路径放行", run(wp("/tmp/nowhere/f.md"))[0] == 0)
+        # ── v0.12 WB 兼容夹具：unknown 命令命中管辖=exit0 且 stderr 必空（WB 把 stderr 当阻断）──
+        _s1 = run(bp("python3 -c \"print('probe')\" %s" % os.path.join(scopes["workbuddy"], "f.md")))
+        case("S1 unknown命中管辖→exit0且stderr空（WB兼容·v0.12）",
+             _s1[0] == 0 and _s1[1] == "")
         # ── 变异自证（§3.9）：判据整路置真 ⇒ N1 同形状必须翻绿（绿来自判据非恒真）──
         _orig_mf = globals()["marker_fresh"]
         globals()["marker_fresh"] = lambda d: True

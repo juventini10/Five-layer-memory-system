@@ -29,7 +29,7 @@ def _safe_rglob(root):
     ⚠️ 病：`Path.rglob("*")` 直接迭代 ⇒ 遍历途中遇断链 / 权限拒绝 / 竞态删除
        即整体抛异常 ⇒ **整个 smoke 崩掉**（实测崩 1 次）⇒ 尺崩＝读数既非红也非绿
        ＝ 最坏的读数状态（判据不可用）。
-    ⚠️ 另一处形态：运行面出现 `[记忆共享中心]` **占位符目录**（relocate_rules.py
+    ⚠️ 另一处形态：运行面出现 `~/个人AI档案` **占位符目录**（relocate_rules.py
        单一真源：包内一律占位化，端用户安装时由 INSTALL 替换步骤落真路径）
        ⇒ 走进去只会把占位符副本当包内件判（假阳）＋ 制造幽灵树 ⇒ 剪枝。
     修法：os.walk(onerror=...) 逐项容错 ＋ 剪枝占位符目录 ＋ 不跟随软链目录。
@@ -92,6 +92,7 @@ _UNRELEASED_MARKS = {"未发布", "unreleased"}
 # 宣称位（存在性检查·正判据）：path → (正则模板, 该位置为什么必须带号)
 # {v} 由真源版本串填充；短形式（major.minor）同时容忍，见 _carrier_rx()。
 VERSION_CARRIERS = [
+    ("README.md", r"^# .{0,12}布洛陀\s*{v}", "发布说明标题（用户第一眼看到的号）"),
     ("INSTALL.md", r"^# .{0,12}布洛陀\s*{v}", "安装入口标题（用户/AI 第一眼看到的号）"),
     ("INSTALL.md", r"布洛陀\s*{v} 安装检测", "Step1 检测输出模板（每次安装都会在对话里出现）"),
     ("rollback.sh", r"布洛陀\s*{v}", "回滚脚本头与运行横幅（用户执行回滚时看到）"),
@@ -679,13 +680,21 @@ def check_changelog_structure(pkg: Path) -> list:
 
 
 def check_platform_roster(pkg: Path) -> list:
-    """P5 端名册四源一致：README/INSTALL 数字 == platform_support true 计数。"""
+    """P5 端名册一致：适配器集合≡支持键集合，README/INSTALL 数字==支持数。"""
     issues = []
     cv = _load_cv(pkg)
     if cv is None or "_parse_error" in cv:
         return ["[端名册] component-versions.json 不可用，对账失明"]
     ps = cv.get("platform_support") or {}
-    n_true = sum(1 for x in ps.values() if x is True)
+    support = {k for k, v in ps.items() if v is True}
+    actual = {p.parent.name for p in (pkg / "adapters").glob("*/capability.yaml") if p.is_file()}
+    missing = sorted(actual - support)
+    extra = sorted(support - actual)
+    if missing:
+        issues.append("[端名册] 适配器存在但 platform_support 未标 true：%s" % "、".join(missing))
+    if extra:
+        issues.append("[端名册] platform_support true 但无 capability.yaml：%s" % "、".join(extra))
+    n_true = len(support)
     readme, install = pkg / "README.md", pkg / "INSTALL.md"
     if readme.exists():
         m = re.search(r"适配 \*\*(\d+) 端\*\*", _read(readme))
@@ -843,8 +852,8 @@ def main():
 # 纪律：正例必绿（防判据恒红→红警疲劳）、负例必红（防恒绿假通过）、
 #       变异必翻转（防"写了判据但不承重"的装饰性代码）。
 # ⛔ 变异体与源逐字相同＝自测恒真，显式拒绝出结论。
-_VER_FIX_KW = dict(ver="2.0.0", cl_head="未发布", claim=None, tmpl=True,
-                   cv=None, carriers=True)
+_VER_FIX_KW = dict(ver="2.0.0", cl_head="未发布", claim=None, readme_claim=None,
+                   tmpl=True, cv=None, carriers=True)
 
 
 def _mk_ver_fixture(root, **kw):
@@ -864,6 +873,7 @@ def _mk_ver_fixture(root, **kw):
     if opt["tmpl"]:
         inst += "\n```\n🏮 布洛陀 %s 安装检测\n```\n" % claim
     (p / "INSTALL.md").write_text(inst, encoding="utf-8")
+    (p / "README.md").write_text("# 布洛陀 %s · fixture\n" % (opt["readme_claim"] or claim), encoding="utf-8")
     (p / "rollback.sh").write_text("# rollback.sh — 布洛陀 %s · 回滚\n" % claim, encoding="utf-8")
     (p / "rollback.ps1").write_text("# rollback.ps1 — 布洛陀 %s · 回滚\n" % claim, encoding="utf-8")
     (p / "references" / "steps" / "step7-verification.md").write_text(
@@ -907,6 +917,7 @@ def _version_selftest() -> int:
         ("K5 负例：顶段头已定号且≠真源", {"cl_head": "1.7.2"}, ["漂移"]),
         ("K6 正例：短形式（布洛陀 2.0）合法", {"claim": "2.0"}, []),
         ("K7 负例：宣称位载体全缺＝零覆盖", {"carriers": False}, ["零覆盖"]),
+        ("K8 负例：README 标题旧号", {"readme_claim": "1.7.2"}, ["README.md 读不到"]),
     ]
     fails = 0
     print("── 版本轴自测（宣称位＝真源）──")
@@ -961,7 +972,7 @@ def _version_selftest() -> int:
             print(("  ✅ " if ok else "  ❌ ") + "%s — %s" % (mname, detail))
             if not ok:
                 fails += 1
-    print("\n🟢 版本轴自测全绿（用例 7＋变异 3）" if fails == 0
+    print("\n🟢 版本轴自测全绿（用例 8＋变异 3）" if fails == 0
           else "\n🔴 版本轴自测 %d 项失败——判据有假红/假绿，勿据此发货" % fails)
     return 0 if fails == 0 else 1
 
@@ -994,6 +1005,8 @@ def _mk_ledger_fixture(root):
         },
         "platform_support": {"aa": True, "bb": True, "cc": False},
     }, ensure_ascii=False))
+    _w("adapters/aa/capability.yaml", "name: aa\n")
+    _w("adapters/bb/capability.yaml", "name: bb\n")
     _w("references/templates/用户基本规则-铁律版.md",
        '---\ndescription: "x（v8.29·fixture）"\n---\n\n# 铁律\n\n'
        "> 版本：v8.29 | 创建：x | 更新：x |\n>\n"
@@ -1166,9 +1179,52 @@ def _ledger_selftest() -> int:
     return 0 if fails == 0 else 1
 
 
+def _platform_roster_selftest() -> int:
+    import json as _json
+    import tempfile
+    fails = 0
+
+    def build(root, support, readme_n=2):
+        p = Path(root)
+        (p / "references").mkdir(parents=True, exist_ok=True)
+        for name in ("aa", "bb"):
+            d = p / "adapters" / name
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "capability.yaml").write_text("name: %s\n" % name, encoding="utf-8")
+        (p / "references" / "component-versions.json").write_text(
+            _json.dumps({"platform_support": support}, ensure_ascii=False), encoding="utf-8")
+        (p / "README.md").write_text("> 适配 **%d 端**\n" % readme_n, encoding="utf-8")
+        (p / "INSTALL.md").write_text(
+            "# 布洛陀 2.1.0 — 多平台安装入口（2 端一包）\n"
+            "本包合并 2 端适配层。\n把 2 端合进一个包。\n"
+            "列上表 2 端选单。\n其余 1 端。\n", encoding="utf-8")
+        return p
+
+    cases = [
+        ("正例：适配器集合≡支持键集合", {"aa": True, "bb": True}, 2, False),
+        ("负例：适配器存在但支持键缺失", {"aa": True}, 2, True),
+        ("负例：支持键存在但无适配器", {"aa": True, "bb": True, "cc": True}, 2, True),
+        ("负例：README 端数撒谎", {"aa": True, "bb": True}, 3, True),
+    ]
+    print("── 端名册集合自测（双向相等）──")
+    with tempfile.TemporaryDirectory() as td:
+        for i, (name, support, readme_n, expect_bad) in enumerate(cases):
+            root = build(os.path.join(td, str(i)), support, readme_n)
+            got = check_platform_roster(root)
+            ok = bool(got) == expect_bad
+            print(("  ✅ " if ok else "  ❌ ") + "%s → %s" %
+                  (name, ("开火 %d 条" % len(got) if got else "无红")))
+            if not ok:
+                fails += 1
+    print("\n🟢 端名册集合自测全绿（用例 4）" if fails == 0
+          else "\n🔴 端名册集合自测 %d 项失败" % fails)
+    return 0 if fails == 0 else 1
+
+
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         _rc1 = _version_selftest()
         _rc2 = _ledger_selftest()
-        sys.exit(max(_rc1, _rc2))
+        _rc3 = _platform_roster_selftest()
+        sys.exit(max(_rc1, _rc2, _rc3))
     main()

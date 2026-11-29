@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 skill_selfcontained_guard.py —— Skill 自包含守卫（跨目录引用机械体检）
-Version: 1.0.1 (2026-09-15)
+Version: 1.0.2 (2026-11-29)
 
 主矛盾（皮叔 2026-09-15 质询 + 令「全面检查所有 Skill · 从根本上杜绝」）：
   Skill 里的文件引用**宿主系统层路径**（`[记忆共享中心]/脚本中心/…` / `发布库/…` / 另一个 Skill）
@@ -37,10 +37,11 @@ import os
 import re
 import sys
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 HOME = os.path.expanduser("~")
 SKILL_ROOT = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "技能配置")
 
+# v1.0.2：data_snapshots 历史数据快照与 decision-room.md 历史回访台账不入运行时依赖扫描。
 # v1.0.1：排除类补 `}`——shell 变量展开 `${VAR:-~/…/布洛陀-安装包}` 的闭合花括号曾被吞进路径，
 # 产生 `布洛陀-安装包}` 脏命中（把 Skill 文本改写去迁就正则瑕疵=尾巴 wagging the dog，修正则）。
 OUTSIDE_RX = re.compile(r"(?:~|\$HOME)?/?个人AI档案/(?:开发工具|发布库)[^\s`'\"|)）}]*")
@@ -52,7 +53,7 @@ FM_RX = re.compile(r"^\s*(upstream|source|related|compatibility|dependencies|mod
 DECL_RX = re.compile(r"^#{1,4}.*(依赖|自包含)")
 
 SCAN_EXT = (".md", ".py", ".sh", ".ps1", ".yaml", ".yml", ".json")
-SKIP_DIRS = {"__pycache__", ".git", "归档", "archived", ".DS_Store"}
+SKIP_DIRS = {"__pycache__", ".git", "归档", "archived", ".DS_Store", "data_snapshots"}
 
 
 def skill_dirs():
@@ -105,6 +106,8 @@ def iter_files(skill_dir, limit=400):
                 continue
             if fn.upper().startswith("CHANGELOG"):
                 continue                  # 变更记录=历史事实（记当时引了什么），⛔不改写历史、不报
+            if fn == "decision-room.md":
+                continue                  # 三明智历史回访台账，旧路径是当时取证，不是运行时依赖
             if re.match(r"^\..*_last_run\.json$", fn):
                 continue                  # v1.0.1 生成物豁免：脚本运行时状态点文件（.phaseX_last_run.json 等），
                                           # 内容=机器证据缓存逐次重写，非作者书写引用——报告它=假阳性（2026-09-15 实测）

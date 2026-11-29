@@ -1,4 +1,4 @@
-# version: v0.5
+# version: v0.6
 # 家族：变换（改） ｜ 部署形态：按需
 """dsh_session_repair.py — DSH 会话事件流修复：补 message 事件缺失/错误的 role 字段。
 
@@ -13,7 +13,7 @@ DSH 会话校验（dsh-session assertMessageEventShape）要求 4 类 message �
 对**插件注入消息**不补 role；而 dsh-session-persistence-jsonl 的迁移/规范化路径会补
 （normalizeLegacySteering 显式补 role:"user"）→ 于是迁移后新写入的 plugin 注入事件缺 role。
 
-本工具：给这类事件补正确 role（其余字段一字不动），并可选重写 zstd。
+本工具：给这类事件补正确 role 与缺失 id（其余字段一字不动），并可选重写 zstd（保持首帧=header 帧契约）。
 契约遵循在插件侧修（注入消息带 role）；本工具负责**存量数据修复**。
 
 用法
@@ -41,6 +41,7 @@ except Exception: pass
 
 import argparse
 import glob
+import uuid
 import json
 import os
 import subprocess
@@ -53,7 +54,9 @@ MESSAGE_ROLE_BY_TYPE = {
     "system/message": "system",
     "user/message": "user",
     "assistant/message": "assistant",
-    "tool/result": "user",
+    # 2026-11-19 订正：本版 Harness 的 MESSAGE_ROLE_BY_TYPE 为 tool/result -> "tool"
+    # （旧版为 "user"；旧映射会把合法事件改成非法 → 修复即损坏，实证见本轮）
+    "tool/result": "tool",
 }
 
 
@@ -287,6 +290,22 @@ def find_bad(events: list) -> list:
     return bad
 
 
+def find_missing_ids(events: list) -> list:
+    """返回 [(行号, seq, type)]：message 事件缺 id（宿主冷加载 assertMessageEventShape 会判 corrupt）。"""
+    bad = []
+    for i, ev in enumerate(events):
+        t = ev.get("type")
+        if t not in MESSAGE_ROLE_BY_TYPE:
+            continue
+        msg = message_slot(ev)
+        if msg is None:
+            continue
+        mid = msg.get("id")
+        if not isinstance(mid, str) or mid == "":
+            bad.append((i, ev.get("seq"), t))
+    return bad
+
+
 def load_events(path: str) -> list:
     raw = decompress(path)
     events = []
@@ -322,10 +341,11 @@ def cmd_scan(root: str) -> int:
             print(f"  [skip] {path}: {e}")
             continue
         bad = find_bad(events)
-        if bad:
+        bad_ids = find_missing_ids(events)
+        if bad or bad_ids:
             bad_files += 1
-            bad_total += len(bad)
-            print(f"❌ {os.path.basename(os.path.dirname(path))}  events={len(events)}  坏={len(bad)}")
+            bad_total += len(bad) + len(bad_ids)
+            print(f"❌ {os.path.basename(os.path.dirname(path))}  events={len(events)}  坏={len(bad)+len(bad_ids)}")
             for _, seq, t, role, expected in bad[:6]:
                 print(f"     seq={seq} type={t} role={role!r} → 应为 {expected!r}")
             if len(bad) > 6:
@@ -339,21 +359,27 @@ def cmd_scan(root: str) -> int:
 def repair_one(path: str, dry_run: bool = False) -> bool:
     events = load_events(path)
     bad = find_bad(events)
-    if not bad:
+    bad_ids = find_missing_ids(events)
+    if not bad and not bad_ids:
         print(f"✅ {os.path.basename(os.path.dirname(path))}: 无需修复")
         return True
-    print(f"🔧 {os.path.basename(os.path.dirname(path))}: 补 {len(bad)} 处 role")
+    print(f"🔧 {os.path.basename(os.path.dirname(path))}: 补 {len(bad)} 处 role / {len(bad_ids)} 处 id")
     for i, seq, t, role, expected in bad:
         msg = message_slot(events[i])
         msg["role"] = expected
         print(f"     seq={seq} {t}: {role!r} → {expected!r}")
+    for i, seq, t in bad_ids:
+        msg = message_slot(events[i])
+        msg["id"] = str(uuid.uuid4())
+        print(f"     seq={seq} {t}: id 缺失 → 补 {msg['id']}")
     if dry_run:
         print("     (dry-run·未写盘)")
         return True
     # 修后自校验（物理拦截：不合规不落盘）
     still = find_bad(events)
-    if still:
-        print(f"     ❌ 修复后仍不合规 {len(still)} 处 → 放弃写盘")
+    still_ids = find_missing_ids(events)
+    if still or still_ids:
+        print(f"     ❌ 修复后仍不合规 role={len(still)} / id={len(still_ids)} → 放弃写盘")
         return False
     data = serialize(events)
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")

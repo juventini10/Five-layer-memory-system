@@ -78,7 +78,8 @@ EVIDENCE_WORDS = {
     "shall-we-talk": ["shall-we-talk"],
     "skill-forge": ["skill-forge"],
     "sucair": ["sucair", "读书助手", "知识包"],
-    "system-logger": ["system-logger", "系统日志"],
+    # 裸“系统日志”只是对象名词，不能证明 Skill 已执行；只认 Skill 名或启动横幅。
+    "system-logger": ["system-logger", "📝 系统日志 ·"],
     "triwich": ["triwich", "三明智"],
     "热点捕手": ["热点捕手"],
     "素然启镜": ["suran-qijing", "素然启镜"],
@@ -90,6 +91,8 @@ INJECTED_BLOCKS = (
     "<system-reminder>",
     "【知识库激活",
     "【路由引擎硬匹配】",
+    "【路由引擎强匹配】",
+    "【路由引擎·候选提示",
     "【SSOT 格式契约",
     "[Attached file:",
     "[cron:",
@@ -372,11 +375,11 @@ def self_test():
     import tempfile
     import subprocess
     os.environ["ROUTE_AUDIT_LOG"] = tempfile.mktemp(suffix=".jsonl")
-    # 用例1：任务命中 system-logger，回复含"系统日志" → 覆盖不记
+    # 用例1：任务命中 system-logger，回复含启动横幅 → 覆盖不记
     t1 = tempfile.mktemp(suffix=".jsonl")
     with open(t1, "w", encoding="utf-8") as f:
         f.write(json.dumps({"role": "user", "message": {"content": [{"type": "text", "text": "<user_query>记入系统日志</user_query>"}]}}) + "\n")
-        f.write(json.dumps({"role": "assistant", "message": {"content": [{"type": "text", "text": "📝 系统日志已写入"}]}}) + "\n")
+        f.write(json.dumps({"role": "assistant", "message": {"content": [{"type": "text", "text": "📝 系统日志 · 日写入模式已启动"}]}}) + "\n")
     # 用例2：任务命中 daily-buddy，回复无证据 → 记 potential_miss
     t2 = tempfile.mktemp(suffix=".jsonl")
     with open(t2, "w", encoding="utf-8") as f:
@@ -391,12 +394,14 @@ def self_test():
     # 覆盖判定（v0.4：返回命中的 Skill 名，非 bool）
     after1 = " ".join(t for _, t in msgs1[1:])
     ok3 = covered(after1, ["system-logger"]) == "system-logger"
+    ok3b = covered("我只是看了一下系统日志", ["system-logger"]) is None
     # 坏输入
     p = subprocess.run([sys.executable, __file__], input="not json", capture_output=True, text=True)
     ok4 = p.returncode == 0
     print(f"用例1 命中判定（系统日志）: {'✅' if ok1 else '❌'}")
     print(f"用例2 命中判定（每日伙伴）: {'✅' if ok2 else '❌'}")
     print(f"用例3 覆盖判定: {'✅' if ok3 else '❌'}")
+    print(f"用例3b 裸名词不算执行证据: {'✅' if ok3b else '❌'}")
     # 用例5（C35 本体）：covered/miss 两类场景都落行，分母非零
     audit(t1)   # covered 场景
     audit(t2)   # miss 场景
@@ -410,7 +415,7 @@ def self_test():
     print(f"用例3 覆盖判定: {'✅' if ok3 else '❌'}")
     print(f"用例4 坏输入 exit 0: {'✅' if ok4 else '❌'}")
     print(f"用例5 两账全量落行（covered 带 actual＋miss 带 null·分母=2）: {'✅' if ok5 else '❌'}")
-    return 0 if all([ok1, ok2, ok3, ok4, ok5]) else 1
+    return 0 if all([ok1, ok2, ok3, ok3b, ok4, ok5]) else 1
 
 
 if __name__ == "__main__":

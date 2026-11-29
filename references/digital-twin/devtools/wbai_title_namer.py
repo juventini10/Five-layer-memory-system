@@ -12,7 +12,7 @@
 
 原语来源（2026-09-10 抽公共·跨工具中立）:
     classify / extract_theme / make_title / bj_date_from_ms 在
-    [记忆共享中心]/脚本中心/内容创作/session_title_utils.py（各端适配器 import，⛔DO NOT 复制实现）。
+    [记忆共享中心]/脚本中心/session_title_utils.py（各端适配器 import，⛔DO NOT 复制实现）。
     本文件只保留 WorkBuddy AI 国际版专属的「定位会话 + 落库」两件事——对齐
     §二·七 2026-09-10 皮叔令「端适配器只写定位会话+落库」与 dsh_title_namer.py 先例。
 

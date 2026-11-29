@@ -141,9 +141,22 @@ def _match_conflict(prompt):
     return False
 
 
+def _format_hit_summary(hit):
+    """生成前确定性汇总行；回复侧只 relay，不在 Stop 事后补发。"""
+    return "；".join(
+        "铁律-%s %s" % (str(t.get("id", "")).zfill(3), t.get("name", ""))
+        for t in hit[:MAX_INJECT]
+    )
+
+
 def _build_ctx(hit):
+    if not hit:
+        return ""
     parts = []
     shown = hit[:MAX_INJECT]
+    summary = "【命中规则】" + _format_hit_summary(shown)
+    parts.append(summary)
+    parts.append("请在本轮回复中保留上述汇总行；正文真正使用某条规则时，在该句后就地标 `（铁律-XXX）`。")
     for t in shown:
         anchor = t.get("source_anchor", "")
         try:
@@ -155,7 +168,7 @@ def _build_ctx(hit):
         parts.append(body)
     header = ("【铁律自动预注入·触发命中】以下铁律因当前输入命中其「加载时机」被自动注入"
               "（替代原\"AI自觉Read\"步骤，成为硬墙，无需再手动 Read）：\n")
-    ctx = header + "\n".join(parts)
+    ctx = "\n".join(parts[:2]) + "\n\n" + header + "\n".join(parts[2:])
     if len(hit) > MAX_INJECT:
         ctx += (f"\n\n⚠️ 本消息命中 {len(hit)} 条，仅注入前 {MAX_INJECT} 条；"
                 f"其余按铁律版索引表自行 Read 细则。")
@@ -272,6 +285,25 @@ def _selfcheck():
     print("=== rule_fragment_inject.py 自检 ===")
     import glob
     reg = False
+    sample = [
+        {"id": "001", "name": "先看清，再动手", "source_anchor": "__selftest_001__"},
+        {"id": "002", "name": "实事求是底线", "source_anchor": "__selftest_002__"},
+        {"id": "003", "name": "引用验证通用铁律", "source_anchor": "__selftest_003__"},
+        {"id": "004", "name": "删除防护", "source_anchor": "__selftest_004__"},
+    ]
+    ctx2 = _build_ctx(sample[:2])
+    ctx4 = _build_ctx(sample)
+    checks = [
+        ("[生成前汇总] 两条命中生成确定性汇总行",
+         ctx2.startswith("【命中规则】铁律-001 先看清，再动手；铁律-002 实事求是底线")),
+        ("[生成前汇总] 空命中不生成汇总行", _build_ctx([]) == ""),
+        ("[生成前汇总] 超过上限只列前三条并保留歧义提示",
+         ctx4.startswith("【命中规则】铁律-001 先看清，再动手；铁律-002 实事求是底线；铁律-003 引用验证通用铁律")
+         and "仅注入前 3 条" in ctx4),
+        ("[生成前汇总] 汇总行唯一不重复", ctx2.count("【命中规则】") == 1),
+    ]
+    for name, ok in checks:
+        print(f"  {'✅' if ok else '❌'} {name}")
     try:
         d = json.load(open(os.path.join(os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy"), "settings.json")))
         for evt, entries in d.get("hooks", {}).items():

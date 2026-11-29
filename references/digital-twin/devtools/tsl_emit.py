@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# version: v0.1
+# REG: family=守卫|registry=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md§四|board=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md
+"""tsl_emit.py — Qoder CN TSL 单生产者与唯一代码框出口。
+
+一次完成：定位当前 UPS bundle → 调 tsl_verify → 写 round artifact → 验章 → 输出 fenced block。
+AI 不再自行挑选 stamp、tee stdout 或手工拼代码框。
+"""
+from __future__ import annotations
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
+
+import argparse
+import datetime as _dt
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import tsl_round as tr
+
+VERIFY = os.path.join(HERE, "tsl_verify.py")
+VERSION = "v0.1"
+
+
+def _fail(msg: str, code: int = 2) -> int:
+    sys.stderr.write("[tsl_emit] " + msg + "\n")
+    return code
+
+
+def emit(session_id: str, since: str, bundle_id: str = "", src: str = "qodercn",
+         config_root: str = "", check_only: bool = False) -> int:
+    root = os.path.abspath(os.path.expanduser(config_root)) if config_root else tr.config_root()
+    latest = tr.latest_bundle(session_id, root)
+    bundle_source = "ups"
+    if latest:
+        bid = bundle_id or str(latest.get("bundle_id", ""))
+        if bundle_id and str(latest.get("bundle_id", "")) != bundle_id:
+            return _fail("显式 bundle 与当前 UPS ledger 不一致")
+    else:
+        # 无 UPS 的端仍走同一合同，bundle 用本端 local round 标识并显式标注来源。
+        bundle_source = "local"
+        bid = bundle_id or ("local-" + tr.sha256_text(
+            "%s|%s|%s" % (session_id, since, _dt.datetime.now().isoformat(timespec="seconds")))[:12])
+    if not bid:
+        return _fail("round bundle_id 为空")
+    round_path = tr.round_path(root)
+    cache = tr.cache_root(root)
+    env = dict(os.environ)
+    env.update({
+        "TSL_CONFIG_ROOT": root,
+        "TSL_ROUND_PATH": round_path,
+        "TSL_VERIFY_CACHE": cache,
+        "TSL_ROUND_SESSION": session_id,
+        "TSL_ROUND_BUNDLE": bid,
+        "TSL_ROUND_BUNDLE_SOURCE": bundle_source,
+    })
+    cmd = [sys.executable, VERIFY, "--since", since, "--full", "--session", session_id,
+           "--src", src, "--bundle", bid, "--round-id", bid]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=120, env=env)
+    except Exception as e:
+        return _fail("tsl_verify 执行异常: %r" % e)
+    if r.returncode not in (0, 1):
+        return _fail("tsl_verify rc=%d，拒绝输出代码框: %s" % (r.returncode, (r.stderr or r.stdout)[-300:]))
+    art = tr.load_round(round_path)
+    ok, why = tr.validate_artifact(art, session_id, bid)
+    if not ok:
+        return _fail(why)
+    stdout = (r.stdout or "").rstrip("\n")
+    if stdout != str(art.get("full_stdout", "")).rstrip("\n"):
+        return _fail("tsl_verify stdout 与 round artifact 不一致")
+    if tr.sha256_text(stdout) != art.get("stdout_sha256"):
+        return _fail("stdout 哈希复核失败")
+    if check_only:
+        print("✅ TSL round 可 relay | session=%s | bundle=%s | stamp=%s" %
+              (session_id, bid, art.get("stamp")))
+        return 0
+    sys.stdout.write(tr.fenced_block(stdout) + "\n")
+    return 0
+
+
+def _selftest() -> int:
+    import tempfile, shutil
+    td = tempfile.mkdtemp(prefix="tslemit_")
+    ok = bad = 0
+    def ck(name, cond, note=""):
+        nonlocal ok, bad
+        print(("  ✅ " if cond else "  ❌ ") + name + (" | " + note if note else ""))
+        ok += int(cond); bad += int(not cond)
+    try:
+        root = os.path.join(td, ".qoder-cn")
+        base = os.path.join(td, "base")
+        os.makedirs(root)
+        os.makedirs(os.path.join(base, "工作日志/系统日志"))
+        os.makedirs(os.path.join(base, "成长箱/learnings"))
+        now = _dt.datetime.now()
+        with open(os.path.join(root, "ups_aggregator_ledger.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now.strftime("%Y-%m-%d %H:%M:%S"),
+                                "session_id": "s1", "bundle_id": "b1"}) + "\n")
+        old_env = dict(os.environ)
+        os.environ["BULUOTU_BASE"] = base
+        try:
+            rc = emit("s1", (now - _dt.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M"),
+                      config_root=root, check_only=True)
+            ck("T1 单生产者端到端", rc == 0)
+            art = tr.load_round(tr.round_path(root))
+            ck("T2 round 绑定 session/bundle", art and art.get("session_id") == "s1" and art.get("bundle_id") == "b1")
+            ck("T3 stdout 哈希绑定", art and tr.sha256_text(art.get("full_stdout", "")) == art.get("stdout_sha256"))
+            ck("T4 错 bundle 拒绝", emit("s1", "2026-11-29 13:00", bundle_id="bad", config_root=root, check_only=True) != 0)
+            rc2 = emit("s2", "2026-11-29 13:00", config_root=root, check_only=True)
+            art2 = tr.load_round(tr.round_path(root))
+            ck("T5 无 UPS 端落 local round", rc2 == 0 and str(art2.get("bundle_id", "")).startswith("local-"))
+            ck("T6 唯一 fenced block", len(tr.extract_tsl_blocks(tr.fenced_block(art["full_stdout"]))) == 1)
+        finally:
+            os.environ.clear(); os.environ.update(old_env)
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+    print("自测 %d/%d" % (ok, ok + bad))
+    return 0 if bad == 0 else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv:
+        return _selftest()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--session", required=True)
+    ap.add_argument("--since", required=True)
+    ap.add_argument("--bundle", default="")
+    ap.add_argument("--src", default="qodercn")
+    ap.add_argument("--config-root", default="")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    return emit(a.session, a.since, a.bundle, a.src, a.config_root, a.check)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

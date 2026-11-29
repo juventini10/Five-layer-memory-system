@@ -46,9 +46,27 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
+
 def _base_dir() -> Path:
     env = os.environ.get("DIGITALTWIN_HOME")  # 自定义数字分身中心（安装包用户可配置）
-    return Path(env).expanduser() if env else Path('[记忆共享中心]') / "数字分身"
+    return Path(env).expanduser() if env else Path(rp("twin"))
 
 
 BASE = _base_dir()
@@ -61,7 +79,7 @@ OVERTURNED_LOG = STEPS / "step3-overturned.md"
 INTERVAL_DAYS = 30        # 判定①：体检到期阈值（天）
 REVIEW_GAP_DAYS = 14      # 判定②：飞轮断链阈值（天·02§三原文）
 ACCEPTANCE_GAP_DAYS = 14  # 判定③：童灵验收抽查断链阈值（天·对齐判定②）
-MERGE_LEDGER = Path.home() / "[记忆共享中心]" / "知识库" / "AI学习库" / "合并台账.md"  # 判定③数据真源（去重/融合机制#8）
+MERGE_LEDGER = Path(rp("archive_root")) / "知识库" / "AI学习库" / "合并台账.md"  # 判定③数据真源（去重/融合机制#8）
 
 sys.path.insert(0, str(SCRIPTS))
 
@@ -139,14 +157,14 @@ def last_acceptance_review_date() -> tuple[date | None, str]:
 
 
 # ── 判定④：谓词契约族漂移（v1.4·S1087分诊落地）──
-_KF = Path('[记忆共享中心]') / "开发工具" / "知识联邦引擎" / "scripts"
+_KF = Path(rp("archive_root")) / "开发工具" / "知识联邦引擎" / "scripts"
 PATROL_CONTRACTS = [
     {"name": "合并台账·确认人（强·跨作者）",
-     "doc": Path.home() / "[记忆共享中心]" / "知识库" / "AI学习库" / "合并台账.md",
+     "doc": Path(rp("archive_root")) / "知识库" / "AI学习库" / "合并台账.md",
      "doc_needle": "裸名 `童灵` 或 `你`",
      # 2026-10-26 H-1 根治：原指向 脚本中心/build_spotpack.py（磁盘不存在→整族静默）；
      # 真身=脚本中心/安装发布/build_spotpack.py（数字分身/scripts/ 下为软链·md5 同源）
-     "reader": Path('[记忆共享中心]') / "脚本中心" / "安装发布" / "build_spotpack.py",
+     "reader": Path(rp("archive_root")) / "脚本中心" / "安装发布" / "build_spotpack.py",
      "reader_needle": '!= "童灵"'},
     # 2026-10-26 H-1 根治批：本族 doc/reader 两指向件（开发工具/知识联邦引擎/scripts/kb_inject_prompt.py）
     # 经 find + grep 全树（脚本中心/记忆蓝图/数字分身/技能配置/开发工具）确认均不存在，
@@ -159,9 +177,9 @@ PATROL_CONTRACTS = [
     # [已注销] "reader_needle": '"这条没用"'},
 
     {"name": "快照·日期列名（弱·异端写入观察）",
-     "doc": Path('[记忆共享中心]') / "情境层" / "动态状态快照.md",
+     "doc": Path(rp("archive_root")) / "情境层" / "动态状态快照.md",
      "doc_needle": "| 日期 |",
-     "reader": Path('[记忆共享中心]') / "技能配置" / "awaken-memory-system" / "scripts" / "awaken_health_dashboard.py",
+     "reader": Path(rp("archive_root")) / "技能配置" / "awaken-memory-system" / "scripts" / "awaken_health_dashboard.py",
      "reader_needle": 'cells[0] == "日期"'},
 ]
 

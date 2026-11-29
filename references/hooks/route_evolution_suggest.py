@@ -29,10 +29,10 @@ from datetime import datetime
 from collections import Counter
 
 MC = os.path.expanduser("[记忆共享中心]")
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 GUARD = os.path.join(MC, "自定义层/待完成工作/路由家族/.guard")
 RADAR = os.path.join(GUARD, "semantic_radar.jsonl")
-ROUTE_AUDIT = os.path.join(MC, "开发工具/Skill路由引擎/scripts/route_audit.py")
+ROUTE_AUDIT = os.path.join(MC, "脚本中心/Skill路由引擎/scripts/route_audit.py")  # 2026-11-03 路径同源回扫：原指 开发工具/ 旧位（10-15 引擎迁脚本中心后漏改，致产出静默带 error 降质 19 天）
 # ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
 # 装包时安装器生成本机实况的 path_override.py，把上面这些
 # **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。

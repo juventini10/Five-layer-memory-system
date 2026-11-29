@@ -26,7 +26,22 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_PKG = os.path.dirname(os.path.dirname(_HERE))   # references/scripts → 包根
+def _find_pkg(start):
+    """2026-11-03 体检红账根治：原写死 dirname×2（按包内 references/scripts 深度算），
+    在作者侧 脚本中心/安装发布/ 下会多跳一级到档案根 → 找不到 install_scripts.py。
+    改为向上逐级找真源，包内/作者侧两处通用（⛔不改判据，只改真源定位）。"""
+    d = start
+    for _ in range(6):
+        if os.path.isfile(os.path.join(d, "install_scripts.py")):
+            return d
+        d = os.path.dirname(d)
+    for _c in (os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包"),):
+        if os.path.isfile(os.path.join(_c, "install_scripts.py")):
+            return _c
+    raise FileNotFoundError("install_scripts.py 未找到（已向上搜索 6 级 + 包路径兜底）")
+
+
+_PKG = _find_pkg(_HERE)   # 真源定位：向上找含 install_scripts.py 的目录
 _spec = importlib.util.spec_from_file_location(
     "install_scripts_probe", os.path.join(_PKG, "install_scripts.py")
 )

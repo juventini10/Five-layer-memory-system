@@ -83,8 +83,11 @@ cp {包根目录}/references/记忆琥珀/scripts/amber_checkup.sh [记忆共享
 cp {包根目录}/references/记忆琥珀/scripts/amber_weekly_popup.sh [记忆共享中心]/记忆琥珀/engine/
 chmod +x [记忆共享中心]/记忆琥珀/engine/amber_pin.sh [记忆共享中心]/记忆琥珀/engine/amber_checkup.sh [记忆共享中心]/记忆琥珀/engine/amber_weekly_popup.sh
 
-# 🔌 G2-2 走查缺陷修（A-6.5）：5 个 .sh 内部同样带 [记忆共享中心] 占位符——
-# 复制后必须就地替换，否则脚本字面运行会 mkdir 出假目录且静默失败（其 fail-loud 守卫会拦，但正确姿势是装好它）：
+# 🔌 G2-2 走查缺陷修（A-6.5）：.sh 内部带 [记忆共享中心] 占位符——复制后必须就地替换，
+# 否则脚本按字面路径运行会 mkdir 出假目录（⚠️ 2026-11-16 订正原注释"其 fail-loud 守卫会拦"：
+#   那是「源码 grep 自己的占位字面量」形态，实测两头都是病——检测串被下划线拼接写瞎（永不命中），
+#   且会被本步 sed 连检测串一起改掉；已作废。弹窗件现走**结构自定位**，见下条豁免）。
+# ⛔ 但 ⛔ 别把弹窗件也拿去 sed 就好：它已无占位符可换（0 处），替换对它是空动作。
 for s in amber_backup.sh amber_pin.sh amber_checkup.sh amber_weekly_popup.sh; do
   sed -i.bak "s#\[记忆共享中心\]#[用户确认的记忆共享中心绝对路径]#g" "[记忆共享中心]/记忆琥珀/engine/$s" && rm -f "[记忆共享中心]/记忆琥珀/engine/$s.bak"
 done
@@ -92,6 +95,13 @@ done
 #   （V2.2.1·$(dirname)/../.. 三级上跳），无 [记忆共享中心] 占位符可换；旧版对它跑全局 sed
 #   会把「$HOMEDIR/[记忆共享中心]」（相对目录名占位符）拼成 $HOMEDIR//绝对路径 幽灵路径，
 #   叠加 plist 不传 AMBER_MC ⇒ launchd 崩溃循环。plist 的 EnvironmentVariables 已补 AMBER_MC。
+# 2026-11-16 同型豁免（保留在循环里无害·口径记录用）：amber_weekly_popup.sh 也已改结构自定位
+#   （环境变量 > 装载位上跳两级 > 具名候选 > $HOME 一层扫描 > 全落空 fail-loud exit 2），
+#   占位符 0 处 ⇒ 本站漏跑或跑坏都不影响弹窗；找不到中心时 ⛔不弹（不是弹一个读数全 0 的周报）。
+#   判据夹具：开发工具/buluotuo-release-sync/amber_popup_guard.py（Mac M1-M10 / Win W1-W11）。
+#   ⚠️ 边界声明：上述夹具属**作者侧** QA 件，**未随本安装包分发**——装机端找不到它是设计内正常态，
+#   ⛔不因此判缺件、⛔不需运行它（本站的判据消费者是包内 `references/scripts/platform_compat.py`，
+#   与夹具同源不同链；夹具只在发布侧回归时跑）。
 ```
 
 ### 6.5c. 生成白名单（替换占位符）
@@ -304,6 +314,9 @@ Copy-Item {包根目录}\references\记忆琥珀\scripts\amber-install-dualtrack
 ### 6.5b2. 替换 PS1 脚本中的占位符（Windows）
 
 > PS1 脚本使用 `[记忆共享中心]` 占位符，安装时替换为用户的实际记忆共享中心路径。
+> ⚠️ 例外（2026-11-16 根治改判）：`amber_weekly_popup.sh` / `amber-weekly-popup.ps1` 已改为
+> **按结构特征自定位记忆中心**（须同时具备 `记忆琥珀/engine` 与 `记忆规则`），占位符替换对它们是
+> 幂等无害动作、⛔不再是运行前提——本站漏跑也不影响弹窗，跑坏也不影响弹窗。
 
 ```powershell
 $MEMORY_CENTER = "<步骤3确定的记忆共享中心绝对路径>"
@@ -318,15 +331,31 @@ $scripts = @(
     "[记忆共享中心]/记忆琥珀/engine/amber-weekly-popup.ps1",
     "[记忆共享中心]/记忆琥珀/engine/amber-install-dualtrack.ps1"
 )
+# ⛔ 原写法 `(Get-Content $s -Raw).Replace(…) | Set-Content $s -NoNewline` 会在装机当场写坏中文：
+#   Windows PowerShell 5.1 的 Set-Content 默认编码是 ANSI，管道落盘后脚本里的 CJK（含弹窗正文、
+#   大白话行动指引、err 文案）整片糊掉；PS7 默认 UTF-8 无 BOM，而包内件带 BOM 正是给 5.1 读的——
+#   两头都不对，且损坏发生在"替换占位符"这一步，比漏替换更隐蔽（文件仍是合法脚本）。
+#   ⇒ 改显式 UTF-8（带 BOM）读写：替换语义不变，编码不再靠默认值碰运气。
+$Utf8Bom = New-Object System.Text.UTF8Encoding($true)
 foreach ($s in $scripts) {
-    (Get-Content $s -Raw).Replace('[记忆共享中心]', $MEMORY_CENTER) | Set-Content $s -NoNewline
+    if (-not (Test-Path -LiteralPath $s)) { Write-Warning "脚本不存在，跳过: $s"; continue }
+    $text = [System.IO.File]::ReadAllText($s, [System.Text.Encoding]::UTF8)
+    [System.IO.File]::WriteAllText($s, $text.Replace('[记忆共享中心]', $MEMORY_CENTER), $Utf8Bom)
 }
 ```
 
-> 验证（应无残留占位符）：
+> 验证（两个都要过：无残留占位符 **且** BOM 仍在——后者防上面那次编码根治被改回去）：
 > ```powershell
-> Select-String -Path "[记忆共享中心]/记忆琥珀/engine/amber-backup.ps1" -Pattern '\[记忆共享中心\]'   # 期望无输出
+> $bad = @()
+> foreach ($s in $scripts) {
+>     if (-not (Test-Path -LiteralPath $s)) { continue }
+>     if (Select-String -LiteralPath $s -Pattern '\[记忆共享中心\]' -Quiet) { $bad += "残留占位符: $s" }
+>     $b = [System.IO.File]::ReadAllBytes($s)
+>     if ($b.Length -lt 3 -or $b[0] -ne 0xEF -or $b[1] -ne 0xBB -or $b[2] -ne 0xBF) { $bad += "丢 BOM: $s" }
+> }
+> if ($bad) { $bad; Write-Error "占位符替换未收口（见上列）" } else { "✅ 9 件脚本：零残留占位符 · UTF-8 BOM 齐全" }
 > ```
+> ⛔ 只验 amber-backup.ps1 一件等于没验（原验证命令就是这样·2026-11-16 改为逐件循环）。
 
 ### 6.5c. 生成白名单（替换占位符）
 

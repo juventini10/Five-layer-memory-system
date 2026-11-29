@@ -73,7 +73,7 @@ from datetime import datetime, timedelta
 
 MC = os.path.expanduser("[记忆共享中心]")
 BASE = MC  # 2026-10-07 根治：v0.4 岗位3并入因 BASE 未定义 NameError 被吞，detected 假零五周
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 SSOT_VISION = os.path.join(
     MC, "记忆蓝图/00_系统总览/五层记忆系统设计哲学/00-宪法愿景.md"
 )
@@ -82,7 +82,7 @@ RECUR_LOG = os.path.join(MC, "成长箱/免疫复发记录.md")
 COGDISCOVER = os.path.join(MC, "最伟大的我/认知发现")
 GUARD_DIR = os.path.join(MC, "开发工具/changelog-guard")
 DEV_TOOLS = os.path.join(MC, "开发工具")
-PLATFORM_LOG = os.path.join(MC, "开发工具/logs/platform_adaptation_check.log")
+PLATFORM_LOG = os.path.join(MC, "脚本中心/logs/platform_adaptation_check.log")
 CHANGELOG = os.path.join(MC, "变更日志.md")
 
 # 理想态阈值（可配置常量·非内联真相；愿景文件是方向真相源，此处只放量化目标）
@@ -656,7 +656,7 @@ def compute_closed_loop(window_days=7):
         "trend_7d": trend,
         "pending": (detected - fixed if detected is not None and fixed is not None and detected > fixed else 0),
         "sources": {
-            "detected": "开发工具/logs/platform_adaptation_check.log [DRIFT] + 数字分身/steps/position3-audit-log.jsonl（岗位3对账·v0.4 并入）",
+            "detected": "脚本中心/logs/platform_adaptation_check.log [DRIFT] + 数字分身/steps/position3-audit-log.jsonl（岗位3对账·v0.4 并入）",
             "fixed": "变更日志.md WorkBuddy 行（本周）",
             "immune": "成长箱/免疫复发记录.md「命中」（本周）",
             "immune_last_date": "成长箱/免疫复发记录.md「命中」最大日期（累计口径·不受本周窗口限制）",

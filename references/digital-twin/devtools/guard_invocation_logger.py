@@ -6,7 +6,7 @@
 source ∈ {hook_auto, manual}。检测不靠自觉: hook 侧由调用方(pre-commit/watch)
 显式写 hook_auto; 其余一切来源默认 manual(无钩子上下文=手动, 语义准确)。
 
-写入: 开发工具/logs/runtime/guard_invocations_YYYY-MM.jsonl (append-only 单行写,
+写入: 脚本中心/logs/runtime/guard_invocations_YYYY-MM.jsonl (append-only 单行写,
 铁律-014 合规; 月分文件防单文件无限膨胀)。
 v1.1 2026-09-02: 从系统日志目录迁出，根治运行时日志污染系统日志目录。
 
@@ -22,7 +22,7 @@ try:
 except Exception: pass
 import argparse, datetime, io, json, os, sys
 
-OUT_DIR = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "开发工具", "logs", "runtime")  # v1.1 2026-09-02 根治：从系统日志目录迁出
+OUT_DIR = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "logs", "runtime")  # v1.1 2026-09-02 根治：从系统日志目录迁出
 VALID = {"hook_auto", "manual"}
 
 def main():

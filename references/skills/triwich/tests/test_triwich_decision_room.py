@@ -19,6 +19,7 @@ import tempfile
 _SKILL = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(_SKILL, "scripts"))
 os.environ["PYTHONPATH"] = os.path.join(_SKILL, "scripts")
+sys.dont_write_bytecode = True  # 本件 docstring 的用法就是直跑（不走 run.sh），而 PYTHONDONTWRITEBYTECODE=1 只在 run.sh 里 export——直跑 import seal 会现生 scripts/__pycache__/*.pyc，被杂物闸判"随包分发的编译缓存"=仪器自污染闭环（2026-11-17 实证）
 
 import triwich_seal as TS  # noqa: E402
 _TS_ORIG = (TS.DECISION_ROOM_PATH, getattr(TS, 'HIST_DIR', None), TS.JSONL_ENABLED)  # v4.4.9b·import 时捕获真默认（早于一切测试动作）
@@ -59,6 +60,21 @@ def cli(argv):
         return TS.main()
     finally:
         sys.argv = old
+
+
+def cli_capture(argv):
+    """同 cli()，另捕获 stdout —— 断言输出文案（不只是退出码）时用。"""
+    import io
+    from contextlib import redirect_stdout
+    old = sys.argv
+    sys.argv = ["triwich_seal.py"] + argv
+    buf = io.StringIO()
+    try:
+        with redirect_stdout(buf):
+            rc = TS.main()
+    finally:
+        sys.argv = old
+    return rc, buf.getvalue()
 
 
 class T:
@@ -287,6 +303,160 @@ def test_text_file_空文本拒绝(t):
     return "--text-file 空文本拒绝（Fail-Closed） ✅"
 
 
+def test_负例_无签名不登记回访(t):
+    """v4.12.36（2026-11-17 Qoder Desktop·补封事故 FU-251 根治）：文本无三明智完成签名时
+    record 走"合规放行不记录"分支（code=0 但 sess=None），旧判据 `sealed or code == 0`
+    照常登记 → 台账多出一张链上没有的孤儿回访卡。双腿断言：⛔不落卡 + 链上无行 + 显式 SKIP。"""
+    room = prepare(t)
+    blk = os.path.join(t.base, "nosig.txt")
+    with open(blk, "w", encoding="utf-8") as f:
+        f.write("## L1 结果\n结论一句话（没有签名行）\n")
+    import io as _io2
+    from contextlib import redirect_stdout as _rs2
+    def _c2(argv):
+        old = sys.argv
+        sys.argv = ["triwich_seal.py"] + argv
+        buf = _io2.StringIO()
+        try:
+            with _rs2(buf):
+                rc = TS.main()
+        finally:
+            sys.argv = old
+        return rc, buf.getvalue()
+    rc, out = _c2(["record", "--tool", "QoderDesktop", "--text-file", blk,
+                   "--followup", "不该落卡的决策", "--predict", "P", "--falsify", "F", "--depth", "L1"])
+    assert rc == 0 and "FOLLOWUP:SKIP" in out, f"无签名轮应中性放行+显式SKIP，实得 rc={rc} out={out[:120]}"
+    assert not os.path.exists(TS.LOG_PATH) or "|" not in open(TS.LOG_PATH, encoding="utf-8").read(), \
+        "无签名轮不得入链"
+    body = open(room, encoding="utf-8").read()
+    assert "## FU-" not in body, f"无签名轮登记出孤儿回访卡（链上无对应封口行）：{body[:120]}"
+    return "无完成签名 → 不封口也不登记回访（孤儿卡洞封死） ✅"
+
+
+def test_台账封印链对账(t):
+    """v1.6.3 audit-ledger：三键分级对账（哈希/同会话=强·仅他行邻近=弱·容差内无行=可疑·残缺=不可判）·只读。
+    FU-2 复现 v1.6.2 病在存量的形态（链上无行），FU-4 复现「会话标签失真」不得冒判成孤儿。"""
+    room = prepare(t, room_body="## 三、条目区（脚本追加·勿手排·按 FU-{seq} 递增）\n")
+    with open(TS.LOG_PATH, "w", encoding="utf-8") as f:
+        f.write("2026-11-17 10:00:00|sessA|deadbeef11111111|GENESIS|hh\n"
+                "2026-11-17 11:30:00|sessOther|cafe222222222222|deadbeef11111111|ii\n")
+    with open(room, "a", encoding="utf-8") as f:
+        f.write(
+            "\n## FU-1 · 状态:待回访\n- 任务：同会话配对\n"
+            "- 登记：2026-11-17 10:00:00 · 发起方式:机制封口自动登记 · 会话:sessA\n"
+            "\n## FU-2 · 状态:待回访\n- 任务：孤儿卡（链上无行）\n"
+            "- 登记：2026-11-17 14:00:00 · 发起方式:机制封口自动登记 · 会话:sessB\n"
+            "\n## FU-3 · 状态:待回访\n- 任务：手工补登卡\n"
+            "- 登记：2026-11-17 15:00:00 · 发起方式:AI手工补登 · 会话:sessC\n"
+            "\n## FU-4 · 状态:待回访\n- 任务：会话标签失真\n"
+            "- 登记：2026-11-17 11:30:20 · 发起方式:机制封口自动登记 · 会话:sessB\n"
+            "\n## FU-5 · 状态:待回访\n- 任务：缺秒但卡上带seal哈希\n"
+            "- 登记：2026-11-17 16:00 · 发起方式:机制封口自动登记 · 会话:sessD · seal deadbeef11111111（链长2）\n"
+            "\n## FU-6 · 状态:待回访\n- 任务：缺秒且无哈希\n"
+            "- 登记：2026-11-17 17:00 · 发起方式:机制封口自动登记 · 会话:sessE\n")
+    before = (open(room, encoding="utf-8").read(), open(TS.LOG_PATH, encoding="utf-8").read())
+    code, msg = TS.audit_ledger(3600)
+    assert code == 1 and "FU-2" in msg, f"容差内链上无行的机制卡必须点名（v1.6.2 病的存量形态）: {msg[:140]}"
+    assert "FU-3" not in msg, f"手工卡不得进入任何配对口径（非机制发起本不要求配对）: {msg[:140]}"
+    assert "需配对 5·强配对 2·弱配对 1·可疑 1" in msg, f"分级计数失真（5=2+1+1+1 的账不闭合）: {msg}"
+    assert "FU-4" in msg and "弱配对（不计红" in msg, f"同会话无行仅他行邻近应归弱配、⛔冒充强配对: {msg[:180]}"
+    assert "FU-5" not in msg, f"卡上 seal 哈希命中链＝精确实证，⛔因登记缺秒而降不可判: {msg[:160]}"
+    assert "FU-6" in msg and "不可判 1" in msg, f"残缺又无哈希可验必须显形为不可判、⛔静默放行: {msg[:180]}"
+    c2, m2 = TS.audit_ledger(3 * 3600)
+    assert c2 == 0 and "可疑 0" in m2 and "弱配对 2" in m2, \
+        f"放大容差后 FU-2 应转弱配对（他行邻近）而非消失，实得 rc={c2} {m2[:160]}"
+    rc3, out3 = cli_capture(["audit-ledger", "--tolerance", "abc"])
+    assert rc3 == 1 and "非整数" in out3, f"容差写错不得静默用默认值: rc={rc3} {out3[:100]}"
+    after = (open(room, encoding="utf-8").read(), open(TS.LOG_PATH, encoding="utf-8").read())
+    assert before == after, "对账子命令必须只读（⛔删卡/改链）"
+    return "台账↔封印链对账：哈希/同会话精确键优先·弱配对不冒充·点名孤儿·显形残缺·只读 ✅"
+
+
+def test_台账对账自动消费方(t):
+    """v1.6.4 audit-watch：判据住 audit_ledger，本件是其自动消费方——差分只认「相对在册新增」，
+    新增落成债行交给 open_items_scan 派进快照。六分支：首跑筑基线／稳态不重复咬／新增报警／
+    消解／基线锚不可解析→重筑且⛔不误报／落点目录不在位→rc1（监控断链不当成功）。全程只读。
+    真尺=消费方本体在位时实跑数一遍（端装机态缺件则跳过，⛔既不算过也不算败）。"""
+    from datetime import datetime
+    room = prepare(t, room_body="## 三、条目区（脚本追加·勿手排·按 FU-{seq} 递增）\n")
+    with open(TS.LOG_PATH, "w", encoding="utf-8") as f:
+        f.write("2026-11-17 10:00:00|sessA|deadbeef11111111|GENESIS|hh\n")
+
+    def add_card(seq, task, when, sess, way="机制封口自动登记"):
+        with open(room, "a", encoding="utf-8") as f:
+            f.write(f"\n## {seq} · 状态:待回访\n- 任务：{task}\n"
+                    f"- 登记：{when} · 发起方式:{way} · 会话:{sess}\n")
+
+    add_card("FU-1", "同会话配对（强）", "2026-11-17 10:00:00", "sessA")
+    add_card("FU-2", "手工卡（豁免·不进配对口径）", "2026-11-17 11:00:00", "sessM", "AI手工补登")
+    add_card("FU-3", "孤儿卡（链上无行）", "2026-11-17 12:00:00", "sessB")
+    wdir = os.path.join(t.base, "watch")
+    os.makedirs(wdir, exist_ok=True)
+    card = os.path.join(wdir, "机器卡.md")
+    now = datetime(2026, 11, 17, 12, 0, 0)
+
+    def count_debts():
+        """真尺：调显形管道的消费者本体数债行（纯读 collect_debts）——⛔自己复写一套形状判据。"""
+        p = os.path.expanduser("[记忆共享中心]/脚本中心/open_items_scan.py")
+        if not os.path.exists(p):
+            return None
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ois_probe", p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m.collect_debts(root=wdir)
+
+    code, out = TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    assert code == 0 and "AUDIT:WATCH:BASELINE" in out, \
+        f"首跑没有基线可比=只筑线不报警: rc={code} {out[:140]}"
+    text = open(card, encoding="utf-8").read()
+    assert "type: handoff" in text.split("---")[1], \
+        f"卡不够债宿主资格（frontmatter 无 type: handoff）→ 消费方根本不看它: {text[:120]}"
+    assert "⟦FU-3⟧" in text and "无新增可疑" in text, f"首跑应把 FU-3 立为在册基线且不产债行: {text[:300]}"
+    assert count_debts() == [], f"无债形态被消费方数出债行=口径污染: {count_debts()}"
+
+    code, out = TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    assert code == 0 and "AUDIT:WATCH:OK" in out and "新增 0｜消解 0" in out, \
+        f"存量孤儿每天重复咬=报警疲劳，真新增会被埋掉: rc={code} {out[:160]}"
+
+    add_card("FU-4", "新长出的孤儿", "2026-11-17 15:00:00", "sessC")
+    code, out = TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    assert code == 1 and "AUDIT:WATCH:ALERT" in out and "新增 1（FU-4）" in out, \
+        f"相对基线新增可疑必须报警: rc={code} {out[:160]}"
+    text = open(card, encoding="utf-8").read()
+    assert "⬜ 待处置" in text and "2026-11-24" in text, \
+        f"新增项没落成可被扫的债行（缺待处置态或到期日）: {text[text.find('## 二'):][:260]}"
+    assert "⟦FU-3, FU-4⟧" in text, f"基线没跟着涨（⛔下轮把 FU-4 再报一遍）: {text[:300]}"
+    rows = count_debts()
+    assert len(rows) == 1 and rows[0]["due"] == "2026-11-24" and rows[0]["over"] < 0, \
+        f"消费方实跑数到的债行与卡不符（到期/逾期态）: {rows}"
+
+    with open(TS.LOG_PATH, "a", encoding="utf-8") as f:
+        f.write("2026-11-17 15:00:05|sessC|beef333333333333|deadbeef11111111|ii\n")
+    code, out = TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    assert code == 0 and "消解 1（FU-4）" in out, \
+        f"补上链行后 FU-4 转强配对，必须显形为消解而非静默消失: rc={code} {out[:160]}"
+    assert "⟦FU-3⟧" in open(card, encoding="utf-8").read(), "基线没跟着缩=消解不落账"
+
+    with open(card, "w", encoding="utf-8") as f:
+        f.write("---\ntype: handoff\n---\n基线锚被人工改坏，⟦⟧ 解析不出\n")
+    code, out = TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    assert code == 0 and "AUDIT:WATCH:RESET" in out and "新增 0" in out, \
+        f"基线读不出=重筑基线且本轮不报警（误报＝狼来了，藏住＝假绿，两头都不干）: rc={code} {out[:160]}"
+
+    bad = os.path.join(t.base, "gone", "sub", "机器卡.md")
+    code, out = TS.audit_ledger_watch(3600, card_path=bad, force_now=now)
+    assert code == 1 and "⛔未落盘" in out, \
+        f"显形落点不在位却 rc0＝监控断链当成功（有闸无监控·LRN-202610-02 病型）: rc={code} {out[:160]}"
+    assert not os.path.exists(bad), f"⛔往未知目录静默创建: {bad}"
+
+    before = (open(room, encoding="utf-8").read(), open(TS.LOG_PATH, encoding="utf-8").read())
+    TS.audit_ledger_watch(3600, card_path=card, force_now=now)
+    after = (open(room, encoding="utf-8").read(), open(TS.LOG_PATH, encoding="utf-8").read())
+    assert before == after, "自动消费方必须只读——⛔删卡、⛔改链（判据是 audit_ledger 的，处置是人的）"
+    return "台账对账自动消费方：首跑筑基·存量不重复咬·新增报警落债行·消解显形·坏锚重筑不误报·断链rc1·只读 ✅"
+
+
 def test_fail_loud_无文本无会话(t):
     """v1.4.0 Fail-Loud：无 --text-file 且读不到会话历史 → exit 1，不再静默跳过。"""
     prepare(t)
@@ -385,8 +555,9 @@ def main():
     tests = [test_help自指契约, test_缺值族必拒, test_全链路, test_负例_重复销账, test_负例_非法枚举, test_负例_缺四件套, test_续号,
              test_jsonl_wb_reader, test_jsonl_zcode_reader, test_jsonl_tool_routing, test_jsonl_签名段定位,
              test_封口幂等, test_jsonl_wbai_reader, test_定向未命中不误配,
-             test_text_file_封口与登记, test_text_file_空文本拒绝, test_fail_loud_无文本无会话,
-             test_verify_text_file_对账]
+             test_text_file_封口与登记, test_text_file_空文本拒绝, test_负例_无签名不登记回访,
+             test_台账封印链对账, test_台账对账自动消费方,
+             test_fail_loud_无文本无会话, test_verify_text_file_对账]
     fail = 0
     for fn in tests:
         t = T()

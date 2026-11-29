@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_echo_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_echo_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 # version: v1.1 → v1.2 → v1.3（2026-10-09 Qoder CN WB端TSL树时相根治任务卡·六改点⑤）
 """

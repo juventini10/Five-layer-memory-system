@@ -23,7 +23,7 @@
 - [记忆共享中心]/脚本中心/知识联邦引擎/collision_candidates.json
 - [记忆共享中心]/数字分身/scripts/doenglingz_drift_check_remind.py
 - [记忆共享中心]/脚本中心/build_spotpack.py
-- [记忆共享中心]/脚本中心/记忆蒸馏/confidence_calibration_audit.py
+- [记忆共享中心]/脚本中心/confidence_calibration_audit.py
 - [记忆共享中心]/脚本中心/知识联邦引擎/scripts/cross_type_collision_scan.py（消费处 references/topic-selection.md 池3）
 - [记忆共享中心]/脚本中心/search_kb.py（消费处 ④.5 七闸表闸1·真源带 TRUTH_OF 头；开发工具/知识联邦引擎 下为派生旧版）
 - [记忆共享中心]/成就系统/scripts/check_concept_achievement.py（消费处 §⑤ 收口 step3.5）

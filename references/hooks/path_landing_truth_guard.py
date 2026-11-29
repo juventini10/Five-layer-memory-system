@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/path_landing_truth_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/守卫/path_landing_truth_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """path_landing_truth_guard.py — 落点真值守卫（记忆根不变量·独立验证器）
 
@@ -53,7 +53,7 @@ import sys
 import time
 
 # ①-④ v1.9.0 增量注记见 scan_tree/_eval_path_expr/scan_raw_tilde/scan_rules_links 各段
-__version__ = "1.11.0"  # v1.11.0(2026-10-09 QoderCN 童灵·皮叔令「按符合愿景最优解处理」)：**形态分离**——Stop 同步链零计算（C-087 结构性瓶颈不可优化的形态层答案：60s 超时问题的生成器拆除，timeout 判据/豁免补丁族从此后继无人）。--hook=到达腿（spawn 后台刷新+读最近判定出单行 ≈0.1s），--refresh=计算体（增量判定+留痕），--report 原语义保留供人跑/审计。交付留痕协议移植 WB ups_aggregator v0.10 整合轮（判定滞后报龄·无判定静默放行⛔不谎称本轮·pid 锁互斥 600s 死锁兜底）。
+__version__ = "1.12.0"  # 根解析按脚本中心目录名定位，嵌套/平铺同构  # v1.11.0(2026-10-09 QoderCN 童灵·皮叔令「按符合愿景最优解处理」)：**形态分离**——Stop 同步链零计算（C-087 结构性瓶颈不可优化的形态层答案：60s 超时问题的生成器拆除，timeout 判据/豁免补丁族从此后继无人）。--hook=到达腿（spawn 后台刷新+读最近判定出单行 ≈0.1s），--refresh=计算体（增量判定+留痕），--report 原语义保留供人跑/审计。交付留痕协议移植 WB ups_aggregator v0.10 整合轮（判定滞后报龄·无判定静默放行⛔不谎称本轮·pid 锁互斥 600s 死锁兜底）。
 # 历史 v1.10.1(2026-10-09 QoderCN 童灵·皮叔问「跨端验证可否做完」实查轮)：filecache 原子写补强——temp+os.replace 同目录 rename，⛔不再直写目标文件（并发撕裂自愈虽在，但一次撕裂=一轮无谓冷扫；版本入指纹⇒发布后各缓存自动重建一次=设计内）。跨端实查三事实：filecache 在 .gitignore(**/logs/runtime/)=无跨机同步面；本机六端 settings 均未挂本件=无多端并发面；发布包 references/scripts/ 副本落后 v1.9.0=待发布管线重导出（挂账，⛔不手抄——手抄=绕过净化派生链）。
 # 历史 v1.10.0(2026-10-09 QoderCN 童灵D3·皮叔令「彻底根治·守卫不当绊脚石」)：逐文件增量缓存——冷路径(任一.py mtime 翻⇒全域 2944 文件重扫)AST 两线各走一遍+原 scan_tree 二次 parse，实测 27-38s，2026-10-09 08:04 被产品 Stop timeout=60s 击杀(真崩非假红)。修法=scan_tree/scan_raw_tilde 共用 _scan_all()，每文件判定结果按 (mtime,size) 入 filecache，域变更只重parse变更文件；判据逻辑逐字移植进 _scan_file ⛔一分不放宽(缓存的是计算不是判据·T21 双向钉死冷热一致+新注入必红)。自测走 _FC_DISABLED 纯直扫不碰真机缓存。
 # 历史 v1.9.0(2026-10-07 QoderCN 野根根治轮)：①判据①新增常量间接解析(MC=expanduser("~")+join(MC,档案子项)盲区·实证13件借此脱检致刷新链静默崩4小时)②裸~判定补多行 expanduser( 换行参数识别(假阳6处 platform_adaptation_check)③丢前缀文本线豁免#注释行(历史注记非fs落点)④rules面端实体化白名单(2026-10-07你定端哲学·Qoder CN core-soul/core-user)
@@ -63,16 +63,26 @@ __version__ = "1.11.0"  # v1.11.0(2026-10-09 QoderCN 童灵·皮叔令「按符�
 RULES_STRICT = False
 
 HOME = os.path.expanduser("~")
-# B修源·声明驱动口径v2(2026-10-05·条文47·37支)：档案根=本件realpath上溯两层(真身在脚本中心·层数按本件深度实算非沿用36支)
-ARCHIVE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+
+
+def _archive_root_from(path):
+    d = os.path.dirname(os.path.realpath(path))
+    while d != os.path.dirname(d):
+        if os.path.basename(d) == "脚本中心":
+            return os.path.dirname(d)
+        d = os.path.dirname(d)
+    return os.path.dirname(os.path.dirname(os.path.realpath(path)))
+
+
+ARCHIVE = _archive_root_from(__file__)
 # 活体树 = 被检对象；发布树（发布库/包内）不属本守卫职责
 LIVE_TREES = [os.path.join(ARCHIVE, "开发工具"), os.path.join(ARCHIVE, "脚本中心")]
-LEDGER = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.jsonl")
-CACHE = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.cache.json")  # 指纹缓存：域内无变更即复用上次判定
+LEDGER = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.jsonl")
+CACHE = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.cache.json")  # 指纹缓存：域内无变更即复用上次判定
 FINGERPRINT = True
 # v1.10.0 逐文件增量缓存（与 verdict_cached 的全局指纹互补：全局指纹判"要不要重算"，
 # filecache 判"每个文件要不要重parse"——域内一改不再全量，成本随变更量收敛·愿景②）
-CACHE2 = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.filecache.json")
+CACHE2 = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.filecache.json")
 _FC = {}
 _FC_LOADED = [False]
 _FC_DISABLED = False
@@ -508,7 +518,7 @@ def scan_rules_links(base_home=None, base_archive=None):
     canon = set(targets)                            # ④ 实体副本撞真源名
     # v1.9.0 端实体化白名单（2026-10-07 你定端哲学：本端系统文件本端实体化·不做软链·
     #   源更新吸收改由本端主动回流记账。Qoder CN 两件套合法实体，不判副本病）
-    MATERIALIZED_OK = {".qoder-cn/rules/core-soul.md", ".qoder-cn/rules/core-user.md"}
+    MATERIALIZED_OK = {".qoder-cn/rules/core-soul.md", ".qoder-cn/rules/core-user.md", ".qoder/rules/core-soul.md", ".qoder/rules/core-user.md"}
     for p, nm in ents:
         if p.replace(home + os.sep, "~/") in MATERIALIZED_OK or p[len(home) + 1:] in MATERIALIZED_OK:
             continue
@@ -689,9 +699,9 @@ def self_test():
     """双向验证：正例必绿 + 三类负例必红 + 变异体（短路不变量后 T3 应消失=判据真在做事）。"""
     import shutil
     import tempfile
-    base = tempfile.mkdtemp(prefix="pltg-")
-    global HOME, ARCHIVE, LIVE_TREES
-    backup = (HOME, ARCHIVE, LIVE_TREES)
+    base = os.path.realpath(tempfile.mkdtemp(prefix="pltg-"))
+    global HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES
+    backup = (HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES)
     fake_home = os.path.join(base, "home")
     fake_arc = os.path.join(fake_home, "[记忆共享中心]")
     center = os.path.join(fake_arc, "脚本中心")
@@ -701,6 +711,7 @@ def self_test():
     _old_env_home = os.environ.get("HOME")
     os.environ["HOME"] = fake_home
     HOME, ARCHIVE, LIVE_TREES = fake_home, fake_arc, [center]
+    SETTINGS_CANDIDATES = []
     globals()["_FC_DISABLED"] = True   # v1.10.0：自测走纯直扫，⛔不碰真机 filecache
     ok = 0
     FIXT = "~/脚本中心/_absent_x"   # v1.10.0夹具腐烂修复：裸字面量（原被 expanduser 提前展开=判据④夹具永不可能红·T6假阴）
@@ -877,11 +888,18 @@ def self_test():
             results.append(("T24 负例·无判定缓存→空串静默（首算在后台·⛔不现算不谎报）", hook_line() == "", "len=%d" % len(hook_line())))
         finally:
             globals()["CACHE"] = _keep_cache
+        _nested_root = _archive_root_from(os.path.join(center, "守卫", "path_landing_truth_guard.py"))
+        _flat_root = _archive_root_from(os.path.join(center, "path_landing_truth_guard.py"))
+        results.append(("T25 根解析·嵌套与平铺布局都返回记忆中心",
+                        _nested_root == fake_arc and _flat_root == fake_arc,
+                        "nested=%s flat=%s" % (_nested_root, _flat_root)))
+        results.append(("T26 自测隔离·只扫夹具不读真实宿主设置",
+                        mount_domains() == [center], str(mount_domains())))
         for name, passed, info in results:
             print("%s %s (%s)" % ("✅" if passed else "❌", name, info))
             ok += 1 if passed else 0
     finally:
-        HOME, ARCHIVE, LIVE_TREES = backup
+        HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES = backup
         globals()["_FC_DISABLED"] = False
         if _old_env_home is not None:
             os.environ["HOME"] = _old_env_home

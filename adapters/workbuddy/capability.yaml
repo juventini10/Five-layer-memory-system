@@ -8,17 +8,27 @@ config_root: "~/.workbuddy"
 capabilities:
   rules_inject: true         # .mdc rules alwaysApply 常驻（计划文档§三架构图 workbuddy 行）
   agents_full_inject: true   # CAPABILITY-MATRIX.md WB 列 AGENTS=✅
-  hooks_event: true          # ROSTER 19钩子·4事件全活（L51-69 实读：UPS/PreToolUse/SessionStart/Stop）
+  hooks_event: true          # ROSTER 40钩子·4事件全活（install_scripts.py 实盘 AST 计数）
   hook_stdout_inject: true   # UserPromptSubmit route/rule/guard 五件注册于 ROSTER 头部
   settings_json: true        # ~/.workbuddy/settings.json 注册面（L42 SETTINGS 常量）
   awareness: true            # settings.json hooks + awareness + .mdc rules（§三架构图原文）
   skill_symlink: true        # ~/.workbuddy/skills/ 软链（win-verify V11 判据在管）
-  custom_directive: true     # SOUL/IDENTITY/USER 落 ~/.workbuddy/（step5 契约·V12 判据）
+  custom_directive: true     # SOUL/IDENTITY/USER 落 ~/.workbuddy/user-<uid>-personal/（2026-11-10 宿主迁移·step5 契约·V12 判据）
   # 2026-10-03 实测（隔离干净机 verdict=failed 定案）：本端 <cfg_root>/plugins/ 是
   #   **端应用自建**目录（cache · marketplaces · installed_plugins.json），
   #   ⛔ 本包安装器从不装它 ⇒ 回执不得要求它存在（否则新用户装完即判 failed）
   plugins_delivered: false
 hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"
+
+# ─── §1.6 注册面声明（2026-11-29 关掉 11-13 工单「workbuddy aggregator 判据失明」）──
+# 本端注册形态=三路并集：①settings.json 直挂（SessionStart/PreToolUse 各件）
+#   ②Stop 链经 stop_hook_aggregator.py 派发→真身=stop_hooks_registry.json 花名册（35 条）
+#   ③UserPromptSubmit 链经 ups_aggregator.py 派发→真身=其源内 PROVIDERS 名册。
+#   直读 settings.json 逐件名=19 条错位假红（2026-11-13 实测·见 verify.sh 同名注）——
+#   故注册面声明为三文件并集，§1.6 按名在任一声明面命中即判注册。
+#   端用户机注：②③两件为作者侧设施自然缺席（verify isfile 跳过·幂等），
+#   端用户机直挂面=①settings.json（安装器 write_hooks 直写）——两形态都被本声明覆盖。
+hooks_register_face: "<CFG>/settings.json, ~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json, ~/个人AI档案/脚本中心/内容创作/ups_aggregator.py"
 
 # ─── 条文33扩展 · 装机基线对称（2026-10-06 你令"按符合愿景的最优解处理"裁决落地）──
 # guard_baseline_seed=py → 安装器 write_guard_baseline 装机期按 deploy_hooks 全量推导
@@ -27,22 +37,26 @@ hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀�
 # 端用户装完即可机械对账 settings.json 实挂 vs 期望面，闭环不依赖人记得。
 guard_baseline_seed: py
 
-# ─── 条文32 · 五系统文件端自适配声明（2026-10-03 补·口径=五件逐件有本端载体）──
+# ─── 条文32 · 五系统文件端自适配声明（2026-10-03 补·2026-11-29 落点迁移修正）──
 # 五件口径（SSOT=WorkBuddy布洛陀设计哲学/02-三层分离与系统文件映射规范 §六）：
 #   SOUL / IDENTITY / USER / MEMORY / 自定义指令（customPrompt 等价物）·⛔SHADOW 不算（L5 投影进 USER.md 的段）
 #
-# 本端形态（2026-10-03 实测·非凭印象）：
-#   四件 md 落配置根（扁平结构）；自定义指令⛔不是独立文件——
-#   是 WorkBuddy 设置框的 JSON 字段 ⇒ 用「路径::字段」形态声明（verify §1.5 支持该形态走字段级核验）。
-#   ⚠️ 别端别形态（对照）：zcode 五件全并入 AGENTS.md（单通道合一）· doubaowork 落 ~/.doubaowork-config/ 靠粘贴。
-#   ⇒ 五件是五件，**各端按自身特性适配**，⛔ 不共用一套落点。
+# 本端形态（2026-11-29 实测复核·非凭印象）：
+#   ⚠️ 宿主 2026-11-10 前后已把四件 md 从配置根迁到**按用户 id 分档的子目录**——
+#   根目录现只余 .bak 备份（SOUL.md.bak-legacy-20261110 等）；活体=user-<uid>-personal/。
+#   证据：①宿主注入的 MEMORY 路径即 user-<uid>-personal/MEMORY.md ②该目录 SOUL.md 仍在活跃更新。
+#   ⇒ 裸名相对值落配置根=写进"端根本不读"的位置（system_file_targets docstring 警告的孤儿文件病：
+#     作者机 verify 1.5 恒假红 2 项（SOUL/IDENTITY）+ 假绿 2 项（USER/MEMORY 读到根目录陈旧副本）
+#     ·豆包端 2026-11-28 verify 实测留单·待办件 workbuddy-系统文件落点声明漂移-20261128）。
+#   修正=第四形态 `user-profile://`（宿主用户档子目录·glob 模式经下行声明进入，解析器零端名特判）：
+system_file_profile_glob: "user-*-personal"        # 用户档子目录 glob·多候选取最近修改·零命中回落配置根（旧版宿主兼容）
 system_file_paths:
   # C29 键名归一（2026-10-15）：裸名键→条文32 五键。key 是协议（三读者同源），value 是端形态（一字未改）
-  SOUL.md: "SOUL.md"                                    # → ~/.workbuddy/SOUL.md（实测 6662 bytes）
-  IDENTITY.md: "IDENTITY.md"                            # → ~/.workbuddy/IDENTITY.md（实测 452 bytes）
-  USER.md: "USER.md"                                    # → ~/.workbuddy/USER.md（实测 16673 bytes）
-  MEMORY.md: "MEMORY.md"                                # → ~/.workbuddy/MEMORY.md（实测 6520 bytes）
-  自定义指令: "app/app-config.json::personalization.customPrompt"   # 设置框字段（实测 1338 chars·⛔非 md·装机器解析 :: 不整写宿主文件）
+  SOUL.md: "user-profile://SOUL.md"                     # → ~/.workbuddy/user-<uid>-personal/SOUL.md（实测 13361 bytes·2026-11-29）
+  IDENTITY.md: "user-profile://IDENTITY.md"             # → 同上（实测 452 bytes·2026-11-29）
+  USER.md: "user-profile://USER.md"                     # → 同上（实测 17822 bytes·2026-11-29）
+  MEMORY.md: "user-profile://MEMORY.md"                 # → 同上（实测 8561 bytes·2026-11-29）
+  自定义指令: "app/app-config.json::personalization.customPrompt"   # 设置框字段（⛔非 md·装机器解析 :: 不整写宿主文件·app/ 根级仍在）
 
 # 五件模板来源（2026-10-03）：**公共模板 + 端名注入**——不是没做端适配
 #   本端是扁平配置根（~/.workbuddy/），五件原样用 references/templates/ 公共模板，
@@ -177,14 +191,14 @@ post_install_message: |
   还想多了解？粘完随时说一句"讲讲自定义指令"，AI 当场给你讲，不用翻任何手册。
   想看作者本人怎么用这组指令？《布洛陀手册》"皮叔实战版"一节有他的完整原件。
 
-  ⚠️ 这个框上限 1500 字。下面这段 1433 字，还剩 67 字给你自己加。
+  ⚠️ 这个框上限 1500 字。下面这段 1421 字（粘贴内容实测），还剩 79 字给你自己加。
   ════════════════════════════════════════════════════════════
   # 执行准则 · 顶层指令
 
   SOUL=你是谁 · 铁律版=底线清单 · 本准则=动手前检查清单
   权衡：严谨>速度；简单任务自判。
 
-  ⚠️ 回复格式铁律：每条=【意图分类】→问题本质→已知事实→方案→验证→产出签名。漏任一项=不完整，结尾自检签名。
+  ⚠️ 回复格式铁律：开头【意图分类】；结尾按序三件=本轮判断卡行→产出签名→署名（署名永远最后一行）。有产出轮四样不省，漏任一=不完整。
 
   1. 退一步再动：先说假设，不确定就问；多理解全列出不默选；有更简方案/该反驳就说。首条回复须证你理解了问题。任务理解四问对齐见第 8 条。
   2. 最小方案：最少代码/字/复杂度。不加未要求功能，不建抽象，不为不可能场景防御。规则化→脚本；灵活判断→模型。"删一半还能达标吗？"

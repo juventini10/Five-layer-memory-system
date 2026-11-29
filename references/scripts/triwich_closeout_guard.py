@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 triwich_closeout_guard.py —— 三明智收尾三登记机械兜底（Stop 钩子）
-Version: 1.3.0 (2026-09-18·S1/S3 判定从"时间差代理"改为"登记身份匹配"·第一性根治)
+Version: 1.5.0 (2026-11-06·S5 块序观测腿——advisory 只留痕不阻断)
+历史：1.4.0（2026-10-21）S4 深度举证对账；1.3.0（2026-09-18）S1/S3 登记身份匹配。（本行原写 1.3.0 而 VERSION 常量=1.4.0=同件双账，本批随 S5 归一到 1.5.0——病名＝版本声明位与机械载体不同步）
 
 主矛盾（皮叔 2026-09-15 质询"三明治相关的技术应该可以自动化吧？不应该每次都让我来问"）：
   三明智收尾有**三个登记动作**——① seal 封口 ② 决策卡 FU 登记（record --followup）③ 阶段A采样台账补一行。
@@ -45,7 +46,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "1.4.0"  # 1.4.0（2026-10-21）：新增 S4 深度举证对账（triwich v4.7.0 Step0.5-c 构成性部件）——S4_SINCE 版本闸防存量假红；无举证行封口轮=显形；先例指针机械可验（FU号/日期对账 decision-room/seal.log/系统日志），非格式弱证据只 hint 不判定（同 v1.3.0 三档纪律）。历史：1.3.2（2026-10-05）：MC_CANDIDATES_HOME 语义修正（HOME 本身→HOME 下子目录名），根治负向注入假命中（f84d9401 匿名化对象写错·tests [2] 拦截）。历史：1.3.1（2026-09-19）SESSION_RX 截断修复——旧式 `[^\s·]+` 在多字工具名处截成 "Qoder"，S3 恒假红（WorkBuddy 单词名免疫故从未暴露）
+VERSION = "1.5.0"  # 1.5.0（2026-11-06）：新增 S5 块序观测腿（triwich L3 落地步骤④·你全权授权）——把「TSL 审计区是否后置在结论块之后」从只有 AI 自述变成磁盘读数（内部记录「说了≠做了」的结构根治）；⛔advisory 不阻断不判红——上阻断即踩《守卫编写规范》§3.4·扩 呈现格式禁拦律（l3_conclusion_guard 三次误拦被永久关闭的先例）；无从对账分支先定义（#C0020）：无结论块/无树块各自归"无从对账"不判红，D1/D2 轮无树属合法。历史：1.4.0（2026-10-21）新增 S4 深度举证对账（triwich v4.7.0 Step0.5-c 构成性部件）——S4_SINCE 版本闸防存量假红；无举证行封口轮=显形；先例指针机械可验（FU号/日期对账 decision-room/seal.log/系统日志），非格式弱证据只 hint 不判定（同 v1.3.0 三档纪律）。历史：1.3.2（2026-10-05）：MC_CANDIDATES_HOME 语义修正（HOME 本身→HOME 下子目录名），根治负向注入假命中（f84d9401 匿名化对象写错·tests [2] 拦截）。历史：1.3.1（2026-09-19）SESSION_RX 截断修复——旧式 `[^\s·]+` 在多字工具名处截成 "Qoder"，S3 恒假红（WorkBuddy 单词名免疫故从未暴露）
 HOME = os.path.expanduser("~")
 
 
@@ -515,8 +516,95 @@ def check(cwd):
     }
 
 
+# S5 块序观测腿（v1.5.0·2026-11-06·triwich L3 落地步骤④·你全权授权）
+# 主矛盾：「TSL 审计区是否排在结论块之后」本束住 prompt 级条文（SKILL v4.12.30 元块位次消歧），
+#   但条文只约束读过它的人——内部记录 实证：上一轮口头声称已后置、同轮实际仍前置。
+#   本腿不判红不阻断（呈现格式禁拦律），只做一件事：把块序变成磁盘读数，使 FU 回访可计分、抽检有据。
+BLOCK_RX = re.compile(r"^## L[123][^\n]* 结果\s*$", re.M)
+TSL_MARK = "TSL-stamp"
+LEDGER_DIR = os.environ.get("TRIWICH_LEDGER_DIR") or os.path.join(HOME, ".cache", "triwich")
+
+
+def _reply_text():
+    # Stop 钩子 payload 取回复原文；无 tty / select 超时 / 非法 JSON 一律返回空串（无从对账分支先定义 #C0020）
+    try:
+        if sys.stdin is None or sys.stdin.isatty():
+            return ""
+        import select
+        rd, _, _ = select.select([sys.stdin], [], [], 0.05)
+        if not rd:
+            return ""
+        data = sys.stdin.read()
+        if not data.strip():
+            return ""
+        obj = json.loads(data)
+        return obj.get("last_assistant_message") or ""
+    except Exception:
+        return ""
+
+
+def block_order_observe(text):
+    # 四态：后置OK / 前置红 / 无从对账-无结论块 / 无从对账-无树块（D1/D2 轮无树属合法）
+    # 位次真源＝06 §1.6 律A：正文产出(含结论块)→③TSL 审计区→产出签名→端署名
+    if not text:
+        return ("无从对账-无payload", -1, -1)
+    m = BLOCK_RX.search(text)
+    i_ts = text.find(TSL_MARK)
+    if m is None:
+        return ("无从对账-无结论块", -1, i_ts)
+    if i_ts < 0:
+        return ("无从对账-无树块(D1/D2轮合法)", m.start(), -1)
+    return (("后置OK" if i_ts > m.start() else "前置红"), m.start(), i_ts)
+
+
+def s5_ledger_append(verdict, seal_hex=""):
+    # 台账可写腿；env TRIWICH_LEDGER_DIR 为夹具隔离口（自测不得污染真盘台账）
+    try:
+        os.makedirs(LEDGER_DIR, exist_ok=True)
+        line = json.dumps({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "verdict": verdict,
+                           "seal": seal_hex, "guard": VERSION}, ensure_ascii=False)
+        with open(os.path.join(LEDGER_DIR, "block_order_ledger.jsonl"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        return True
+    except Exception:
+        return False
+
+
+def s5_selftest():
+    # 内嵌负例五连（通用件 v1.4：负例自测内嵌闸本体——只靠外跑＝跑不跑靠人记得）
+    _ok, _n = True, 0
+    cases = [
+        ("正文\n## L1 批判验证 结果\n表格\nTSL-stamp abc\n署名", "后置OK"),
+        ("正文\nTSL-stamp abc\n## L1 批判验证 结果\n表格", "前置红"),
+        ("## L2 x 结果\n表格", "无从对账-无树块(D1/D2轮合法)"),
+        ("没有结论块只有正文", "无从对账-无结论块"),
+        ("", "无从对账-无payload"),
+    ]
+    for text, want in cases:
+        got = block_order_observe(text)[0]
+        _n += 1
+        if got != want:
+            _ok = False
+            print("S5-FAIL 用例%d 期望 %s 实得 %s" % (_n, want, got))
+        else:
+            print("S5 用例%d OK（%s）" % (_n, got))
+    if not s5_ledger_append("selftest", "0" * 8):
+        _ok = False
+        print("S5-FAIL 台账不可写（写腿缺负例＝自测只测纯函数不测落盘）")
+    else:
+        print("S5 用例6 OK（台账可写腿）")
+        _n += 1
+    print("S5SELFTEST:%s" % (("OK %d/%d" % (_n, _n)) if _ok else "FAIL"))
+    return 0 if _ok else 1
+
+
 def report(res):
     if res.get("skipped"):
+        # 静默口径只覆盖 S1-S4（三登记对账）；S5 块序观测与本窗口有无三明智活动无关，⛔一并静默=新假绿
+        #   （病名自证：首轮实测带 payload 跑 --report 时 stdout 全空，读数进台账但人看不到）
+        for h in res.get("hints", []):
+            if h.startswith("S5"):
+                print("   💡 %s" % h)
         return  # 窗口内无三明智活动 → 静默（安静时静默·异常时必须响）
     if not res.get("findings"):
         extra = ("　｜　" + "；".join(res.get("hints", []))) if res.get("hints") else ""
@@ -533,7 +621,18 @@ def report(res):
 
 def main():
     argv = sys.argv[1:]
+    if "--s5-selftest" in argv:
+        return s5_selftest()
+    _text = _reply_text()  # S5：先取 payload（select 超时不阻塞 Stop 链），再跑常规对账
     res = check(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if _text:
+        _verdict, _i1, _i2 = block_order_observe(_text)
+        if s5_ledger_append(_verdict, res.get("seal", "")):
+            if _verdict == "前置红":
+                res.setdefault("hints", []).append(
+                    "S5 块序观测=前置红（律A 要审计区后置·本轮 TSL 树在结论块之前）——advisory 不阻断，排布待改")
+            else:
+                res.setdefault("hints", []).append("S5 块序观测=" + _verdict)
     if "--report" in argv:
         report(res)
     else:

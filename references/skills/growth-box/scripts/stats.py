@@ -32,7 +32,10 @@ import os
 from pathlib import Path
 from datetime import date
 
-__version__ = "1.3.0"  # v1.3.0（2026-11-01·WB反哺 FB-20261022-001 收口）：计数口径随输出自报（记录块计1/类比豁免/扫描根·声明与实现同面可质证）\n               # v1.2.0=--board 看板计数口径源（2026-10-12·成长箱设计哲学 v2.8 配套）
+__version__ = "1.3.2"  # v1.3.2（2026-11-18·Qoder Desktop·D14）：抽出 carrier_files() 作活体语料载体集合的唯一判据住所（原 scan_error_files 内联枚举·stats/巡检件共用同一尺）
+#               v1.3.1（2026-11-18·Qoder Desktop·D12）：表格单元裸竖线转义（写侧）＋读侧按未转义竖线分列＋幂等；--self-test 补转义形态
+#               v1.3.0（2026-11-01·WB反哺 FB-20261022-001 收口）：计数口径随输出自报（记录块计1/类比豁免/扫描根·声明与实现同面可质证）
+#               v1.2.0=--board 看板计数口径源（2026-10-12·成长箱设计哲学 v2.8 配套）
 
 
 # PAT 编号正则（PAT-001, PAT-002, ...）
@@ -60,6 +63,20 @@ def _is_record_block(block: str) -> bool:
 _UNANNOUNCED: list = []  # 归属行外另提编号的记录清单（供 main 非阻断提示）
 
 
+CARRIER_PATTERNS = ('*_errors.md', 'LEARNINGS.md', 'ERRORS.md')
+
+
+def carrier_files(learnings_dir: Path) -> list:
+    """活体语料载体集合的唯一判据住所（v1.3.2 抽出·原为 scan_error_files 内联）。
+    消费者：scan_error_files（PAT 计数）与 live_corpus_schema_check（全库 schema 巡检）——
+    ⛔各处另写一遍 glob 集合＝第二本账，加一类载体时必漏一处。
+    集合去重实证：'*_errors.md' 已覆盖 skill_errors.md，第四项显式列出曾致全量计双（INDEX 虚增 28→29）。"""
+    files = []
+    for pattern in sorted(set(CARRIER_PATTERNS)):
+        files.extend(learnings_dir.glob(pattern))
+    return sorted(set(files), key=lambda x: x.name)
+
+
 def scan_error_files(learnings_dir: Path) -> dict:
     """扫描错误文件，返回 {pat_id: {count, latest_date}}
 
@@ -70,10 +87,7 @@ def scan_error_files(learnings_dir: Path) -> dict:
     - 非记录类 `## ` 标题（章节分隔，如 '## 分类标准'）不含记录ID → 不计。
     - 兼容：文件无 `## ` 记录标题（旧格式）→ 全文作单条记录，防丢计数。
     """
-    error_files = []
-    # 审查P1-1修复：'_errors.md' 已匹配 skill_errors.md，显式第四项曾致该文件全量计双（INDEX虚增实证28→29）——glob集合去重
-    for pattern in sorted(set(['*_errors.md', 'LEARNINGS.md', 'ERRORS.md'])):
-        error_files.extend(learnings_dir.glob(pattern))
+    error_files = carrier_files(learnings_dir)
 
 
     pats = {}
@@ -152,22 +166,38 @@ def read_index_meta(index_path: Path) -> dict:
     text = index_path.read_text(encoding='utf-8')
     meta = {}
     # 匹配表行：| PAT-XXX | 名称 | 次数 | 日期 | 状态 | 铁律 |
-    row_ptn = re.compile(
-        r'^\|\s*(PAT-\d{3,})\s*\|'
-        r'\s*(.+?)\s*\|'
-        r'\s*(.+?)\s*\|'
-        r'\s*(.+?)\s*\|'
-        r'\s*(.+?)\s*\|'
-        r'\s*(.+?)\s*\|',
-        re.MULTILINE
-    )
-    for m in row_ptn.finditer(text):
-        pat_id = m.group(1)
-        name = m.group(2).strip()
-        status = m.group(5).strip()
-        rule = m.group(6).strip()
-        meta[pat_id] = {'name': name, 'status': status, 'rule': rule}
+    # v1.3.1：分列只认**未转义**竖线（`\|` 是内容不是列界）——旧正则在含裸竖线的行上
+    #   会从逃逸位错劈，写侧转义后读侧读不回原名＝双本账（#C0328 写侧校验≠读侧校验）。
+    for line in text.split('\n'):
+        if not line.lstrip().startswith('| PAT-'):
+            continue
+        cells = [c.strip() for c in UNESCAPED_PIPE.split(line)]
+        if cells and cells[-1] == '':
+            cells = cells[1:-1]
+        else:
+            cells = cells[1:]
+        if not cells or not re.match(r'^PAT-\d{3,}$', cells[0]) or len(cells) < 6:
+            continue  # 异形行不猜补位（跳过＝该 PAT 元数据走默认值，显式降级非静默吞）
+        meta[cells[0]] = {'name': _unesc(cells[1]), 'status': _unesc(cells[4]),
+                          'rule': _unesc(cells[5])}
     return meta
+
+
+# ── 表格单元转义（v1.3.1·D12·2026-11-18 Qoder Desktop）──────────────────────
+# 病：模式名/关联铁律里出现裸 `|`（如「A|B」）时，本脚本把六列拼成七列——
+#   渲染撑列＋被 md_table_shape_guard J2 判红（2026-11-18 三形探针实测：未转义 8≠6 红）。
+# 治：写侧统一转义、读侧只按未转义竖线分列，两侧同一把尺（⛔只修写侧会把原名读丢）。
+UNESCAPED_PIPE = re.compile(r'(?<!\\)\|')
+
+
+def _unesc(cell: str) -> str:
+    """读侧：`\\|` 归一回 `|`，供内部当原文使用。"""
+    return cell.replace('\\|', '|')
+
+
+def _esc_cell(val: str) -> str:
+    """写侧：先归一再转义 ⇒ 幂等（存量 `\\|` 不会二次加成 `\\\\|`）。"""
+    return UNESCAPED_PIPE.sub(r'\\|', _unesc(val))
 
 
 def generate_table(pats: dict, meta: dict) -> str:
@@ -188,7 +218,8 @@ def generate_table(pats: dict, meta: dict) -> str:
         rule = m.get('rule', '-')
         latest = info['latest'].isoformat() if info['latest'] else '未知'
         count = f"{info['count']}+"
-        rows.append(f'| {pat_id} | {name} | {count} | {latest} | {status} | {rule} |')
+        rows.append('| %s | %s | %s | %s | %s | %s |' % (pat_id, _esc_cell(name),
+                          count, latest, _esc_cell(status), _esc_cell(rule)))
 
     return header + '\n' + '\n'.join(rows) if rows else '(无 PAT 条目)'
 
@@ -264,6 +295,19 @@ def _self_test() -> int:
            and '## 模式详情\n详情正文保留' in out
            and '### 目录附注' not in out)  # 若在 ### 处截断，孤儿 ### 会残留在新表之后
     results.append(('段内###不截断', ok4, rc))
+
+    # 形态5·转义双向（D12·v1.3.1）：含 `|` 的模式名写侧必转义、读侧必原样回读、二次跑幂等
+    idx5 = '## 模式目录\n\n| 编号 | 模式名称 | 累计次数 | 最新发生 | 状态 | 关联铁律 |\n|---|---|---|---|---|---|\n| PAT-001 | 管道A\\|B | 1+ | 2026-01-01 | pending(1/3) | 铁律X\\|Y |\n'
+    rc, _err, out = _run(idx5)
+    row5 = [l for l in out.split('\n') if l.startswith('| PAT-001 |')]
+    ok5 = (rc == 0 and len(row5) == 1
+           and r'管道A\|B' in row5[0] and r'\|B' not in row5[0].replace(r'A\|B', 'A')
+           and len([c for c in re.split(r'(?<!\\)\|', row5[0])[1:-1]]) == 6)
+    results.append(('转义双向+六列守恒', ok5, rc))
+    # 幂等腿：对写回结果再跑一次，必须字节不变（⛔二次转义 = 派生表每次重算都漂）
+    rc2, _e2, out2 = _run(out)
+    row2 = [l for l in out2.split('\n') if l.startswith('| PAT-001 |')]
+    results.append(('二次重算幂等', rc2 == 0 and row2 == row5, rc2))
 
     # 负例·完全没有「## 模式目录」段：必须未写回 + 可被调用方识别（rc!=0，⛔非静默 rc=0）
     rc, err, out = _run('## 说明\n只有说明段，没有模式目录。\n')

@@ -14,7 +14,7 @@
 # 正确用法（在**终端**跑，不要在 DSH 会话里跑）：
 #   launchctl submit -l com.buluotuo.dsh.offline-repair \
 #     -o /tmp/dsh-repair.out -e /tmp/dsh-repair.err \
-#     -- /bin/bash "[记忆共享中心]/脚本中心/内容创作/dsh_offline_repair.sh" 15
+#     -- /bin/bash "[记忆共享中心]/脚本中心/dsh_offline_repair.sh" 15
 #
 # 流程：等延迟 → 停 dsh web → 确认窗口 → 修 seq → 补标题+同步缓存 → 帧契约 → 起 dsh web → 验证
 set -uo pipefail

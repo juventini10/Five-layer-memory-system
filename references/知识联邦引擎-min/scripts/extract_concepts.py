@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 """
 extract_concepts.py — 三库联邦·概念抽取管道（D-F5/F6/F7实现）
@@ -32,7 +32,10 @@ def _require_installed():
         print("❌ 未安装态：请先完成安装（本脚本需位于 [记忆共享中心]/脚本中心/知识联邦引擎/scripts/ 内运行）")
         sys.exit(1)
 
-VALID_OWNERS = {"AI", "我", "共创"}
+# v2026-10-20 二类署名制：归属由进料路机械决定（日记感悟→我 / 系统日志→AI）。
+# 原第三值"共创"仅存在于日志路内部 AI-vs-共创 的语义自判，全系统无成文判据（实查2026-10-20），
+# 属自觉面；取消后配合 validate() 路-归属一致性断言，归属字段零自由裁量。立场卡侧"共创"不受影响（由碰撞父母算出）。
+VALID_OWNERS = {"AI", "我"}
 
 def now_str():  # 时间永远来自系统时钟（D-F8要点）
     return datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -127,7 +130,12 @@ def cmd_prepare(force_date=None):
         if diary:
             sections.append(f"### 来源: 日记感悟 {d.isoformat()}\n{diary}")
         if syslog:
-            sections.append(f"### 来源: 系统日志 {d.isoformat()}\n{syslog[:3000]}")
+            # 2026-10-11 显形修复：原 [:3000] 为静默截断（151KB 日仅进头部几条·bundle 自称"AI读此抽概念"）——
+            # 截断保留（控包体），但必须显形+指明全文路径，防"只读 bundle"漏抽当日大部。
+            _trunc_note = (f"\n\n……⚠️ 本段截断：系统日志全文 {len(syslog)} 字，此处仅示前 3000 字（导航用）。\n"
+                           f"✅DO 抽「系统日志」概念时另读全文：工作日志/系统日志/系统日志_{d.isoformat()}.md——"
+                           f"⛔不得只凭本段判「无可抽」。")
+            sections.append(f"### 来源: 系统日志 {d.isoformat()}\n{syslog[:3000]}{_trunc_note}")
         if not diary and not syslog:
             missing.append(d.isoformat())
     if not sections:  # 有痕跳过≠静默跳过（D-F6）
@@ -142,8 +150,8 @@ def cmd_prepare(force_date=None):
         print("SKIP-LOGGED: 无进料源已留痕(今天保持待处理,晚间复盘可重扫)"); return
     header = ("# 待抽取源文本（AI读此文件按card-schema抽概念·输出严格JSON数组）\n"
               "# 每个概念: {\"concept_name\":\"\",\"definition\":\"一句话\",\"source_cards\":[\"来源\"],"
-              "\"source_owner\":\"AI|我|共创\",\"domain\":\"\"}\n"
-              "# 分流规则: 日记感悟的概念owner=我 / 系统日志的概念owner=AI或共创\n"
+              "\"source_owner\":\"AI|我\",\"domain\":\"\",\"usage\":\"\"}\n"
+              "# 分流规则: 日记感悟的概念owner=我 / 系统日志的概念owner=AI（v2026-10-20二类制·commit验路-归属一致）\n"
               "# ⚠️source_cards格式allowlist（v2026-08-06·S018防漂移·hash解析器要求/分隔）:\n"
               "#   - 日记来源 MUST写: 日记感悟 YYYY-MM-DD\n"
               "#   - 日志来源 MUST写: 系统日志 YYYY-MM-DD/小节名（/后为日志中###标题，须逐字一致）\n"
@@ -189,13 +197,103 @@ def existing_source_hashes():
 def validate(c):
     """D-F6③校验：字段全/definition一句话/owner合法"""
     errs = []
-    for k in ("concept_name", "definition", "source_cards", "source_owner", "domain"):
+    for k in ("concept_name", "definition", "source_cards", "source_owner", "domain", "usage"):
         if not c.get(k): errs.append(f"缺字段{k}")
     if c.get("definition") and ("\n" in c["definition"] or len(c["definition"]) > 120):
         errs.append("definition须为一句话(≤120字无换行)")
     if c.get("source_owner") not in VALID_OWNERS:
         errs.append(f"owner非法:{c.get('source_owner')}")
+    # v2026-10-20 路-归属一致性断言（二类署名闸）：owner 必须命中至少一条进料路推导出的归属；
+    # 诚实边界（§1.1）：本闸把误标从"静默入库"降为"拒收+留痕"，绕过成本>遵守成本，⛔不宣称绝对杜绝
+    if c.get("source_owner") in VALID_OWNERS and c.get("source_cards"):
+        lanes = set()
+        for s in c["source_cards"]:
+            s = str(s)
+            if s.startswith("日记感悟"):
+                lanes.add("我")
+            elif s.startswith("系统日志"):
+                lanes.add("AI")
+        if lanes and c["source_owner"] not in lanes:
+            errs.append(f"owner与进料路不一致:{c['source_owner']} vs 路={sorted(lanes)}（二类制：日记感悟→我/系统日志→AI）")
     return errs
+
+def bundle_source_dates():
+    """本次 bundle 的源日期集合（日级·从 SOURCES 行抽 YYYY-MM-DD）。无 bundle → set()。"""
+    if not BUNDLE_FILE or not os.path.exists(BUNDLE_FILE):
+        return set()
+    try:
+        text = open(BUNDLE_FILE, encoding="utf-8").read()
+    except OSError:
+        return set()
+    m = re.search(r"^# SOURCES:\s*(.+)$", text, re.M)
+    if not m:
+        return set()
+    out = set()
+    for s in m.group(1).split("|"):
+        dm = re.search(r"(\d{4}-\d{2}-\d{2})", s)
+        if dm:
+            out.add(dm.group(1))
+    return out
+
+
+def closed_dates(state=None):
+    """已闭合日：曾在「批次跑在该日结束之后」被扫过的日期。
+
+    v2026-11-05 根治「整日漏抽」（11-04 实证）：`.batch_state.json` 的 last_batch_date
+    由 11-04 **06:38** 那批写入，把 11-04 整天标成已处理——而该批只看到当天清晨的日志，
+    白天至深夜的 75 条（72 条 Qoder）从未进任何批次，且因 cursor 已越过而永不再进。
+    根因不在 cursor 推错，在**覆盖判定没有"闭合"这一维**：同一日内产生的覆盖=部分覆盖，
+    却被当成完全覆盖永久免重抽。故引入闭合账：只有批次日期 > 源日期的那一次扫描才算覆盖成立。
+    """
+    st = state if state is not None else load_state()
+    return set(st.get("closed_dates", []))
+
+
+def mark_closed(state):
+    """把本次 bundle 中「严格早于今天」的源日期记为闭合（当日源不算，它还在长）。"""
+    t = today().isoformat()
+    prev = set(state.get("closed_dates", []))
+    newly = {d for d in bundle_source_dates() if d < t}
+    merged = prev | newly
+    # 只留最近 120 天，防 state 无限膨胀（超窗的历史日早已封口，不再进 bundle）
+    state["closed_dates"] = sorted(merged)[-120:]
+    return sorted(newly - prev)
+
+
+def existing_covered_sources():
+    """存量库已覆盖源段（日级粒度）——v2026-11-04 根治「假积压」：
+
+    闸原只比对【本次提交 JSON】的 source_cards，不查概念库存量。后果是已被历史卡
+    引用过的源段仍被列为 missing，commit 反复拒收，形成「漏一天 = 后续每天都被挡」。
+    11-04 实证：bundle 列 6 天系统日志为漏抽，实盘 grep 库中 10-29(2卡)/10-30(1卡)/
+    10-31(2卡)/11-01(1卡) 均已有卡引用，真漏仅 11-02/11-03 两天。
+
+    诚实边界（信息性）：本改动只放宽「已有卡的源段」，⛔不放宽零覆盖源段——
+    8/14 系统日志漏抽事故的防护强度不变（该日库中无任何卡 → 仍进 missing 仍 exit 4）。
+    已知取舍：某日感悟被历史卡覆盖后若又**重写出新增量**，本闸不再强制重抽；
+    该场景由 commit 的 source_hash 幂等查重与 BACKFILL 手工重扫兜底，不属本闸职责。
+
+    返回形如 {"系统日志 2026-10-29", "日记感悟 2026-10-21"} 的日级前缀集合。
+    """
+    out = set()
+    for path in glob.glob(os.path.join(CONCEPTS_DIR, "C-*.md")):
+        try:
+            txt = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        m = re.search(r"^source_cards:\n((?:[ \t]*-[^\n]*\n?)+)", txt, re.M)
+        if not m:
+            continue
+        for line in m.group(1).splitlines():
+            s = line.strip()[1:].strip().strip('"').strip()  # 去 "- " 与可能的引号
+            if not s:
+                continue
+            out.add(s.split("/")[0].strip())  # 小节名截到日级
+    # v2026-11-05 闭合闸：未闭合日的存量引用不算覆盖（当日批次看到的只是半截日志）。
+    # 无 closed_dates 的旧 state → 视为全部未闭合 → 各源段最多补扫一次即闭合，自愈不丢数据。
+    cd = closed_dates()
+    return {s for s in out if any(d in cd for d in re.findall(r"\d{4}-\d{2}-\d{2}", s))}
+
 
 def check_bundle_coverage(concepts, json_path, meta=None):
     """v2026-08-15 根治·源段漏抽（8/14系统日志漏抽实锤）：
@@ -229,7 +327,12 @@ def check_bundle_coverage(concepts, json_path, meta=None):
             if src.startswith(s.split("/")[0]) or src == s:
                 if "系统日志" not in src:  # 日记感悟可以skipped，系统日志不行
                     covered.add(src)
-    missing = [s for s in sources if s not in covered]
+    # v2026-11-04 根治「假积压」：存量库已覆盖的源段计入 covered，不再重复索要
+    lib = existing_covered_sources()
+    credited = [s for s in sources if s not in covered and s in lib]
+    if credited:
+        print(f"   ℹ️ 存量库已覆盖，本轮免重抽 {len(credited)} 段：{', '.join(credited)}", file=sys.stderr)
+    missing = [s for s in sources if s not in covered and s not in lib]
     return missing
 
 
@@ -305,6 +408,7 @@ def cmd_commit(json_path):
                     f"source_cards:\n" + "".join(f"  - {s}\n" for s in c["source_cards"]) +
                     hash_block +
                     f"source_owner: {c['source_owner']}\ndomain: \"{c['domain']}\"\n"
+                    f"usage: \"{_qfix(c.get('usage',''))}\"\n"
                     f"derived_date: {today().isoformat()}\nstatus: active\n---\n")
             open(os.path.join(CONCEPTS_DIR, f"{cid}-{name}.md"), "w").write(card)
             written.append(f"{cid}:{name}")
@@ -316,10 +420,25 @@ def cmd_commit(json_path):
     # 防补录跑在当日批次之前时把 today 提前标 done → 反造当日漏抽
     _is_backfill = bool(BUNDLE_FILE and os.path.exists(BUNDLE_FILE)
                         and re.search(r"^# BACKFILL:", open(BUNDLE_FILE, encoding="utf-8").read(), re.M))
-    if not _is_backfill:
-        state = load_state(); state["last_batch_date"] = today().isoformat(); save_state(state)
+    if not _is_backfill and not bundle_source_dates():
+        # v2026-11-06 补闸（同日自犯实证）：无 bundle = 手工构造 JSON 补抽，本次没有任何
+        # "整日扫描"发生，⛔不得据此推进 cursor——否则把未扫的整天标成已处理，与 11-04
+        # 上午批把未闭合的当天标 done 是同一个病的第二个入口。
+        print("(无 bundle 的手工补抽：cursor/闭合账 均不动)")
+    elif not _is_backfill:
+        _closed = mark_closed(load_state())
+        state = load_state()
+        # v2026-11-05 根治：cursor 不得越过"仍在生长的今天"。当日批次看到的只是半截日志，
+        # 把 today 标 done = 当天余下时段永久漏抽（11-04 实证 75 条）。
+        # 姿势：today 进过本批 → cursor 只推到 today-1，today 留给明天的批次做终扫并闭合。
+        _t = today().isoformat()
+        state["last_batch_date"] = ((today() - timedelta(days=1)).isoformat()
+                                    if _t in bundle_source_dates() else _t)
+        save_state(state)
+        if _closed:
+            print(f"(闭合账新增 {len(_closed)} 日: {', '.join(_closed)})")
     else:
-        print("(BACKFILL: 日进度 last_batch_date/ts 保持不变)")
+        print("(BACKFILL: 日进度 last_batch_date/闭合账 保持不变)")
     if os.path.exists(BUNDLE_FILE): os.remove(BUNDLE_FILE)
     regen_index()
     print(f"COMMITTED: 新增{len(written)} 合并{len(merged)} 拒收{len(rejected)} 去重{len(deduped)}(留待clock-loop呈报)")

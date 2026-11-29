@@ -99,7 +99,11 @@ PATHS_DIR=(
 if [ ${#WHITELIST_FILES[@]} -gt 0 ]; then
   PATHS=("${WHITELIST_FILES[@]}")
 else
-  log "⚠️ 白名单不可用（$WHITELIST），回退目录级监听（面偏宽）"
+  # ⚠️ 2026-11-01 D14 bash 变量名绑定修复（自引入缺陷·全端扫描实锤）：WHITELIST 变量名后紧跟
+  #    全角右括号 ⇒ bash 在 UTF-8 locale 下把全角首字节并入变量名 ⇒ 实际引用的是另一个未定义
+  #    变量名（WHITELIST 加全角括号）⇒ 本脚本 set -u ⇒ **白名单文件缺失这条分支必崩**（回退目录级监听失效）。
+  #    修法＝凡「变量后紧跟非 ASCII」一律改花括号 `${VAR}`。
+  log "⚠️ 白名单不可用（${WHITELIST}），回退目录级监听（面偏宽）"
   PATHS=("${PATHS_DIR[@]}")
 fi
 

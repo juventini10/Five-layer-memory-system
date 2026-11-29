@@ -4,6 +4,10 @@ guard_baseline_seed: "py"   # C4-D：装机/升级期按 deploy 全量推导写 
 config_root: "~/.qoder-cn"
 display_name: "Qoder CN"
 emoji: "🔮"
+hooks_register_face: "<CFG>/settings.json,<CFG>/stop_hooks_registry.json"   # verify.sh §1.6 注册面并集
+                            #   ✅ UserPromptSubmit 由 ups_aggregator 代发；Stop 自 2026-11-29
+                            #   收敛为 stop_hook_aggregator 一条，provider 名册由安装器机械派生。
+                            #   ⛔不由 `settings_json: true` 推断逐件直挂形态。
 capabilities:
   rules_inject: true        # rules/*.md alwaysApply=true 常驻注入
   agents_full_inject: true  # AGENTS.md 全文注入（08-27 实测推翻旧"不注入"结论）
@@ -14,6 +18,7 @@ capabilities:
   skill_symlink: true       # skills/ 软链安装
   custom_directive: true    # 执行准则走 rules/ 通道
   install_entry: "setup.sh" # 条文13扩展（2026-10-03）：端 setup 委派覆盖 hooks_event 端——
+  relink_skills: true       # 支持 setup.sh --relink-skills 复链巡检
                             # setup.sh 负责 rules/ 核心四件模板实体落盘 + 记忆数据三软链 + AGENTS.md/MEMORY.md 落盘 + skills 软链 + 自验证；
                             # settings.json 4事件钩子仍由安装器标准分支注册（本端 setup ⛔不碰 settings.json·防双写）
 memory_root: "MEMORY.md"    # ~/.qoder-cn/MEMORY.md（经验积累器·非导航仪）
@@ -54,7 +59,13 @@ hooks_validator: "install_scripts.py --verify --platform qodercn"
 
 # v2.0.1 端专属 ROSTER 追加（数据化·2026-09-30 兑现上方"端专属"声明；install_scripts 逐条 append）
 extra_hooks:
+  # Stop 单一聚合入口；下列其余 Stop 件仍部署，但不再逐件直挂 settings.json。
+  - ["Stop", ".", "references/scripts", "stop_hook_aggregator.py", []]
   - ["Stop", ".", "adapters/qodercn/hooks", "qodercn_inject_chain_guard.py", []]
+  - ["Stop", ".", "references/scripts", "ups_receipt_guard.py", []]
+  - ["Stop", ".", "references/scripts", "qodercn_config_guard.py", []]
+  # 2026-11-29：UserPromptSubmit 单一聚合入口；其余 UPS provider 仍部署但不单独注册。
+  - ["UserPromptSubmit", ".", "references/scripts", "ups_aggregator.py", ["hook_protocol.py"]]
   # C1(2026-10-04 二期·title_namer入包同轮)：端适配器已在包references/scripts(10-03脱敏纳入)·本次补注册行+gaps翻转
   - ["UserPromptSubmit", ".", "references/scripts", "qodercn_title_namer.py", ["session_title_utils.py"]]
   - ["UserPromptSubmit", ".", "references/scripts", "philosophy_radar_inject.py", ["hook_protocol.py"]]
@@ -89,36 +100,45 @@ system_file_paths:
 
 # ─── 条文33 · 端侧功能面映射声明（2026-10-03·按 41 条实挂盘点）──
 hooks_surface:
-  delivered:                    # 装完即得（链 A ROSTER + 数字分身三件 + 本端专属四件）
-    - {script: route_inject_prompt.py,            event: UserPromptSubmit, src: references/scripts}
-    - {script: kb_inject_prompt.py,               event: UserPromptSubmit, src: references/scripts}
-    - {script: rule_fragment_inject.py,           event: UserPromptSubmit, src: references/scripts, note: 铁律硬墙}
-    - {script: secret_key_guard.py,               event: UserPromptSubmit, src: references/scripts}
-    - {script: session_tail_inject.py,            event: UserPromptSubmit, src: references/scripts}
-    - {script: ttl_expiry_guard.py,               event: UserPromptSubmit, src: references/scripts}
-    - {script: doenglingz_inject_prompt.py,       event: UserPromptSubmit, src: references/digital-twin/devtools, component: twin}
+  delivered:                    # 装完即得（链 A ROSTER + 数字分身三件 + 本端专属件）
+    - {script: stop_hook_aggregator.py,          event: Stop,             src: references/scripts, note: Stop 唯一出口·timeout 90}
+    - {script: ups_aggregator.py,                 event: UserPromptSubmit, src: references/scripts, args: "UserPromptSubmit --profile qodercn --hook-protocol=json", note: 唯一 UPS 出口}
+    - {script: route_inject_prompt.py,            event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: kb_inject_prompt.py,               event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: rule_fragment_inject.py,           event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py, note: 铁律硬墙}
+    - {script: secret_key_guard.py,               event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: session_tail_inject.py,            event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: ttl_expiry_guard.py,               event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: doenglingz_inject_prompt.py,       event: UserPromptSubmit, src: references/digital-twin/devtools, component: twin, carrier: ups_aggregator.py}
+    - {script: position3_notify.py,               event: UserPromptSubmit, src: references/digital-twin/devtools, component: twin, carrier: ups_aggregator.py}
+    - {script: philosophy_radar_inject.py,        event: UserPromptSubmit, src: references/scripts, carrier: ups_aggregator.py}
+    - {script: ups_receipt_guard.py,              event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts, note: UPS 宿主收讫对账}
+    - {script: qodercn_config_guard.py,           event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts, note: 端配置与活性守卫}
+    - {script: doenglingz_level_declare_guard.py, event: Stop, carrier: stop_hook_aggregator.py, src: references/digital-twin/devtools, component: twin, note: 档位与首段序列等值}
+    - {script: tsl_closeout_guard.py,             event: Stop, carrier: stop_hook_aggregator.py, src: references/digital-twin/devtools, component: twin, note: round/session/bundle/stdout 哈希精确对账}
+    - {script: tsl_tree_hook.py,                  event: Stop, carrier: stop_hook_aggregator.py, src: references/digital-twin/devtools, component: twin, note: Qoder CN 只验不产}
     - {script: edit_heading_guard.py,             event: PreToolUse,       src: references/scripts}
     - {script: skill_write_gate_guard.py,         event: PreToolUse,       src: references/scripts}
     - {script: skill_spec_read_guard.py,          event: PreToolUse,       src: references/scripts}
     - {script: grep_sandbox_guard.py,             event: PreToolUse,       src: references/scripts}
     - {script: crossend_guard.py,                 event: SessionStart,     src: references/scripts}
-    - {script: route_unknown_unknown.py,          event: Stop,             src: references/hooks}
-    - {script: rule_three_layer_guard.py,         event: Stop,             src: references/scripts}
-    - {script: systemlog_stophook_check.py,       event: Stop,             src: references/scripts}
-    - {script: reply_tail_guard.py,               event: Stop,             src: references/scripts}
-    - {script: post_change_guard.py,              event: Stop,             src: references/scripts}
-    - {script: delivery_boundary_guard.py,        event: Stop,             src: references/scripts}
-    - {script: twin_verdict_ledger.py,            event: Stop,             src: references/digital-twin/devtools, component: twin}
-    - {script: twin_changelog_guard.py,           event: Stop,             src: references/digital-twin/devtools, component: twin}
+    - {script: route_unknown_unknown.py,          event: Stop, carrier: stop_hook_aggregator.py, src: references/hooks}
+    - {script: rule_three_layer_guard.py,         event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts}
+    - {script: systemlog_stophook_check.py,       event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts}
+    - {script: reply_tail_guard.py,               event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts}
+    - {script: post_change_guard.py,              event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts}
+    - {script: delivery_boundary_guard.py,        event: Stop, carrier: stop_hook_aggregator.py, src: references/scripts}
+    - {script: twin_verdict_ledger.py,            event: Stop, carrier: stop_hook_aggregator.py, src: references/digital-twin/devtools, component: twin}
+    - {script: twin_changelog_guard.py,           event: Stop, carrier: stop_hook_aggregator.py, src: references/digital-twin/devtools, component: twin}
     # ── 本端专属四件（setup.sh 注册）──
-    - {script: qodercn_inject_chain_guard.py,     event: Stop,             src: adapters/qodercn/hooks, note: 端元守卫·2026-10-11 挂载源口径对齐（原写 references/scripts 与 L57 实际挂载源不符）·该副本已入镜像自动面（manifest 登记 src=脚本中心→adapters 投影）}
-    - {script: qodercn_title_namer.py,            event: UserPromptSubmit,  src: references/scripts, note: C1二期入包·端标题适配器}
+    - {script: qodercn_inject_chain_guard.py,     event: Stop, carrier: stop_hook_aggregator.py, src: adapters/qodercn/hooks, note: 端元守卫·2026-10-11 挂载源口径对齐（原写 references/scripts 与 L57 实际挂载源不符）·该副本已入镜像自动面（manifest 登记 src=脚本中心→adapters 投影）}
+    - {script: qodercn_title_namer.py,            event: UserPromptSubmit,  src: references/scripts, carrier: ups_aggregator.py, note: C1二期入包·端标题适配器}
     - {script: registry_precheck_guard.py,          event: PreToolUse,         src: references/scripts, note: C3二期·投影残留0}
     - {script: stamp_precheck_guard.py,             event: PreToolUse,         src: references/scripts, note: C3二期}
-    - {script: report_backlog_guard.py,             event: Stop,               src: references/scripts, note: C3二期 --json}
+    - {script: report_backlog_guard.py,             event: Stop, carrier: stop_hook_aggregator.py,               src: references/scripts, note: C3二期 --json}
     - {script: qodercn_subagent_evidence_guard.py,  event: SubagentStop,       src: references/scripts, note: C3二期·P2-9b质变钩子}
   gaps:                          # 实盘在挂·包无承载（advisory·如实可见不判 FAIL）
-    - {script: qodercn_config_guard.py,     note: 端元守卫·**包内无源**·源在开发工具·未纳入镜像·待脱敏入包}
+    # qodercn_config_guard 已翻 delivered（2026-11-29·源在包且注册面已补）
     # qodercn_title_namer 已翻 delivered（C1 2026-10-04·extra_hooks 注册+源在包·原 gap 注撤销）
     # philosophy_radar_inject 已翻 delivered（C2 2026-10-04·源在包且10-03版与作者侧逐函数一致·manifest补投递目）；philosophy_radar 扫描侧=launchd件挂 C4 装机腿
     # qodercn_inject_chain_guard 已翻 delivered（2026-10-11 任务2 根治：原 gap 行"包内无源"过时——references 三层 10-10 批次3 已登记、adapters 挂载源副本今日入镜像，源链=脚本中心→镜像→包双投影）
@@ -138,9 +158,12 @@ twin_surface:
     - {what: 运行期裁决台账, hook: twin_verdict_ledger.py}
     - {what: 规格书漂移守卫, hook: twin_changelog_guard.py}
   tsl:
+    - {what: 单生产者代码框, hook: tsl_emit.py, note: session/UPS bundle/round/stdout 哈希绑定}
+    - {what: relay 验章, hook: tsl_relay_ready.py, note: .qoder-cn 只读本端 round artifact}
     - {what: 逐行比对, hook: tsl_closeout_guard.py}
+    - {what: Stop 只验不产, hook: tsl_tree_hook.py}
     - {what: 三思维收口, hook: triwich_closeout_guard.py}
   reach:
     - {what: 岗位3触达, hook: position3_notify.py}
-  gaps:
-    - {what: 产树/树回执, note: 本端 TSL 产树走端侧观察层·包内无产树件}
+  gaps: []
+    # 2026-11-29：产树/回执已由 tsl_emit + tsl_round + tsl_relay_ready 入包，旧“包内无产树件”gap 撤销。

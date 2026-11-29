@@ -15,9 +15,9 @@ path_migration_sweep_guard.py — 批量路径/改名迁移残留扫查闸（三
   --full       收口扫查口径：全仓文本扫（收口/施工批次收尾时人工或流程调用）
   --self-test  自检：临时注入病灶样例→检测→清理→报结果（G2 验证方法1的机械化）
 
-v1.4 增量（2026-10-19·Qoder CN·影子目录根治）：新增字面占位符目录 [记忆共享中心] 盘上实存判据——
+v1.4 增量（2026-10-19·Qoder CN·影子目录根治）：新增字面占位符目录 ~/个人AI档案 盘上实存判据——
   v1.3 守卫只认 tilde 树（/Users/<u>/~）与 /Users 幽灵树，对字面占位符目录的盘上形态失明，
-  致作者侧工作区根（~/qoder-cn-work/[记忆共享中心]）与用户机 home 根（tiger 形态 C:/Users/<u>/[记忆共享中心]）
+  致作者侧工作区根（~/qoder-cn-work/~/个人AI档案）与用户机 home 根（tiger 形态 C:/Users/<u>/~/个人AI档案）
   的影子目录能静默堆积到下次人肉发现。新判据跨端（Path.home() 在 Win 同样有效·装机端用户机直接命中）。
 
 v1 诚实边界：
@@ -48,13 +48,13 @@ __version__ = "v1.4"
 
 REPO_ROOT = Path(os.path.expanduser("[记忆共享中心]"))
 EXEMPT_FILE = REPO_ROOT / "开发工具" / "path_migration_sweep_exemptions.json"
-HEARTBEAT = REPO_ROOT / "开发工具" / "logs" / "path_migration_sweep.heartbeat"
+HEARTBEAT = REPO_ROOT / "脚本中心" / "logs" / "runtime" / "path_migration_sweep.heartbeat"  # 2026-11-03 路径同源回扫：扫查闸自身归位（本闸监控迁移漏改，不能留迁移旧位；EXEMPT_FILE 不动=活体消费件在 开发工具/ 本体非 logs 域）
 SELF = Path(__file__).name
 
 # ── 病灶模式（v1）──
 # P1 双斜杠tilde：expanduser("~/x//y") → /Users/<u>/x//y（P0 家族的全部形态）
 # P2/P3（v1.1·2026-10-10 断根轮增补）：发布态脱敏占位符渗漏进作者侧运行件——
-#   `[记忆共享中心]` 本该只活在包内（安装期由 relocate/安装器替换），一旦出现在
+#   `~/个人AI档案` 本该只活在包内（安装期由 relocate/安装器替换），一旦出现在
 #   作者侧 Path.home()/expanduser 拼接里，物理上永不可解析：
 #     · Path.home() / "[记忆共享中心]/x" → /Users/<u>/[记忆共享中心]/x（影子目录，实测已生成）
 #     · expanduser("[记忆共享中心]/x")      → 相对 cwd 的路径（读不到→恒报"0 条/正常"假绿）
@@ -69,14 +69,14 @@ BAD_PATTERNS = (                       # 子串类（占位符恒错式·全仓�
 )
 # P3 占位符恒错式——**仅作用于作者侧运行面**。
 # ⚠ 作用域限定是必需的：包内件（发布库/ 、自定义层/记忆系统skill-Github发布版/ 、存档包/）
-#   里的 `[记忆共享中心]` 是**设计内发布态占位符**（安装期替换），不过滤会把合法件成片拦下→自断发版链。
+#   里的 `~/个人AI档案` 是**设计内发布态占位符**（安装期替换），不过滤会把合法件成片拦下→自断发版链。
 AUTHOR_SIDE_DIRS = ("脚本中心/", "开发工具/", "数字分身/", "技能配置/", "成长箱/", "记忆规则/", "工作日志/", "自定义层/", "记忆蓝图/")
 PKG_SIDE_MARKS = ("发布库/", "存档包/", "记忆系统skill-Github发布版", "记忆琥珀/", "_archive/", "归档/")
 PLACEHOLDER_PATTERNS = (
     'expanduser("[记忆共享中心]',           # P3a 占位符当绝对路径（expanduser 不展开）
     "expanduser('[记忆共享中心]",           # P3b 同上单引号
-    '/ "[记忆共享中心]',                    # P3c home()/常量拼接后落占位符 → 影子
-    "'/[记忆共享中心]",                     # P3c-b 同上单引号
+    '/ "~/个人AI档案',                    # P3c home()/常量拼接后落占位符 → 影子
+    "'/~/个人AI档案",                     # P3c-b 同上单引号
     '= "[记忆共享中心]/',                    # P3d 赋值型裸占位符（→相对 cwd）
     "= '[记忆共享中心]/",                    # P3d-b 同上单引号
 )
@@ -291,13 +291,16 @@ def check_self_symlinks(roots):
 
 
 def check_placeholder_shadow():
-    """[记忆共享中心] 字面目录盘上实存 = 占位符未展开被写入的病灶（v1.4·跨端·影子tilde树同族）。
+    """~/个人AI档案 字面目录盘上实存 = 占位符未展开被写入的病灶（v1.4·跨端·影子tilde树同族）。
 
     跨端：Path.home() 在 Win 亦解析到 C:/Users/<u>，装机端用户机 home 根影子直接命中；
     作者侧额外把已知工作区根（qoder-cn-work）纳入候选（存在才加·不盲扫家目录全树防成本失控）。
     """
     findings = []
-    ph = "[记忆共享中心]"
+    # 2026-11-29 修：原 ph 为绝对路径，`r / ph` 在 pathlib 里绝对路径直接覆盖 r
+    #   ⇒ d 恒等于真身仓库目录（236572 项）⇒ 任何提交都判红「占位符影子目录」。
+    #   本判据要抓的是「把绝对路径当相对写到 HOME 下」的 `~/Users/.../个人AI档案` 形态，故取相对串。
+    ph = "Users/用户名/个人AI档案"
     roots = [Path.home()]
     for cand in ("qoder-cn-work",):          # 作者侧高频工作区根（存在才加）
         c = Path.home() / cand
@@ -416,8 +419,8 @@ def run_self_test():
         good.write_text('P = os.path.expanduser("[记忆共享中心]/y.md")\n', encoding="utf-8")
         if scan_lines(good, "good_sample.py"):
             print("❌ 自检：合法路径被误报（模式过宽）"); ok = False
-        # v1.4 占位符影子夹具：临时目录造字面 [记忆共享中心]/x → 判据函数须能识别该形态
-        _ph = "[记忆共享中心]"          # 变量间接：避免字面占位符拼接触发本闸 P3c 自扫
+        # v1.4 占位符影子夹具：临时目录造字面 ~/个人AI档案/x → 判据函数须能识别该形态
+        _ph = "~/个人AI档案"          # 变量间接：避免字面占位符拼接触发本闸 P3c 自扫
         ph_probe = Path(td) / _ph
         ph_probe.mkdir()
         (ph_probe / "seed.txt").write_text("x", encoding="utf-8")

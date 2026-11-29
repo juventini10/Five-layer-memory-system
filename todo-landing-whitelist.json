@@ -13,6 +13,96 @@
       "fp": "f4cf6794",
       "target": "闸门互遮根治·run.sh",
       "reason": "历史变更来源说明（『上一次来源：triwich v4.10.7…』），非对包内件的前景承诺；run.sh 本体在位（同文件另有 ✅ 在位行），本条是记录性叙述被待办语汇误捕"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:7",
+      "fp": "00a5e727",
+      "target": "scripts_manifest.json",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:422",
+      "fp": "55ef8cb4",
+      "target": "skill_body_integrity_guard.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:433",
+      "fp": "99ed5aad",
+      "target": "changelog_guard.sh",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1285",
+      "fp": "0b5778a0",
+      "target": "inject_parity_audit.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1290",
+      "fp": "1b4c35e2",
+      "target": "suspend_candidate_scan.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1306",
+      "fp": "4192f1e7",
+      "target": "1.10介绍.html",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1445",
+      "fp": "699f528a",
+      "target": "settings.json",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1452",
+      "fp": "6e5f1885",
+      "target": "settings.json",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1673",
+      "fp": "c52b7f8b",
+      "target": "changelog_guard.sh",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1696",
+      "fp": "d7f01ae9",
+      "target": "settings.json",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1811",
+      "fp": "f7ff5e23",
+      "target": "qoderdesktop_rules_size_guard.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1812",
+      "fp": "e110ddf8",
+      "target": "reconcile_manifest.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:1823",
+      "fp": "374dfd06",
+      "target": "delivery_readback_guard.py",
+      "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/skills/clock-loop/references/skill-arch-standard.md:1676",
+      "fp": "67167a88",
+      "target": "skill_rehab_eval.py",
+      "reason": "作者侧后续评估器合并待办，非本包交付承诺；skill_rehab_eval.py 不在本包职责面。"
+    },
+    {
+      "where": "references/skills/clock-loop/references/triwich-integration.md:32",
+      "fp": "f4cf6794",
+      "target": "run.sh",
+      "reason": "历史变更来源说明，非前景承诺；run.sh 属作者侧测试脚本，不应随包。"
     }
   ]
 }

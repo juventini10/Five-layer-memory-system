@@ -91,7 +91,7 @@ PLUGIN = os.path.join(HOME, ".hermes", "plugins", "buluotuo-readonly-guards", "_
 SELFTEST = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "守卫", "guard_selftest_check.py")
 SCRIPT_CENTER = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心")
 DEVTOOLS = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "开发工具")
-LOG = os.path.join(DEVTOOLS, "logs", "guard_liveness_check.log")
+LOG = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "logs", "guard_liveness_check.log")  # 2026-11-03 路径同源回扫：落点归真源（DEVTOOLS 变量在 resolve() 双根候选里仍合法保留·⛔非整体改指）
 
 # on_session_end 通道的每轮预算（官方插件回调超时·plugins_dispatch fail-closed 语义）
 CHANNEL_BUDGET_S = 20.0

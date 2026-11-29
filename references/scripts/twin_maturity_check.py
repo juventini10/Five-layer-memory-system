@@ -58,36 +58,53 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
 HOME = os.path.expanduser("~")
-PHILOSOPHY_FILE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆蓝图", "04_系统文件设计", "数字分身设计哲学", "06-跨端适配规范.md")
-STATE_BUS_PATH = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "数字分身", "state_bus.json")
-SLICES_DIR = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "数字分身", "K2切片蒸馏", "slices")
+PHILOSOPHY_FILE = rp("archive_root", "记忆蓝图", "04_系统文件设计", "数字分身设计哲学", "06-跨端适配规范.md")
+STATE_BUS_PATH = rp("archive_root", "数字分身", "state_bus.json")
+SLICES_DIR = rp("archive_root", "数字分身", "K2切片蒸馏", "slices")
 
 # 各端特定检测路径（机制无关原则——只检测"效果"，不关心"用什么技术"）
 END_SPECIFIC_PATHS = {
     "workbuddy": {
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "分身", "doenglingz_guard.sh"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "分身", "doenglingz_guard.sh"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,
     },
     "workbuddyai": {  # 2026-09-11 第18端：与国内版同代码双发行版（数据根 ~/.workbuddy-ai/）
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,
     },
     "dsh": {
         "plugin_file": os.path.join(HOME, ".dsh", "profiles", "web", "node_modules", "five-layer-memory", "src", "index.js"),
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "分身", "doenglingz_guard_dsh.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "分身", "doenglingz_guard_dsh.py"),
         "w2_launchd_label": None,  # 插件直读，不需要launchd守望
         "has_hooks": False,  # 插件原生事件通道
         "plugin_direct_read": True,
     },
     "traework": {  # 2026-10-21：Trae Work 已并入 Trae CN；本端真实形态=hooks.json（非 settings.json）
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "分身", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "分身", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
         "hooks_json": os.path.join(HOME, ".trae-cn", "hooks.json"),
         "inject_state": os.path.join(HOME, ".trae-cn", "doenglingz_inject_state.json"),
         "guard_state": os.path.join(HOME, ".trae-cn", "doenglingz_guard_state_traecode.json"),
@@ -95,14 +112,14 @@ END_SPECIFIC_PATHS = {
         "has_hooks": True,
     },
     "qodercn": {
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,
     },
     "qoderdesktop": {  # 2026-10-24 Qoder Desktop 端接入（UPS W1/W3 + Stop guard + rules K2）
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
         "settings": os.path.join(HOME, ".qoder", "settings.json"),
         "hooks_json": os.path.join(HOME, ".qoder", "settings.json"),
         "k2_core": os.path.join(HOME, ".qoder", "rules", "doenglingz-core.md"),
@@ -112,31 +129,31 @@ END_SPECIFIC_PATHS = {
         "has_hooks": True,
     },
     "autoclaw": {
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
         "guard_plugin": os.path.join(HOME, ".openclaw-autoclaw", "extensions", "autoclaw-doenglingz-guard"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",  # 2026-09-05 确认：MARKED_HOMES 覆盖 AutoClaw USER.md（v1.19）
         "has_hooks": True,  # agent_end typed hook + before_prompt_build 转发（buluotuo-route-inject v0.4）
     },
     "doubaowork": {
         "w1_skill": os.path.join(HOME, "Library", "Application Support", "DoubaoWork", "Default", ".doubaowork", "agent_mode", "workspace", ".user_skills", "doenglingz-slice-nav-doubao", "SKILL.md"),
-        "guard_skill": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "技能配置", "布洛陀-童灵守护", "SKILL.md"),
+        "guard_skill": rp("archive_root", "技能配置", "布洛陀-童灵守护", "SKILL.md"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": False,
     },
     "zcode": {
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),  # 2026-10-06 SSOT归一：共脚本 v1.2（分叉 guard_zcode 退役留置）
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),  # 2026-10-06 SSOT归一：共脚本 v1.2（分叉 guard_zcode 退役留置）
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,
     },
     "lobsterai": {
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
         "guard_plugin": os.path.join(HOME, "Library", "Application Support", "LobsterAI", "third-party-extensions", "lobsterai-doenglingz"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,  # before_prompt_build 转发 + agent_end 守护五查（lobsterai-doenglingz v1.0）
     },
     "teleagent": {
-        "guard_skill": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "技能配置", "布洛陀-童灵守护", "SKILL.md"),
+        "guard_skill": rp("archive_root", "技能配置", "布洛陀-童灵守护", "SKILL.md"),
         "w2_cron_label": "童灵守望",
         "w2_launchd_label": None,  # scheduler定时任务代W2
         "has_hooks": False,
@@ -144,12 +161,23 @@ END_SPECIFIC_PATHS = {
     "minimaxcode": {  # 2026-10-23 MiniMax Code 端接入（桌面端·插件 bulutuo-guards 五事件钩子）
         # ⚠️ 路径真源=脚本中心/ 下的软链（→分身/ 真身）·与 guard.py 既有范式同构
         #   软链位=脚本中心/ 时 hook_protocol.py 同目录可导入·协议留痕真写（分身/ 直跑则 import 失败→降级不留痕）
-        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
-        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
         "hooks_json": os.path.join(HOME, ".minimax", "plugins", "bulutuo-guards", "hooks", "hooks.json"),
         "inject_state": os.path.join(HOME, ".minimax", "doenglingz_inject_state.json"),
         "guard_state": os.path.join(HOME, ".minimax", "doenglingz_guard_state_minimaxcode.json"),
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",  # 全局 W2 守望·覆盖 MARKED_HOMES（已纳本端）
+        "has_hooks": True,
+    },
+    "antigravity": {  # 2026-11-26 Antigravity 端接入（~/.gemini/config/hooks.json + antigravity_hook_adapter + rules K2）
+        "w1_inject_script": rp("archive_root", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),
+        "hooks_json": os.path.join(HOME, ".gemini", "config", "hooks.json"),
+        "adapter_script": rp("archive_root", "脚本中心", "adapters", "antigravity_hook_adapter.py"),
+        "k2_core": os.path.join(HOME, ".gemini", "config", "rules", "doenglingz-core.md"),
+        "inject_state": os.path.join(HOME, ".gemini", "doenglingz_inject_state.json"),
+        "guard_state": os.path.join(HOME, ".gemini", "doenglingz_guard_state_antigravity.json"),
+        "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
         "has_hooks": True,
     },
 }
@@ -169,6 +197,7 @@ MANUAL_TABLE_NAMES = {
     "traework": "Trae CN（原 Trae Work·2026-10-09 合并·2026-10-21 复检补登）",
     "teleagent": "TeleAgent",
     "minimaxcode": "MiniMax Code（桌面端·布洛陀人格端·2026-10-23 入驻）",
+    "antigravity": "Antigravity",
 }
 
 
@@ -329,7 +358,7 @@ def injection_receipt_evidence(end_id: str) -> str:
             return "❌未登记收讫证据源(receipt_source)·不得评✅（见 06 §2.2.5）"
     except Exception:
         pass  # 读不到清单不冤枉该端（失败放行语义）
-    ledger = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl")
+    ledger = rp("devtools", "logs", "runtime", "hook_protocol_ledger.jsonl")
     if not os.path.exists(ledger):
         return "❌无协议留痕（通道未验·不得评✅）"
     mine = {"qodercn": "qodercn", "zcode": "zcode"}.get(end_id, "")
@@ -387,6 +416,11 @@ def evaluate_end(end_def: dict) -> dict:
             hooks_txt = open(os.path.expanduser(specific["hooks_json"]), encoding="utf-8", errors="ignore").read()
         except Exception:
             hooks_txt = ""
+    if specific.get("adapter_script"):
+        try:
+            hooks_txt += "\n" + open(os.path.expanduser(specific["adapter_script"]), encoding="utf-8", errors="ignore").read()
+        except Exception:
+            pass
     inject_state_rows = []
     if specific.get("inject_state"):
         try:
@@ -603,8 +637,8 @@ def evaluate_end(end_def: dict) -> dict:
     l7 = {}
     if end_id == "dsh":
         # 2026-09-07 DSH 机械升级：growth-box/system-logger compatibility 含 dsh → L7 通道机械可检
-        gb_skill = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "技能配置", "growth-box", "SKILL.md")
-        sl_skill = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "技能配置", "system-logger", "SKILL.md")
+        gb_skill = rp("archive_root", "技能配置", "growth-box", "SKILL.md")
+        sl_skill = rp("archive_root", "技能配置", "system-logger", "SKILL.md")
         gb_ok = os.path.isfile(gb_skill) and "dsh" in open(gb_skill, encoding="utf-8").read()
         sl_ok = os.path.isfile(sl_skill) and "dsh" in open(sl_skill, encoding="utf-8").read()
         l7["错误→成长箱记录"] = "✅" if gb_ok else "🟡待人工确认"
@@ -616,7 +650,7 @@ def evaluate_end(end_def: dict) -> dict:
         # 2026-10-21：L7 审计按「系统日志 ## 段名」取证；本端日志段=Trae CN（非 traework）
         # 2026-10-23：MiniMax Code 端——日志段名用**规范名**「MiniMax Code」（normalize_tool ALLOWLIST 归一后的段名），
         #   非 end_id「minimaxcode」；⛔端名不匹配则本端真实证据取不到（证据在别处≠本端已通）
-        _log_tool = {"traework": "Trae CN", "minimaxcode": "MiniMax Code", "qoderdesktop": "Qoder Desktop"}.get(end_id, end_id)
+        _log_tool = {"traework": "Trae CN", "minimaxcode": "MiniMax Code", "qoderdesktop": "Qoder Desktop", "antigravity": "Antigravity"}.get(end_id, end_id)
         _ev = l7_evidence(_log_tool) if _log_tool else None
         _keys = ["错误→成长箱记录", "铁律反哺进化", "立场卡反哺蒸馏", "系统日志自动记", "反思--reflection分流蒸馏"]
         _chmap = ["①", "②", "③", "④", "⑤"]

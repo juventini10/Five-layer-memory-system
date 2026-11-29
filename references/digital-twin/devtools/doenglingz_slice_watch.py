@@ -65,6 +65,7 @@ HOMES = [
     os.path.expanduser("~/.qoder-cn/rules/doenglingz-core.md"),
     os.path.expanduser("~/.qoder/rules/doenglingz-core.md"),  # 2026-10-24 Qoder Desktop 端（格式A·deploy_home）
     os.path.expanduser("~/.trae-cn/user_rules/doenglingz-core.md"),  # Trae Work 恒驻核（格式A·deploy_home）·2026-09-01 正名纳入自动同步
+    os.path.expanduser("~/.gemini/config/rules/doenglingz-core.md"),  # 2026-11-26 Antigravity 端（格式A·deploy_home·保留 trigger: always_on）
 ]
 MARKED_HOMES = [
     os.path.expanduser("~/.zcode/AGENTS.md"),
@@ -82,7 +83,11 @@ MARKED_HOMES = [
     os.path.expanduser("~/.workbuddy-ai/USER.md"),
     # 2026-09-12 纳端（WorkBuddy 国内版·本源端补挂）：童灵节在 USER.md，K2 标记对 2026-09-12 补齐
     #   （国际版标记对"复刻自国内版"但国内版本体此前无标记对、不在注册表——跨端提请自查后闭环）
-    os.path.expanduser("~/.workbuddy/USER.md"),
+    os.path.expanduser("~/.workbuddy/user-85eac45f-30b5-450c-b931-5853dc89877c-personal/USER.md"),
+    # 2026-11-29 纳端（Trae CN 端·你令彻底根治）：该端 USER.md 童灵节是移植期手抄副本，
+    #   未纳管 ⇒ 长期停 10-09 版（入口仍 search_kb.py、缺 kbask/四段律）而无人知。
+    #   标记对（core 开始 + L6 开始/结束·无 core 结束）已在位，纳入自动部署后与 doenglingz-core 同源。
+    os.path.expanduser("~/.trae-cn/user_rules/USER.md"),
     # 2026-10-23 纳端（MiniMax Code 端·本端作者机接入）：童灵节在 AGENTS.md（全局强制层·平台 MUST 包裹·每轮常驻），
     #   K2 标记对（core 开始/结束 + L6 开始/结束）由本端施工写入·格式 B·deploy_marked 自动部署+代写 src_hash。
     #   ⚠️ 端根不硬编码死：MINIMAXCODE_HOME 可覆盖（换 profile 时用）·默认 ~/.minimax（与 activeDataDir 当前一致）。
@@ -134,6 +139,10 @@ STAMP_TOKENS = [
     re.compile(r"(切片来源 hash\*\*：\s*`)[0-9a-f]{12}(`)"),
     re.compile(r"(规格书 hash `)[0-9a-f]{12}(`)"),
     re.compile(r"(src_hash=`)[0-9a-f]{12}(`)"),   # TeleAgent/豆包 句式·2026-09-02 纳端时补
+    # 2026-11-29 补：Antigravity（gemini）头注无粗体变体「切片来源 hash：」——
+    #   实测规格书 v1.4.2 重产后本端戳记停在旧值（C4 红·其余三端粗体句式已自动刷新），
+    #   守护同步漏掉该变体=戳记腐烂复发。补此 pattern 后随 deploy 自动代写。
+    re.compile(r"(切片来源 hash：\s*`)[0-9a-f]{12}(`)"),
 ]
 
 

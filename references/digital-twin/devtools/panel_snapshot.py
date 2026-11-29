@@ -215,7 +215,7 @@ from datetime import datetime
 
 MC = os.path.expanduser("[记忆共享中心]")
 AILIB_DIR = os.path.expanduser("~/[日记仓库]/2-知识库/09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 TS_PATH = os.path.join(SYSLOG, "panel_timeseries.jsonl")
 LIVE_HTML = os.path.join(MC, "可视化呈现/panel_live.html")
 OKR_PATH = os.path.join(MC, "自定义层/待完成工作/okr_quarter.json")   # 季度目标 SSOT（详见愿景看板v3任务交接§五-B）
@@ -425,7 +425,8 @@ def load_live_rates():
     """实盘接入率：直接读各端 settings.json 算 12-Hook N/M。
     跳过"人更新 SSOT 文档"环节——配置一改，面板刷新即最新（愿景: 全自动化·减少人工）。
     2026-10-23 口径根治（面板与 platform_adaptation_check.py 打架）：
-      · 分母统一 12（2026-10-09 title_namer 族转正 +1）——旧 11 项清单造成
+      · 分母统一 13（2026-10-09 title_namer 族转正 +1 → 2026-11-17 rule_fragment_inject 转正 +1）
+        ——旧 11 项清单造成
         WorkBuddy 假缺 3（8/11 vs 核验器 12/12）、Qoder CN 假满额（11/11 vs 11/12）、
         同表 11/12 分母混用→"缺 N"不可横向比；
       · title_namer 族按各端适配器名识别（session_title_namer / wbai_title_namer / title_namer）；
@@ -438,7 +439,10 @@ def load_live_rates():
       · 清单按本端适用口径：crossend_guard N/A（合并单端·无他端共居）排除，
         rule_fragment_inject + traecode_title_namer 计入 ⇒ 分母 12，不再吃 SSOT 人工登记值。
     """
-    HOOKS12 = [
+    # 2026-11-17 Qoder Desktop 转正轮：补 rule_fragment_inject（核验器 HOOKS 第 13 项）。
+    #   病形=第二本账：核验器补项时本清单静默不跟 ⇒ 面板 X/12 与核验器 13/13 打架
+    #   （正是本函数 2026-10-23 自己判过的案）。合流为「读核验器 HOOKS」属待立项，见 03-进度看板。
+    HOOKS13 = [
         ("crossend_guard", ("crossend_guard",)),
         ("route_inject_prompt", ("route_inject_prompt",)),
         ("route_miss_feeder", ("route_miss_feeder",)),
@@ -451,6 +455,7 @@ def load_live_rates():
         ("rule_three_layer_guard", ("rule_three_layer_guard",)),
         ("card_id_guard", ("card_id_guard",)),
         ("title_namer", ("session_title_namer", "wbai_title_namer", "title_namer")),
+        ("rule_fragment_inject", ("rule_fragment_inject",)),
     ]
     PLATFORMS = [
         ("Qoder Desktop", os.path.expanduser("~/.qoder/settings.json")),
@@ -495,13 +500,32 @@ def load_live_rates():
                         for hh in it["hooks"]:
                             cmds.append(hh.get("command", ""))
                     # 扁平 dead 形态不计入（无 else 分支即丢弃）
-            mounted = set(k for k, pats in HOOKS12
+            mounted = set(k for k, pats in HOOKS13
                           if any(p in c for p in pats for c in cmds))
-            # WorkBuddy 聚合器承载（对齐 platform_adaptation_check.py 同口径）
+            # WorkBuddy 聚合承载（对齐 platform_adaptation_check.py 同口径）
             if name == "WorkBuddy" and any("ups_aggregator.py" in c for c in cmds):
                 mounted |= {"route_inject_prompt", "route_miss_feeder",
-                            "kb_inject_prompt", "title_namer"}
-            out[name] = (len(mounted), len(HOOKS12))
+                            "kb_inject_prompt", "title_namer", "rule_fragment_inject"}
+            # 2026-11-17 同口径补 Stop 侧：WB Stop 收敛为 stop_hook_aggregator 单出口，
+            #   顶层子串匹配读不到承载面 ⇒ 面板把 7 件 Stop 判缺（核验器同病已治·
+            #   ⛔不硬编码集合，以同目录 stop_hooks_registry.json 名册为证据；读不到则不 credit 并显形）
+            if name == "WorkBuddy":
+                _agg = next((c for c in cmds if "stop_hook_aggregator.py" in c), "")
+                if _agg:
+                    _reg = os.path.join(os.path.dirname(os.path.abspath(
+                        _agg.split("python3 ")[-1].split()[0])), "stop_hooks_registry.json")
+                    try:
+                        _items = json.load(open(_reg, encoding="utf-8"))
+                        _items = _items if isinstance(_items, list) else \
+                            _items.get("hooks", _items.get("items", []))
+                        _names = {i.get("name", "") if isinstance(i, dict) else str(i)
+                                  for i in _items}
+                        mounted |= {k for k, pats in HOOKS13
+                                    if any(p in s for s in _names for p in pats)}
+                    except Exception as _e:
+                        print("[WARN] panel WorkBuddy Stop 聚合名册不可读（%s: %s）"
+                              "——不 credit 承载件（⛔不假绿）" % (_reg, _e))
+            out[name] = (len(mounted), len(HOOKS13))
         except Exception:
             out[name] = None
     out["Hermes"] = None   # 插件级不可逐钩核验 → SSOT 登记值兜底
@@ -808,6 +832,11 @@ def take_snapshot():
     }
 
     # 实盘优先：workbuddy/qoder-cn/qoder-desktop 直接读配置；其余平台回退 SSOT
+    # 展示陈旧边界(2026-11-05 残留项收口)：对无实盘腿的端回退 SSOT 登记值，面板读数=登记值
+    #   ≠实盘；若 SSOT 滞后于实盘即显旧数。该校验由 platform_adaptation_check 的 [DRIFT] 负责，
+    #   面板⛔不二次判新鲜度、⛔不加新鲜度字段(避免第二真相源+多一档噪音·#C0149 缺失三态分流)。
+    #   愿景终态方向=逐端补 load_live_rates 实盘直读腿(拆掉 SSOT 柱子)，补不了的(如 Hermes
+    #   插件级颗粒度不可逐钩核验)如实标「登记口径非实盘」不伪装新鲜(#C0090 注册通过≠数据是活的)。
     live = load_live_rates() or {}
     ssot = parse_kanban_rates() or {}
     merged = {}
@@ -1570,7 +1599,7 @@ LIVE_JS = """
       var fill = document.getElementById("kb-progress-fill");
       var text = document.getElementById("kb-progress-text");
       if (fill) fill.style.width = ic.progress_pct + "%";
-      if (text) text.textContent = ic.generated + " / " + ic.total_needed + " · " + ic.progress_pct + "%";
+      if (text) text.textContent = ic.generated + " / " + ic.total_needed + " 领域 · " + ic.progress_pct + "%";
     }
   }
 })();
@@ -1592,9 +1621,9 @@ def render_html(snap):
 
     # ── L0 心跳：闭环流（全页唯一主角·v4.1 三主题皮肤·检测格 hot 高亮） ──
     flow_html = (
-        _stage(det, "DETECT", "检测 · DRIFT 检出", "platform_adaptation_check.log", "cl-detected", hot=True) +
+        _stage(det, "DETECT", "检测 · DRIFT 检出", "源：漂移检测日志[DRIFT]行·launchd自动（检出偏差数）", "cl-detected", hot=True) +
         '<div class="arrow">→</div>' +
-        _stage(fix, "FIX", "修正 · 变更留痕", "变更日志 WorkBuddy 行", "cl-fixed") +
+        _stage(fix, "FIX", "修正 · 变更留痕", "源：变更日志WorkBuddy端行（与检出源无事件级键·留痕为粗口径）", "cl-fixed") +
         '<div class="arrow">→</div>' +
         _stage(imm, "IMMUNE", "免疫 · 复发监测", "免疫复发记录「命中」（本周·0=无复发=抗体生效）", "cl-immune") +
         '<div class="arrow">→</div>' +
@@ -1717,14 +1746,14 @@ def render_html(snap):
         + ladder_html +
         '<div style="height:16px"></div>'
         '<div class="kb-grid">'
-        '<div class="kb-cell"><div class="label">AI学习库</div><div class="val" id="kb-ai-lib">{v1}</div><div class="src">立场卡+技能卡+其他</div></div>'
-        '<div class="kb-cell"><div class="label">Obsidian知识库</div><div class="val" id="kb-obsidian">{v2}</div><div class="src">10子目录 · 知识池/概念层/读书笔记</div></div>'
-        '<div class="kb-cell"><div class="label">记忆蓝图</div><div class="val" id="kb-blueprint">{v3}</div><div class="src">6顶层目录 · 设计哲学/开发规范</div></div>'
-        '<div class="kb-cell hot"><div class="label">联邦总规模</div><div class="val" id="kb-total">{v4}</div><div class="src">AI学习库+Obsidian+蓝图</div></div>'
-        '<div class="kb-cell"><div class="label">立场卡</div><div class="val" id="kb-stance">{v5}</div><div class="src">AI学习库 · 决策判据</div></div>'
-        '<div class="kb-cell"><div class="label">概念卡</div><div class="val" id="kb-concept">{v6}</div><div class="src">Obsidian 08-概念层</div></div>'
-        '<div class="kb-cell"><div class="label">知识卡</div><div class="val" id="kb-knowledge">{v7}</div><div class="src">Obsidian 05-知识池</div></div>'
-        '<div class="kb-cell"><div class="label">技能卡</div><div class="val" id="kb-skill">{v8}</div><div class="src">AI学习库 · Skill用法卡</div></div>'
+        '<div class="kb-cell"><div class="label">AI学习库</div><div class="val" id="kb-ai-lib">{v1}</div><div class="src">单位：张 · 立场卡+技能卡+其他</div></div>'
+        '<div class="kb-cell"><div class="label">Obsidian知识库</div><div class="val" id="kb-obsidian">{v2}</div><div class="src">单位：个md文件 · 10子目录（知识池/概念层/读书笔记）</div></div>'
+        '<div class="kb-cell"><div class="label">记忆蓝图正文</div><div class="val" id="kb-blueprint">{v3}</div><div class="src">单位：个md文件 · 分布在 {pt} 个设计哲学领域（6 顶层目录）</div></div>'
+        '<div class="kb-cell hot"><div class="label">联邦总规模</div><div class="val" id="kb-total">{v4}</div><div class="src">单位：张 · 三库合计</div></div>'
+        '<div class="kb-cell"><div class="label">立场卡</div><div class="val" id="kb-stance">{v5}</div><div class="src">单位：张 · AI学习库 · 决策判据</div></div>'
+        '<div class="kb-cell"><div class="label">概念卡</div><div class="val" id="kb-concept">{v6}</div><div class="src">单位：张 · Obsidian 08-概念层</div></div>'
+        '<div class="kb-cell"><div class="label">知识卡</div><div class="val" id="kb-knowledge">{v7}</div><div class="src">单位：张 · Obsidian 05-知识池</div></div>'
+        '<div class="kb-cell"><div class="label">技能卡</div><div class="val" id="kb-skill">{v8}</div><div class="src">单位：张 · AI学习库 · Skill用法卡</div></div>'
         '</div>'
         '<div class="kb-bars">'
         '<div class="kb-bar-row"><div class="name">知识卡</div><div class="bar-track"><div class="bar-fill c-knowledge" id="kb-bar-knowledge" style="width:{bw1}%"></div></div><div class="count" id="kb-count-knowledge">{c1}</div></div>'
@@ -1733,12 +1762,12 @@ def render_html(snap):
         '<div class="kb-bar-row"><div class="name">蓝图索引卡</div><div class="bar-track"><div class="bar-fill c-index" id="kb-bar-index" style="width:{bw4}%"></div></div><div class="count" id="kb-count-index">{c4}</div></div>'
         '<div class="kb-bar-row"><div class="name">技能卡</div><div class="bar-track"><div class="bar-fill c-skill" id="kb-bar-skill" style="width:{bw5}%"></div></div><div class="count" id="kb-count-skill">{c5}</div></div>'
         '</div>'
-        '<div class="kb-progress-track"><div class="kb-progress-fill" id="kb-progress-fill" style="width:{pp}%"></div><div class="kb-progress-text" id="kb-progress-text">{pg} / {pt} · {pp}%</div></div>'
-        '<div class="kb-progress-meta"><span>蓝图索引卡已生成 {pg} 张</span><span>待生成 {pd} 张</span>{watch}</div>'
+        '<div class="kb-progress-track"><div class="kb-progress-fill" id="kb-progress-fill" style="width:{pp}%"></div><div class="kb-progress-text" id="kb-progress-text">{pg} / {pt} 领域 · {pp}%</div></div>'
+        '<div class="kb-progress-meta"><span>每个领域一张目录卡：{pg}/{pt} 领域有卡</span><span>缺卡领域 {pd} 个</span>{watch}</div>'
         '<details class="drill"><summary>统计方法 · 数据链 · 运作机制 ▾</summary><div class="drill-body">'
         '<b>三维度联合识别方法</b>：文件名前缀 + YAML type字段 + 目录位置，不强制改名，联邦多路径统计。立场卡=AI学习库立场卡#前缀，概念卡=Obsidian 08-概念层目录，知识卡=Obsidian 05-知识池目录，技能卡=AI学习库技能卡#前缀。<br><br>'
         '<b>数据链</b>：kb_metadata_extract.py 机械采集（无人工填报）· 每日 07:30 · 蓝图索引卡=记忆蓝图文件的索引卡（核心原则+摘要+路径指针），进知识库可被语义检索；条形图按数量比例渲染。<br><br>'
-        '<b>童灵全系统导航协议（K2 W1第12条）</b>：蓝图结构（6顶层目录）+ 映射表（蓝图文件→索引卡路径）+ 渐进式加载4步（L0恒驻核→L1条目索引→L2域切片→L3单条目）+ 7大域导航路径。检索引擎=search_kb.py（5源联邦检索·三路融合）；卡片碰撞=概念卡+知识卡+立场卡三向碰撞产生新洞察；增量更新=launchd 每日 07:30 自动校验。'
+        '<b>童灵全系统导航协议（K2 W1第12条）</b>：蓝图结构（6顶层目录）+ 映射表（蓝图文件→索引卡路径）+ 渐进式加载4步（L0恒驻核→L1条目索引→L2域切片→L3单条目）+ 7大域导航路径。检索引擎=search_kb.py（5源联邦检索·三路融合）；卡片碰撞=双向已扫（蓝图↔立场＋概念↔立场·2026-11-04 补向）·知识向未接·仪表盘现展示蓝图向；增量更新=launchd 每日 07:30 自动校验。'
         '</div></details>'
         '</div>'
     ).format(
@@ -1761,7 +1790,7 @@ def render_html(snap):
     def _pf(v):  # percent-or-dash
         return ("{}%".format(v) if isinstance(v, (int, float)) else "—")
     _oa = _okr_map.get("auto") or {}
-    auto_txt = "自动触发占比 {} · 覆盖 {}".format(
+    auto_txt = "自动触发占比 {} · 有埋点守卫 {}".format(
         _pf(_oa.get("auto_closure")), _oa.get("auto_cov") or "—")
     auto_badge = _oa.get("evidence") or "🔴"
     imm_h = snap.get("better_immune_hits")
@@ -1972,15 +2001,19 @@ def write_panel_data_js(snap):
                 txt = ""
             if re.search(re.escape(name) + r"\s*自核", txt):
                 coverage[name] = ("🟢", "自核签名 · 登记自 SSOT §二·七")
-    # 共享 12 项分母名单（SHARED12）——名称 = 实际条目数，与 load_live_rates 的 HOOKS12 逐项对齐。
+    # 共享 13 项分母名单（SHARED13）——名称 = 实际条目数，与 load_live_rates 的 HOOKS13 逐项对齐。
+    # 2026-11-17 Qoder Desktop：随 platform_adaptation_check HOOKS 转正补入 rule_fragment_inject
+    #   （铁律段预注入硬墙·此前矩阵有登记行但不在计数集）。不补此名 ⇒ 已挂它的端把它算进"+N 专属"，
+    #   同项两本账（分母里算它、extra 里又算它）。
     # 2026-10-25 v0.9.13：原名单 13 项含 **已退役** 的 reply_format_guard
     #   （退役台账 脚本中心/守卫/retired-hooks.json：2026-08-13 你令退役·08-26 完全删除·form=entity_deleted）
     #   ⇒ 名单与退役台账脱钩（判据面读到不存在的项）。全端 6 个挂载面实测 hit=0
     #   （workbuddy / qoder-cn / qoder / trae-cn / zcode / minimaxcode）⇒ 清理**零数值影响**，
-    #   纯口径归正（名单数 13→12 = 真实分母 12）。
-    SHARED12 = ["crossend_guard","route_inject_prompt","route_miss_feeder","kb_inject_prompt",
+    #   纯口径归正（名单数 13→12 = 当时真实分母 12·2026-11-17 起随转正回 13）。
+    SHARED13 = ["crossend_guard","route_inject_prompt","route_miss_feeder","kb_inject_prompt",
         "route_unknown_unknown","audit_search_kb","route_audit","route_guard_audit",
-        "feedback_detect","rule_three_layer_guard","card_id_guard","title_namer"]
+        "feedback_detect","rule_three_layer_guard","card_id_guard","title_namer",
+        "rule_fragment_inject"]
     PLATFORM_CFG = {
         "WorkBuddy": os.path.expanduser("~/.workbuddy/settings.json"),
         "Qoder CN": os.path.expanduser("~/.qoder-cn/settings.json"),
@@ -2003,8 +2036,8 @@ def write_panel_data_js(snap):
     # _READ_EVIDENCE_SCRIPT 实挂）——同样按"专属守卫脚本文件存在判真"计入，与 AutoClaw/LobsterAI/ZCode 记法一致
     PATROL_EXTRA_SCRIPT = {
         "AutoClaw": os.path.expanduser("[记忆共享中心]/脚本中心/autoclaw_gateway_guard.py"),
-        "LobsterAI": os.path.expanduser("[记忆共享中心]/脚本中心/内容创作/lobsterai_session_anomaly_guard.py"),
-        "Trae Work": os.path.expanduser("[记忆共享中心]/脚本中心/内容创作/session_memory_quality_guard.py"),
+        "LobsterAI": os.path.expanduser("[记忆共享中心]/脚本中心/lobsterai_session_anomaly_guard.py"),
+        "Trae Work": os.path.expanduser("[记忆共享中心]/脚本中心/session_memory_quality_guard.py"),
         # 2026-10-25 v0.9.10：ZCode 移出（转 PLATFORM_CFG 实盘统计）——写死+1 是 patrol 型遗留，
         # 实盘 36 条只显 +1 = 登记面≠实盘（WB 2026-10-06 实挂盘点同族根治）
         "Hermes": os.path.expanduser("[记忆共享中心]/脚本中心/hermes_read_evidence_guard.py"),
@@ -2047,7 +2080,7 @@ def write_panel_data_js(snap):
                     seg_lines.append(line)
                 seg = "\n".join(seg_lines)
                 total = seg.count("script:")
-                in_shared = sum(1 for s in SHARED12 if s in seg)
+                in_shared = sum(1 for s in SHARED13 if s in seg)
                 return max(total - in_shared, 0)
             except Exception:
                 return None
@@ -2067,7 +2100,7 @@ def write_panel_data_js(snap):
                             cmds.append(hh.get("command", ""))
                     elif "command" in it:
                         cmds.append(it["command"])
-            in_shared = sum(1 for c in cmds if any(s in c for s in SHARED12))
+            in_shared = sum(1 for c in cmds if any(s in c for s in SHARED13))
             non_guard = sum(1 for c in cmds if any(s in c for s in NON_GUARD_CMDS))
             return max(len(cmds) - in_shared - non_guard, 0)
         except Exception:
@@ -2121,7 +2154,7 @@ def write_panel_data_js(snap):
         },
         "summary": build_summary(cl),
         "four_dir": {
-            "auto": "自动触发占比 {} · 覆盖 {}".format(
+             "auto": "自动触发占比 {} · 有埋点守卫 {}".format(
                 _pf(_oa.get("auto_closure")), _oa.get("auto_cov") or "—"),
             # 2026-09-27 童灵根治：基线是倍数语义（免疫命中÷抗体），⛔按百分比渲染出过"2349%"
             # 10-07 终审轮：state=定案 时四方向②卡同步切定案读数（活跃口径+全史对照，⛔不再挂过渡文案）
@@ -2200,6 +2233,18 @@ if __name__ == "__main__":
         snap["registry_alarm"] = _alarm
     html = render_html(snap)
     write_live_html(html)
+    # ── 三轴注入重跑（2026-11-04 根治：裸跑生成器跳过注入=抹轴案）──
+    # 根因=当日 09:41 面板被重生但 kb_panel_refresh.sh 的 merge 步未随之执行，
+    # 分身/盲区轴变空壳（twin-mount 无内容·你面板丢模块）——生成覆盖则注入必须重跑。
+    # 纪律=幂等 marker 对（注入脚本自带）·失败只显形不阻断（fail-observe·⛔静默吞抹轴）。
+    import subprocess as _sp
+    _AXIS_DIR = os.path.expanduser("[记忆共享中心]/可视化呈现/scripts")
+    for _ax in ("merge_collision_viz.py", "merge_twin_axis.py", "merge_suspend_axis.py"):
+        try:
+            _r = _sp.run([sys.executable, os.path.join(_AXIS_DIR, _ax)], capture_output=True, text=True, timeout=90)
+            print("[panel_snapshot] 三轴注入 %s: %s" % (_ax, "✅" if _r.returncode == 0 else "🔴rc=%d %s" % (_r.returncode, (_r.stderr or _r.stdout or "")[-100:])))
+        except Exception as _e:
+            print("[panel_snapshot] 三轴注入 %s: 🔴异常显形 %s（不阻断生成结果）" % (_ax, _e))
 
 # ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
 # 装包时安装器生成本机实况的 path_override.py，把上面这些

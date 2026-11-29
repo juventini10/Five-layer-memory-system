@@ -9,7 +9,7 @@
 #
 # 纪律：每棒独立跑、失败不拖垮后棒（记录 rc）；⛔不在本脚本里做任何判定（判据住各棒内）；
 #       全程只写各棒既有产物 + 链日志（写域零扩张）。
-VERSION="1.0.0"
+VERSION="1.2.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE="[记忆共享中心]/成长箱"
 LOG="$BASE/修复草案/链运行.log"
@@ -34,7 +34,9 @@ STEPS=(
   "预测|$SCRIPT_DIR/growth_pattern_predictor.py|"
   "跨域日报|$SCRIPT_DIR/growth_cross_link.py|"
   "到期提醒|$SCRIPT_DIR/immunity_l1_draft.py|--due --notify"
+  "派生表对齐|$SCRIPT_DIR/stats.py|--learnings-dir $BASE/learnings/ --index $BASE/learnings/INDEX.md --write"  # 2026-11-14 v1.1.0 根治「G3 派生漂移反复拦 Stop」：drift 的病根是 INDEX 模式目录表靠人填，写 learnings 后没人重算——本棒让派生表每日至少对齐一次（生成端兜底），与 SKILL.md 流程A收尾纪律（即时对齐）互补
   "竞态侦测|[记忆共享中心]/脚本中心/write_race_watch.py|scan"  # 2026-10-17 模块C窗根治断链：脚本中心迁根后链侧引用未随迁（同族直址残留·D13案型本链实例）
+  "台账对账|[记忆共享中心]/技能配置/triwich/scripts/triwich_seal.py|audit-watch"  # 2026-11-17 v1.2.0 补③落点（你「符合愿景最优解处理」）：audit-ledger 判据早已存在但无自动消费方=有闸无监控（LRN-202610-02 同病）。判据住 triwich_seal::audit_ledger，本棒只调用——⛔不在本脚本做判定。日频足够：新孤儿已被 seal v1.6.2 登记门在写入侧关死，残余是慢变量；⛔挂 closeout 每轮=全端噪声埋信号（那是跨端契约件，未领发版令不动）。显形=新增可疑→机器卡债行→open_items_scan 每6h 派进快照「工程债」块，⛔靠人记得。
 )
 
 run_chain() {
@@ -58,7 +60,7 @@ run_chain() {
 }
 
 self_test() {
-  # 断言：①每棒脚本存在 ②顺序为 采集→探针→裁决→预测→日报→到期→竞态 ③到期棒带 --notify ④末棒为侦测器
+  # 断言：①每棒脚本存在 ②顺序为 采集→探针→裁决→预测→日报→到期→派生表对齐→竞态→台账对账 ③到期棒带 --notify ④末棒=台账对账（有闸必有自动消费方·防被静默摘除）
   local fail=0 i=0 name script args
   for s in "${STEPS[@]}"; do
     IFS='|' read -r name script args <<< "$s"
@@ -66,11 +68,13 @@ self_test() {
     i=$((i+1))
   done
   order=$(printf '%s\n' "${STEPS[@]}" | cut -d'|' -f1 | tr '\n' ',')
-  want="采集,裁决探针,裁决,预测,跨域日报,到期提醒,竞态侦测,"
+  want="采集,裁决探针,裁决,预测,跨域日报,到期提醒,派生表对齐,竞态侦测,台账对账,"
   [ "$order" = "$want" ] || { echo "  ✗ T2 棒序漂移：$order ≠ $want"; fail=1; }
   grep -q -- "--due --notify" <(printf '%s\n' "${STEPS[@]}") \
     || { echo "  ✗ T3 到期棒未带 --notify（D12 消费端断线）"; fail=1; }
-  [ "$fail" -eq 0 ] && echo "SELF-TEST PASS（T1 七棒齐·T2 序对·T3 通知在·共 ${#STEPS[@]} 棒）"
+  last=$(printf '%s\n' "${STEPS[@]}" | cut -d'|' -f1 | tail -1)
+  [ "${last}" = "台账对账" ] || { echo "  ✗ T4 末棒非台账对账（${last}）——audit-ledger 又没人消费了"; fail=1; }
+  [ "$fail" -eq 0 ] && echo "SELF-TEST PASS（T1 各棒脚本齐·T2 序对·T3 通知在·T4 对账棒在末位·共 ${#STEPS[@]} 棒）"
   return "$fail"
 }
 

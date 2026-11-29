@@ -1,0 +1,116 @@
+# Antigravity 能力矩阵（2026-11-27 入包·Google Antigravity App 2.0 / IDE / CLI）
+# 端形态：原生六事件 camelCase protojson Hook 端
+#   注册面 = ~/.gemini/config/hooks.json（4 组统一适配器入口）
+#   技能通道 = ~/.gemini/config/skills.json（原生多路径直挂 + include_only 白名单，不走逐件软链）
+#   规则通道 = ~/.gemini/GEMINI.md（无 YAML frontmatter）+ ~/.gemini/config/rules/*.md（必用 trigger:）
+# ⚠️ hooks.json 与 skills.json 的唯一写点 = 本端 setup.sh / setup.ps1（安装器 ③ 跳过，防双写）
+platform: antigravity
+config_root: "~/.gemini"
+display_name: "Antigravity"
+emoji: "🪐"
+hooks_registration_face: "antigravity_config_hooks"
+hooks_registration: "setup"
+hooks_register_face: "<CFG>/config/hooks.json"
+setup_dispatch: "setup"
+install_entries:              # 安装器按 OS 派生；未声明平台仍沿用 capabilities.install_entry
+  posix: "setup.sh"
+  windows: "setup.ps1"
+guard_baseline_seed: "py"
+capabilities:
+  rules_inject: true        # ~/.gemini/config/rules/*.md 强制 YAML trigger: always_on | model_decision（⛔alwaysApply: true 会被静默丢弃；单件 <24KB，常驻共享 20,000 tokens）
+  agents_full_inject: true  # ~/.gemini/GEMINI.md（无 YAML frontmatter）全局常驻执行总纲
+  hooks_event: true         # 原生 6 事件（SessionStart/PreInvocation/PostInvocation/PreToolUse/PostToolUse/Stop），实挂 4 组统一入口
+  hooks_alternative: true   # 非标准 CC/WB settings.json 形态：camelCase protojson + injectSteps JSON 契约，经 antigravity_hook_adapter.py 统一翻译承载
+  hook_stdout_inject: true  # SessionStart / PreInvocation 返回 injectSteps JSON 注入本轮系统上下文
+  settings_json: false      # ⛔ 本端无 settings.json 注册面——注册面在 ~/.gemini/config/hooks.json
+  awareness: true           # ~/.gemini/antigravity/brain/<conversationId>/ 会话工件与 transcript
+  skill_symlink: false      # ⛔ 不走逐件软链——原生由 ~/.gemini/config/skills.json 直挂 [记忆共享中心]/技能配置（支持 include_only 白名单）
+  custom_directive: true    # ~/.gemini/GEMINI.md 无 frontmatter 全局常驻文档
+  launchd_patrol: false     # 不单建端专属 launchd；切片守望由共享 doenglingz_slice_watch.py 纳管
+  install_entry: "setup.sh"
+
+memory_root: "config/rules/core-memory.md"
+
+# ─── 缺失语义（install_receipt.py 唯一输入·按键声明·⛔不做跨端模板）────────
+missing_semantics:
+  rules_inject: required
+  agents_full_inject: required
+  hooks_event: required
+  hooks_alternative: required
+  hook_stdout_inject: required
+  settings_json: n_a
+  awareness: optional
+  skill_symlink: n_a
+  custom_directive: required
+  launchd_patrol: n_a
+
+# ─── 条文32 · 五系统文件端自适配（承载名≠注入名·由 setup 落盘）───────────
+system_file_paths:
+  SOUL.md: "config/rules/core-soul.md"
+  IDENTITY.md: "config/rules/core-identity.md"
+  USER.md: "config/rules/core-user.md"
+  MEMORY.md: "config/rules/core-memory.md"
+  自定义指令: "GEMINI.md"
+
+# ─── 条文33 · 端交付面映射（统一适配器 4 事件承载 19 项能力）──────────────
+#   口径：delivered = 经 antigravity_hook_adapter.py 统一调度的包内可交付脚本
+#   适配器本体位于 adapters/antigravity/hooks/，装机时随 setup 落位 <CFG>/hooks/ 或 <MC>/脚本中心/adapters/
+hooks_surface:
+  delivered:
+    # —— SessionStart（1）——
+    - {script: crossend_guard.py, event: SessionStart, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    # —— PreInvocation（invocationNum==0 · 6 条）——
+    - {script: doenglingz_inject_prompt.py, event: PreInvocation, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+    - {script: rule_fragment_inject.py, event: PreInvocation, src: references/hooks, wrapper: antigravity_hook_adapter.py, note: 铁律硬墙}
+    - {script: route_inject_prompt.py, event: PreInvocation, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: route_miss_feeder.py, event: PreInvocation, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: kb_inject_prompt.py, event: PreInvocation, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: antigravity_title_namer.py, event: PreInvocation, src: adapters/antigravity/hooks, wrapper: antigravity_hook_adapter.py, note: 端专属·会话标题命名}
+    # —— PostToolUse（matcher: read_file|view_file · 1 条·0<EndLine<=35 纯头部审计节流）——
+    - {script: doenglingz_skill_onduty_tier_promote.py, event: PostToolUse, src: references/digital-twin/devtools, component: twin, matcher: "read_file|view_file", wrapper: antigravity_hook_adapter.py}
+    # —— Stop（11-hook 链：7 共享 + 分身 4 守护）——
+    - {script: route_unknown_unknown.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: audit_search_kb.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: route_audit.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: route_guard_audit.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: feedback_detect.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: rule_three_layer_guard.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py, note: 铁律硬墙}
+    - {script: card_id_guard.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
+    - {script: doenglingz_guard.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+    - {script: doenglingz_level_declare_guard.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+    - {script: tsl_closeout_guard.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+    - {script: tsl_tree_hook.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+  gaps: []
+
+extra_hooks:
+  - ["SessionStart", ".", "adapters/antigravity/hooks", "antigravity_hook_adapter.py", ["antigravity_title_namer.py", "session_title_utils.py"]]
+  - ["Stop", ".", "references/hooks", "doenglingz_guard.py", []]
+  - ["Stop", ".", "references/hooks", "doenglingz_level_declare_guard.py", []]
+  - ["Stop", ".", "references/hooks", "tsl_closeout_guard.py", []]
+  - ["Stop", ".", "references/hooks", "tsl_tree_hook.py", []]
+
+# ─── 数字分身功能面映射（TIML=L7·2026-11-27 终审）─────────────────────────
+twin_surface:
+  injection:
+    - {what: K2 core_slice + L6 恒驻核, carrier: "config/rules/doenglingz-core.md（trigger: always_on·由 k2_slice_generator.py 切片组装·⛔包内不带静态分身核）"}
+    - {what: 域切片 L2-L5 按需装载, carrier: "PreInvocation 经 antigravity_hook_adapter.py 转发 doenglingz_inject_prompt.py（W1+W3+W4）"}
+  guards:
+    - {what: 守护三查（8要素/试金石/切片新鲜度）, hook: "doenglingz_guard.py（Stop·--check --src antigravity）"}
+    - {what: 档位声明守卫, hook: "doenglingz_level_declare_guard.py（Stop·--check）"}
+    - {what: 岗位触达事件腿, hook: "doenglingz_skill_onduty_tier_promote.py（PostToolUse matcher=read_file|view_file，0<EndLine<=35 节流）"}
+  tsl:
+    - {what: TSL 唯一产树, note: "D3 上岗回合统一调用 tsl_emit.py 产出唯一 text 代码框"}
+    - {what: TSL 树只验不产, hook: "tsl_tree_hook.py（Stop 11-hook 链内实挂·v1.8 只验不产）"}
+    - {what: TSL 收口守卫, hook: "tsl_closeout_guard.py（Stop 11-hook 链内实挂）"}
+  gaps: []
+
+hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"
+hooks_validator: "install_scripts.py --verify --platform antigravity"
+
+post_install_message: |
+  ✅ Antigravity 安装完成。
+  · 端件落位：~/.gemini/GEMINI.md（全局无 frontmatter 总纲）+ ~/.gemini/config/rules/ 六件套（含 trigger: always_on 与 model_decision 分流）+ doenglingz-core.md（切片就位时组装）。
+  · 钩子与技能：~/.gemini/config/hooks.json（4 组统一适配器入口）、~/.gemini/doenglingz/runtime_paths.json（路径声明）与 ~/.gemini/config/skills.json（原生多路径直挂 + 11 项核心记忆 Skill 白名单）均由本端 setup 单点原子写入。
+  · ⚠️ 严禁把 rules/*.md 改成 alwaysApply: true（Antigravity 会静默丢弃），必须保持 trigger: always_on / model_decision。
+  · ⚠️ 若钩子或规则未即时生效：新建 Antigravity 会话即可加载最新快照。
+  · 校验命令：python3 install_scripts.py --verify --platform antigravity "<记忆共享中心>"

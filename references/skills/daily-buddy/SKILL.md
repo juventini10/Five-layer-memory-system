@@ -11,7 +11,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/daily-buddy/
 modifiable: true
-version: "3.54.4"
+version: "3.56.1"
 license: MIT
 complies_with: 文件格式规范 v2.0.0
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -132,6 +132,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh <script.py> [args...]
 | `monthly_data_snapshot.py` | 月报数据快照 | exit 0+快照JSON；F 第0步 |
 | `verify_report_data.py` | 月报数据回读校验 | exit 0=22条规则全过；F 第1.9步 |
 | `distill_containers.py` | 五容器回流骨架+校验 | exit 0=骨架齐备；`--verify` 校验；F 第6.5步 |
+| `check_source_integrity.py` | 周/月报**数据源**完整性门禁（E/F共用·前置物理拦截·v3.56.0） | exit 0=齐备放行；5=周报级日记缺（先补录/`--skip-diary`有痕）；6=月报级周报缺（先补周报/`--skip-weekly`有痕·写欠账台账）；`--selftest` 负例内嵌必过；E 第0步 / F 第0步执行前检查 |
 | `finalize_report.py` | 周/月报终检收口（三层物理拦截末层） | exit 0=封口；非0=拒收；F 第7步 / E 第7步 |
 | `check_diary_titles.py` | 标题/日期一致性（QA·只读） | exit 0=校验完成 |
 | `test_context_sync.py` | 周报×情境层联动（QA·只读） | 只读验证 |

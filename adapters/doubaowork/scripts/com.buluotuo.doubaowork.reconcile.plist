@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.buluotuo.doubaowork.reconcile</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_doubaowork_reconcile.sh</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>9</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+        <dict>
+            <key>Hour</key>
+            <integer>21</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+    </array>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>[记忆共享中心]/自定义层/待完成工作/路由家族/.patrol/launchd_doubaowork_reconcile.log</string>
+    <key>StandardErrorPath</key>
+    <string>[记忆共享中心]/自定义层/待完成工作/路由家族/.patrol/launchd_doubaowork_reconcile.err</string>
+</dict>
+</plist>

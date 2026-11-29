@@ -1,0 +1,32 @@
+{
+  "_doc": "禁止面机器台账（01规范 §二·廿一 法则1：禁止面须是台账不是内联字面量·源码只读台账·禁设变更⇔改台账一行+04表一行）。消费方=platform_adaptation_check.check_retired()·人类可读权威视图=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/04-跨端接入指南.md §二·七 清单表（双向对账：条目 name 必须同现于 04 表，缺=🟡两本账漂移）。2026-10-10 由 Qoder CN D3 轮建立。 消费面实测纠正：check_retired 在任意 src 运行时执行；自动承载者=qodercn(guard-drift)+traecn(adaptation-check) 两个 launchd 日检 job（10-10 kickstart+系统python3.9.6 直跑双实证），其余 src 为手动/顺带——「12端日检自动」为过称已纠。出包自检（扫描域含发布库/**）已覆盖包体禁设实体，端机无需随包分发台账（10-09 挂起项就此结）。",
+  "retired_hooks": [
+    {
+      "name": "reply_format_guard.py",
+      "event": "Stop",
+      "decision": "2026-08-13 你令退役（事后反馈注入打乱回复节奏）·2026-08-16 从 STOP_GUARDS 移除·08-26 你令完全删除",
+      "form": "entity_deleted",
+      "ref": "04-跨端接入指南 §二·七 第9行 / 守卫编写规范 §八.1 / 01规范 §二·十八 实证段"
+    },
+    {
+      "name": "l3_conclusion_guard.py",
+      "event": "Stop",
+      "decision": "2026-09-05 你令永久关闭（Stop 正则误判污染回复·误拦3次=伪确定性类别错误）·2026-09-12 全端统一下线",
+      "form": "exit0_stub",
+      "allowed_paths": [
+        "[记忆共享中心]/技能配置/triwich/scripts/",
+        "[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills/triwich/scripts/",
+        "[记忆共享中心]/发布库/五层记忆系统/存档包/",
+        "[记忆共享中心]/脚本中心/l3_conclusion_guard_tests/",
+        "[记忆共享中心]/自定义层/记忆系统skill-Github发布版/references/skills/triwich/scripts/",
+        "[记忆共享中心]/脚本中心/blt-win-ci-public/references/skills/triwich/scripts/"
+      ],
+      "_allowed_paths_note_20261020": "末两条 2026-10-20 补登记（WorkBuddy 端·站台账真身入脚本中心后首次实跑即显形）：两者=发行/测试副本（GitHub 发布版快照·Win CI 公开副本），桩形态已机检合规（18行≤30·零 sys.exit(2)），性质同第2条发布库副本——含桩随副本分发，非复活。⛔本节为『位置补登记』非解禁：形锁（entity_deleted 零复活/行数/禁串）继续生效。待你裁定：两副本是否清理（清理则本两条随之删除）。",
+      "max_stub_lines": 30,
+      "must_not_contain": [
+        "sys.exit(2)"
+      ],
+      "ref": "04-跨端接入指南 §二·七 第10行 / 守卫编写规范 §3.4·扩 呈现格式禁拦律 / triwich CHANGELOG（用例归档位=l3_conclusion_guard_tests·H3查证实锤）"
+    }
+  ]
+}

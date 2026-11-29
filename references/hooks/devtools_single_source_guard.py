@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/devtools_single_source_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/守卫/devtools_single_source_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 r"""devtools_single_source_guard.py — devtools 单一真相源守卫（2026-10-17 补判据⑧ 消费侧引用面；Hermes 端 · 2026-10-03 立 · v1.1 2026-10-05 加判据①b/③b/③c · v1.2 加真源缺单元腿 · v1.3 加判据⑤ 跨树软链＋判据⑥ 幽灵波浪号目录 · v1.4（2026-10-06）对照集实盘枚举（F3））
 
@@ -80,7 +80,7 @@ import re
 import sys
 
 HOME = os.path.expanduser("~")
-ARCHIVE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]")  # 2026-10-04 修：第二参被脱敏批删空 ⇒ CANDIDATE_DIRS 落到 ~/脚本中心、~/开发工具（幽灵路径）⇒ 本守卫"无对照目录"恒绿空转
+ARCHIVE = os.environ.get("MEMORY_CENTER") or os.path.join(os.path.expanduser("~"), "个人" + "AI档案")  # 2026-11-29 修：原第二参为绝对路径字面→脱敏后成双前缀幽灵路径
 RUNTIME_PATHS = os.path.join(HOME, ".hermes", "doenglingz", "runtime_paths.json")
 CANDIDATE_DIRS = [os.path.join(ARCHIVE, "脚本中心"), os.path.join(ARCHIVE, "开发工具")]
 
@@ -1202,7 +1202,7 @@ def main() -> int:
             # 豁免追加(2026-10-07 假红清偿·path_migration_sweep_guard BAD_PATTERN="~//" 案)：
             #   **匹配模式常量**（名含 PATTERN/BAD_/RE_/_RE/GLOB/REGEX）里的 `~/` 是病灶特征字面量，
             #   加 expanduser 反而破坏匹配（同 deident 先例第二型：被检文本≠本机路径）。
-            if re.search(r"(PATTERN|^BAD_|_RE$|^RE_|GLOB|REGEX)", m.group(1)):
+            if re.search(r"(PATTERN|^BAD_|^TILDE_|_RE$|^RE_|GLOB|REGEX)", m.group(1)):
                 continue
             ctx = "\n".join(lines[max(0, line - 4):line])
             if "脱敏替换的目标字面量" in ctx or "写进被处理文本" in ctx:

@@ -29,7 +29,7 @@ import glob
 from datetime import datetime
 
 MC = os.path.expanduser("[记忆共享中心]")
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 DEV = os.path.join(MC, "开发工具")
 RADAR_DIR = os.path.join(MC, "自定义层/待完成工作/路由家族")
 GUARD_DIR = os.path.join(RADAR_DIR, ".guard")

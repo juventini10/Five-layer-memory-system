@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/twin_verdict_ledger.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/twin_verdict_ledger.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # version: v0.1
 """twin_verdict_ledger.py —— 运行期裁决台账（Stop 钩子·童灵代行裁决的观测端）
 

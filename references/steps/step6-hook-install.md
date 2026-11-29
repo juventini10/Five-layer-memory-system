@@ -92,7 +92,7 @@ $py = (Get-ChildItem "$env:USERPROFILE\.workbuddy\binaries\python\versions\*\pyt
 
 ```bash
 # 2a. 钩子总表核查（判据与安装同源·不另抄清单）
-python3 install_scripts.py --verify "<记忆共享中心绝对路径>"   # 期望：✅ 38/38 钩子已落盘并注册 · 规则层就位（F2 根治·2026-10-17：旧文 19/19 与 ROSTER 实盘 38 条脱钩）
+python3 install_scripts.py --verify "<记忆共享中心绝对路径>"   # 期望：✅ 40/40 钩子已落盘并注册 · 规则层就位（F2 根治·2026-10-17：旧文 19/19 与 ROSTER 实盘 38 条脱钩）
 
 # 2b. 关键钩子实跑自检
 CFG_DIR="$(grep -m1 '^CONFIG_ROOT=' "$MEMORY_CENTER/.install/step3-done.md" | cut -d= -f2 | sed "s#^~#$HOME#")"  # 配置根→绝对目录
@@ -138,7 +138,7 @@ test -f "<记忆共享中心绝对路径>/脚本中心/rule_fragment_inject.py" 
 - [配置根]/settings.json 对应事件已注册（UserPromptSubmit 9 / Stop 23 / PreToolUse 5 / SessionStart 1·共 38·动态数为准）
 - [记忆共享中心]/脚本中心/（完整脚本体系·用户拥有的副本）
 - [记忆共享中心]/记忆规则/（触发规格 rule_triggers.yaml + rule_conflict_signals.yaml + 三层规则文件）
-验证：python3 install_scripts.py --verify "<记忆共享中心>" → ✅ 38/38 钩子已落盘并注册 · 规则层就位
+验证：python3 install_scripts.py --verify "<记忆共享中心>" → ✅ 40/40 钩子已落盘并注册 · 规则层就位
 ```
 
 > 🔴 **⛔ "已注册" ≠ "已生效"——本段的成功条件按端分述（2026-10-02 Hermes 端实证）**

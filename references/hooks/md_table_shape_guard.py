@@ -1,7 +1,47 @@
 #!/usr/bin/env python3
 # REG: family=守卫 | registry=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md§四 | board=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md
 # -*- coding: utf-8 -*-
-"""md_table_shape_guard.py v1.4 — markdown「写入结构」机械门禁（delta-only·表格形状 J1/J1F/J2 ＋ 条目血缘 J4）。
+"""md_table_shape_guard.py v1.6 — markdown「写入结构」机械门禁（delta-only·表格形状 J1/J1F/J2 ＋ 条目血缘 J4 ＋ 事前探针 --would-red）。
+
+v1.6（2026-11-18 22:40·Qoder Desktop 童灵·成长箱 QD-20261118 D13「判据与消费端渲染器不同语义」）：
+  ①**`_cells()` 停 code span 掩码，改 GFM 字面口径**。病形＝表格里 `` `[图标 | 摘要 | 时间]` ``
+  这类「单元格内 code span 带裸竖线」——渲染器按未转义竖线切列，单元格真的被劈开；旧判据先把
+  code span 掩成 `§` 再切，于是列数「看起来对」而**渲染是坏的**，仪器测的不是被检物（GFM 规范
+  对表格明文写着 escaping **including inside other inline spans**，掩码与该句直接冲突）。
+  取证：现行包 20 行／11 件、源侧对应 65 行／39 件、围栏内 0 行（2026-11-18 探针实跑·派单卡 §八·补）。
+  配套：全文件切分口径收进 `_split_cells()` 单一函数（`_cells` 与 `_field_run_cells` 共用），
+  ⛔两处各掩码各切一遍＝仪器内部两本账；新增正向夹具 `codepipe.md` ＋ 专属变异体
+  （还原掩码 → 同输入必须转绿，证明牙来自口径归真而非放宽）。
+  残余边界（如实声明·⛔不假装能拦）：判据数的是列数，「裸竖线劈散 code span 内容但恰好凑平列数」
+  的 count-equals 形态本件抓不到——count 相等≠内容归位，该形态靠转义纪律＋人眼。
+  ②**存量名单归位**：`md_shape_stock.txt` 随脚本从 `开发工具/` 迁到 `脚本中心/守卫/` 时没跟着搬，
+  而 `STOCK_FILE` 按 `dirname(__file__)` 取数 ⇒ 215 键／226 额度自 2026-10 起读不到＝名单静默失联，
+  `--check` 把全部 J2 当「名单外新债」（实跑 🔴851）。⚠️勘误 2026-10-20 那条判定（原文：md_shape_stock.txt
+  缺文件让守卫更严属健康设计）——该判定的「降级方向」规则本体不变，错在**前提**：当时把「名单存在但
+  随迁居失联」读成「设计上无名单」。历史条目不改写，订正记于此。
+  ③**`row_key()` 切分也并进同一口径**（`_split_cells()` 调用点第三处）。名单按什么分段＝判据按什么分列，
+  两处不同⇒同一行在 J2 判定里 N 列、在名单里 M 段，额度对不上＝同一缺陷自动产新债。
+  行为等价实证：真语料（记忆库根全树含竖线 markdown 行）158 990 行，新旧 row_key 不等价 **0** 行。
+  ④**名单补录走"只补新捕获"，⛔不走 `--baseline-write` 重生成**（2026-11-18 实测后定的纪律）：
+  重生成把「仪器一直看得见、只是从没登记过」的存量一并转成 🟠未清＝替别人洗债（4 倍规模：226→941 额度）。
+  本次只补 `classify(新口径) − classify(旧掩码口径)`＝**90 条**（口径归真新捕获·非作者新违规），
+  到期日 `#deadline: 2026-10-31` 不动（⛔借补录之机延期＝D29 已否形态），补后 **316 额度／305 键**。
+  读数链（同一条命令 `--check .` 于记忆库根实跑·2026-11-18）：
+  v1.5 掩码口径＋名单失联 **🔴851** → v1.6 归真＋名单归位 **🔴774**｜⚪274｜🟠205
+  → 分发面 38 行转义＋90 条补录 **🔴646（J2 637／J1 9）**｜⚪显形 364｜🟠到期未清 295｜未读 0。
+  残余 646 条 🔴＝**未登记存量债**，本次不吸收，另立派单卡分批清（登记须带到期日与默认动作，
+  ⛔"再看一遍"不算动作）。阻断面实际由 `--gate`（delta-only·pre-commit 链）承担，全树红不堵提交。
+
+v1.5（2026-11-11 22:13·Qoder Desktop 童灵·成长箱 QD-20261111-002／PAT-034「改造前未主动完成自检」第 2 现→升机械口）：新增 **`--would-red` 事前探针**。
+  病根＝**门禁只在提交时逮，返工成本全落在"改完才发现"**：本轮我手改超长单行 markdown 表格，靠眼看列数，
+  一次编辑自己造出幽灵第 4 列＋缺闭合管道两处新病灶，被 `--gate` 拦下才回修。同轮更坏的一半是**自检本身空转**：
+  当时拿来"证明判据会红"的是 `/tmp` 里我手工拼的合成表，rc=0 却零信息量——测的是我对判据的猜测，不是判据
+  在真目标上的行为（新形态＝自检存在但不接触被检物）。
+  修法＝把"落笔前量一遍"从**认知依赖**（我记得去 import `_cells()`）变成**一条命令**：
+  `--would-red FILE --line N --as '<拟写入的整行>'` 在内存里做「替换第 N 行 → 跑真判据 → 报差集」，
+  ⛔不落盘、⛔不改文件、⛔不复制判据——牙完全来自 `classify()` 本体（`--only` 置假即转绿＝变异体自证）。
+  边界（如实声明）：本探针是**防返工**件，不是防错件——防错仍由 `--gate`（提交时）兜，两者是同一判据的
+  两个时刻，⛔不得把探针当"已提交"的证据用（它读的是磁盘当前态＋拟写文本，不读 git 索引）。
 
 v1.4（2026-10-01 17:06·Qoder CN 童灵·成长箱 QCN-20261001-004／-009 同型第 3 现→升机械闸）：新增 **J4 条目身份守恒**。
   病根＝把「紧邻行的前缀」当 Edit 的 old_string 用（锚点语义＝删除面），条目行首/整条记录静默消失，
@@ -238,16 +278,31 @@ def lineage_losses(root, rel):
     return True, *lineage_compare(old, new)
 
 
-def _cells(line):
-    r"""单元格数：先剥行内 code span（`A \|\| B` 里的竖线是内容不是分隔符），
-    再按未转义竖线切，去掉首尾空段——缺尾竖线的历史行不得算作异形（防假红）。"""
-    bare = re.sub(r"`[^`\n]*`", "§", line)
-    parts = re.split(r"(?<!\\)\|", bare)
+def _split_cells(line):
+    r"""单元格切分＝**GFM 字面口径**：只按未转义竖线切，⛔不剥行内 code span。
+    全文件唯一切分口径（⛔各处另数一遍＝仪器内部两本账，v1.6 起 _cells／_field_run_cells 共用本函数）。
+
+    依据＝GFM 表格规范原文：「Include a pipe in a cell's content by escaping it,
+    **including inside other inline spans**」——渲染器切列时不认识 code span，
+    `` `A | B` `` 里的裸竖线真的会分裂单元格。v1.5 及以前此处先
+    `re.sub(r"`[^`\n]*`", "§")` 整体掩码，名义「防假红」，实际防的是真红：
+    包内坏表因此穿网（成长箱 QD-20261118 D13·2026-11-18 实跑读数——现行包 20 行／11 件、
+    源侧对应 65 行／39 件、围栏内 0 行；证据见 2026-11-17-发布库守卫副本同步-派单卡 §八·补）。
+    判据与消费端渲染器不同语义＝仪器测的不是被检物；停掩码是**归真**不是收紧。
+    残余边界（如实声明）：本判据数的是列数，「裸竖线把 code span 劈成几段但恰好凑平列数」
+    这种内容散落型 count 相等≠内容归位，本件抓不到——该形态靠转义纪律＋人眼，⛔假装能拦。
+    去掉首尾空段：缺尾竖线的历史行不得算作异形（该例外与 code span 无关，保留）。"""
+    parts = re.split(r"(?<!\\)\|", line)
     if parts and not parts[0].strip():
         parts = parts[1:]
     if parts and not parts[-1].strip():
         parts = parts[:-1]
-    return len(parts)
+    return parts
+
+
+def _cells(line):
+    """单元格数＝`_split_cells()` 的长度（判据用的同一个切分·⛔另数一遍必漂）。"""
+    return len(_split_cells(line))
 
 
 def _in_code_span(line, col):
@@ -264,13 +319,12 @@ def _field_run_cells(line):
     st = line.strip()
     if not (st.startswith("- ") or st.startswith("* ") or st.startswith("+ ")):
         return None
-    bare = re.sub(r"`[^`\n]*`", "§", line)
-    parts = re.split(r"(?<!\\)\|", bare)
+    parts = _split_cells(line)      # v1.6：与 _cells 同一口径（旧版此处另掩码一遍＝仪器内两本账）
     if len(parts) < 3 or len(parts[0].strip()) > PSEUDO_FIRST_CELL_MAX:
         return None
     if not LEDGER_ROW_RE.match(parts[0].strip()):
         return None
-    return _cells(line)
+    return len(parts)
 
 
 def classify(lines):
@@ -456,8 +510,10 @@ STOCK_DEADLINE = "2026-10-31"      # 到期存量也转红（对齐 TS_STOCK/MUT
 
 def row_key(line):
     """存量名单的稳定键：取行内前两段非空文本（表格行=日期+工具/字段名）。
-    ⛔不用行号或整行内容——上方插行或改措辞都会让键漂移＝同一缺陷产生新债（守卫家族 v0.4 TS7 判例）。"""
-    segs = [x.strip() for x in re.split(r"(?<!\\)\|", line) if x.strip()]
+    ⛔不用行号或整行内容——上方插行或改措辞都会让键漂移＝同一缺陷产生新债（守卫家族 v0.4 TS7 判例）。
+    切分走 `_split_cells()`——键口径⛔另数一遍，否则判据与键名分属两本账：同一行在 J2 判定里
+    被劈成 N 列、在名单里却按 M 段取键，额度对不上＝同一缺陷自动产新债（v1.6 口径归真的收尾）。"""
+    segs = [x.strip() for x in _split_cells(line) if x.strip()]
     return "␟".join(segs[:2])[:80]
 
 
@@ -595,6 +651,9 @@ FIXTURES = {
     "glued.md": ("- 🔧 **反哺工具**：Trae Work| 2026-09-18 |  | x |  | 🔴 待整合 |\n"
                  "- 🎯 正常正文行，含竖线但不以竖线结尾 | 不该报\n", {"J1"}),
     "cols.md": ("| A | B |\n|:--|:--|\n| 1 | 2 |\n| 1 | 2 | 3 |\n", {"J2"}),
+    # v1.6 D13 专属夹具：单元格内 code span 带**裸**竖线——GFM 会劈列（渲染真坏），
+    # 旧掩码口径判它「列数对得上」=系统性漏拦。与 clean.md 的转义负例成对＝§3.5 两向都测。
+    "codepipe.md": ("| A | B |\n|:--|:--|\n| 1 | 2 |\n| 格式 | `[图标 | 摘要 | 时间]` |\n", {"J2"}),
     "pseudo.md": ("### 讨论记录追加\n\n"
                   "- 2026-09-19 10:50 | ZCode | 动作一 | 待你看 |\n"
                   "- 2026-09-19 11:20 | ZCode | 动作二 | 待办：双源重跑 |\n"
@@ -681,6 +740,32 @@ def run_self_test(only=None):
         ok_f = back == {"J1"}
         mut_lines.append(f"  变异体 J1F 置假（idiom 正则恒假）→ pseudo+singleton {'双双回退成 J1 ✅ 降级分支活着' if ok_f else '实得 ' + str(sorted(back)) + ' ❌'}")
         if not ok_f:
+            rc = 1
+        # ── v1.6 D13 专属变异：把切分口径还原成"剥 code span"旧算法 → codepipe.md 必须转绿。
+        #    这条证明该夹具的红**来自口径归真**（⛔来自放宽或另加规则）；转不了绿＝旧掩码从未漏拦＝本案取证为假。
+        global _split_cells
+        keep_split = _split_cells
+
+        def _masked_split(line):                      # 旧口径复刻·仅供变异自证·⛔生产路径调用
+            bare = re.sub(r"`[^`\n]*`", "§", line)
+            parts = re.split(r"(?<!\\)\|", bare)
+            if parts and not parts[0].strip():
+                parts = parts[1:]
+            if parts and not parts[-1].strip():
+                parts = parts[:-1]
+            return parts
+
+        back_cp = set()
+        try:
+            _split_cells = _masked_split
+            back_cp = {k for _, k, _ in (scan_file(os.path.join(root, "codepipe.md"), mut) or [])}
+            still_clean = {k for _, k, _ in (scan_file(os.path.join(root, "clean.md"), mut) or [])}
+        finally:
+            _split_cells = keep_split
+        ok_cp = (back_cp == set()) and (still_clean == set())
+        mut_lines.append(f"  变异体 切分还原旧 code span 掩码口径 → codepipe.md {'转绿 ✅ 牙来自口径归真' if back_cp == set() else '实得 ' + str(sorted(back_cp)) + ' ❌'}"
+                         f"｜clean.md（转义负例）旧口径下 {'仍绿 ✅ 两向成对' if still_clean == set() else '实得 ' + str(sorted(still_clean)) + ' ❌'}")
+        if not ok_cp:
             rc = 1
         print("\n".join(detail))
         print("\n".join(mut_lines))
@@ -805,12 +890,76 @@ def run_gate_fixtures():
         j4["G11a 到期·前置未满足→不转红（复核日语义）"] = ("J4D" not in late_off)
         j4["G11b 到期·前置满足→转红（开关承重·非死代码）"] = ("J4D" in late_on and "J4D" not in BLOCKING)
         j4["G11c 未到期→不转红"] = ("J4D" not in early_on)
+        # G12＝事前探针（--would-red）四向自证：牙必须来自判据本体，不是探针自己造的规则
+        probe = {}
+        pf = os.path.join(root, "probe.md")          # 自建表：众数/表头列数＝2，表体第 3 行 `| 1 | 2 |`
+        open(pf, "w", encoding="utf-8").write("| A | B |\n|:--|:--|\n| 1 | 2 |\n")
+        base_args = [sys.executable, me, "--would-red", pf, "--line", "3"]
+
+        def _pr(extra):
+            r = subprocess.run(base_args + extra, capture_output=True, env=env)
+            return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
+
+        rc1, o1 = _pr(["--as", "| 1 | 2 |"])
+        probe["P1 同形改写→rc0 且不红"] = (rc1 == 0 and "WOULD_RED 否" in o1)
+        rc2, o2 = _pr(["--as", "| 1 | 2 | 3 |"])
+        probe["P2 多一列→rc1 且报众数差"] = (rc2 == 1 and "WOULD_RED 是" in o2 and "J2" in o2 and "≠" in o2)
+        rc3, o3 = _pr(["--as", "| 1 | 2", "--only", "J2"])
+        probe["P3 缺尾竖线→按判据本体不判(防假红语义透传)"] = (rc3 == 0)
+        rc4, _ = _pr(["--line", "9999", "--as", "| 1 | 2 |"])
+        probe["P4 行号越界→rc2 用法错"] = (rc4 == 2)
+        # 变异体：把 J2 划出判据集 → P2 的同一坏改写必须转绿（证明探针无自造规则）
+        rc5, o5 = _pr(["--as", "| 1 | 2 | 3 |", "--only", "J1"])
+        probe["变异体 --only J1 置假 → P2 同输入转绿"] = (rc5 == 0 and "WOULD_RED 否" in o5)
+        # 探针必须零副作用（只读）：跑完文件字节不变
+        before_bytes = open(pf, "rb").read()
+        _pr(["--as", "| 1 | 2 | 3 |"])
+        probe["P5 零副作用（不落盘）"] = (open(pf, "rb").read() == before_bytes)
+        for k, v in probe.items():
+            print(f"  夹具 {k}：{'✅' if v else '❌'}")
+        ok_probe = all(probe.values())
         for k, v in j4.items():
             print(f"  夹具 {k}：{'✅' if v else '❌'}")
         ok_j4 = all(j4.values())
-        return 0 if (ok_clean and ok_block and ok_stock and ok_j4) else 1
+        return 0 if (ok_clean and ok_block and ok_stock and ok_j4 and ok_probe) else 1
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def cmd_would_red(path, lineno, new_text, only):
+    r"""事前探针：在内存里把第 N 行换成 new_text，跑**同一套判据**，只报本轮会新增的红。
+
+    ⛔不落盘（不产生任何写操作）⛔不复制判据（调 classify() 本体）——本件的全部效力来自
+    "同一个函数在两个时刻各跑一遍"，另写一套列数规则＝双本账（本仓本轮正在根治的那族病）。
+    rc：0=不转红 / 1=会转红 / 2=用法或读不出。"""
+    try:
+        lines = open(path, encoding="utf-8").read().split("\n")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"MD_GUARD:FAIL 读不出 {path}（{type(e).__name__}: {e}）", file=sys.stderr)
+        return 2
+    if not 1 <= lineno <= len(lines):
+        print(f"MD_GUARD:FAIL 行号越界 line={lineno}（文件 {len(lines)} 行）——"
+              f"探针只答「这一行改成这样会不会红」，⛔不接受"
+              f"插行/删行的语义（那属 --gate 的 delta 口径）", file=sys.stderr)
+        return 2
+    before = {(ln, k) for ln, k, _ in classify(lines) if k in only}
+    trial = list(lines)
+    trial[lineno - 1] = new_text
+    after = [(ln, k, d) for ln, k, d in classify(trial) if k in only]
+    new_hits = [h for h in after if (h[0], h[1]) not in before]
+    gone = [h for h in before if h not in {(x[0], x[1]) for x in after}]
+    print(f"MD_GUARD:WOULD_RED {'是' if new_hits else '否'}")
+    print(f"  文件 {path} ｜ 行 {lineno} ｜ 判据集 {'/'.join(sorted(only))}")
+    print(f"  改前 {lineno} 行：{lines[lineno - 1][:70]}{'…' if len(lines[lineno - 1]) > 70 else ''}")
+    print(f"  改后 {lineno} 行：{new_text[:70]}{'…' if len(new_text) > 70 else ''}")
+    print(f"  改后单元格数 {_cells(new_text)}（＝判据用的同一个 _cells·⛔另数一遍必漂）")
+    for ln, k, d in new_hits:
+        print(f"  🔴 新增 L{ln} {k} {d}")
+    for ln, k in gone:
+        print(f"  ✅ 消除 L{ln} {k}（预存红被本次改写修掉）")
+    print("  ⚠️ 边界：探针读磁盘当前态+拟写文本，不读 git 索引——"
+          "⛔不得替代 --gate 的提交时判定，也不得当「已入库」证据")
+    return 1 if new_hits else 0
 
 
 def main():
@@ -820,6 +969,10 @@ def main():
     ap.add_argument("--gate", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--baseline-write", action="store_true")
+    ap.add_argument("--would-red", dest="would_red", action="store_true")
+    ap.add_argument("--line", type=int, default=0)
+    ap.add_argument("--as", dest="as_text", default=None)
+    ap.add_argument("--as-file", dest="as_file", default="")
     ap.add_argument("--only", default="")
     ap.add_argument("paths", nargs="*")
     a, unknown = ap.parse_known_args()
@@ -857,6 +1010,24 @@ def main():
         return 0
     if a.self_test:
         return run_self_test(only)
+    if a.would_red:
+        if len(a.paths) != 1 or a.line <= 0:
+            print("MD_GUARD:FAIL 用法：--would-red FILE --line N (--as '<新整行>' | --as-file PATH | --as-file -)",
+                  file=sys.stderr)
+            return 2
+        if a.as_text is None and not a.as_file:
+            print("MD_GUARD:FAIL --would-red 缺拟写文本：给 --as 或 --as-file（长行含竖线时用 --as-file - 走 stdin，"
+                  "⛔别在 shell 里拼）", file=sys.stderr)
+            return 2
+        if a.as_file:
+            try:
+                txt = sys.stdin.read() if a.as_file == "-" else open(a.as_file, encoding="utf-8").read()
+            except OSError as e:
+                print(f"MD_GUARD:FAIL 拟写文本读不出（{type(e).__name__}: {e}）", file=sys.stderr)
+                return 2
+        else:
+            txt = a.as_text
+        return cmd_would_red(a.paths[0], a.line, txt.rstrip("\n"), only)
     if a.scan:
         return cmd_report(root, only, strict=False)
     if a.check:

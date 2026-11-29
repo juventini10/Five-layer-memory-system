@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-11-01 16:45:39",
+  "generated_at": "2026-11-30 00:27:53",
   "algorithm": "sha256(body-after-frontmatter)[:8] (真源=make_manifest.py)",
   "pages": [
     {
       "path": "pages/p-mechanism.md",
-      "fingerprint": "119a6370",
-      "bytes": 20150
+      "fingerprint": "3f7c144a",
+      "bytes": 20206
     },
     {
       "path": "pages/p0-step0.md",
@@ -14,8 +14,8 @@
     },
     {
       "path": "pages/p05-assumption-gates.md",
-      "fingerprint": "51d347c4",
-      "bytes": 10376
+      "fingerprint": "70bcdb49",
+      "bytes": 10379
     },
     {
       "path": "pages/pr-reference/deps-manifest.md",

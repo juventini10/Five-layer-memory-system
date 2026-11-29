@@ -14,7 +14,7 @@ source: self-built
 upstream: [记忆共享中心]/技能配置/good-good-study/
 modifiable: true
 requires_twin_on_duty: true
-version: "1.2.16"
+version: "1.2.19"
 license: MIT
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -66,7 +66,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 **✅DO — 本Skill被触发后必须走完整流程，跳过任何步骤=回复不完整=必须回溯补全。**
 
-**✅DO — 诚实边界声明（2026-10-27 补·advisory 闭合）**：本 Skill 的**机械保证面（🔧脚本确定性·可复现）**＝`card_schema_check.py`（卡片结构闸）/`card_route_gate.py`（价值层路由 fail-closed）/`sandbox_check.py`（写库沙箱 13 项）/`run.sh`（版本三点 + **顶条唯一性**）/ 知识联邦引擎 `regen_ailib_index.py` gate A2（落库前置硬闸）/`verify_resources.py`（出图资源校验）——凡脚本出口即确定性，不依赖执行者自觉；**语义判断面（🧠AI/人·会漂移）**＝卡片价值预筛（岗1）、steelman 质量、A 线选题仲裁、B 线验收（Agent B 独立判）、价值层终审——**终判权在用户**（宪法第 11 条：价值判断不委托）。⛔DO NOT 把"脚本全绿"当作"语义质量已验证"——机检查结构，查不出声明与实物打架。
+**✅DO — 诚实边界声明（2026-10-27 补·advisory 闭合）**：本 Skill 的**机械保证面（🔧脚本确定性·可复现）**＝`card_schema_check.py`（卡片结构闸）/`card_route_gate.py`（价值层路由 fail-closed）/`sandbox_check.py`（写库沙箱 13 项）/`run.sh`（版本三点 + **顶条唯一性**）/ 知识联邦引擎 `regen_ailib_index.py` gate A2（落库前置硬闸·装机态包内交付件·非发布者工具）/`verify_resources.py`（出图资源校验）——凡脚本出口即确定性，不依赖执行者自觉；**语义判断面（🧠AI/人·会漂移）**＝卡片价值预筛（岗1）、steelman 质量、A 线选题仲裁、B 线验收（Agent B 独立判）、价值层终审——**终判权在用户**（宪法第 11 条：价值判断不委托）。⛔DO NOT 把"脚本全绿"当作"语义质量已验证"——机检查结构，查不出声明与实物打架。
 
 ---
 

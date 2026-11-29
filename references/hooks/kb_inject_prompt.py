@@ -117,11 +117,11 @@ CHAR_BUDGET = 1200     # 注入字符预算（超预算截断低分条目·防�
 INJECT_MARK = "【知识库激活·确定性注入】"
 
 # ── C1 观测接入（2026-09-07·OpenViking 借鉴唯一过闸项）：查询命中路径留痕 ──
-# 延迟 import（仅 stdlib 依赖·快通道零 execv 开销）；记录失败静默不阻断注入。
-try:
-    from kb_query_trail import append_trail as _append_trail
-except Exception:
-    _append_trail = None
+# 2026-11-05 根治（本端实测）：kb_query_trail 实住 知识联邦引擎/scripts/，与本件不同目录，
+#   原顶部 `from kb_query_trail import append_trail` 恒 ModuleNotFoundError 被 try/except
+#   静默吞 → _append_trail=None → 钩子每次成功注入都不写 trail；而审计 injected 判据
+#   唯一读该 trail（近30天 2928 行台账 injected=True 仅 1 行 = 注入面从未被测到）。
+#   改为候选目录探测 + 定位失败必留痕（⛔不再静默）；取回动作见 _log_degrade 之后。
 _TRAIL_SOURCE = "serve"
 
 # ── #1 可观测性（2026-09-03·落地）：钩子回退事件写计数日志（与 search_kb 同文件）──
@@ -148,6 +148,46 @@ def _log_degrade(event, detail=""):
                                  ensure_ascii=False) + "\n")
     except Exception:
         pass
+
+
+# 候选表独立成函数：端内副本（如 ~/.hermes/hooks/）的 BASE 派生不到引擎根，
+#   末位兜底复用本件既有惯例——它已用 [记忆共享中心]/脚本中心 作 sys.path 源（见下 _hp 段），
+#   同一条记忆中心路径不算新造耦合。测试可打桩本函数隔离兜底腿。
+_MC = os.path.expanduser("[记忆共享中心]/脚本中心")
+
+
+def _trail_writer_cands():
+    """kb_query_trail 候选目录（作者态→装机包态→端内副本兜底记忆中心）。"""
+    _up = os.path.dirname(BASE)
+    return (os.path.join(BASE, "知识联邦引擎", "scripts"), BASE,
+            os.path.join(_up, "知识联邦引擎", "scripts"),
+            os.path.join(_up, "知识联邦引擎-min", "scripts"),
+            os.path.join(_MC, "知识联邦引擎", "scripts"))
+
+
+def _find_trail_writer():
+    """定位 kb_query_trail 取回 append_trail（2026-11-05 根治·只定位不做检索）。
+    该件不在本件同目录，故按 BASE 相对候选探测（引擎根随本件走，⛔不写作者绝对路径——
+    装机端那条必失效）；命中即入 sys.path 再 import。
+    任何失败 → 先写 degrade 留痕再返回 None（⛔静默复发——原病根就是静默吞掉）。
+    对齐失败默认放行：返回 None 只让观测层缺席，不阻断注入本体。"""
+    for _d in _trail_writer_cands():
+        if not os.path.isfile(os.path.join(_d, "kb_query_trail.py")):
+            continue
+        if _d not in sys.path:
+            sys.path.insert(0, _d)
+        try:
+            from kb_query_trail import append_trail as _at
+            return _at
+        except Exception as _e:
+            _log_degrade("trail_writer_import_error", "%s: %s" % (type(_e).__name__, _e))
+            return None
+    _log_degrade("trail_writer_unresolved",
+                 "候选目录均未命中 kb_query_trail.py（BASE=%s，已试%d个）" % (BASE, len(_trail_writer_cands())))
+    return None
+
+
+_append_trail = _find_trail_writer()
 
 
 def is_kb_scene(task):
@@ -194,9 +234,12 @@ def _serve_search(task, rerank=None):
         resp = json.loads(buf.decode("utf-8"))
         if not (isinstance(resp, dict) and resp.get("ok")):
             return None
+        # 命中透传：⛔重拼精简 dict（原只留 src/title/summary/usage——2026-11-02 实测
+        #   因此丢了 id/dtitle，同一张卡在 CLI 正常、在注入返 «—» 且标题带着类型词）。
+        #   除 score/path/matched 外全量带上，新字段自动流通，不依赖三处同步。
         scores = [(h["score"], h["path"],
-                   {"src": h.get("src", ""), "title": h.get("title", ""),
-                    "summary": h.get("summary", ""), "usage": h.get("usage", "")}, h.get("matched", []))
+                   {k: v for k, v in h.items() if k not in ("score", "path", "matched")},
+                   h.get("matched", []))
                   for h in resp.get("hits", [])]
         return scores, resp.get("buckets", []), resp.get("nat")  # A4b inject通道补录(2026-10-17 漏检审计)
     except Exception:
@@ -232,13 +275,23 @@ def main():
 _FB_STAT = {}
 
 
-def _log_gate_miss(task):
-    """门未命中留痕：只写哈希/长度/时间，⛔不落原文（隐私）。"""
+def _log_gate_miss(task, reason="gate_miss"):
+    """无注入轮留痕：只写哈希/长度/时间，⛔不落原文（隐私）。
+
+    reason 三态（v0.4.3 同源扩展·2026-11-06 任务卡开口项①·你批"✓"）：
+      gate_miss      = 关键词意图门未命中（fb 字段另给语义兜底分，≥0.09 视为已隐形注入）
+      zero_recall    = 门命中但引擎零召回 ⇒ 旧实现直接 return 不留痕＝与"钩子没响"
+                       不可分（本端实测 10 月 163 轮双不中，正因这两态混在一起判不死）
+      其它           = 预留
+    读方判据：本文件同 h(sha1(task)[:12]) 可与宿主 transcript 原文精确对账，
+    ⛔依赖 task 文本前缀 join（trail 的 40 字键实测只覆盖本端真实轮 8.9%）。
+    """
     try:
         import hashlib, json as _j, os as _o, datetime as _d
         rec = {"ts": _d.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                "h": hashlib.sha1(task.encode("utf-8")).hexdigest()[:12],
                "len": len(task),
+               "reason": reason,
                "fb": _FB_STAT.get("score")}
         _p = _o.path.expanduser("[记忆共享中心]/脚本中心/知识联邦引擎/logs/kb_gate.jsonl")
         with open(_p, "a", encoding="utf-8") as f:
@@ -266,6 +319,10 @@ def _inject(task):
                     _sc = _top[0] if isinstance(_top, tuple) else 0
                     _FB_STAT["score"] = round(float(_sc), 4)
                     if _sc >= float(os.environ.get("KB_GATE_MIN_SCORE", "0.09")):
+                        # 证据链同步（2026-11-05 根治）：语义兜底的注入也是注入，⛔不落 trail
+                        #   就等于审计永远看不见它——本端 2026-11-05 实测「继续」一轮即由此漏计。
+                        if _append_trail:
+                            _append_trail(task, _sv[0][:1], [], source="serve", nat=_sv[2])
                         _emit(_sv[0][:1], [])   # 只给 1 张，防噪声
                         _log_gate_miss(task)
                         return
@@ -277,7 +334,10 @@ def _inject(task):
         if served is not None:
             scores, _bucket_names, _nat_served = served
             if not scores:
-                return  # 引擎零召回 → 放行
+                # 引擎零召回 → 放行。留痕（2026-11-06 开口项①·你批"✓"）：旧实现裸 return，
+                # 与"钩子根本没响"在观测面上同形——本端 10 月 163 轮双不中因此判不死。
+                _log_gate_miss(task, reason="zero_recall")
+                return
             bucket_names = [b for b, _ in hits]
             if _append_trail:
                 _append_trail(task, scores, bucket_names, source="serve", nat=_nat_served)
@@ -365,20 +425,30 @@ def _card_source_files(path, limit=3):
 
 
 def _emit(scores, bucket_names):
-    """格式化注入文本：锚点层（title+path+summary+理由）·字符预算截断·端感知输出"""
+    """格式化注入文本：统一走 search_kb.card_line 渲染器（与 CLI 同一形态，⛔两本账），
+       另贴注入特有的「源文件」尾行（#S384：代号统一是标记字段的前置契约——两边形态不一致就是双账）。"""
+    try:
+        import search_kb as _K
+    except Exception as _e:
+        sys.stderr.write("[kb_inject] 渲染器不可用，降级为标题行: %s\n" % _e)
+        _K = None
     used = 0
     lines = []
     lines.append("%s任务命中知识场景（%s），自动召回 Top-%d 锚点（渐进式加载·可 --drill 下钻全文）："
                  % (INJECT_MARK, "/".join(bucket_names), min(len(scores), INJECT_TOPN)))
     for i, (s, p, d, matched) in enumerate(scores, 1):
-        rel = os.path.relpath(p, os.path.expanduser("~"))
-        sc = f"{s:.4f}" if s < 1 else f"{s:.1f}"
-        entry = ("[%d] %s | %s\n    路径: %s\n    命中: %s | %s"
-                 % (i, d.get("src", ""), d.get("title", ""), rel,
-                    ", ".join(matched[:6]), (d.get("usage") or d.get("summary", ""))[:90]))
+        if _K is not None:
+            entry = _K.card_line(i, dict(d, path=p, score=s, matched=matched))
+            # Markdown 代码块触发器拆除（2026-11-04 用户令「把字放大」·实测锚点行显小）：
+            #   card_line 续行 4 空格缩进会被聊天端渲染成等宽代码块（显小）并连带上下行，
+            # 2026-11-04 用户令「└去掉」：续行改全角空格缩进（U+3000·视觉保留·非 ASCII 4 空格，
+            #   ⛔不触发 Markdown 代码块；⛔不回退 4 空格旧形态）
+            entry = entry.replace("\n    ", "\n　")
+        else:
+            entry = "[%d] %s" % (i, d.get("dtitle") or d.get("title", ""))
         _srcs = _card_source_files(p)
         if _srcs:
-            entry += "\n    源文件: " + ", ".join(_srcs) + "（可直读或 --drill 下钻）"
+            entry += "\n　源文件: " + ", ".join(_srcs) + "（可直读或 --drill 下钻）"
         if used + len(entry) > CHAR_BUDGET:
             break
         used += len(entry)
@@ -386,8 +456,11 @@ def _emit(scores, bucket_names):
     # ── 主动检索提示行（2026-10-01·你裁决落地·修"能搜不搜"行为留白）：把工具从藏着变递到手边──
     # 路径统一用 D3 契约⑧权威路径（全机惯例·脚本中心适配副本亦写此路径不写自身）。
     lines.append("📌 主动检索（锚点不够/需更多证据时必跑）：python3 [记忆共享中心]/脚本中心/search_kb.py \"关键词\"")
-    lines.append("📌 下钻全卡正文：python3 [记忆共享中心]/脚本中心/search_kb.py --drill <上列路径>")
+    lines.append("📌 下钻全卡正文：python3 [记忆共享中心]/脚本中心/search_kb.py --drill <上列编号>")
     lines.append("⛔ 这条没用 → 回写路由表/关键词（反馈闭环）")
+    # 锚点引用保真行（2026-11-04 用户令「加」·实测病灶：他窗 AI 复述锚点自行缩写成「#Z1345 分析—综合工作」，
+    #   丢《书名》·卡片N 与 · 分隔＝读方两本账；检索出口无病，病在读方复述层）
+    lines.append("📌 引用锚点给用户看时保持上面原行（如「#S069·存量开采前先过单一事实源闸」），⛔自行缩写、⛔包反引号/代码块、⛔塞进表格——否则字号会显小")
     ctx = "\n".join(lines)
     _hp_emit(ctx)
 

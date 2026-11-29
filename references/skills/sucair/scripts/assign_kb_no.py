@@ -11,7 +11,7 @@
 - 显示面零改动：只增 frontmatter 一行，card_id/文件名/正文一字不动。
 - 幂等：--sync 对已带号卡零改动；--allocate 纯只读。
 """
-import os, re, sys, glob, json, importlib.util
+import os, re, sys, glob, json, tempfile, importlib.util
 try:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -59,9 +59,66 @@ def current_max():
     return max(nums)
 
 
+LEDGER_TMP = os.path.join(tempfile.gettempdir(), "kbno_reserved_ledger.json")
+LOCK_TMP = os.path.join(tempfile.gettempdir(), "kbno_allocate.lock")
+
+
+def _reserved_max():
+    """占位台账 max（领号未落盘窗口的防撞账）。系统临时目录易失——空悬跳号无害，撞号有害。"""
+    try:
+        with open(LEDGER_TMP, encoding="utf-8") as f:
+            reserved = json.load(f)
+        nums = [int(x) for x in reserved if PAT.match(f"#Z{int(x):04d}")]
+        return max(nums) if nums else 0
+    except Exception:
+        return 0
+
+
 def cmd_allocate(n):
-    mx = current_max()
-    print(" ".join(f"#Z{mx + i:04d}" for i in range(1, n + 1)))
+    """领号（2026-11-21 撞号根治 · 2026-11-27 跨平台守卫）：Unix 走 fcntl、Windows 走 msvcrt 互斥 + 占位台账。"""
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    try:
+        import msvcrt
+    except ImportError:
+        msvcrt = None
+
+    lock_fp = open(LOCK_TMP, "a+", encoding="utf-8")
+    locked_mode = None
+    if fcntl is not None:
+        fcntl.flock(lock_fp, fcntl.LOCK_EX)
+        locked_mode = "fcntl"
+    elif msvcrt is not None:
+        lock_fp.seek(0)
+        if not lock_fp.read(1):
+            lock_fp.write("0")
+            lock_fp.flush()
+        lock_fp.seek(0)
+        msvcrt.locking(lock_fp.fileno(), msvcrt.LK_LOCK, 1)
+        locked_mode = "msvcrt"
+    try:
+        mx = max(current_max(), _reserved_max())
+        taken = [mx + i for i in range(1, n + 1)]
+        try:
+            with open(LEDGER_TMP, encoding="utf-8") as f:
+                reserved = json.load(f)
+        except Exception:
+            reserved = []
+        reserved.extend(taken)
+        with open(LEDGER_TMP, "w", encoding="utf-8") as f:
+            json.dump(reserved, f)
+        print(" ".join(f"#Z{x:04d}" for x in taken))
+    finally:
+        try:
+            if locked_mode == "fcntl" and fcntl is not None:
+                fcntl.flock(lock_fp, fcntl.LOCK_UN)
+            elif locked_mode == "msvcrt" and msvcrt is not None:
+                lock_fp.seek(0)
+                msvcrt.locking(lock_fp.fileno(), msvcrt.LK_UNLCK, 1)
+        finally:
+            lock_fp.close()
 
 
 def cmd_sync():
@@ -90,7 +147,8 @@ def cmd_sync():
     # 双向对账
     after = pool_cards()
     nos = [str(fm.get("kb_no")) for _, fm, _ in after]
-    dup = sorted({x for x in nos if nos.count(x) > 1})
+    from collections import Counter  # 2026-11-04 修：原 nos.count(x) 为 O(n²)，2500+ 卡时本机被 SIGKILL(137)
+    dup = sorted(x for x, v in Counter(nos).items() if v > 1)
     no_kb = [os.path.relpath(fp, POOL) for fp, fm, _ in after if not PAT.match(str(fm.get("kb_no", "")))]
     map_vals, card_nos = set(m.values()), set(nos)
     print(f"对账：卡 {len(after)} / 唯一号 {len(set(nos))} / 重号 {dup if dup else '无'} / 仍缺号 {len(no_kb)}")

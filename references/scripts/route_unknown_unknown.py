@@ -270,6 +270,10 @@ def build_entry(index: int, date: str, description: str) -> str:
         f"- 来源: 对话\n"
         f"- 记录者: AI\n"
         f"- 状态: 悬置(未闭合)\n"
+        # 等谁=第 8 字段（2026-11-19 你签 schema 草案 v0.1·真源=悬置区.md §1.6）。
+        # 兜底路由只知「有这么个盲区」，不知要不要你表态 ⇒ 恒填缺省值 月报1.6。
+        # 若正文其实要人表态，读侧 suspend_candidate_scan 会把它逮进矛盾清单，⛔在此自判。
+        f"- 等谁: 月报1.6\n"
         f"- 毛坯描述: {desc_block}\n"
         f"- 显形: (待月报回看)"
     )
@@ -303,7 +307,26 @@ def mark_heartbeat():
         pass
 
 
+def _selftest() -> int:
+    """G1（验收闸·2026-11-19）：写方产物必带 §1.6 八字段，缺任一即判红。
+    病形：字段清单曾只散落在本函数与读侧正则里，§1.6 定义体是空的——写方漂移无人报警。
+    纯函数断言，⛔不碰生产文件、⛔不落盘。"""
+    fields = ["- 触发:", "- 归属:", "- 来源:", "- 记录者:", "- 状态:", "- 等谁:", "- 毛坯描述:", "- 显形:"]
+    e = build_entry(999, "2026-11-19", "测试盲区一行\n第二行须缩进")
+    miss = [f for f in fields if f not in e]
+    if miss:
+        print("G1 ❌ 写方条目缺字段: %s" % miss); return 1
+    if "\n- 等谁: 月报1.6\n" not in e:
+        print("G1 ❌ 等谁 缺省值非 月报1.6"); return 1
+    if not re.search(r"\n- 毛坯描述: 测试盲区一行\n  第二行须缩进\n", e):
+        print("G1 ❌ 多行续行契约（缩进2空格）被破坏"); return 1
+    print("G1 ✅ 写方产物八字段齐（含 等谁=月报1.6）·续行契约在位")
+    return 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        return _selftest()
     mark_heartbeat()  # 调度即记心跳（与任何结果解耦）
     try:
         raw = sys.stdin.buffer.read().decode('utf-8', errors='replace')

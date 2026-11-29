@@ -335,8 +335,13 @@ def self_test():
             ok += 1; print("✅ T6 注入缺失+gateway 承载中 → 🔴真静默 exit 2")
     finally:
         GATEWAY_LOG = orig_gw
-    print(f"自测结果: {ok}/6 通过")
-    return 0 if ok == 5 else 1
+    # 分母单源：print 与退出门禁同读这一个数。原状是两处各写字面量且互不相同
+    # （`{ok}/6` 与 `ok == 5`）——T6 加入后 6 != 5 ⇒ 六例全过仍 return 1，
+    # 该夹具从此恒红、接不进任何自动闸（2026-11-13 由 L4 发现面补宽后首次实跑逮出）。
+    # 加用例时改这一处；漏改则 ok > n_cases 当场判红（fail-loud，⛔不静默放绿）。
+    n_cases = 6
+    print(f"自测结果: {ok}/{n_cases} 通过")
+    return 0 if ok == n_cases else 1
 
 
 if __name__ == "__main__":

@@ -28,7 +28,8 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("skills_relink", os.path.join(_HERE, "skills_relink.py"))
+_TRUE_DIR = _HERE if os.path.isfile(os.path.join(_HERE, "skills_relink.py")) else os.path.join(_HERE, "安装发布")  # 2026-11-03 真源在 脚本中心/安装发布/
+_spec = importlib.util.spec_from_file_location("skills_relink", os.path.join(_TRUE_DIR, "skills_relink.py"))
 sr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sr)
 

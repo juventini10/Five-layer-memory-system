@@ -30,7 +30,7 @@ HOME = os.path.expanduser("~")
 AILIB_DIR = os.path.join(HOME, "[日记仓库]", "2-知识库", "09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步
 INDEX_FILE = os.path.join(AILIB_DIR, "INDEX.md")
 LEDGER_FILE = os.path.join(AILIB_DIR, "引用台账.md")
-SYSLOG = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "开发工具/logs/runtime")
+SYSLOG = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心/logs/runtime")
 
 
 def parse_index_table(text):

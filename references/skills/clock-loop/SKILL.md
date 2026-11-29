@@ -7,7 +7,7 @@ compatibility: workbuddy, qclaw, trae, trae-work, wukong, qoderwork, qoder-cn
 allowed-tools: [Read, Write, Edit, Bash, Grep, Glob, Agent, TaskCreate, TaskUpdate, TaskList, TaskOutput, WebFetch, WebSearch]
 dependencies:
   - name: triwich
-    version: "4.12.17"
+    version: "4.12.38"
     path: [记忆共享中心]/技能配置/triwich/
     mode: reference
   - name: meta-aletheia
@@ -15,12 +15,12 @@ dependencies:
     path: [记忆共享中心]/技能配置/meta-aletheia/
     mode: reference
   - name: skill-arch-standard
-    version: "6.2.5"
+    version: "6.2.6"
     path: references/skill-arch-standard.md
     mode: reference
     note: "固化副本·自包含--源在记忆蓝图/03_开发规范/Skill架构规范/,改源后须重新固化到此并升version"
   - name: instruction-standard
-    version: "4.11"
+    version: "4.13"
     path: references/instruction-standard.md
     mode: reference
     note: "固化副本·自包含--源在记忆蓝图/03_开发规范/,改源后须重新固化到此并升version"
@@ -29,7 +29,7 @@ source: self-built
 upstream: self(主源·本目录)
 modifiable: true
 requires_twin_on_duty: true
-version: "4.21.12"
+version: "4.23.3"
 license: MIT
 complies_with: 文件格式规范(⛔本处不写版本号·以源 frontmatter 为唯一真相源=#142·2026-09-05批5清零#2148滞后:曾写v2.0.0而源实盘v2.4.0)
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -325,6 +325,13 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 - [记忆共享中心]/脚本中心/mirror-sync.py
 - [记忆共享中心]/脚本中心/generate_release.py
+- [记忆共享中心]/脚本中心/skill_pack_completeness.py
+- [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-铁律版.md
+- [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-详解存档.md
+- [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-$n.md
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/install_scripts.py
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/scripts/path_integrity_check.py
 - [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/(发布产物本体·含 references/scripts/;privacy_check.py 默认包根)
 
 **兄弟 Skill 固化引用源**(仅版本核对用--固化副本本地可执行,缺失→版本核对降级"无法核对",不阻塞):
@@ -370,7 +377,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 > ⛔ 本闸不治理执行侧误用（那轮 loop 未被触发⇒结构上抓不到）;语义脚本判不了,机检只保「条款位/字段没被摘」。判据真源=`references/skill-arch-standard.md#§十一、成长箱反哺补充规则（2026-07-21 批次）` 11.11（A1→通用规范#9i · A2→#9h · A3→#9g）。
 
 ### 阶段1:标准收集(每次触发必走,不可跳过)
-> 🧭 岗位归属:标准拟定+确认二分判类+收结果最终评估=童灵 **JOB-005**（L2 备料级·留痕 ID `JOB-005-{YYYYMMDD}-{NNN}`）。
+> 🧭 岗位归属:标准拟定+确认二分判类+收结果最终评估=童灵 **JOB-005**（L3 最终评估·2026-11-04 转正在岗·真源=09 表；留痕 ID `JOB-005-{YYYYMMDD}-{NNN}`）。
 
 📦 产出物:任务标准清单(写入 references/task-standards.json)+用户明确确认
 

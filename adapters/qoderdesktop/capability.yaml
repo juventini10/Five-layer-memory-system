@@ -1,0 +1,169 @@
+# Qoder Desktop 能力矩阵（2026-11-13 入包·桌面 IDE 国际版端）
+# 端形态：settings.json hooks 端（注册面 = ~/.qoder/settings.json 的 hooks 键）
+#
+# 🔴 为什么本端 registration 交端 setup.sh（hooks_registration: setup）——
+#   本端实挂命令体**带参数**（`--src qoderdesktop` / `--hook-protocol=json` / `--check` / `hook`），
+#   而安装器标准分支的命令构造器 `_hook_command()` 只拼「解释器 + 路径」，
+#   参数面唯一能带的是 env（`DOENGLINGZ_SRC`/`DOENGLINGZ_CONFIG_DIR`）；
+#   实测全包仅 2 件读 `DOENGLINGZ_SRC`（tier_promote / drain-backlog），
+#   `doenglingz_guard.py` L56-59 `_SRC` 默认 **qodercn**、L327 无 `--src` 时回落 `~/.qoder-cn/settings.json`
+#   ⇒ 走标准分支装机 = 分身台账/W1 水位线端归属落 `qodercn` = 2026-09-09 用户定红线「签名串端」同型。
+#   根治正解在共享件补 `DOENGLINGZ_SRC` 支路（已登记工单件①续条），⛔不在本端 bash 里造第二套判端逻辑。
+#   过渡期由端 setup 单点写注册面（与 minimaxcode 同语义·安装器 ③ 跳过 ⇒ 仍单一写点·⛔双写）。
+#
+# ⚠️ 本文件四值不抄 Qoder CN（T0 铁律5「同族端文档不得互当判据」）：
+#   rules_inject 语义 / hooks 事件面 / config_root / emoji·display_name —— 逐条本端实测，见实践文件 §二·§四。
+#   实践文件：记忆蓝图/04_系统文件设计/安装包设计哲学/附录A参考实践-Qoder Desktop端适配记录.md
+platform: qoderdesktop
+config_root: "~/.qoder"
+display_name: "Qoder Desktop"
+emoji: "🖥️"
+hooks_registration: "setup"      # ③ 由端 setup.sh 单点写 settings.json（安装器跳过·防双写）
+hooks_register_face: "<CFG>/settings.json"   # verify.sh §1.6 逐件三查的**注册面文件**（2026-11-13 新 schema 键·
+                            #   见 01-安装包设计通用规范 节点表）。<CFG>=本端 config_root 展开态。
+                            #   ✅ 本端为 **UPS 单入口 + Stop 逐件直挂**：作者机 settings.json 实挂
+                            #   6 事件 / 22 条命令（含 2 个权限探针）；包内交付 4 事件 / 20 条，
+                            #   两个权限探针明确留 gaps，不冒充装机交付。
+                            #   ⛔不由 `settings_json: true` 推断此面——aggregator 型端（如 WorkBuddy）
+                            #   同键但 Stop/UserPromptSubmit 由聚合器代发，直读逐件名 = 新假红源。
+setup_dispatch: "setup"          # 显式声明委派端 setup.sh（⛔不写 manual＝不静默不委派）
+guard_baseline_seed: "py"        # 装机期按 deploy 全量推导写 hook_baseline.json（期望集⛔实挂回声）
+capabilities:
+  rules_inject: true        # 🔴 本端语义=「全局 rules/ 目录内全件常驻」，⛔非官方文档的 4 类型模型。
+                            #   实证（2026-11-11 复测·可整行复现）：
+                            #   python3 -c "import pathlib;p=pathlib.Path.home()/'.qoder/rules';print(len(list(p.glob('*.md'))), sum(1 for f in p.glob('*.md') if 'alwaysApply: true' in f.read_text(errors='replace')))" → `8 5`
+                            #   ⇒ 8 件全在场、其中 5 件带 alwaysApply:true、3 件无该字段仍在场
+                            #   ⇒ `alwaysApply` **不是**本端全局层注入门（与 qodercn 声明的同键不同义）
+  agents_full_inject: true  # ~/.qoder/AGENTS.md 全文注入（实测 global_context 段·与 rules 合并）
+  hooks_event: true         # 作者机注册面 6 事件 / 22 命令；包内交付 4 事件 / 20 命令；
+                            #   派发面实测 17 类（探针账本）·SubagentStop 已派发（2026-11-11 11:55:27）
+                            #   ⇒ ⛔三层口径混用：声明面(文档名册)≠注册面(settings.json)≠派发面(探针实测)
+  hook_stdout_inject: true  # UserPromptSubmit stdout → 注入本轮（本端实测注入路由在场）
+  settings_json: true       # ~/.qoder/settings.json hooks 键＝本端注册面
+  awareness: true           # 端原生记忆支点：~/.qoder/memory/ + projects/<slug>/memory/（实测目录在）
+                            #   ⚠️本包不写它——布洛陀记忆落点=记忆共享中心五层（见 memory_root）
+  skill_symlink: true       # ~/.qoder/skills 实测 34 条目全部为软链 → 记忆中心/技能配置/
+  custom_directive: true    # 执行准则走 rules/ 通道 = rules/execution-guidelines.md（对位 qodercn 形态）。
+                            #   ⚠️证据边界：本端 App 设置面经 MCP manage_app_setting 实跑检索，
+                            #     未命中「自定义指令」字段＝**证据缺失**（本端无该 UI 面的否证未成立），
+                            #     故载体只声明 rules/ 通道，⛔不声明"App 设置字段"形态
+  plugins_delivered: false  # ~/.qoder/plugins 是端应用自建目录·本包从不装它（WB 同判据·⛔不由 hook 能力反推）
+  install_entry: "setup.sh"
+relink_skills: true       # 支持 setup.sh --relink-skills 复链巡检
+
+memory_root: "MEMORY.md"    # ~/.qoder/MEMORY.md（经验积累器·非导航仪；导航仪=AGENTS.md）
+
+# ─── 缺失语义（install_receipt.py 唯一输入·按键声明·⛔不做跨端模板）────────
+#   required=缺了端用户用不了本体 / optional=少一块功能属正常态 / n_a=本端形态不涉及
+missing_semantics:
+  rules_inject: required
+  agents_full_inject: optional
+  hooks_event: required     # 本端有标准 settings.json 事件面·缺=守卫链全哑=本体空壳
+  hook_stdout_inject: required
+  settings_json: required
+  awareness: optional
+  skill_symlink: optional
+  custom_directive: required
+  plugins_delivered: n_a
+
+# ─── 条文32 · 五系统文件端自适配（2026-11-13 本端实测落点）───
+#   本端形态：品格/身份/画像三件已端专属**实体化**（2026-11-06 用户定「我们这端要有自己的独立核心文件」，
+#   断共享软链）⇒ 装机器落 rules/ 实体件（非软链）。MEMORY.md 在配置根（经验积累器）。
+#   自定义指令无 App 字段面 ⇒ 走 rules/execution-guidelines.md（qodercn 同形态）。
+system_file_paths:
+  SOUL.md: "rules/core-soul.md"
+  IDENTITY.md: "rules/core-identity.md"
+  USER.md: "rules/core-user.md"
+  MEMORY.md: "MEMORY.md"
+  自定义指令: "rules/execution-guidelines.md"
+
+# ─── 条文33 · 端交付面映射（2026-11-29 实盘：作者机 6 事件 22 条；包内交付 4 事件 20 条）───
+#   口径：delivered = 装完即得（包内有源·由本端 setup.sh 按实挂形态写入）
+#         gaps      = 作者机实挂但刻意不入包的取证件（advisory·如实可见⛔不判 FAIL）
+#   🔴 env/args 两键＝**装机写入的唯一数据源**（setup.sh 逐行消费·⛔不在 bash 里另抄一份 ENTRIES）
+#      `<CFG>` 由 setup.sh 替换成本端配置根绝对路径。
+#      UserPromptSubmit 只认 UPS 单入口；6 个 provider 由 ups_aggregator.py 内部编排，
+#      ⛔不得再把 provider 逐件直挂回 settings.json（会重现双注入）。
+hooks_surface:
+  ups:
+    entry: ups_aggregator.py
+    remove_providers:
+      - rule_fragment_inject.py
+      - doenglingz_inject_prompt.py
+      - kb_inject_prompt.py
+      - route_inject_prompt.py
+      - route_miss_feeder.py
+      - qoderdesktop_title_namer.py
+  delivered:
+    # —— UserPromptSubmit（1·UPS 单入口）——
+    - {script: ups_aggregator.py, event: UserPromptSubmit, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "UserPromptSubmit --profile qoderdesktop --hook-protocol=text"}
+    # —— PreToolUse（1）——
+    - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, src: references/digital-twin/devtools, component: twin, matcher: Skill, env: "DOENGLINGZ_CONFIG_DIR=<CFG> DOENGLINGZ_SRC=qoderdesktop"}
+    # —— SessionStart（1）——
+    - {script: crossend_guard.py, event: SessionStart, src: references/scripts}
+    # —— Stop（17·与作者机逐件同构）——
+    - {script: route_unknown_unknown.py, event: Stop, src: references/hooks}
+    - {script: audit_search_kb.py, event: Stop, src: references/scripts}
+    - {script: route_audit.py, event: Stop, src: references/scripts, args: "--src qoderdesktop"}
+    - {script: route_guard_audit.py, event: Stop, src: references/scripts}
+    - {script: feedback_detect.py, event: Stop, src: references/scripts}
+    - {script: rule_three_layer_guard.py, event: Stop, src: references/scripts, loc: rule, args: "--deliver", note: 铁律硬墙}
+    - {script: card_id_guard.py, event: Stop, src: references/scripts, env: "CARD_GUARD_HOST=qoder", args: "hook"}
+    - {script: spec_gate_stophook.sh, event: Stop, src: references/scripts}
+    - {script: doenglingz_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "--check --src qoderdesktop"}
+    - {script: doenglingz_level_declare_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "--check"}
+    - {script: qoderdesktop_rules_size_guard.py, event: Stop, src: references/scripts}
+    - {script: reply_tail_guard.py, event: Stop, src: references/scripts, env: "WORKBUDDY_CONFIG_DIR=<CFG>"}
+    - {script: handoff_label_guard.py, event: Stop, src: references/scripts, env: "WORKBUDDY_CONFIG_DIR=<CFG>"}
+    - {script: delivery_readback_guard.py, event: Stop, src: references/scripts}
+    - {script: suspend_candidate_scan.py, event: Stop, src: references/scripts}
+    - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
+    - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
+  gaps:
+    - {script: qoderdesktop_hook_probe.py, event: PermissionRequest, note: 端事件派发探针·作者侧取证工具·不入包为设计内}
+    - {script: qoderdesktop_hook_probe.py, event: PermissionDenied, note: 同上（作者机因此为 6 事件 22 条，包内为 4 事件 20 条）}
+
+# ─── 端专属钩子登记（安装器 ② 部署副本 + ③ 由本端 setup.sh 注册·两处同源）───
+#   仅列 ROSTER 全集之外的本端实挂件（ROSTER 已覆盖件不重复声明）
+#   格式：[event, loc, srcdir, main, deps]
+extra_hooks:
+  - ["UserPromptSubmit", ".", "references/scripts", "ups_aggregator.py", []]
+  - ["UserPromptSubmit", ".", "references/scripts", "qoderdesktop_title_namer.py", ["session_title_utils.py"]]
+  - ["Stop", ".", "references/scripts", "qoderdesktop_rules_size_guard.py", []]
+  - ["Stop", ".", "references/scripts", "handoff_label_guard.py", []]
+  - ["Stop", ".", "references/scripts", "delivery_readback_guard.py", []]
+  - ["Stop", ".", "references/scripts", "spec_gate.py", []]
+  - ["Stop", ".", "references/scripts", "spec_gate_stophook.sh", []]
+  - ["Stop", ".", "references/scripts", "spec_gate_stophook.ps1", []]
+  - ["Stop", ".", "references/digital-twin/devtools", "doenglingz_guard.py", []]
+  - ["Stop", ".", "references/digital-twin/devtools", "doenglingz_level_declare_guard.py", []]
+
+# ─── 数字分身功能面映射（可选组件·"可选≠缺声明"）───
+twin_surface:
+  injection:
+    - {what: K2 core_slice + L6 恒驻核, carrier: "rules/doenglingz-core.md（本端实体件·由 k2_slice_generator.py 单向生成·⛔包内不带静态分身核·⛔不手抄）"}
+    - {what: 域切片 L2-L5 按需装载, carrier: "Skill doenglingz-slice-nav"}
+    - {what: W1 上岗注入, hook: ups_aggregator.py provider=doenglingz（UserPromptSubmit 单入口·--src qoderdesktop）}
+  guards:
+    - {what: 守护三查（8要素/试金石/切片新鲜度）, hook: doenglingz_guard.py（Stop·--check --src qoderdesktop）}
+    - {what: 档位声明守卫, hook: doenglingz_level_declare_guard.py（Stop·--check）}
+    - {what: 岗位触达, hook: doenglingz_skill_onduty_tier_promote.py（PreToolUse matcher=Skill）}
+  tsl:
+    - {what: TSL 清单注入, hook: tsl_echo_hook.py, note: ⛔本端实盘未挂载·按 gap 显形·不谎称已支持}
+    - {what: TSL 收口, hook: tsl_closeout_guard.py, note: Stop 逐件直挂·包内已交付}
+    - {what: TSL 产树, hook: tsl_tree_hook.py, note: Stop 逐件直挂·只验不产·包内已交付}
+  gaps:
+    - "tsl_echo_hook.py 本端仍未挂载；D3 上岗树由 tsl_emit 单生产，Stop 只验不产"
+
+# ─── 钩子路由（SSOT 指向·不复制矩阵内容·防双本账漂移）───
+hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"
+hooks_validator: "install_scripts.py --verify --platform qoderdesktop"
+
+post_install_message: |
+  ✅ Qoder Desktop 安装完成。
+  · 端件落位：rules/ 四件（core-soul / core-identity / core-user / execution-guidelines）+ AGENTS.md + MEMORY.md；
+    skills/ 软链指向记忆中心；钩子副本由安装器部署，**注册面 = ~/.qoder/settings.json 的 hooks 键，由端 setup.sh 单点写入**。
+  · ⚠️ 本端 rules 语义 = 目录内**全件常驻**（不是 alwaysApply 门）⇒ 放进 ~/.qoder/rules/ 的 .md 一律每轮注入，
+    体积有上限风险：新增常驻件前先重算总量（复现：wc -c 与逐件 decode 双口径），逼近上限优先瘦动态快照。
+  · ⚠️ 若提示钩子未生效：重启 Qoder Desktop 后生效（settings.json hooks 按会话装载）。
+  · 校验命令：python3 install_scripts.py --verify --platform qoderdesktop "<记忆共享中心>"

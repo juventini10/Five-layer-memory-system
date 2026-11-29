@@ -83,7 +83,7 @@ CORE_FILES = [
     ("SHADOW.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "潜意识层", "SHADOW.md")),
     ("五层记忆系统.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "00_系统总览", "五层记忆系统.md")),
     ("记忆规则/共享核心/core-soul.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆规则", "共享核心", "core-soul.md")),
-    ("workbuddy/SOUL.md", os.path.join(HOME, ".workbuddy", "SOUL.md")),
+    ("workbuddy/SOUL.md", os.path.join(HOME, ".workbuddy", "user-85eac45f-30b5-450c-b931-5853dc89877c-personal", "SOUL.md")),
 ]
 
 VER_RE = re.compile(r"v?(\d+\.\d+(?:\.\d+)?)")

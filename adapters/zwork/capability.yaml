@@ -58,11 +58,11 @@ missing_semantics:
 system_file_paths:
   # C29 键名归一（2026-10-15）：裸名→条文32 五键。⚠️ 值含「个人AI档案」=本端档案树实体路径（作者侧树名
   #   随包字面·端用户机无此目录属预存欠账，登记见修包卡集 C29 状态段·⛔本卡不动值语义）
-  SOUL.md: "~/个人AI档案/AutoClaw/SOUL.md"
-  IDENTITY.md: "~/个人AI档案/AutoClaw/AGENTS.md"     # 端身份节承载（K2 恒驻核同体）
+  SOUL.md: "[记忆共享中心]/AutoClaw/SOUL.md"
+  IDENTITY.md: "[记忆共享中心]/AutoClaw/AGENTS.md"     # 端身份节承载（K2 恒驻核同体）
   USER.md: "platform://memory/user-cards"            # 平台 Memory 用户卡（Run 级注入·装机器判 platform 托管）
   MEMORY.md: "platform://memory/run-inject"          # 平台 Memory 记忆层（机制级跨会话）
-  自定义指令: "~/个人AI档案/AutoClaw/AGENTS.md" # 自定义指令件（执行准则=K2 标记节 buluotuo:execution-guidelines-v1）
+  自定义指令: "[记忆共享中心]/AutoClaw/AGENTS.md" # 自定义指令件（执行准则=K2 标记节 buluotuo:execution-guidelines-v1）
 
 # ─── 条文33·端侧功能面映射声明律（2026-10-08 补·面B）───
 # 平台托管型：无 hook 事件面=平台边界（第四型·06 规范 §2.7.2.1）
@@ -77,9 +77,9 @@ hooks_surface:
 # ─── 条文16·数字分身面（2026-10-08 补·面C·已点火态）───
 twin_surface:
   delivered:
-    - "K2 恒驻核：~/个人AI档案/AutoClaw/AGENTS.md 童灵节（core_slice+L6 标记对区段·W2 自动同步）"
+    - "K2 恒驻核：[记忆共享中心]/AutoClaw/AGENTS.md 童灵节（core_slice+L6 标记对区段·W2 自动同步）"
     - "平台 Memory 恒驻指针卡（scope=user·每 Run 注入·2026-10-01 双写实证）"
-    - "K2 域切片库：~/个人AI档案/数字分身/K2切片蒸馏/slices/（8 件+manifest）"
+    - "K2 域切片库：[记忆共享中心]/数字分身/K2切片蒸馏/slices/（8 件+manifest）"
   injection: "memory_pointer_card+k2_marked_region"
   guards: "M1-M3 观察态+W2 机械腿+state_bus in_sync（12/12）"
   status: "active"             # 已点火态——M7 对账模式 ⛔ 重复造芯

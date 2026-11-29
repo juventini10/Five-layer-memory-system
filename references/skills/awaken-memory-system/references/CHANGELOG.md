@@ -9,6 +9,12 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 > 本文件记录版本变更历史（最新条目=当前版本，与 SKILL.md frontmatter 对齐·v8.1.3修正自述与实盘矛盾）。历史叙述以本文件为准。
 
+### v8.5.5 — 2026-11-29（自包含依赖声明补全）
+
+- **驱动**：Skill 自包含体检只读 `SKILL.md` 的依赖/自包含节，旧版把真实宿主依赖仅写在外置 `references/sources.md`，导致 2 处漏登误报。
+- **改动**：`SKILL.md` 新增发布自包含依赖清单，登记 `[记忆共享中心]/脚本中心/` 与 `[记忆共享中心]/脚本中心/changelog_guard.sh`；缺失时仍按既有 N/A 降级语义执行。
+- **版本**：SKILL.md 8.5.4→8.5.5；`tests/trigger-positive.md` 与 `tests/trigger-negative.md` 版本头同步 8.5.5；工作流与判据零改动。
+
 ### v8.5.4 — 2026-11-01（WB端反哺 A/B/D 类收口批）
 
 - **FB-20260924-003（NONE 语义过载·半修收口）**：`awaken_distill_due_check.py` 旧实现对「0 可解析行」与「有行但无到期」同出 `NONE`，schema 漂移伪装成"无待办"静默（WB 实测一条逾期 23 天的蒸馏全程无告警）。修法=stdout 契约不动（`awaken_patrol.py check_distill`/SKILL V3 只认 `NONE` 字面，改字面=炸消费链），**0 行时 stderr 显形 `NO_ROWS` 警告**；patrol.md §2 补「输出语义」段（NONE 仅确无到期项时成立）。

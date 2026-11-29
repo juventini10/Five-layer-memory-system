@@ -54,11 +54,28 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
 HOME = os.path.expanduser("~")
 # 数字分身中心：可用 DIGITALTWIN_HOME 覆盖（对齐 due_check/drift 提醒器先例·同一体系同一变量名）
-TWIN_HOME = os.environ.get("DIGITALTWIN_HOME") or os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "数字分身")
+TWIN_HOME = os.environ.get("DIGITALTWIN_HOME") or rp("twin")
 STATE_BUS_PATH = os.path.join(TWIN_HOME, "state_bus.json")
-PHILOSOPHY_FILE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆蓝图", "04_系统文件设计", "数字分身设计哲学", "06-跨端适配规范.md")
+PHILOSOPHY_FILE = rp("blueprint", "04_系统文件设计", "数字分身设计哲学", "06-跨端适配规范.md")
 
 # 判据唯一来源＝分发者本体（依赖方向：检查器 import 分发者，不得反向、不得另写一份标记常量）
 # v1.1.1（2026-10-19 Qoder CN）：分发者模块在上级 脚本中心/，原只插本目录→import 恒失败→
@@ -96,6 +113,7 @@ def file_hash(path: str) -> str:
 _END_ID_FRAGS = (  # 装机态端 id 派生（与 06/state_bus 既有端 id 对齐·特异性高的在前）
     (".qoder-cn", "qodercn"),
     (".qoder", "qoderdesktop"),  # 2026-10-24 Qoder Desktop
+    (".gemini", "antigravity"),  # 2026-11-26 Antigravity
     (".trae-cn/user_rules", "traework"),
     (".trae-cn", "traecode"),
     (".workbuddy-ai", "workbuddyai"),
@@ -295,7 +313,7 @@ def check_end(end_def: dict, state_bus: dict) -> dict:
     }
 
 
-IRON_PATH = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆规则", "用户基本规则-铁律版.md")
+IRON_PATH = rp("archive_root", "记忆规则", "用户基本规则-铁律版.md")
 SPEC_PATH = os.path.join(TWIN_HOME, "童灵·人格规格书.md")
 SLICES_MANIFEST = os.path.join(TWIN_HOME, "K2切片蒸馏", "slices", "manifest.json")
 
@@ -324,7 +342,7 @@ def refresh_header_blocks(state_bus: dict) -> None:
     m_ver = re.search(r"版本：(v[\d.]+)", iron_text)
     m_upd = re.search(r"更新：(\d{4}-\d{2}-\d{2})", iron_text)
     state_bus["iron_rules"] = {
-        "ssot_path": "[记忆共享中心]/记忆规则/用户基本规则-铁律版.md",
+        "ssot_path": rp("archive_root", "记忆规则", "用户基本规则-铁律版.md"),
         "ssot_version": m_ver.group(1) if m_ver else "",
         "content_hash": file_hash(IRON_PATH),
         "count": len(re.findall(r"(?m)^### 铁律-\d+", iron_text)),
@@ -337,7 +355,7 @@ def refresh_header_blocks(state_bus: dict) -> None:
     except (OSError, json.JSONDecodeError):
         man = {}
     state_bus["k2_slices"] = {
-        "slices_path": "[记忆共享中心]/数字分身/K2切片蒸馏/slices/",
+        "slices_path": rp("twin_slices"),
         "src_hash": man.get("src_hash", ""),
         "generated": man.get("generated", ""),
         "count": len(man.get("slices", [])),
@@ -345,7 +363,7 @@ def refresh_header_blocks(state_bus: dict) -> None:
     }
 
     state_bus["personality_spec"] = {
-        "path": "[记忆共享中心]/数字分身/童灵·人格规格书.md",
+        "path": rp("twin_spec"),
         "content_hash": file_hash(SPEC_PATH),
         "last_updated": _updated(SPEC_PATH),
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.0
-"""ups_aggregator.py — WB 端 UserPromptSubmit **唯一聚合出口**（2026-10-07 根治）
+# version: v1.2
+"""ups_aggregator.py — UserPromptSubmit 唯一聚合出口（WorkBuddy + Qoder Desktop + Qoder CN profiles）
 
 ## 为什么存在（你三问：「hook 多了是不是该整合」·答案：是）
 
@@ -26,8 +26,9 @@
 
 ## 输出形态
 
-裸文本（`--hook-protocol=text` 由 settings.json 声明 + 本件内部再判一次双保险）。
-⛔ 永不输出 json envelope——**同 key 覆盖是引擎行为，本件从根上不参与竞争**。
+由 settings.json 的 `--hook-protocol` 单一决定：WorkBuddy / Qoder Desktop 走裸文本，
+Qoder CN 因只有一个聚合出口，走 JSON envelope，避免本端历史裸文本判弃。
+⛔ 任何 profile 都不允许内部再包第二层 envelope。
 
 ## 预算收口（病症 1 的补强·新增维度）
 
@@ -51,6 +52,7 @@ except Exception: pass
 
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -58,12 +60,15 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.0"
+VERSION = "v1.2"
+
+# 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
+CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
 
 # ── 记忆共享中心根探测（2026-10-08 根治·与 triwich_closeout_guard v1.2.0 同范式）──
-# 病根（实测·台账铁证）：PROVIDERS 里的路径写的是**发布态占位符** `[记忆共享中心]`，
+# 病根（实测·台账铁证）：PROVIDERS 里的路径写的是**发布态占位符** `~/个人AI档案`，
 #   而 `_p()` 只做 `expanduser` ⇒ 占位符永不展开。
-#   10-07 它能跑（台账 ran=11/11）纯属**巧合**——家目录恰好存在 `[记忆共享中心]` 目录
+#   10-07 它能跑（台账 ran=11/11）纯属**巧合**——家目录恰好存在 `~/个人AI档案` 目录
 #   （两个脚本的 bug 产物）；该目录 10-07 17:31 被查证清除后，11/11 provider 全 `file_missing`
 #   （实测 10-08 15:10 台账 ran=0/11）⇒ **UPS 注入链整体哑火**。
 # 修法：`_p()` 增占位符展开。根探测优先级（显式意图 > 自动探测·与既有先例一致）：
@@ -82,12 +87,17 @@ def _detect_mc():
         v = os.environ.get(k)
         if v and os.path.isdir(os.path.expanduser(v)):
             return os.path.realpath(os.path.expanduser(v))
-    # ② 自我定位：本件位于 <MC>/脚本中心/（或 <MC>/开发工具/）⇒ 上溯两级
-    here = os.path.dirname(os.path.realpath(__file__))
-    for cand in (os.path.dirname(here),          # <MC>/脚本中心 → <MC>
-                 os.path.dirname(os.path.dirname(here))):  # 再兜一层（嵌套安装）
-        if cand and os.path.isdir(os.path.join(cand, "脚本中心")):
-            return cand
+    # ② 自我定位（根治·抗嵌套误判）：本件必在 <MC>/脚本中心/内容创作/ 下。
+    #    直接从本件位置反推——本件所在目录的上一级即真实 脚本中心，再上一级即 MC 根。
+    #    ⛔ 不再用「cand 下是否有 脚本中心 子目录」做判据：当存在
+    #        <MC>/脚本中心/脚本中心/ 这类嵌套目录时会误命中、返回错误根（实测 11-05
+    #        UPS 全 provider file_missing 即此因），导致路径双嵌、整链哑火。
+    here = os.path.dirname(os.path.realpath(__file__))      # .../脚本中心/内容创作
+    _sc = os.path.dirname(here)                            # .../脚本中心（本件真实所在）
+    _mc = os.path.dirname(_sc)                             # .../个人AI档案（MC 根）
+    if os.path.basename(_sc) == "脚本中心" and os.path.isfile(
+            os.path.join(_sc, "内容创作", "ups_aggregator.py")):
+        return _mc
     # ③ runtime_paths 声明（安装器写）
     try:
         _rp = os.path.expanduser("~/.hermes/doenglingz/runtime_paths.json")
@@ -98,15 +108,42 @@ def _detect_mc():
                 return os.path.dirname(os.path.realpath(_dv))
     except Exception:
         pass
-    # ④ HOME 候选（向后兼容）
-    for name in ("[记忆共享中心]",):
-        c = os.path.join(os.path.expanduser("~"), name)
-        if os.path.isdir(os.path.join(c, "脚本中心")):
-            return c
+    # ④ HOME 候选（向后兼容·**抗脱敏**）：
+    #    ⛔ 不写死「个人AI档案」目录名——脱敏会把它打成 `~/个人AI档案` 还原成坏版本
+    #      （2026-11-05 实测：源侧写死的 个人AI档案 经 mirror-sync 脱敏后 == 包内坏版本，
+    #       造成「同步=没修」）。改用结构判定：HOME 下找「含 脚本中心/内容创作/
+    #       ups_aggregator.py 的真实目录」= MC 根——既抗脱敏，也规避 10-29 嵌套目录
+    #       误命中（判定精确到件，而非「cand 下是否有 脚本中心 子目录」）。
+    _home_root = os.path.expanduser("~")
+    if os.path.isdir(_home_root):
+        for _d in os.listdir(_home_root):
+            _cand = os.path.join(_home_root, _d)
+            if os.path.isdir(_cand) and os.path.isfile(
+                    os.path.join(_cand, "脚本中心", "内容创作", "ups_aggregator.py")):
+                return _cand
     return None
 
 
 _MC_ROOT = _detect_mc()
+# 解析自检（根治·防「根解析错却静默全 missing」）：解析出的根必须确实含有本件自身，
+# 否则判解析失败→回退 HOME 候选，避免 UPS 注入链整体哑火却无人察觉（沉默不可见）。
+if _MC_ROOT and not os.path.isfile(
+        os.path.join(_MC_ROOT, "脚本中心", "内容创作", "ups_aggregator.py")):
+    sys.stderr.write(
+        "[ups_aggregator][WARN] _MC_ROOT 自检未通过，回退 HOME 候选：%s\n" % _MC_ROOT)
+    # 回退也须**抗脱敏**：⛔ 不写死 个人AI档案（脱敏打成的 ~/个人AI档案 是坏路径）·
+    #    改结构判定 HOME 下含 脚本中心/内容创作/ups_aggregator.py 的目录 = MC 根。
+    _hr = os.path.expanduser("~")
+    _fb = None
+    if os.path.isdir(_hr):
+        for _d in os.listdir(_hr):
+            _c = os.path.join(_hr, _d)
+            if os.path.isdir(_c) and os.path.isfile(
+                    os.path.join(_c, "脚本中心", "内容创作", "ups_aggregator.py")):
+                _fb = _c
+                break
+    if _fb and os.path.isdir(os.path.join(_fb, "脚本中心")):
+        _MC_ROOT = _fb
 if _MC_ROOT is None:
     sys.stderr.write(
         "[ups_aggregator][WARN] 未定位记忆共享中心根 ⇒ provider 路径无法展开，"
@@ -115,20 +152,84 @@ if _MC_ROOT is None:
 # ── provider 注册表（本件唯一真源·settings.json 只挂本件一条）─────────────────
 # priority 数字小=优先级高（预算不够时先弃大数字）。
 # kind 预期形态：text/json/empty 三类，self-test 与守卫据此判「改道未登记」。
+PROFILE = "workbuddy"
 PROVIDERS = [
     # (显示名, 脚本路径, priority, 子超时秒)
-    ("rule_fragment", "[记忆共享中心]/脚本中心/记忆蒸馏/rule_fragment_inject.py", 10, 20),
-    ("doenglingz",     "[记忆共享中心]/脚本中心/分身/doenglingz_inject_prompt.py", 20, 25),
+    ("rule_fragment", "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 10, 20),
+    ("doenglingz",     "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 20, 25),
     ("kb_inject",      "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 45),
-    ("route_inject",   "[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_inject_prompt.py", 40, 20),
-    ("route_miss",     "[记忆共享中心]/脚本中心/路由/route_miss_feeder.py", 50, 20),
-    ("secret_key",     "[记忆共享中心]/脚本中心/守卫/secret_key_guard.py", 60, 15),
-    ("ttl_expiry",     "[记忆共享中心]/脚本中心/守卫/ttl_expiry_guard.py", 70, 15),
-    ("position3",      "[记忆共享中心]/脚本中心/分身/position3_notify.py", 80, 15),
-    ("session_tail",   "[记忆共享中心]/脚本中心/内容创作/session_tail_inject.py", 90, 20),
-    ("tsl_echo",       "[记忆共享中心]/脚本中心/分身/tsl_echo_hook.py", 100, 15),
-    ("title_namer",    "[记忆共享中心]/脚本中心/内容创作/session_title_namer.py", 110, 15),
+    ("route_inject",   "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 20),
+    ("route_miss",     "[记忆共享中心]/脚本中心/route_miss_feeder.py", 50, 20),
+    ("secret_key",     "[记忆共享中心]/脚本中心/secret_key_guard.py", 60, 15),
+    ("ttl_expiry",     "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 70, 15),
+    ("position3",      "[记忆共享中心]/脚本中心/position3_notify.py", 80, 15),
+    ("session_tail",   "[记忆共享中心]/脚本中心/session_tail_inject.py", 90, 20),
+    ("tsl_echo",       "[记忆共享中心]/脚本中心/tsl_echo_hook.py", 100, 15),
+    ("title_namer",    "[记忆共享中心]/脚本中心/session_title_namer.py", 110, 15),
 ]
+
+QODERDESKTOP_PROVIDERS = [
+    ("rule_fragment", "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 10, 20),
+    ("doenglingz",     "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 20, 25),
+    ("kb_inject",      "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 45),
+    ("route_inject",   "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 20),
+    ("route_miss",     "[记忆共享中心]/自定义层/待完成工作/路由家族/scripts/route_miss_feeder.py", 50, 20),
+    ("qoderdesktop_title_namer", "[记忆共享中心]/脚本中心/qoderdesktop_title_namer.py", 60, 15),
+]
+
+# Qoder CN：档位必须排第一，铁律第二，知识第三；其余 provider 保持原职能。
+QODERCN_PROVIDERS = [
+    ("doenglingz",     "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 10, 25),
+    ("rule_fragment",  "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 20, 20),
+    ("kb_inject",      "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 45),
+    ("route_inject",   "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 20),
+    ("route_miss",     "[记忆共享中心]/脚本中心/route_miss_feeder.py", 50, 20),
+    ("philosophy_radar", "[记忆共享中心]/脚本中心/philosophy_radar_inject.py", 60, 20),
+    ("position3",      "[记忆共享中心]/脚本中心/position3_notify.py", 70, 15),
+    ("secret_key",     "[记忆共享中心]/脚本中心/secret_key_guard.py", 80, 15),
+    ("ttl_expiry",     "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 90, 15),
+    ("session_tail",   "[记忆共享中心]/脚本中心/session_tail_inject.py", 100, 20),
+    ("qodercn_title_namer", "[记忆共享中心]/脚本中心/qodercn_title_namer.py", 110, 15),
+]
+
+PROVIDER_PROFILES = {
+    "workbuddy": PROVIDERS,
+    "qoderdesktop": QODERDESKTOP_PROVIDERS,
+    "qodercn": QODERCN_PROVIDERS,
+}
+
+PROVIDER_ARGS = {
+    ("qoderdesktop", "doenglingz"): ["--src", "qoderdesktop"],
+    ("qodercn", "doenglingz"): ["--src", "qodercn"],
+}
+
+PROVIDER_ENV = {
+    ("qoderdesktop", "doenglingz"): {
+        "DOENGLINGZ_CONFIG_DIR": "<CFG>",
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+        "DOENGLINGZ_SRC": "qoderdesktop",
+    },
+    ("qoderdesktop", "route_inject"): {
+        "BULUOTUO_SKILLS_DIR": "<CFG>/skills",
+    },
+    ("qoderdesktop", "kb_inject"): {
+        "KB_HOST": "qoder",
+    },
+    ("qodercn", "doenglingz"): {
+        "DOENGLINGZ_CONFIG_DIR": "<CFG>",
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+        "DOENGLINGZ_SRC": "qodercn",
+    },
+    ("qodercn", "route_inject"): {
+        "BULUOTUO_SKILLS_DIR": "<CFG>/skills",
+    },
+    ("qodercn", "kb_inject"): {
+        "KB_HOST": "qodercn",
+    },
+    ("qodercn", "ttl_expiry"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
+}
 
 # 上下文总预算（字节）——超限按 priority 弃低优先并在台账留痕。
 TOTAL_BUDGET = 24000
@@ -146,7 +247,19 @@ try:
 except Exception:
     _hp = None
 
-CFG_ROOT = os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
+def _config_root(profile):
+    if profile == "qoderdesktop":
+        return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+                or os.environ.get("WORKBUDDY_CONFIG_DIR")
+                or os.path.expanduser("~/.qoder"))
+    if profile == "qodercn":
+        return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+                or os.environ.get("WORKBUDDY_CONFIG_DIR")
+                or os.path.expanduser("~/.qoder-cn"))
+    return os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
+
+
+CFG_ROOT = _config_root(PROFILE)
 LEDGER = os.path.join(CFG_ROOT, "ups_aggregator_ledger.jsonl")
 EVENT = "UserPromptSubmit"
 
@@ -162,7 +275,7 @@ def _read_stdin():
 def _p(cmd):
     """展开 provider 路径：占位符 → 本机 MC 实路径（2026-10-08 根治）。
 
-    病根：原式只做 `expanduser` ⇒ 发布态占位符 `[记忆共享中心]` 永不展开
+    病根：原式只做 `expanduser` ⇒ 发布态占位符 `~/个人AI档案` 永不展开
       ⇒ 源机 provider 全 `file_missing`（靠家目录巧合目录才跑过一段）。
     三形态全兼容：①含占位符（源机发布态）→ 展开 ②已是绝对路径（用户机安装器已填）→ 原样
       ③`~` 开头 → expanduser。⛔ 展开失败（_MC_ROOT 为 None）→ 返回原路径（上层判 missing 并留痕）。
@@ -215,6 +328,19 @@ def _strip_envelope(out):
     return o, False
 
 
+def _provider_argv(name, target):
+    return [sys.executable, target, EVENT] + list(PROVIDER_ARGS.get((PROFILE, name), [])) + [
+        "--hook-protocol=text"
+    ]
+
+
+def _provider_env(name):
+    env = os.environ.copy()
+    for key, value in PROVIDER_ENV.get((PROFILE, name), {}).items():
+        env[key] = value.replace("<CFG>", CFG_ROOT)
+    return env
+
+
 def _run_one(name, path, timeout, payload_json, dry=False):
     """跑一个 provider → dict 记录。⛔ 任何异常都收敛成记录，绝不抛出。"""
     rec = {"name": name, "ran": False, "ok": False, "timeout": False,
@@ -225,12 +351,12 @@ def _run_one(name, path, timeout, payload_json, dry=False):
         rec["kind"] = "missing"
         rec["err"] = "file_missing"
         return rec, ""
-    argv = [sys.executable, target, EVENT, "--hook-protocol=text"]
+    argv = _provider_argv(name, target)
     t0 = time.time()
     try:
         p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True,
-                             encoding="utf-8", errors="replace")
+                             encoding="utf-8", errors="replace", env=_provider_env(name))
     except Exception as e:
         rec["err"] = "spawn:" + type(e).__name__
         return rec, ""
@@ -274,6 +400,24 @@ def _ledger(rec):
         pass
 
 
+def _bundle_header(bundle_id, prompt_sha1, providers_ok, providers_ran,
+                   providers_total, degraded):
+    """统一上下文包头：让模型与宿主侧对账共用同一个 bundle_id。"""
+    deg = ",".join(degraded) if degraded else "none"
+    return ("【UPS 元信息·⛔不进回复】bundle_id=%s | prompt_sha1=%s | profile=%s | "
+            "providers=%s/%s/%s | critical_degraded=%s"
+            % (bundle_id, prompt_sha1, PROFILE, providers_ok, providers_ran,
+               providers_total, deg))
+
+
+def _degraded_notice(degraded):
+    if not degraded:
+        return ""
+    return ("【UPS 关键注入降级】%s。本轮不得声称完整童灵上岗或规则/知识链已自动送达；"
+            "先按已有上下文完成回答，并把降级事实留在交付风险中。"
+            % "、".join(degraded))
+
+
 def aggregate(payload, dry=False):
     """并发跑 provider（宿主原本就是并行 spawn·串行化会白烧墙钟时间）。
 
@@ -285,6 +429,10 @@ def aggregate(payload, dry=False):
     payload_json = json.dumps(payload, ensure_ascii=False)
     pid = str(payload.get("session_id", ""))
     prompt = str(payload.get("prompt", ""))
+    prompt_sha1 = hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
+    bundle_id = hashlib.sha256(
+        ("%s|%s|%s" % (pid, datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                       prompt_sha1)).encode("utf-8")).hexdigest()[:12]
 
     # 缺件先摘出（⛔ 不为不存在的文件排线程）
     runnable, results = [], []
@@ -335,15 +483,29 @@ def aggregate(payload, dry=False):
         chunks.append(t)
         used += len(t)
     body = "\n\n".join(c for c in chunks if c.strip())
+    degraded = sorted(
+        r["name"] for r in results
+        if r["name"] in CRITICAL_PROVIDERS and
+        (not r.get("ok") or r.get("timeout") or r.get("budget_dropped"))
+    )
+    header = _bundle_header(
+        bundle_id, prompt_sha1,
+        sum(1 for r in results if r.get("ok") and r.get("ran")),
+        sum(1 for r in results if r.get("ran")),
+        len(PROVIDERS), degraded)
+    notice = _degraded_notice(degraded)
+    body = "\n\n".join(x for x in (header, notice, body) if x)
     summary = {
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "version": VERSION, "session_id": pid,
+        "version": VERSION, "profile": PROFILE, "session_id": pid,
+        "bundle_id": bundle_id, "prompt_sha1": prompt_sha1,
         "prompt_len": len(prompt),
         "providers_total": len(PROVIDERS),
         "providers_ran": sum(1 for r in results if r.get("ran")),
         "providers_ok": sum(1 for r in results if r.get("ok") and r.get("ran")),
         "providers_timeout": sum(1 for r in results if r.get("timeout")),
         "providers_empty": sum(1 for r in results if r.get("kind") == "empty" and r.get("ran")),
+        "critical_degraded": degraded,
         "envelope_stripped": [r["name"] for r in results if r.get("stripped_envelope")],
         "budget_dropped": dropped,
         "emitted_bytes": len(body),
@@ -360,10 +522,10 @@ def emit(body, dry=False):
 
     ⚠️ 为什么自己不用 `sys.stdout.write`：输出形态的**构造权必须归单一真源**
     （守卫编写规范 · 单一真源原则）——聚合器若自选形态，就成了"第二个形态决定者"，
-    形态守卫会当场判它「自造 envelope ⇒ RED」。且 WB 端已由 settings.json 声明
+    形态守卫会当场判它「自造 envelope ⇒ RED」。当前 profile 由 settings.json 声明
     `--hook-protocol=text`，走真源即得text，零行为变化。
 
-    ⛔ 本件**永不**输出 json envelope（WB 端单出口=裸文本·覆盖竞争从根上不参与）。
+    ⛔ 本件**永不**输出 json envelope（单出口=裸文本·覆盖竞争从根上不参与）。
     """
     if not body.strip():
         return
@@ -379,7 +541,7 @@ def emit(body, dry=False):
 
 def report(dry=True):
     """扫 provider 注册表健康度（不跑 provider·纯配置面）。"""
-    print("=== UPS 聚合出口 v%s · provider 注册表体检 ===" % VERSION)
+    print("=== UPS 聚合出口 %s · profile=%s · provider 注册表体检 ===" % (VERSION, PROFILE))
     miss = []
     print("  %-16s %-6s %-8s %s" % ("provider", "prio", "子超时", "路径"))
     for name, path, prio, tmo in sorted(PROVIDERS, key=lambda x: x[2]):
@@ -436,7 +598,7 @@ def _self_test():
     names = [n for n, _, _, _ in sorted(PROVIDERS, key=lambda x: x[2])]
     prios = [p for _, _, p, _ in sorted(PROVIDERS, key=lambda x: x[2])]
     chk("S10 priority 升序（预算弃单顺序可预期）", prios == sorted(prios))
-    chk("S11 provider 数量 ≥10（本轮目标：全量收敛）", len(PROVIDERS) >= 10)
+    chk("S11 provider 数量符合当前 profile", len(PROVIDERS) >= (10 if PROFILE == "workbuddy" else 6))
     # ⑦ 占位符展开（2026-10-08 新增·本轮回溯的根治判据）
     chk("S13 MC 根已探测到（占位符可展开）", bool(_MC_ROOT))
     chk("S14 占位符被展开为绝对路径（_p 展开生效）",
@@ -449,7 +611,37 @@ def _self_test():
         _p("~/x.py") == os.path.expanduser("~/x.py"))
     chk("S18 provider 路径不含双重前缀 `~/~/`（14:09 污染形态已清）",
         not any("~/~/" in p for _, p, _, _ in PROVIDERS))
-    # ⑥ 台账隔离（dry 不落盘）
+    chk("S19 qoderdesktop profile 恰好 6 个 provider",
+        len(QODERDESKTOP_PROVIDERS) == 6)
+    chk("S20 doenglingz 保留 qoderdesktop 源参数",
+        PROVIDER_ARGS.get(("qoderdesktop", "doenglingz")) == ["--src", "qoderdesktop"])
+    chk("S21 qoderdesktop 专属环境键齐备",
+        {"DOENGLINGZ_CONFIG_DIR", "WORKBUDDY_CONFIG_DIR"}.issubset(
+            PROVIDER_ENV.get(("qoderdesktop", "doenglingz"), {}))
+        and PROVIDER_ENV.get(("qoderdesktop", "route_inject"), {}).get("BULUOTUO_SKILLS_DIR") == "<CFG>/skills"
+        and PROVIDER_ENV.get(("qoderdesktop", "kb_inject"), {}).get("KB_HOST") == "qoder")
+    chk("S22 所有 profile 参数不声明 json 协议",
+        all("--hook-protocol=json" not in args for args in PROVIDER_ARGS.values()))
+    # ⑥ Qoder CN 单一聚合合同（2026-11-29·根治多钩子并联）
+    chk("S23 qodercn profile 已在注册表", "qodercn" in PROVIDER_PROFILES)
+    chk("S24 qodercn 关键三 provider 齐备",
+        {"doenglingz", "rule_fragment", "kb_inject"}.issubset(
+            {n for n, _, _, _ in QODERCN_PROVIDERS}))
+    chk("S25 qodercn 顺序=档位→铁律→知识",
+        [n for n, _, _, _ in sorted(QODERCN_PROVIDERS, key=lambda x: x[2])][:3]
+        == ["doenglingz", "rule_fragment", "kb_inject"])
+    chk("S26 qodercn 分身源参数正确",
+        PROVIDER_ARGS.get(("qodercn", "doenglingz")) == ["--src", "qodercn"])
+    chk("S27 qodercn 环境键齐备",
+        {"DOENGLINGZ_CONFIG_DIR", "WORKBUDDY_CONFIG_DIR", "DOENGLINGZ_SRC"}.issubset(
+            PROVIDER_ENV.get(("qodercn", "doenglingz"), {}))
+        and PROVIDER_ENV.get(("qodercn", "kb_inject"), {}).get("KB_HOST") == "qodercn")
+    hdr = _bundle_header("abc123def456", "123456abcdef", 9, 10, 11, ["kb_inject"])
+    chk("S28 bundle 头含 id/哈希/降级", all(x in hdr for x in
+        ("bundle_id=abc123def456", "prompt_sha1=123456abcdef", "critical_degraded=kb_inject")))
+    chk("S29 关键降级有显形指令", "不得声称完整童灵上岗" in _degraded_notice(["kb_inject"]))
+    chk("S30 无降级不产噪音", _degraded_notice([]) == "")
+    # ⑦ 台账隔离（dry 不落盘）
     before = os.path.getsize(LEDGER) if os.path.exists(LEDGER) else 0
     _ledger({"ts": "selftest-should-not-write"})
     after = os.path.getsize(LEDGER) if os.path.exists(LEDGER) else 0
@@ -466,10 +658,16 @@ if __name__ == "__main__":
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--report", action="store_true", help="扫 provider 注册表")
     ap.add_argument("--dry-run", action="store_true", help="跑 provider 但不落台账")
+    ap.add_argument("--profile", choices=tuple(PROVIDER_PROFILES), default="workbuddy")
     ap.add_argument("--json", action="store_true", help="输出摘要（调试）")
     ap.add_argument("-h", "--help", action="store_true")
     _known, _unknown = ap.parse_known_args()   # 未知位置参数与--hook-protocol 一律吞掉
     a = _known
+    if a.profile != PROFILE:
+        PROFILE = a.profile
+        PROVIDERS = PROVIDER_PROFILES[PROFILE]
+        CFG_ROOT = _config_root(PROFILE)
+        LEDGER = os.path.join(CFG_ROOT, "ups_aggregator_ledger.jsonl")
     if a.help:
         ap.print_help()
         sys.exit(0)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# TRUTH_OF: 脚本中心/run_control_loop.sh   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/守卫/run_control_loop.sh   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # run_control_loop.sh — 控制论闭环统一入口（跨工具中立·各端调度器只调用不拥有）
 # 愿景：全自动化·自主进化。各端（WorkBuddy/Qoder CN/AutoClaw/DSH/Hermes…）统一经此入口跑闭环，不 fork。
 # 顺序：误差量化 → 路由进化建议 → 自寻优（观测→方向决策→配置覆盖层→比较→回滚）
@@ -15,7 +15,7 @@ DEV="$MC/脚本中心"
 LOG="$MC/脚本中心/logs/runtime/control_loop.log"
 PY=/usr/bin/python3
 echo "=== control-loop $(date '+%Y-%m-%d %H:%M:%S') ===" >> "$LOG"
-"$PY" "$DEV/evolution_deviation.py" >> "$LOG" 2>&1
-"$PY" "$DEV/route_evolution_suggest.py" >> "$LOG" 2>&1
-"$PY" "$DEV/self_optimization_engine.py" >> "$LOG" 2>&1
+"$PY" "$DEV/记忆蒸馏/evolution_deviation.py" >> "$LOG" 2>&1
+"$PY" "$DEV/路由/route_evolution_suggest.py" >> "$LOG" 2>&1
+"$PY" "$DEV/记忆蒸馏/self_optimization_engine.py" >> "$LOG" 2>&1
 echo "=== done ===" >> "$LOG"

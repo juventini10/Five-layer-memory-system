@@ -3,7 +3,7 @@
 """
 concept_coverage_stats.py — 立场卡「概念卡下游覆盖率」全量基线统计（只读·零新建数据）
 设计依据: 去重/融合机制任务书 #6（2026-10-08 童灵D3代行·使用者认可）+ §3.10 第一阶方案（简单入度）
-数据来源: [记忆共享中心]/知识库/AI学习库/INDEX.md「碰撞来源」列——解析逻辑与 concept_projection.py
+数据来源: _paths.AILIB_DIR/INDEX.md（2026-10-12波次2后实位=vault 09-AI学习库）「碰撞来源」列——解析逻辑与 concept_projection.py
           parse_index() 同构（同一正则口径，防双源判据漂移）
 输出指标: ①总立场卡数 ②入度=0卡数及占比（闲置候选率）③入度分布(0/1/2/3+)
           ④平均入度 ⑤中位入度
@@ -17,13 +17,13 @@ concept_coverage_stats.py — 立场卡「概念卡下游覆盖率」全量基�
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 import os
 import re
 import statistics
 
-# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=开发工具/知识联邦引擎/scripts 同逻辑·路径收口 _paths 零硬编码）） ====
+# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=中心引擎 scripts/（旧址 2026-10-15 C 批退役）·路径收口 _paths 零硬编码）） ====
 from _paths import INSTALLED, AILIB_DIR
 INDEX = os.path.join(AILIB_DIR, "INDEX.md") if AILIB_DIR else None
 
