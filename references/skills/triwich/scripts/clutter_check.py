@@ -26,7 +26,7 @@ import shutil
 import sys
 import tempfile
 
-NAME = "clutter_check.py v1.3"
+NAME = "clutter_check.py v1.4"
 JUNK_NAMES = {".DS_Store", "Thumbs.db", ".directory"}
 JUNK_DIRS = {"__pycache__", ".pytest_cache"}
 ZERO_EXT = (".md", ".py")
@@ -129,15 +129,15 @@ def check_tracking(root):
         return (1, ["FAIL 跟踪态断言 git 失败 rc=%d %s"
                     % (out.returncode, (out.stderr or "").strip()[:80])])
     tracked = set(x for x in out.stdout.split("\0") if x)
+    back = sorted({p for p in tracked for x in NOT_TRACK if x in p})
+    if back:
+        return (1, ["FAIL 可再生命混入跟踪态（.gitignore 对已跟踪件不生效，需 git rm --cached 出库）：%s"
+                    % "、".join(back[:6])])
     files = [p for p in TRACK_MUST if os.path.isfile(os.path.join(root, p))]
     import glob as _g
     files += sorted(os.path.relpath(x, root) for x in _g.glob(os.path.join(root, TRACK_GLOB)))
     if not files:
         return (0, ["⚪ 跟踪态断言：本机无审计链件可查（新装/发布态正常）"])
-    back = sorted({p for p in tracked for x in NOT_TRACK if x in p})
-    if back:
-        return (1, ["FAIL 可再生命混入跟踪态（.gitignore 对已跟踪件不生效，需 git rm --cached 出库）：%s"
-                    % "、".join(back[:6])])
     miss = [p for p in files if p not in tracked]
     if miss:
         return (1, ["FAIL 审计链件脱离跟踪态（封口链与 S4 对账将脱离容灾面·需 git add 回来）：%s"
@@ -201,6 +201,24 @@ def selftest():
             ok_b = False
             print("[FAIL] 第二查负例 B 夹具不可跑：%s" % str(e)[:70])
         ok &= ok_b
+        # 第二查负例 C：无审计链件但已跟踪可再生命，仍必须判红（治“提前 return 假绿”）
+        repo_revive = os.path.join(td, "repo-revive")
+        os.makedirs(repo_revive)
+        open(os.path.join(repo_revive, ".landing_baseline"), "w").write("runtime\n")
+        open(os.path.join(repo_revive, "SKILL.md"), "w").write("# t\n")
+        try:
+            for cmd in (["git", "init", "-q"], ["git", "add", "-A"],
+                        ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"]):
+                subprocess.run(cmd, cwd=repo_revive, check=True, capture_output=True, timeout=60)
+            os.remove(os.path.join(repo_revive, ".landing_baseline"))
+            r_revive, l_revive = check_tracking(repo_revive)
+            ok_c = r_revive == 1 and "可再生命" in l_revive[0]
+            print("[%s] 无审计链件+可再生命已跟踪仍判红: rc=%d" %
+                  ("PASS" if ok_c else "FAIL", r_revive))
+        except Exception as e:
+            ok_c = False
+            print("[FAIL] 第二查负例 C 夹具不可跑：%s" % str(e)[:70])
+        ok &= ok_c
         rc = check(os.path.join(td, "nope"))
         print("[%s] 包根不可达必显形: exit=%d 期望=2" % ("PASS" if rc == 2 else "FAIL", rc))
         ok &= rc == 2

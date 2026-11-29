@@ -40,8 +40,10 @@ SYSLOG_DIR = os.path.join(BASE, "工作日志/系统日志")
 LEDGER_FMT = os.path.join(HOME, ".workbuddy/doenglingz_guard_state_%s.json")
 
 TOOL_LEDGER_KEY = {"LobsterAI": "lobsterai", "AutoClaw": "autoclaw", "WorkBuddy": "workbuddy",
-                   "Qoder Desktop": "qoderdesktop", "Qoder CN": "qodercn", "MiniMax Code": "minimaxcode"}
-TOOL_LEDGER_ROOT = {"qoderdesktop": "~/.qoder", "qodercn": "~/.qoder-cn", "minimaxcode": "~/.minimax"}
+                   "Qoder Desktop": "qoderdesktop", "Qoder CN": "qodercn", "MiniMax Code": "minimaxcode",
+                   "Antigravity": "antigravity"}
+TOOL_LEDGER_ROOT = {"qoderdesktop": "~/.qoder", "qodercn": "~/.qoder-cn", "minimaxcode": "~/.minimax",
+                    "antigravity": "~/.gemini"}
 
 
 def _read(p, limit=4_000_000):

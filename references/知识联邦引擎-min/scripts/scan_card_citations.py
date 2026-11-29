@@ -19,7 +19,7 @@ scan_card_citations.py — 新卡依据链引用自动登记 + 立场冲突检�
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 import glob
 import os
@@ -27,7 +27,7 @@ import re
 import sys
 from datetime import date
 
-# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=开发工具/知识联邦引擎/scripts 同逻辑·路径收口 _paths 零硬编码）） ====
+# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=中心引擎 scripts/（旧址 2026-10-15 C 批退役）·路径收口 _paths 零硬编码）） ====
 from _paths import INSTALLED, AILIB_DIR
 LEDGER_FILE = os.path.join(AILIB_DIR, "引用台账.md") if AILIB_DIR else None
 
@@ -35,6 +35,37 @@ LEDGER_FILE = os.path.join(AILIB_DIR, "引用台账.md") if AILIB_DIR else None
 REF_WORDS = ("已立", "同构", "呼应", "参见", "参照", "已有", "已综合", "覆盖", "见 ", "源自", "对应", "已裁定", "在案")
 # 冲突语义词（主要矛盾/立场/推翻段里出现=立场冲突）
 CONFLICT_WORDS = ("推翻", "反驳", "修正", "否定", "冲突", "不成立", "作废")
+
+# v1.1（2026-11-16·你"符合愿景最优解推进"）：冲突判定台账（人工复审出口·与引用台账分文件防 append_ledger 文末追加错位）
+CONFLICT_VERDICT_FILE = os.path.join(os.path.dirname(LEDGER_FILE), "冲突判定台账.md") if LEDGER_FILE else None
+
+
+def filter_adjudicated(conflicts):
+    """过滤判定台账中 判定=假阳性 的对，返回 (剩余, 过滤数)。
+    fail-open：台账缺失/解析异常=不过滤（宁多报不漏判）。"""
+    if not CONFLICT_VERDICT_FILE or not os.path.exists(CONFLICT_VERDICT_FILE):
+        return conflicts, 0
+    judged = set()
+    try:
+        with open(CONFLICT_VERDICT_FILE, encoding="utf-8") as f:
+            for line in f:
+                if not line.startswith("|"):
+                    continue
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if len(cells) >= 3 and cells[2] == "假阳性":
+                    m1, m2 = re.search(r"S(\d{3,})", cells[0]), re.search(r"S(\d{3,})", cells[1])
+                    if m1 and m2:
+                        judged.add((m1.group(1), m2.group(1)))
+    except Exception:
+        return conflicts, 0
+    kept, dropped = [], 0
+    for s_id, ctx, src in conflicts:
+        m1, m2 = re.search(r"S(\d{3,})", src), re.search(r"S(\d{3,})", s_id)
+        if m1 and m2 and (m1.group(1), m2.group(1)) in judged:
+            dropped += 1
+        else:
+            kept.append((s_id, ctx, src))
+    return kept, dropped
 
 
 def load_ledger_keys():
@@ -145,12 +176,17 @@ def main():
         for s_id, ctx in conflicts:
             all_conflicts.append((s_id, ctx, card_id))
 
+    # v1.1（2026-11-16·你"符合愿景最优解推进"）：过滤冲突判定台账已判假阳性的对
+    # fail-open：台账缺失/解析失败=不过滤（宁多报不漏判）。真冲突行（判定=真冲突）不过滤。
+    all_conflicts, n_filtered = filter_adjudicated(all_conflicts)
+
     print(f"  依据链引用: {len(all_refs)} 条")
     for s_id, ctx, src in all_refs[:15]:
         print(f"    {s_id} ← {src}：{ctx[:50]}")
 
     if conflict_only:
-        print(f"\n  ⚠️ 立场冲突信号: {len(all_conflicts)} 条")
+        extra = f"（已过滤判定台账假阳性 {n_filtered} 条）" if n_filtered else ""
+        print(f"\n  ⚠️ 立场冲突信号: {len(all_conflicts)} 条{extra}")
         for s_id, ctx, src in all_conflicts:
             print(f"    {src} → 冲突 {s_id}：{ctx[:60]}")
         return 0
@@ -162,8 +198,9 @@ def main():
     entries = [(s_id, ctx, "依据型（AI引用）") for s_id, ctx, _ in all_refs]
     n = append_ledger(entries)
     print(f"\n✅ 已登记 {n} 条新引用（幂等去重）")
-    if all_conflicts:
-        print(f"⚠️ 冲突信号 {len(all_conflicts)} 条（已输出，待使用者复审）：")
+    if all_conflicts or n_filtered:
+        extra = f"·已过滤判定台账假阳性 {n_filtered} 条" if n_filtered else ""
+        print(f"⚠️ 冲突信号 {len(all_conflicts)} 条{extra}（已输出，待使用者复审）：")
         for s_id, ctx, src in all_conflicts:
             print(f"    {src} → {s_id}：{ctx[:60]}")
     return 0

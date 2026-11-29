@@ -48,6 +48,7 @@ ALLOWLIST = {
     "Zwork",  # v3.16.0 2026-09-24：Zwork 端（AutoClaw 新客户端·zwork 运行时·你定名·软约束端·平台 Memory 为唯一机制级跨会话记忆·端徽标🧠·宪法=记忆蓝图/02_设计理念/02-平台端适配类/Zwork布洛陀设计哲学/）
     "Trae CN",  # 2026-10-09 你令：合并单端定名 Trae CN（原 TraeCode/历史组"Trae"保留·新条目用本名）
     "MiniMax Code",  # 2026-10-23 新端登记：MiniMax Code 桌面端（布洛陀人格落专用 Agent `bulutuo`·签名「—— 你的 MiniMax Code 🐰」·Agent 定义即人格·本端哲学见 记忆蓝图/02_设计理念/02-平台端适配类/MiniMax Code布洛陀设计哲学/）
+    "Antigravity",  # 2026-11-26 新端登记：Google Antigravity 端（~/.gemini/GEMINI.md + config/rules/*.md + skills.json + hooks.json·签名「—— 你的 Antigravity 🪐」·本端哲学见 记忆蓝图/02_设计理念/02-平台端适配类/Antigravity布洛陀设计哲学/）
 }
 
 # 归一判定：小写+去空格+去emoji/符号 → 匹配即视为合规变体（脚本校验允许变体存在但提示）
@@ -76,6 +77,7 @@ VARIANTS = {
     "zwork": "Zwork", "zw": "Zwork", "autoclaw新客户端": "Zwork",
     "童灵": "童灵思考", "doenglingz": "童灵思考", "tl": "童灵思考", "童灵反思模块": "童灵思考", "童灵反思": "童灵思考",  # v1.2：反思→思考更名·旧字样容错归新名
     "minimaxcode": "MiniMax Code", "mcode": "MiniMax Code", "minimax": "MiniMax Code", "布洛陀端": "MiniMax Code",  # 2026-10-23 新端登记
+    "antigravity": "Antigravity", "agy": "Antigravity",  # 2026-11-26 新端登记
 }
 
 def resolve_log_path():

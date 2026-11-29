@@ -117,7 +117,7 @@ def build_ctx(entries):
         flag = "🆕新建" if r.get("new") else "改"
         lines.append("  %s %s ｜域 %s ｜版本 %s"
                      % (flag, r.get("file", "?"), r.get("domain", "?"), r.get("version", "?")))
-    lines.append("📌 全量见 开发工具/logs/philosophy_radar.jsonl；读完请记阅读台账（P1）。")
+    lines.append("📌 全量见 脚本中心/logs/philosophy_radar.jsonl；读完请记阅读台账（P1）。")
     return "\n".join(lines)
 
 

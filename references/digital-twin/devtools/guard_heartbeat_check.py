@@ -16,7 +16,7 @@ v3.0 三腿统一：
   Leg A 钩子派发心跳  HB_DIR/*.heartbeat             （hook_protocol import 留痕）
   Leg B 路由组件心跳    {RCF}/.guard/*_last_run.ts      （collector/feeder/radar）
   Leg C 巡逻心跳        {RCF}/.patrol/*.ts             （各端 patrol + 通用 last_run）
-RCF = os.path.expanduser("~/脚本中心")
+RCF = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ## 反盲（C-090 不可能静默）
 旧逻辑：全量 no_record = "刚装完正常" → 老机器 hook_protocol 缺失时整腿静默失明。

@@ -82,7 +82,7 @@ fi
 | 迁理之外 | `references/skills/meta-aletheia/` | `技能配置/meta-aletheia/` |
 | 成长箱 | `references/skills/growth-box/` | `技能配置/growth-box/` |
 | Shall We Talk | `references/skills/shall-we-talk/` | `技能配置/shall-we-talk/` |
-| 读书助手 | `references/skills/sucair/` | `技能配置/sucair/` |
+| 素裁 | `references/skills/sucair/` | `技能配置/sucair/` |
 | 反方向的钟 | `references/skills/clock-loop/` | `技能配置/clock-loop/` |
 | 好好学习 | `references/skills/good-good-study/` | `技能配置/good-good-study/` |
 

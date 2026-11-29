@@ -12,12 +12,15 @@ messages 表（content 为纯文本），无文件路径。本适配器在插件
 的跨工具中立纪律。
 
 用法：
-    python3 _hermes_transcript_adapter.py <session_id> [audit|feedback|format|l3guard]
+    python3 _hermes_transcript_adapter.py <session_id> [audit|feedback|format]
       audit   → 导出 transcript 后调 audit_search_kb.py（stdin 传路径）
       feedback→ 导出 transcript 后调 feedback_detect.py（stdin 传路径）
       format  → v1.1 调 reply_format_guard.py（SOUL 容器校验·rc2=格式缺失）
-      l3guard → v1.1 调 l3_conclusion_guard.py（需 guard v1.3+·三明智签名缺块检测）
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import os
 import sys
 import json
@@ -42,8 +45,7 @@ def _resolve_engine():
         _cands.append(_sc)
     if _dt:
         _cands.append(_dt)
-    _cands.append(os.path.join(HOME, "个人AI档案", "脚本中心"))
-    _cands.append(os.path.join(HOME, "个人AI档案", "开发工具", "知识联邦引擎", "scripts"))
+    _cands.append(os.path.join(os.path.expanduser("[记忆共享中心]"), "脚本中心"))
     for _c in _cands:
         if _c and os.path.isfile(os.path.join(_c, "audit_search_kb.py")):
             return _c
@@ -53,12 +55,6 @@ def _resolve_engine():
 ENGINE = _resolve_engine()
 AUDIT_SCRIPT = os.path.join(ENGINE, "audit_search_kb.py")
 FEEDBACK_SCRIPT = os.path.join(ENGINE, "feedback_detect.py")
-FORMAT_SCRIPT = os.path.expanduser(
-    os.path.expanduser("[记忆共享中心]/开发工具/Skill路由引擎/scripts/reply_format_guard.py")
-)
-L3_GUARD_SCRIPT = os.path.expanduser(
-    os.path.expanduser("[记忆共享中心]/开发工具/l3_conclusion_guard_tests/l3_conclusion_guard.py")
-)
 # ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
 # 装包时安装器生成本机实况的 path_override.py，把上面这些
 # **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
@@ -167,9 +163,15 @@ def main() -> int:
         elif mode == "feedback":
             script = FEEDBACK_SCRIPT
         elif mode == "format":
-            script = FORMAT_SCRIPT  # v1.1: SOUL 回复格式守卫（Hermes 接入·2026-08-24）
+            # ⑥死字面批：reply_format_guard 本体 08-26 已全系统删除（退回 SOUL 软约束，
+            # 见 coverage_audit_scanner L145 在册）——退役桩保 rc=0 失败放行语义
+            sys.stderr.write("format 守卫已退役（08-26·SOUL 软约束）——跳过\n")
+            return 0
         elif mode == "l3guard":
-            script = L3_GUARD_SCRIPT  # v1.1: 三明智结论块守卫（需 guard v1.3+ parse 兼容）
+            # ⑨退役桩：l3_conclusion_guard 已 ⛔永久关闭（2026-09-05 你令·09-12 全端下线：
+            # Stop 正则误判污染回复=伪确定性类别错误·反模式6/7），退化保 rc=0 失败放行语义
+            sys.stderr.write("l3guard 守卫已退役（09-05 你令永久关闭·09-12 全端下线）——跳过\n")
+            return 0
         else:
             sys.stderr.write(f"未知模式: {mode}\n")
             return 2

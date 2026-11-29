@@ -189,6 +189,11 @@ try:
     cap = yaml.safe_load(cap_text) or {}
 except Exception:
     cap = {"system_file_paths": _mini_sysfiles(cap_text)}
+# 2026-11-29 WB 落点迁移修正：user-profile:// 形态的 glob 声明（mini 解析路不带顶层键·此处兜底提取）
+if not cap.get("system_file_profile_glob"):
+    _m = _re.search(r'^\s*system_file_profile_glob:\s*"?([^"#\n]+)"?', cap_text, _re.M)
+    if _m:
+        cap["system_file_profile_glob"] = _m.group(1).strip()
 # 2026-10-03 端级严格评估（用户令·口径=WorkBuddy布洛陀设计哲学/02-三层分离与系统文件映射规范 §六）：
 # 五系统文件 = SOUL.md/IDENTITY.md/USER.md/MEMORY.md/自定义指令（customPrompt 等价物）·⛔SHADOW 不算（L5 投影进 USER.md 的段）。
 # 判据（用户定）：不管什么形式，五件逐件有本端适配载体+内容百分百适配即可——缺键=判红（缺口如实显形·⛔不SKIP不豁免）。
@@ -233,6 +238,18 @@ for k in missing_keys:
 for name, rel in sorted(paths.items()):
     if rel is None:
         print("MERGED\t%s\t无独立载体·并入端主载体（端设计如此·⛔ 不判缺失）" % name)
+    elif str(rel).startswith("user-profile://"):
+        # 2026-11-29 WB 落点迁移修正：宿主按用户 id 分档子目录（glob 经 capability 声明进入）
+        _gp = cap.get("system_file_profile_glob") or ""
+        _cands = []
+        if _gp:
+            import glob as _g
+            _cands = [c for c in _g.glob(os.path.join(cfg, _gp)) if os.path.isdir(c)]
+        _prof = max(_cands, key=os.path.getmtime) if _cands else cfg
+        _full = os.path.join(_prof, str(rel)[len("user-profile://"):])
+        _ok = os.path.isfile(_full) and os.path.getsize(_full) > 0
+        _tag = os.path.basename(_prof) if _cands else "配置根回落"
+        print(("OK" if _ok else "MISS") + "\t%s\t%s（用户档核·%s）" % (name, rel, _tag))
     elif "::" in str(rel):
         fpath, jpath = str(rel).split("::", 1)
         full = os.path.join(cfg, fpath)
@@ -273,10 +290,11 @@ fi
 #      delivered 逐件三查：①端注册面（config.json/settings.json）有引用 ②磁盘落盘可达 ③包内有源
 #      gap 域=欠账 advisory 显形（不判 FAIL——修复前如实可见）；声明缺失=FAIL（fail-closed·同 §1.5）
 if [ -n "$PY" ] && [ -f "$PKG_ROOT/adapters/$PLATFORM/capability.yaml" ]; then
-  HOOKS_OUT="$("$PY" - "$PKG_ROOT" "$PLATFORM" "$MC" <<'PYEOF'
+  HOOKS_OUT="$("$PY" - "$PKG_ROOT" "$PLATFORM" "$MC" "$CFG_DIR" <<'PYEOF'
 import os, sys, re, json
 pkg, plat = sys.argv[1], sys.argv[2]
 mc = sys.argv[3] if len(sys.argv) > 3 else ""
+cfg_dir = sys.argv[4] if len(sys.argv) > 4 else ""   # 2026-11-13 §1.6 注册面派生用（= L57 CFG_DIR·⛔另算）
 cap_text = open(os.path.join(pkg, "adapters", plat, "capability.yaml"), encoding="utf-8").read()
 # hooks_surface 段提取 —— 双形态契约（2026-10-03 扩面·此前只认 script 形态）：
 #   形态 A「script 直挂」：`- {script: xxx.py, event: E, src: D}`  → zcode 等注册面在单文件里的端
@@ -316,7 +334,27 @@ else:
     #   ⛔ Trae Work 形态 C 已退役（2026-10-25 裁决 A 新增 traecn + traework 退役）——
     #      plist/patrol ROSTER 分支随之移除，⛔勿按旧注释恢复。
     reg, reg_kind = "", "script"
-    if plat == "zwork":
+    # 🔴 2026-11-13 根治「§1.6 注册面按 plat 硬写分支 ⇒ 缺端落到末尾 else 读 zcode config.json」同族病
+    #   （条文54·zwork/hermes/minimaxcode/traecn 四次入包都踩过，本端 qoderdesktop 是第五现）：
+    #   修法=端在 capability.yaml 顶层**显式声明**注册面文件 `hooks_register_face`，本分支只读声明、不猜形态。
+    #   值支持 `<CFG>` 占位（=argv[4] 的 CFG_DIR·与安装器同源·⛔不在本文件硬写端目录）与 `~` 展开，逗号分隔可多文件。
+    # ⛔DO NOT 由 `settings_json: true` **推断**注册面＝逐件直挂 —— 2026-11-13 跨端回归实测推翻该推断：
+    #   WorkBuddy 声明 settings_json:true，但其 settings.json 实为 aggregator 形态（4 事件 10 条，
+    #   Stop/UserPromptSubmit 由 stop_hook_aggregator.py / ups_aggregator.py 代发）。直读逐件名 ⇒
+    #   实测 21 OK/13 MISS 翻成 6 OK/28 MISS（19 条翻转·17 件新假红）；HEAD 的 21 OK 本身也是
+    #   「读错面却恰好同名」的错位假绿。推断=拿一个端的形态冒充另一个端＝声明造假族（同形态 A/B 教训）。
+    #   ⇒ 本轮只给**已实测干净**的端声明此键（qoderdesktop 16/16、qodercn 26/26）；workbuddy 不声明，
+    #     保持 HEAD 行为（其 aggregator 判据失明另立工单，见 记忆蓝图/…附录A参考实践-Qoder Desktop端适配记录.md §八⑥）。
+    _rf = re.search(r"^hooks_register_face:\s*[\"']?([^\"'\n#]+?)[\"']?\s*(#.*)?$", cap_text, re.M)
+    if _rf:
+        _parts = []
+        for _fp in [x.strip() for x in _rf.group(1).split(",") if x.strip()]:
+            _full = os.path.expanduser(_fp.replace("<CFG>", cfg_dir))
+            if os.path.isfile(_full):
+                try: _parts.append(open(_full, encoding="utf-8", errors="ignore").read())
+                except Exception: pass
+        reg = "\n".join(_parts)
+    elif plat == "zwork":
         # zwork 形态 E（平台托管型·2026-10-08）：无 config.json/settings.json/plist/openclaw.json——
         # 注册面证据=端实体锚点串集合（K2 标记对+对账器+规格书指针）。零钩子件=诚实空集交付面。
         _parts = []

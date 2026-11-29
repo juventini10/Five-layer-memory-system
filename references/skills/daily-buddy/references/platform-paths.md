@@ -49,6 +49,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | Qwen Work | 你的 Qwen Work 🐙 | 🐙 |
 | ZCode | 你的 ZCode 🧩 | 🧩 |
 | MiniMax Code | 你的 MiniMax Code 🐰 | 🐰 |
+| Zwork | 你的 Zwork 🧠 | 🧠 |
 
 > **署名格式**：`—— {署名}`（如 `—— 你的 豆包 🍵`），置于伙伴建议模块末尾。⛔DO NOT 用"每日伙伴"作为署名——每日伙伴是Skill名，不是执行端。
 >

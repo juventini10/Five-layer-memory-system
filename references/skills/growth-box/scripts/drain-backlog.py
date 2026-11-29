@@ -175,7 +175,9 @@ def cmd_check():
     tracker = count_backlog(text)                       # 总追踪表口径（派生索引）
     n = len(parse_detailed_entries(text))               # 详细条目口径（唯一真源）
     days = days_since_last_drain(text)
-    alarm = n >= ALARM_THRESHOLD or (days is not None and days >= 30)
+    # v0.6（2026-11-11 Qoder Desktop）：时间腿补 `n > 0` 前置——days 只由 ✅已整合 行推进，
+    # backlog==0 时无条目可整合 ⇒ 该腿无可达清零路径（实盘 backlog=0 / days=34 且单调增长＝死信告警）。
+    alarm = n >= ALARM_THRESHOLD or (n > 0 and days is not None and days >= 30)
     result = {"backlog": n, "tracker_rows": tracker, "tracker_detail_gap": tracker - n,
               "alarm": alarm, "since_last_drain": days}
     # 只在**成功扫描**路径落凭证：上面 `error: feedback log not found` 分支不落（错误态不得换 GO）。

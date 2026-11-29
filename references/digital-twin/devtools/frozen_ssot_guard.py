@@ -39,7 +39,10 @@ def _resolve_mc():
         if _rp and os.path.isfile(_rp):
             _sp = _ilu.spec_from_file_location("_rtp_amb", _rp)
             _m = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_m)
-            _v = _m.get("archive_root")
+            # 2026-11-03 C3 根治：原 `_m.get("archive_root")` 调的是 runtime_paths **不存在**的属性
+            #   ⇒ 恒 AttributeError 且被下方 except 吞掉，「声明优先」分支自建立起从未生效。
+            #   真 API=rp(key, *parts, optional=True)（函数表仅 _default_file/load/reset_cache/rp/has/write/main）。
+            _v = _m.rp("archive_root", optional=True)
             if _v and os.path.isdir(_v):
                 return _v
     except Exception:

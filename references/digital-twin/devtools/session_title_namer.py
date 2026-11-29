@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: v0.6.1
+# version: v0.7.0
 """session_title_namer.py — WorkBuddy 专属适配器：UserPromptSubmit 钩子新会话首轮自动命名对话标题。
 
 规则（你立 2026-09-09，SSOT=~/.workbuddy/MEMORY.md「对话标题命名规则」）:
@@ -39,6 +39,20 @@ v0.6（2026-09-29·真机实锤补充）：宿主 AI 起名发生在钩子首轮
     - title UPDATE 无守卫（显示位·本钩子职责即守卫它）但以格式签名自证
     - sqlite busy_timeout=5000 + WAL 并发安全
 
+v0.7（2026-11-17·「有时候准有时候不准」根治·结构问题非补丁）:
+    根因：WB 宿主 UI 最近列表标题来自 `extractSessionInfoFromJsonl` 重建链
+    （read app.asar 实证）：读转录 JSONL 前 64KB+尾 32KB，优先级
+    `custom-title > ai-title > topic`，写入 sessions.title；该链完全不读
+    hook 写的 DB 列。宿主 AI 每会话写 1 条 ai-title 到转录（340 会话/1103
+    条实测），一旦 WB 触发会话重建（切窗/重启/迁移），ai-title 就把 hook
+    标题冲掉 ⇒「有时准有时不准」的开关＝最近有没有发生重建。v0.6 夺回守卫
+    只守 DB 列，守不到转录链 ⇒ 修不到根。
+    根治＝**同一标题双写两个真相源**：DB 两列 + 转录 `custom-title` 事件
+    （优先级高于 ai-title），二者消费同一个 make_title 产物（单一变换函数）。
+    移植 Qoder 端 `append_title` 现成实现（先查可复用），按 WB 真实事件
+    格式写（epoch ms + id UUID，非 Qoder 的 ISO+uuid）。
+    幂等：转录已有 custom-title → 尊重不覆盖（手动命名/他端命名优先）。
+
 用法:
     echo '{"session_id":"<id>","prompt":"..."}' | python3 session_title_namer.py UserPromptSubmit   # 钩子模式
     python3 session_title_namer.py --dry-run --prompt "修复搜索超时问题" [--created-at-ms 1788952825816]  # 只看生成的标题不写库
@@ -52,19 +66,29 @@ try:
 except Exception: pass
 
 import json
+import os
 import re
 import subprocess
 import sys
 import sqlite3
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 
 from session_title_utils import make_title
 
+try:
+    import fcntl  # Windows 无此模块 → 下方 append 时 no-op 降级（如实留痕）
+except ImportError:
+    fcntl = None
+
 DB_PATH = Path.home() / ".workbuddy" / "workbuddy.db"
 STATE_DIR = Path.home() / ".workbuddy" / "cache" / "title-namer"
 RUNTIME_LOG = STATE_DIR / "runtime.log"
+# 环境变量覆盖：测试隔离 + 宿主自定义 WORKBUDDY_USER_DATA_DIR 时适配
+PROJECTS_DIR = Path(os.environ.get("WORKBUDDY_PROJECTS_DIR") or (
+    Path.home() / ".workbuddy" / "projects"))
 
 # v0.5：本钩子产物的格式签名——title/custom_title 命中=钩子写的（守卫），
 # 不命中=宿主/手动命名。宿主覆盖 title 后签名消失→守卫改回。
@@ -172,6 +196,101 @@ def set_title(session_id: str, title: str) -> bool:
         con.close()
 
 
+def _slug_candidates(cwd: str) -> list:
+    """复刻宿主 projects 目录名生成（Qoder 端同款·多候选容错）。"""
+    if not cwd:
+        return []
+    return list(dict.fromkeys([
+        cwd.replace("/", "-"),
+        re.sub(r"[^A-Za-z0-9]", "-", cwd),
+        re.sub(r"[/ ]", "-", cwd),
+    ]))
+
+
+def find_transcript(session_id: str, cwd: str = "") -> Path | None:
+    """定位 WB 会话转录 JSONL：先按 cwd slug 猜，再按 session_id 全 projects 扫。"""
+    try:
+        for slug in _slug_candidates(cwd):
+            root = PROJECTS_DIR / slug
+            for cand in (root / f"{session_id}.jsonl",
+                         root / "transcript" / f"{session_id}.jsonl"):
+                if cand.is_file():
+                    return cand
+        for cand in PROJECTS_DIR.glob(f"*/{session_id}.jsonl"):
+            if cand.is_file():
+                return cand
+        for cand in PROJECTS_DIR.glob(f"*/transcript/{session_id}.jsonl"):
+            if cand.is_file():
+                return cand
+    except Exception:
+        pass
+    return None
+
+
+def existing_custom_title(p: Path) -> str:
+    """读转录中已有的 custom-title（尊重手动/他端命名，不覆盖）。"""
+    found = ""
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if '"custom-title"' not in line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except Exception:
+                    continue
+                if d.get("type") == "custom-title":
+                    found = str(d.get("customTitle", "")).strip()
+    except Exception:
+        pass
+    return found
+
+
+def append_custom_title(p: Path, session_id: str, title: str) -> bool:
+    """追加 WB 原生格式 custom-title 事件（epoch ms + id UUID）到转录。
+
+    WB 宿主 extractSessionInfoFromJsonl 优先级 custom-title > ai-title > topic，
+    写此事件即让重建链与 DB 显示链消费同一标题（v0.7 根治落点）。
+    """
+    try:
+        record = {
+            "id": str(uuid.uuid4()),
+            "timestamp": int(datetime.now().timestamp() * 1000),
+            "type": "custom-title",
+            "customTitle": title,
+            "sessionId": session_id,
+        }
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a", encoding="utf-8") as f:
+            if fcntl is not None:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                f.write(line)
+                f.flush()
+                import os as _os
+                _os.fsync(f.fileno())
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        return True
+    except Exception as e:
+        log(f"append_custom_title failed sid={session_id}: {type(e).__name__}: {e}")
+        return False
+
+
+def sync_transcript_title(session_id: str, title: str, cwd: str = "") -> str:
+    """双写转录链：已有 custom-title→尊重返回 'existing'；写入→'written'；失败→'skip'。"""
+    p = find_transcript(session_id, cwd)
+    if p is None:
+        log(f"transcript not found sid={session_id} (cwd={cwd!r})")
+        return "skip"
+    prev = existing_custom_title(p)
+    if prev:
+        return "existing"
+    return "written" if append_custom_title(p, session_id, title) else "skip"
+
+
 def _read_state(session_id: str) -> dict:
     try:
         return json.loads((STATE_DIR / f"{session_id}.json").read_text(encoding="utf-8"))
@@ -243,6 +362,9 @@ def guard_reclaim(session_id: str) -> None:
                 return
             if set_title(session_id, title_wanted):
                 log(f"reclaimed sid={session_id} title={title_wanted!r}")
+                # v0.7：夺回 DB 同时补转录链——否则宿主重建仍会用 ai-title 冲掉
+                tx = sync_transcript_title(session_id, title_wanted, state.get("cwd", ""))
+                log(f"reclaim-transcript-sync sid={session_id} result={tx}")
         except Exception as e:
             log(f"reclaim error sid={session_id}: {type(e).__name__}: {e}")
     log(f"reclaim window closed sid={session_id}")
@@ -267,6 +389,7 @@ def hook_mode() -> None:
         payload = {}
     session_id = str(payload.get("session_id", "")).strip()
     prompt = str(payload.get("prompt", "")).strip()
+    cwd = str(payload.get("cwd") or payload.get("workspace") or "").strip()
     if not session_id or not prompt:
         log(f"skip: no session_id/prompt (sid={session_id!r})")
         return
@@ -292,7 +415,11 @@ def hook_mode() -> None:
             if not custom_title and state.get("title"):
                 set_custom_title(session_id, state["title"])
             if not state.get("title"):
-                _write_state(session_id, {"status": "named", "title": db_title})
+                _write_state(session_id, {"status": "named", "title": db_title, "cwd": cwd})
+            # v0.7：旧会话（v0.6 及以前只写 DB）补转录链——存量根治
+            tx = sync_transcript_title(session_id, db_title, cwd or state.get("cwd", ""))
+            if tx != "existing":
+                log(f"backfill-transcript sid={session_id} result={tx} title={db_title!r}")
             return  # 已合规，静默退出
 
         # 需要写：优先用状态文件里存的首轮标题（生成一次·格式稳定不漂），
@@ -302,9 +429,12 @@ def hook_mode() -> None:
         )
         set_custom_title(session_id, title)  # NULL 守卫·覆盖已有=no-op
         ok = set_title(session_id, title)
-        _write_state(session_id, {"status": "named", "title": title})
+        _write_state(session_id, {"status": "named", "title": title, "cwd": cwd})
         if ok:
             log(f"guarded sid={session_id} title={title!r} (state={'reused' if state.get('title') else 'fresh'})")
+            # v0.7：DB 写入成功≠UI 稳定——宿主重建链读转录事件，同步写 custom-title
+            tx = sync_transcript_title(session_id, title, cwd)
+            log(f"transcript-sync sid={session_id} result={tx} title={title!r}")
             # v0.6：宿主 AI 起名在本写入之后几秒到达（真机实证）——同步写入
             # 必被覆盖，spawn 后台守卫在宿主起名完成后夺回。
             spawn_reclaim(session_id)
@@ -380,7 +510,14 @@ def main() -> None:
                 i += 1
         ok = set_custom_title(sid, title, force=True)
         ok_title = set_title(sid, title)
-        print(f"{'OK' if ok else 'SKIP(会话不存在)'}: {sid} -> {title!r} (title_col={'OK' if ok_title else 'FAIL'})")
+        # v0.7：手动改名同步转录链。转录已有 custom-title 时 force 覆盖它——
+        # 手动改名是显式意图，必须赢过 Transcript 里任何旧标题（含 ai-title）。
+        p = find_transcript(sid)
+        tx = "skip"
+        if p is not None:
+            tx = ("replaced" if existing_custom_title(p) else "written") \
+                if append_custom_title(p, sid, title) else "skip"
+        print(f"{'OK' if ok else 'SKIP(会话不存在)'}: {sid} -> {title!r} (title_col={'OK' if ok_title else 'FAIL'}, transcript={tx})")
         log(f"manual-set sid={sid} ok={ok} title_col={ok_title} title={title!r}")
         return
     hook_mode()

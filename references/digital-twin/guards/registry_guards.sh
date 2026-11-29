@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # registry_guards.sh —— Stop 钩子·登记一致性守卫族自动体检（changelog-guard 族）
+# v1.6（2026-10-17·Qoder CN·DOC_CHECK 四态回落根治「静默跳过」；同轮 WorkBuddy AI 端切本母本·本地分叉退役）
 # 会话结束自动跑 GUARD_DIR 下全部 *guard.sh（排除 *.bak*）守卫：
 #   changelog-guard(变更日志) / skill-version-guard(SKILL↔CHANGELOG) / kb-index-guard(知识池↔INDEX)
-#   注: 回复格式合规守卫已迁为 reply_format_guard.py 直接挂 Stop(2026-08-20 单一实装·退役 format_compliance_guard.sh)
+#   注: 回复格式合规(排版/脱敏等呈现层)由 core-soul.md 常驻注入承载; reply_format_guard.py 已于 2026-08-26 被你永久删除·实体已删·0 活链(脚本设计哲学明文永久禁复活), 本族不含格式警察类守卫.
+#   注: 本件(登记一致性守卫族)由 run_registry_guards.sh 经 runtime_paths 的 twin 键解析调用, 故意不入 scripts_manifest.json 独立条目 —— 双源登记=单一真源矛盾, 故豁免(落点错配说明见 run_registry_guards.sh 头部).
 # 任何 alarm=true → 输出该守卫 --report 详情；全过 → 一行 ✅（验收可见性：你要看机制真的在跑）。
 # 设计: 机械(检测+报警)脚本自动;修正动作留AI/你。挂载=settings.json hooks.Stop 追加(2026-08-06你"挂吧").
 # 依据: 记忆琥珀设计哲学§4.10(常态审计须脚本触发) + 守卫族迁移(你"还能用到哪里") + 触发可靠度排序(品格<脚本<机制兜底·你实证签名漏时间).
@@ -30,7 +32,14 @@ while IFS= read -r f; do GUARDS+=("$f"); done < <(find "$GUARD_DIR" -maxdepth 1 
 
 alarm_total=0
 AUDIT_SKIPPED=()
-for g in "${GUARDS[@]}"; do
+# v1.6 补（2026-10-17 隔离实跑抓出）：bash 3.2 + `set -u` 下，空数组 `"${GUARDS[@]}"` 直接
+#   报 `GUARDS[@]: unbound variable` 整件崩——正常挂载时 GUARD_DIR 非空所以从未触发，
+#   但装机态/裁剪态/路径配错时这条 Stop 链会当场死（且旧版连痕都留不下）。
+if [ "${#GUARDS[@]}" -eq 0 ]; then
+  echo "⚪ [守卫族体检·零守卫] GUARD_DIR=$GUARD_DIR 下未发现 *guard.sh——这不是全绿，是这条链没东西在跑，须查路径"
+  alarm_total=$((alarm_total+1))
+fi
+for g in "${GUARDS[@]+"${GUARDS[@]}"}"; do
   name=$(basename "$g")
   # 审计类守卫跳过（v2·2026-09-23 童灵根治）：脚本头部声明 `AUDIT_CLASS=1` = 耗时超 Stop
   # 预算（如 changelog_guard 实测 49s）+ 语义允许滞后 → 不进每轮 Stop，改由定时任务承载。
@@ -64,37 +73,39 @@ for g in "${GUARDS[@]}"; do
   fi
 done
 
-# —— 守卫文档↔机制一致性巡检（2026-08-20 根治"手工名单漂移"）——
-# 复用本运行器：每次 Stop 自动比对 §二 声称挂载 vs settings.json 实挂，漂移即报警（可见性对齐 kb-index 沉默死根治）
-# 2026-10-03 端中立化：文档核对器优先读脚本中心副本·缺省同目录（⛔ 不指向作者侧目录）
-DOC_CHECK="${BULUOTUO_DOC_CHECK:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guard_doc_consistency.py}"
-if [ -f "${DOC_CHECK}" ]; then
-  dout=$(python3 "${DOC_CHECK}" 2>&1); drc=$?
-  if [ "${drc}" -ne 0 ]; then
-    alarm_total=$((alarm_total+1))
-    echo "⚠️ [守卫文档一致性·正向] §二 声称的挂载未在 settings.json 落地（虚报）："
-    printf '%s\n' "${dout}" | head -20
-  fi
-  rout=$(python3 "${DOC_CHECK}" --reverse 2>&1)
-  if printf '%s' "${rout}" | grep -q '未登记'; then
-    alarm_total=$((alarm_total+1))
-    echo "⚠️ [守卫文档一致性·反向] 实挂守卫未在 §二 登记（文档遗漏）："
-    printf '%s' "${rout}" | grep '未登记' | head -10
-  fi
+# —— 守卫文档 ↔ 机制一致性 · 到达腿（v1.7·2026-10-17）——
+# 沿革（同一病灶的三层剥法，逐层都被实测推翻过一层）：
+#   · 2026-08-20 立巡检：每次 Stop 现算三腿（正向／--reverse／--script-center）；
+#   · v1.6 前：DOC_CHECK 默认落点写死"本件同目录"，而核对器实体在 脚本中心/ ⇒ `[ -f ]` 恒假
+#     ⇒ **整段静默跳过约三周**（本文件开头自己批判过的"沉默失败"·§3.9c 崩点静默的 shell 版）；
+#   · v1.6 修解析：巡检真的跑起来了，但实测三腿 ≈40s ⇒ 又踩中本文件自己的">10s 性能回归"红线。
+# 正解（形态分离律）：计算体交 launchd 12h 位 `脚本中心/守卫/doc_consistency_audit.sh`
+#   （产出：logs/runtime/doc_consistency_summary.txt 一行机读 + _full.log 全文），
+#   Stop 侧只 relay 摘要并核新鲜度；缺摘要／超龄／verdict 异常一律显形计 alarm，
+#   ⛔不得静默跳过，⛔不得把"仪器没跑"读成"已通过"。
+_AUDIT_NAME="doc_consistency_audit.sh"
+DOC_AUDIT="${BULUOTUO_DOC_AUDIT:-}"
+if [ -z "${DOC_AUDIT}" ]; then
+  _AD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for _c in "${_AD_DIR}/${_AUDIT_NAME}" \
+            "[记忆共享中心]/脚本中心/${_AUDIT_NAME}" \
+            "${HOME}/记忆共享中心/脚本中心/守卫/${_AUDIT_NAME}"; do
+    if [ -f "${_c}" ]; then DOC_AUDIT="${_c}"; break; fi
+  done
 fi
-
-# —— 脚本中心 ↔ scripts_manifest 库存一致性（2026-08-27 半边D·机械对账·防死文档漂移）——
-# 每次 Stop 自动比对脚本中心真实脚本 vs scripts_manifest 在册条目：
-#   悬空(声称在·磁盘无)=硬漂移报警；孤儿(磁盘有·未入册)=提示(须补登·不阻断).
-sc_out=$(python3 "${DOC_CHECK}" --script-center 2>&1)
-if printf '%s' "${sc_out}" | grep -q 'scripts_manifest 悬空条目（声称存在'; then
-  alarm_total=$((alarm_total+1))
-  echo "⚠️ [脚本中心库存·硬漂移] scripts_manifest 声称的脚本磁盘不存在："
-  printf '%s\n' "${sc_out}" | grep -A 30 'scripts_manifest 悬空条目（声称存在' | head -20
-fi
-if printf '%s' "${sc_out}" | grep -q '未入册脚本（提示'; then
-  echo "🔍 [脚本中心库存·孤儿] 脚本中心存在未入册脚本（建议补登 scripts_manifest）："
-  printf '%s\n' "${sc_out}" | grep -A 30 '未入册脚本（提示' | head -15
+if [ -n "${DOC_AUDIT}" ]; then
+  _relay_out="$(bash "${DOC_AUDIT}" --relay 2>&1)"
+  [ -n "${_relay_out}" ] && printf '%s\n' "${_relay_out}"
+  case "${_relay_out}" in
+    *"巡检未跑"* | *"仪器异常"* | *"·漂移"*) alarm_total=$((alarm_total + 1)) ;;
+  esac
+else
+  if [ -d "${HOME}/个人AI档案" ]; then
+    echo "🔴 [守卫文档一致性·仪器失明] 未找到 ${_AUDIT_NAME}（env／同目录／脚本中心／记忆共享中心 四落点皆无）——本段巡检已跳过，属真缺件须补回"
+    alarm_total=$((alarm_total + 1))
+  else
+    echo "⚪ [守卫文档一致性·N/A] 装机态未携带巡检件，本段不适用（非缺陷）"
+  fi
 fi
 
 if [ "${#AUDIT_SKIPPED[@]}" -gt 0 ]; then
@@ -102,7 +113,7 @@ if [ "${#AUDIT_SKIPPED[@]}" -gt 0 ]; then
 fi
 
 if [ "$alarm_total" -eq 0 ]; then
-  echo "✅ 登记一致性守卫：自动发现 ${#GUARDS[@]} 个守卫全部通过（$(printf '%s ' "${GUARDS[@]}" | xargs -n1 basename | tr '\n' ' '))"
+  echo "✅ 登记一致性守卫：自动发现 ${#GUARDS[@]} 个守卫全部通过（$(printf '%s ' "${GUARDS[@]+"${GUARDS[@]}"}" | xargs -n1 basename | tr '\n' ' '))"
 else
   echo "⚠️ 登记一致性守卫：${alarm_total} 个守卫报不一致（明细如上，须 AI 补记/修复）"
 fi

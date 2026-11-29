@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Win console UTF-8 guard (auto by build chain · V9)
-try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
-except Exception: pass
 """
 skill-sync-guard v1.4.0 —— 技能与系统说明(README)同步守卫（守备链版）
 # v1.4.0 (2026-10-01 童灵愿景轮): 新增 lint_constitution 子命令——将《00-宪法愿景.md》五原则
@@ -20,7 +16,7 @@ skill-sync-guard v1.4.0 —— 技能与系统说明(README)同步守卫（守�
 #   audit 恢复「✅ 守卫注册表：真相源路径全部有效」。（同病根同轮另一处见 guard_doc_consistency 段内配对四律）
 # v1.3.1 (2026-08-09 你拍板): README 新增 §4.3 个人专用技能节（6 个皮叔个人用），§4.1 删 chrold/scriyore 与 manifest 对齐；
 #   §4.3 纳入软提示排除（第2列目录名匹配）。实测：§4.1↔manifest 0 漂移，软提示仅剩 impeccable。
-# v1.3.0 (2026-08-09 你定案+第一性原理深化): 同步真相源=mirror-manifest.json；§4.1↔manifest 双向硬一致性
+# v1.3.0 (2026-08-09 皮叔定案+第一性原理深化): 同步真相源=mirror-manifest.json；§4.1↔manifest 双向硬一致性
 #   （漏登记/多登记报漂移·报告不改写·处置需人工）；技能配置未分类→软提示（§4.1∪§4.2∪manifest 外）。
 #   负例四用例（2026-08-09）：多登记 chrold/scriyore 实测 / 未分类 impeccable 提示不报 / 漏登记构造 manifest / 损坏降级。
 零第三方依赖（仅 python 标准库：os/re/sys/shutil/datetime）。
@@ -52,6 +48,10 @@ skill-sync-guard v1.4.0 —— 技能与系统说明(README)同步守卫（守�
     8. §4.2 辅助技能版本      <- 市场skill，best-effort
     9. §4.3 联动关系图        <- 人工
 """
+# Win console UTF-8 guard (auto by clock-loop 1.7.2)
+try:
+    import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
+except Exception: pass
 
 import os
 import re
@@ -61,29 +61,29 @@ import json
 import datetime
 
 HOME = os.path.expanduser("~")
-SKILL_ROOT = os.path.join(HOME, "[记忆共享中心]", "技能配置")
-README = os.path.join(HOME, "[记忆共享中心]", "README.md")
-AMBER = os.path.join(HOME, "[记忆共享中心]", "记忆琥珀", "技能升级备份")
+SKILL_ROOT = os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置")
+README = os.path.join(os.path.expanduser("[记忆共享中心]"), "README.md")
+AMBER = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆琥珀", "技能升级备份")
 SYNC_BACKUP = os.path.join(AMBER, "sync-backups")
-CHANGELOG = os.path.join(HOME, "[记忆共享中心]", "变更日志.md")
+CHANGELOG = os.path.join(os.path.expanduser("[记忆共享中心]"), "变更日志.md")
 # v1.3.0 新增：同步真相源 = mirror-manifest.json（安装包清单），README §4.1 是派生投影
 # 守备链（皮叔 2026-08-08 定案 + 2026-08-09 第一性原理深化）：
 #   硬一致性：§4.1 ↔ manifest 双向报漂移（README 是 manifest 的投影，必须一致）
 #   软提示：技能配置未分类 Skill → 提示登记/标个人专用（不进漂移报告）
-MANIFEST = os.path.join(HOME, "[记忆共享中心]", "开发工具", "buluotuo-release-sync", "mirror-manifest.json")
+MANIFEST = os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具", "buluotuo-release-sync", "mirror-manifest.json")
 
 # 核心文件清单: (README §二 锚点关键字 -> 文件路径)
 # 锚点关键字用于唯一定位 README 表格行；路径用于提取权威版本
 CORE_FILES = [
-    ("核心层/CORE.md", os.path.join(HOME, "[记忆共享中心]", "核心层", "CORE.md")),
-    ("三大思维白皮书.md", os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "01_思维方法论", "三大思维白皮书.md")),
-    ("用户基本规则-铁律版.md", os.path.join(HOME, "[记忆共享中心]", "记忆规则", "用户基本规则-铁律版.md")),
-    ("用户基本规则-详解存档版.md", os.path.join(HOME, "[记忆共享中心]", "记忆规则", "用户基本规则-详解存档版.md")),
-    ("用户基本规则-摘要版.md", os.path.join(HOME, "[记忆共享中心]", "记忆规则", "用户基本规则-摘要版.md")),
-    ("SHADOW.md", os.path.join(HOME, "[记忆共享中心]", "潜意识层", "SHADOW.md")),
-    ("五层记忆系统.md", os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "00_系统总览", "五层记忆系统.md")),
-    ("记忆规则/共享核心/core-soul.md", os.path.join(HOME, "[记忆共享中心]", "记忆规则", "共享核心", "core-soul.md")),
-    ("workbuddy/SOUL.md", os.path.join(HOME, ".workbuddy", "SOUL.md")),
+    ("核心层/CORE.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "核心层", "CORE.md")),
+    ("三大思维白皮书.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "01_思维方法论", "三大思维白皮书.md")),
+    ("用户基本规则-铁律版.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆规则", "用户基本规则-铁律版.md")),
+    ("用户基本规则-详解存档版.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆规则", "用户基本规则-详解存档版.md")),
+    ("用户基本规则-摘要版.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆规则", "用户基本规则-摘要版.md")),
+    ("SHADOW.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "潜意识层", "SHADOW.md")),
+    ("五层记忆系统.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "00_系统总览", "五层记忆系统.md")),
+    ("记忆规则/共享核心/core-soul.md", os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆规则", "共享核心", "core-soul.md")),
+    ("workbuddy/SOUL.md", os.path.join(HOME, ".workbuddy", "user-85eac45f-30b5-450c-b931-5853dc89877c-personal", "SOUL.md")),
 ]
 
 VER_RE = re.compile(r"v?(\d+\.\d+(?:\.\d+)?)")
@@ -171,11 +171,6 @@ def extract_references_versions(skill_dir):
             text = open(p, encoding="utf-8").read()
         except Exception:
             continue
-        # ⛔ 排除 CHANGELOG（2026-10-02 修）：CHANGELOG 自带 version: + source:
-        #   会被误当成"固化引用文件"，而它的 source 指向自己 ⇒ 判"源不可达"永久红。
-        #   CHANGELOG 是版本变更流水，不是固化副本——两者语义不同。
-        if f.upper() == "CHANGELOG.MD":
-            continue
         head = "\n".join(text.split("\n")[:15])
         # 跳过非固化引用文件（无 source_skill/source 字段）
         if "source_skill:" not in head and "source:" not in head:
@@ -229,7 +224,7 @@ def collect_references_drift():
                 source_ver = extract_skill_version(source_dir)
             # ③ 兜底：记忆蓝图/03_开发规范/ 下同名规范（含子文件夹形态）
             if not source_ver:
-                spec_root = os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "03_开发规范")
+                spec_root = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "03_开发规范")
                 for cand in (os.path.join(spec_root, f"{source_name}.md"),
                              os.path.join(spec_root, source_name, f"{source_name}.md")):
                     if os.path.isfile(cand):
@@ -249,7 +244,7 @@ def _norm_ver(v):
 
 
 # ── 守卫注册表扫描（守卫编写规范§五·2026-07-26） ────────────────
-GUARD_REGISTRY = os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "04_系统文件设计", "布洛陀脚本架构设计哲学", "守卫编写规范.md")
+GUARD_REGISTRY = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "04_系统文件设计", "布洛陀脚本架构设计哲学", "守卫编写规范.md")
 
 
 # 真相源格路径提取（2026-09-10 童灵根治轮·9 条假阳根治）
@@ -278,8 +273,8 @@ def registry_path_candidates(truth_src):
             p = p.split("*")[0].rstrip("/")
         if not p or p == "~":
             continue
-        if p.startswith("[记忆共享中心]/"):
-            p = "~/" + p[len("[记忆共享中心]/"):]
+        if p.startswith(os.path.expanduser("~/")):
+            p = "~/" + p[len(os.path.expanduser("~/")):]
         out.append((p, raw))
     return out
 
@@ -320,7 +315,7 @@ def registry_path_selftest():
          ["~/.qoder-cn/rules/doenglingz-core.md"]),
         ("T4 glob 取通配符前缀目录（qodercn logs 档）",
          "`~/.qoder-cn/logs/runs/*/*.log`", ["~/.qoder-cn/logs/runs"]),
-        ("T5 句读尾随剥离", "[记忆共享中心]/foo.md。", ["[记忆共享中心]/foo.md"]),
+        ("T5 句读尾随剥离", os.path.expanduser("~/foo.md。"), [os.path.expanduser("~/foo.md")]),
         ("T6 一格多路径（+ 分隔·负例不变形）", "~/a/b.py + ~/c/d.sh", ["~/a/b.py", "~/c/d.sh"]),
         ("T7 纯波浪号丢弃", "`~`", []),
     ]
@@ -356,7 +351,7 @@ def collect_norm_vocab_issues():
     返回 [(文件类型, 路径), ...]（有痕列出≠静默跳过）。"""
     issues = []
     # 1) 开发规范（随安装包分发的规范文件）
-    spec_dir = os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "03_开发规范")
+    spec_dir = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "03_开发规范")
     if os.path.isdir(spec_dir):
         for f in sorted(os.listdir(spec_dir)):
             if not f.endswith(".md"):
@@ -448,7 +443,7 @@ def _parse_frontmatter(text):
 def _walk_spec_dir():
     """递归收集 03_开发规范 下所有 .md（含子目录）。"""
     out = []
-    spec_dir = os.path.join(HOME, "[记忆共享中心]", "记忆蓝图", "03_开发规范")
+    spec_dir = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图", "03_开发规范")
     if not os.path.isdir(spec_dir):
         return out
     for root, _dirs, files in os.walk(spec_dir):

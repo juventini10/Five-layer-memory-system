@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_verify.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_verify.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """tsl_verify.py — TSL 验证清单机械核验器（v0.3·2026-09-23 全层化·皮叔令「TSL必须0出错显示·机械保底·禁美化」）
 
@@ -18,7 +18,7 @@ v0.3 变更（构造权移交扩面 L7→L0-L7）：
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import os, sys, argparse, datetime, re, subprocess, hashlib
+import os, sys, argparse, datetime, re, subprocess, hashlib, json
 BASE = os.environ.get("BULUOTU_BASE") or os.path.expanduser("[记忆共享中心]")
 #   ^ 2026-09-27 测试缝（D35 缺口补齐）：锚点根可整根重定向，自测夹具⛔不得写进真档案
 QCN_RULES = os.path.expanduser("~/.qoder-cn/rules")
@@ -51,13 +51,14 @@ def _declare_src_match(path, src):
     # 旧实现直接等值比较 → 台账真存在也读不到，L3 恒⚪「均不可读」。别名与写端同表登记。
     aliases = {
         "qoderdesktop": {"qoder", "qoderdesktop"},
+        "antigravity": {"gemini", "antigravity"},
     }
     return tag in aliases.get(s, {s})
 GUARD_STATE = os.path.join(os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy"),
                            "doenglingz_guard_state.json")
 CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.expanduser("~/.cache/tsl_verify")   # env=测试隔离缝（对齐 closeout 同名先例·守卫规范 §3.9）
 W3_LEDGER = os.path.join(BASE, "脚本中心/logs/runtime/w3_inject_ledger.jsonl")  # 2026-10-07 W3根治：读侧对齐写侧(doenglingz_inject_prompt L489)——写读分根即假红
-__version__ = "v0.11.10"
+__version__ = "v0.11.16"  # v0.11.16（2026-11-29·Qoder CN·TSL round 绑定）：新增 session/bundle/round_id 元数据与原子 tsl_round.json，完整 stdout 哈希随树落账；Qoder CN 由 tsl_emit 单生产者，Stop 只验不产。前值 v0.11.15。  # v0.11.15（2026-11-16·Trae CN·你根治令「TSL⛔再不开单独补贴轮」）：落账前置·呈现后置——原序 print(树)→stamps.log/树档写入，stdout 被 |tail/|head 截断时 SIGPIPE 杀进程、账灭、closeout 判 stamp-unverifiable、逼出 relay 补贴轮（实证=本端 stamp 4c94a95d 案；同型判例=系统日志11-13行177 QD端②SIGPIPE根因+「勿接截断管道」纪律——纪律靠自觉会再犯，反转次序把账灭降级为仅显示灭）。对抗验证：| head -1 截断跑法下 stamps.log +1、树档在盘；self-test 全过+变异双抓。上版 v0.11.14（2026-11-11·Qoder Desktop·童灵广授权轮·drafts 补丁二/四落地）：L7-1 计数单位由「行」改「卡身份」——旧实现 `pat` 捕获组使 ids 塌缩成日期串＋"任意行含 id"＋`range(i-2,i+10)` 前向窗口三处相乘，把卡正文的交叉引用与 `.bak` 副本都算成新立卡（2026-11-11 全天实盘：旧=21 行命中／新=14 张真卡，且旧含一张 11-06 卡冒用当日时刻）；修法=按 `^#{2,4} [ID]` 切块（与 J4 条目血缘同一身份判据·指令§6.1）逐块读本块 Logged，再按卡 ID 收敛。同轮 L7-2 归因更正：E0 已扫且积压>0 时状态仍 NO-GO（⛔按原备料改判 GO＝洗掉该显形的账），只把措辞从"未扫未反哺"改回"E0已扫N次·积压M条未消化"。本层此前在 --self-test 里**零夹具**（learnings 目录建而不写）＝双计病能活到今天的根因，故补 S11a-d（同一夹具旧实现实得 6／新实现 2）＋S9d/e（归因措辞的正反两腿，⛔无凭证时不得冒称已扫）→ 25/25＋变异被抓。上版 v0.11.13（2026-11-03·MiniMax Code 端·月度蒸馏轮收口）：L5 守卫台账读面改候选集（_guard_state_files）——旧读端写死 ~/.workbuddy/doenglingz_guard_state.json ⇒ 新端写 ~/.minimax/doenglingz_guard_state_minimaxcode.json ⇒ 本端「守卫当轮行」主判据恒读不到 ⇒ 本端 L5 恒 🔴（读面与写面分根·与 v0.11.6 L3 侧同源、当年只修 L3 侧漏 L5 侧，本次补齐）；实证：修前 env 覆盖探针复跑 L5 由 🔴 转 ✅，修后常规跑法直接 ✅。台账行自带 session_id ⇒ 按会话匹配端无关 ⇒ 只增可见性不造行。上上版 v0.11.11：since 校验/树渲染不变（stamps.log/树档写入的 except 静默吞改 Fail-Loud·self-test 17/17 无回归）。
 #   v0.11.10（2026-10-24·Qoder Desktop·L3 声明台账读写同源根治）：
 #     写端：Qoder Stop 补挂 doenglingz_level_declare_guard.py（配置根=$HOME/.qoder）；
 #     读端：_declare_src_match 加 qoderdesktop→{qoder,qoderdesktop} 别名——旧等值比较
@@ -211,7 +212,11 @@ def _e0_trail_since(since):
 #      两者都无才判 🔴（红着不圆·符合 TSL 纪律）。
 #   ⚠️ fail-open：找不到引擎/trail ⇒ 回落纯原判据（⛔不因本增量破坏他端/无引擎端）。
 def _kb_trail_path():
-    """定位 kb_query_trail.jsonl（与 search_kb._pick_engine_dir 同判据·route_table.json）。"""
+    """定位 kb_query_trail.jsonl（与 search_kb._pick_engine_dir 同判据·route_table.json）。
+    v0.11.13：env DOENGLINGZ_KB_TRAIL 可覆盖（自测夹具口·同 DOENGLINGZ_E0_TRAIL 模式）。"""
+    _ov = os.environ.get("DOENGLINGZ_KB_TRAIL")
+    if _ov:
+        return _ov
     for sub in ("脚本中心/知识联邦引擎", "开发工具/知识联邦引擎"):
         eng = os.path.join(BASE, sub)
         if os.path.isfile(os.path.join(eng, "route_table.json")):
@@ -250,7 +255,8 @@ def _kb_trail_since(since):
             except Exception:
                 continue
             if t >= since:
-                out.append(t.strftime("%m-%d %H:%M"))
+                # v0.11.13 W2①：返回 (时刻, conv, sbx) 三元组——L7-3 据此分「本回合/他方」
+                out.append((t.strftime("%m-%d %H:%M"), str(d.get("conv", "")), str(d.get("sbx", ""))))
         return out
     except Exception:
         return []
@@ -261,31 +267,38 @@ def l7_rows(since, day, logf):
     ld = os.path.join(BASE, "成长箱/learnings")
     hits = []   # v0.10 归因显形：(完成时刻, 编号)——⛔只计数不显时刻=他方产出可冒充本回合产出
     if os.path.isdir(ld):
-        # v0.8 D38：ID 只作锚点，是否入窗统一由 Logged 时间戳 >= since 把关。
-        pat = re.compile(r'\b[A-Z]{2,5}-(\d{8})-\d{3}')
-        for f in os.listdir(ld):
+        # v0.11.14（2026-11-11 Qoder Desktop·drafts 补丁四落地）：计数单位从「行」改为「卡身份」。
+        # 旧实现三处相乘失真（2026-11-11 全天实盘对照：旧=21 行命中 / 新=14 张真卡）：
+        #   ①`pat` 带捕获组 → findall 只回日期串，ids 塌缩成 {"20261111"}，同日各卡无法区分；
+        #   ②命中条件是"任意行含某 id" → 卡正文里的**交叉引用**也计一张（幽灵卡）；
+        #   ③Logged 搜索窗 `range(i-2, i+10)` 前向偏置跨过硬边界 → 把**下一张卡**的 Logged 记到引用行头上
+        #     （v0.3b「只向上搜8行致 QCN 五案全漏报」是同一窗口假设的反向塌陷：窗口大小是派生值，调数字追不上形状）。
+        # 修法=按卡标题切块（与 J4 条目血缘同一身份判据·指令§6.1 单一来源），逐块只读本块内 Logged；
+        #   再按卡 ID 收敛成集合 → 同名卡散落在 `.bak-*` 副本里也只算一次（旧实现逐文件扫，副本顶账）。
+        card_pat = re.compile(r'^#{2,4}\s+\[?([A-Z]{2,5}-\d{8}-\d{3})\]?', re.M)
+        logged_pat = re.compile(r'Logged\**\s*[:：]\s*(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})')
+        by_id = {}
+        for f in sorted(os.listdir(ld)):
             fp = os.path.join(ld, f)
             if not os.path.isfile(fp):
                 continue
             t = _read(fp)
-            ids = set(pat.findall(t))
-            if not ids:
-                continue
-            Lf = t.splitlines()
-            for i, l in enumerate(Lf):
-                if not any(x in l for x in ids):
+            marks = list(card_pat.finditer(t))
+            for k, mk in enumerate(marks):
+                blk = t[mk.start(): marks[k + 1].start() if k + 1 < len(marks) else len(t)]
+                lm = logged_pat.search(blk)
+                if not lm:
                     continue
-                # v0.3b：Logged 行在 ID 标题行**下方**（形状假设须绑实盘——v0.2 只向上搜8行致 QCN 五案全漏报）
-                for j in range(max(0, i - 2), min(len(Lf), i + 10)):
-                    mm = re.search(r'Logged\**\s*[:：]\s*(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})', Lf[j])
-                    if mm:
-                        try:
-                            if datetime.datetime.strptime(mm.group(1) + " " + mm.group(2), "%Y-%m-%d %H:%M") >= since:
-                                _id = next((x for x in ids if x in l), "?")
-                                hits.append((mm.group(2), _id))
-                        except Exception:
-                            pass
-                        break
+                try:
+                    dt = datetime.datetime.strptime(lm.group(1) + " " + lm.group(2), "%Y-%m-%d %H:%M")
+                except Exception:
+                    continue
+                if dt < since:   # v0.8 D38 原律保留：ID 只作锚点，入窗统一由 Logged 时间戳把关
+                    continue
+                cid = mk.group(1)
+                if cid not in by_id or dt > by_id[cid]:
+                    by_id[cid] = dt
+        hits = [(dt.strftime("%H:%M"), cid) for cid, dt in by_id.items()]
     hits.sort()
     if hits:
         _d1 = "本窗口新立=%d（%s%s）" % (len(hits), "；".join("%s %s" % (t, i) for t, i in hits[:4]),
@@ -417,6 +430,14 @@ def l7_rows(since, day, logf):
             st2 = "GO"
             _d2 = "E0扫描=%d次·积压=0（无候选可反哺·动作即凭证 v0.11.8）·他方：扫描%d/反哺%d" % (
                 _n0, len(oth2), len(othF))
+        elif _n0 and _b0:
+            # v0.11.14 归因更正（drafts 补丁二的**收口形态改动**·原备料判 GO 已作废）：
+            #   积压>0 时 `_d2` 停在"本回合未扫未反哺"，而痕账已证明 E0 **扫过** _n0 次——
+            #   把"有积压"写成"没执行"＝让真做过的动作背没做之名（PAT-058 家族·错在归属不在状态）。
+            #   ⛔按原备料改判 GO：积压未消化就是未消化，改绿会把该显形给你的账洗掉（假绿比假红更坏）。
+            #   故状态不动，只把措辞改回事实。
+            _d2 = "本回合E0已扫%d次·积压%d条未消化（NO-GO不洗白·非未执行）·他方：扫描%d/反哺%d" % (
+                _n0, _b0, len(oth2), len(othF))
     rows.append(("L7-2", "铁律盲区反哺", st2, _d2))
     # ── v0.10 L7-3 归因显形：原锚"当日日志含引用即GO"=他会话产出顶账。引用行归属其上方最近的
     #   「完成：HH:MM」（条目完成时刻）；遍历 _log_docs 全日文件（对齐 D38 跨零点判据·原只看当日文件）。
@@ -436,20 +457,31 @@ def l7_rows(since, day, logf):
                 (in3 if t3 >= since else oth3).append(day2[-5:] + " " + last_t)
     # v0.11.7：L7-3 判据 = 日志#S引用（凭证层） ∪ kb_query_trail动作台账（动作层）·取或。
     #   ⚠️ 不替换原判据·防退化（trail 落盘坏了日志引用仍是独立源）；两者都无才 NO-GO。
-    trail3 = _kb_trail_since(since)
-    # v0.11.10 文案归真（2026-10-13·Qoder CN）：原 else 分支写「今日无检索凭证」，
-    #   但窗口外今日实有 trail 动作时也走到该分支 ⇒ 措辞与事实不符，会误导归因
-    #   （把「本回合没跑」读成「今天没人跑」）。补一个今日全量口径供分支判定。
+    trail3 = _kb_trail_since(since)          # v0.11.13: [(时刻, conv)]
+    # v0.11.13 W2①：会话归属分账——conv==本回合 CODEBUDDY_CONVERSATION_MESSAGE_ID 的行才算
+    #   「本回合实跑」，其余=他方（并行会话/其他端·既有宿主顶账病 2026-11-10 五次现身）。
+    #   归属键缺失（非 WB Bash 环境/老行）⇒ 回退旧口径（trail 全算本窗·fail-open·他端不退化）。
+    _my_conv = os.environ.get("CODEBUDDY_CONVERSATION_MESSAGE_ID", "")
+    _sbx_seg = os.path.basename(os.environ.get("SANDBOX_CENTER_IPC_ADDRESS", "").split(".sock")[0]).split("-")
+    _my_sbx = _sbx_seg[-2] if len(_sbx_seg) >= 2 and len(_sbx_seg[-2]) >= 16 else ""
+    if _my_conv or _my_sbx:
+        _mine3 = [t for t, c, s in trail3 if (c and c == _my_conv) or (s and s == _my_sbx)]
+        _t_oth3 = [t for t, c, s in trail3 if not ((c and c == _my_conv) or (s and s == _my_sbx))]
+    else:
+        _mine3, _t_oth3 = trail3, []
+    # v0.11.10 文案归真（2026-10-13·Qoder CN·承接）：今日全量口径供分支判定（「今天没人跑」vs「本回合没跑」）
     _trail_today = _kb_trail_since(datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0))
-    st3 = "GO" if (in3 or trail3) else "NO-GO"
+    st3 = "GO" if (in3 or _mine3) else "NO-GO"
     _src3 = []
     if in3:
         _src3.append("日志引用%d" % len(in3))
     if trail3:
-        _src3.append("检索台账%d(%s)" % (len(trail3), "/".join(trail3[:2])))
-    if in3 or trail3:
+        _src3.append("检索台账%d(本回合%d/他方%d)" % (len(trail3), len(_mine3), len(_t_oth3)))
+    if in3 or _mine3:
         _d3 = ("本窗口：%s · 今日他方=%d（%s·不顶账）"
                % ("+".join(_src3), len(oth3), "/".join(oth3[:2]) or "—"))
+    elif trail3:
+        _d3 = ("本回合未实跑（窗口内台账%d次均他方·⛔不顶账）" % len(trail3))
     elif oth3 or _trail_today:
         _d3 = ("本回合未实跑（今日窗口外：日志%d处·台账%d次·⛔不顶账）"
                % (len(oth3), len(_trail_today)))
@@ -467,6 +499,33 @@ def _norm_sid(sid):
     """会话号归一（对齐共脚本/守卫 v1.2 同款：触发侧带 .session.execution 后缀·Stop 侧不带）"""
     return str(sid or "").replace(".session.execution", "")
 
+def _guard_state_files():
+    """守卫台账候选集（写端按端分文件：<配置根>/doenglingz_guard_state_<src>.json）。
+
+    v0.11.13（2026-11-10 WB·批4-W2①·L7-3 会话归属根治）：kb_query_trail 行加 conv 键（search_kb 侧同批）+
+    _kb_trail_since 返回 (时刻,conv) 二元组 + L7-3 按 CODEBUDDY_CONVERSATION_MESSAGE_ID 分「本回合M/他方K」
+    （治「台账有行≠本回合实跑」假绿·本端当日五次现身）+ _kb_trail_path 增 DOENGLINGZ_KB_TRAIL 夹具口；
+    归属键缺失环境回退旧口径（fail-open·他端不退化）。
+v0.11.12（2026-11-03·MiniMax Code 端·本端 L5 恒红根治）：旧读端把路径写死
+    `~/.workbuddy/doenglingz_guard_state.json` ⇒ 新端（写 `~/.minimax/doenglingz_guard_state_minimaxcode.json`）
+    永远读不到 ⇒ L5「守卫当轮行」主判据对本端恒失效 ⇒ 回落痕账本 ⇒ 本端 L5 恒 🔴。
+    病灶与本文件 v0.11.6 的 L3 读面根治**同源**（写端按端写、读端只盯 ~/.workbuddy），
+    当年只修了 L3 侧、漏了 L5 侧 ⇒ 本次补齐（不是新发明，是同族补全）。
+    正解＝读端按**候选集**扫（env 覆盖优先 + 家目录各端配置根）；
+    台账行自带 session_id ⇒ 按会话匹配天然端无关 ⇒ 只增加可见性、不可能凭空造行。
+    """
+    out = []
+    env = os.environ.get("WORKBUDDY_CONFIG_DIR")
+    if env:
+        out.append(os.path.join(env, "doenglingz_guard_state.json"))
+    home = os.path.expanduser("~")
+    for p in sorted(_glob.glob(os.path.join(home, ".*", "doenglingz_guard_state*.json"))):
+        if p not in out:
+            out.append(p)
+    if GUARD_STATE not in out:
+        out.append(GUARD_STATE)
+    return out
+
 def _guard_row_l5(session, since_dt):
     """v0.11.5 L5 对账口径＝守卫台账当轮行（2026-10-06 你令·详见 __version__ 注）。
 
@@ -474,7 +533,8 @@ def _guard_row_l5(session, since_dt):
     """
     if not session:
         return None
-    if not os.path.isfile(GUARD_STATE):
+    _gfiles = [f for f in _guard_state_files() if os.path.isfile(f)]
+    if not _gfiles:
         return None
     import json as _json2, time as _time2
     day = since_dt.strftime("%Y-%m-%d")
@@ -485,7 +545,7 @@ def _guard_row_l5(session, since_dt):
     rows = []
     while True:
         rows = []
-        for line in _read(GUARD_STATE).splitlines():
+        for line in "\n".join(_read(f) for f in _gfiles).splitlines():
             line = line.strip()
             if not line:
                 continue
@@ -653,6 +713,10 @@ def main():
     #  肇事端归属判不了（脚本 L114 注释自承盲区）。加字段后「谁产的树」可机械归因，
     #  为候选2（哈希全文 diff）/候选3（去 relay 化）铺路。缺省=unknown（⛔不猜端名，宁可显式未知）。
     ap.add_argument("--src", default="unknown", help="生产者端名（如 workbuddy/qodercn/traework）·写入 stamps.log 归因字段")
+    ap.add_argument("--bundle", default=os.environ.get("TSL_ROUND_BUNDLE", ""),
+                    help="当前 UPS bundle_id；与 session/round_id 一起写入原子 round artifact")
+    ap.add_argument("--round-id", default=os.environ.get("TSL_ROUND_ID", ""),
+                    help="当前 round 唯一标识；Qoder CN 默认取 UPS bundle_id")
     # 自测先于 parse：--since 是必填项，自测不需要它（⛔不为了跑测试编一个假 since）
     if "--self-test" in sys.argv:
         return _self_test()
@@ -721,7 +785,6 @@ def main():
             "两把尺子答案不同的共 %d 行（就是树里带[累计]标签的那几行）·正常分工·谁都不用处理"
             % (len(rows) - same)]
     out = head + tree + ["🔏 TSL-stamp %s" % stamp]
-    print("\n".join(out))
     # v0.10 第六腿·人话总结行（树外·不进 last_tree.txt 绑验体）：你看一眼即知"本回合真做了什么"，
     # 他方产出显形"不顶账"——质证动作由机制前置回答，不再依赖你逐条问。
     done = [n for n, _nm, st, _dt in rows if st == "GO"]
@@ -734,7 +797,13 @@ def main():
     _sum = "📌 归因总览：本窗口✅=%s · 他方产出不顶账=%s · ⚪无锚=%d" % (
         ",".join(done) or "无", ";".join(oth) or "无", nz)
     out.append(_sum)
-    print(_sum)
+    # v0.11.15 落账前置·呈现后置（2026-11-16·Trae CN·stamp 4c94a95d 未落账案根治；
+    #   同型判例=系统日志11-13行177 QD端「②SIGPIPE丢账」+纪律「勿接截断管道」——纪律靠自觉会再犯，
+    #   本反转把"管道截断杀进程"从**账灭**降级为**仅显示灭**：stamps.log/树档先落盘，之后 stdout
+    #   无论被 |tail/|head 怎么截，closeout 对账对象已在盘，不再逼单独 relay 补贴轮（=皮叔 11-16 根治令）。
+    _ledger_err = None
+    _round_err = None
+    _detail_path = None
     try:
         os.makedirs(CACHE, exist_ok=True)
         open(os.path.join(CACHE, "last_tree.txt"), "w", encoding="utf-8").write("\n".join(tree) + "\n🔏 TSL-stamp %s\n" % stamp)
@@ -748,18 +817,56 @@ def main():
         open(os.path.join(tdir, "%s.txt" % stamp), "w", encoding="utf-8").write("\n".join(tree))
         # v0.8 明细：树行被短式化的层，其完整判据原文按章号存档（⛔好看不得吃证据）
         if _details:
-            open(os.path.join(tdir, "%s.detail.txt" % stamp), "w", encoding="utf-8").write(
+            _detail_path = os.path.join(tdir, "%s.detail.txt" % stamp)
+            open(_detail_path, "w", encoding="utf-8").write(
                 "\n".join(_details) + "\n")
-            out.append("📄 明细（长判据全文·不在树里）：%s"
-                       % os.path.join(tdir, "%s.detail.txt" % stamp))
-            print(out[-1])   # 只补一行指针；整棵树已在前面 print 过，⛔不重复打第二遍
         with open(os.path.join(CACHE, "stamps.log"), "a", encoding="utf-8") as _f:
             # v0.11.6：第1栏时间戳后插入 src= 生产者字段（候选1·relay 归因基础）。
             # ⛔ 历史行无此字段，解析侧须容忍（按 tab 位取用，勿假设固定列序）。
             _f.write("%s\tsrc=%s\t%s\t%d\t%s\twindow=%s\n" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                                               a.src, stamp, len(tree), tsha, a.since))
-    except Exception:
-        pass
+    except Exception as _e:
+        # v0.11.11（2026-11-01·WB 童灵·7fd9a04d 凭证未落账案根治）：⛔静默吞=凭证链断而无人知
+        #   （守卫按 stamps.log 判 relay ⇒ 静默失败被升级成「伪造凭证级」假告警·§3.5 崩溃即静默同族）。
+        _ledger_err = _e
+    # —— 以下为纯呈现层：从此处起 stdout 被截不影响任何账（v0.11.15）——
+    if _detail_path:
+        out.append("📄 明细（长判据全文·不在树里）：%s" % _detail_path)
+    full_stdout = "\n".join(out)
+    # v0.11.16 round 绑定：完整 stdout 与树分别哈希，session/bundle/round_id 同体落盘。
+    sid = str(a.session or os.environ.get("TSL_ROUND_SESSION", "")).strip()
+    bid = str(a.bundle or os.environ.get("TSL_ROUND_BUNDLE", "")).strip()
+    rid = str(a.round_id or os.environ.get("TSL_ROUND_ID", "") or bid or sid or stamp).strip()
+    if sid or bid or a.round_id or os.environ.get("TSL_ROUND_PATH"):
+        if not (sid and bid and rid):
+            _round_err = "round 绑定不完整：session/bundle/round_id 必须同时非空"
+        else:
+            try:
+                rp = os.environ.get("TSL_ROUND_PATH") or os.path.join(CACHE, "tsl_round.json")
+                art = {
+                    "round_id": rid, "session_id": sid, "bundle_id": bid,
+                    "since": a.since, "stamp": stamp,
+                    "stdout_sha256": hashlib.sha256(full_stdout.encode("utf-8")).hexdigest(),
+                    "tree_sha256": hashlib.sha256("\n".join(tree).encode("utf-8")).hexdigest(),
+                    "full_stdout": full_stdout,
+                    "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "producer": a.src,
+                    "bundle_source": os.environ.get("TSL_ROUND_BUNDLE_SOURCE", "ups"),
+                }
+                os.makedirs(os.path.dirname(rp), exist_ok=True)
+                tmp = rp + ".tmp.%d" % os.getpid()
+                with open(tmp, "w", encoding="utf-8") as _f:
+                    json.dump(art, _f, ensure_ascii=False, indent=2)
+                    _f.flush(); os.fsync(_f.fileno())
+                os.replace(tmp, rp)
+            except Exception as _e:
+                _round_err = _e
+    print(full_stdout)
+    if _ledger_err is not None:
+        print("⚠️ [tsl_verify] 凭证落账失败（stamps.log/树档写入异常·本 stamp 将不在册·守卫判 relay 不可对账）：%r" % _ledger_err)
+    if _round_err is not None:
+        print("⚠️ [tsl_verify] round artifact 落账失败：%r" % _round_err)
+        return 2
     return 1 if ng else 0
 
 def _self_test():
@@ -784,6 +891,20 @@ def _self_test():
         "### 今晨条目B\n- **完成**：02:10\n- **结论**：引用 立场卡#S993 判据\n- **seal**：bbb\n")
     # 夹具目录先建再写（首跑两次失败：NameError io → 上级目录不存在·当场暴露当场修）
     os.makedirs(os.path.join(td, "成长箱/learnings"), exist_ok=True)
+    # v0.11.14 L7-1 夹具装上（此前 learnings 目录**建而不写**＝L7-1 长期零覆盖，双计病因此能存活）：
+    #   d2 两张真卡（07:00 / 07:05）＋卡甲正文内交叉引用卡乙＋d1 窗外卡一张＋整份 .bak 副本一份。
+    #   旧"按行扫描"实现对同一夹具实得 **6**＝每张真卡被"标题行＋正文交叉引用行"各计一次，
+    #   `.bak` 副本再顶一份（窗外那张两版实现都不计，非本次区分项）；按卡身份实现应得 **2**。
+    #   6/2 两个数各由本轮独立实跑取得（旧实现单跑 /tmp 复刻夹具，⛔不凭推算写注释）。
+    _c = d2.replace("-", "")
+    _cards = (
+        "## [LRN-%s-091] 夹具甲\n**Logged**: %sT07:00:00+08:00\n"
+        "### Summary\n正文引用兄弟卡 LRN-%s-092 的判据（交叉引用行·⛔不得计为新立卡）\n"
+        "## [LRN-%s-092] 夹具乙\n**Logged**: %sT07:05:00+08:00\n### Summary\n正文\n"
+        "## [LRN-%s-093] 夹具丙（窗外·d1 23:00）\n**Logged**: %sT23:00:00+08:00\n### Summary\n正文\n"
+    ) % (_c, d2, _c, _c, d2, _c, d1)
+    open(os.path.join(td, "成长箱/learnings/LEARNINGS.md"), "w", encoding="utf-8").write(_cards)
+    open(os.path.join(td, "成长箱/learnings/LEARNINGS.md.bak-fixture"), "w", encoding="utf-8").write(_cards)
     # 扫描 log 夹具：d1 旧行（无时分·按00:00=他方）+ d2 新行 07:00（可判窗口）
     open(os.path.join(td, "成长箱/铁律盲区扫描.log"), "w", encoding="utf-8").write(
         "| %s | WB | 1 | 旧行无时分\n| %s 07:00 | WB | 1 | 新行带时分\n" % (d1, d2))
@@ -811,9 +932,13 @@ def _self_test():
         open(os.path.join(td, "成长箱/experience/规范反哺日志.md"), "w", encoding="utf-8").write(
             "- 📅 日期：%s 23:30\n- 📅 日期：%s\n" % (d2, d2))
         r_shape = run(d2, "00:30", d2)      # 带时分行=窗内；无时分行=按00:00归今日他方（不顶账）
+        r_l71 = run(d2, "00:30", d2)        # v0.11.14 L7-1 卡身份计数夹具态（两真卡+引用+副本+窗外）
         def cnt(note):   # 从"窗口内条目=N"里取 N，按精确条数断言（⛔只断 GO/NO-GO 会漏掉少算）
             i = note.find("条目=")
             return note[i + 3:].split("·")[0] if i >= 0 else "?"
+        def cnt71(note):  # 从"本窗口新立=N（…）"取 N（同上律：按精确张数断言，不按有无断言）
+            i = note.find("新立=")
+            return note[i + 3:].split("（")[0] if i >= 0 else "?"
         # v0.11.8 第三出口用例：先把两本账都清成"本窗口皆无"，再单独加 E0 凭证
         #   （早前夹具往扫描 log 写过窗内行·⛔不清就顶掉 S9b/S9c 的 NO-GO 预期＝夹具污染用例）
         open(os.path.join(td, "成长箱/铁律盲区扫描.log"), "w", encoding="utf-8").write(
@@ -832,6 +957,35 @@ def _self_test():
         os.environ["DOENGLINGZ_E0_TRAIL"] = _tp2   # 无凭证文件 → 回落原判据（防恒真）
         r_e0c = run(d2, "00:30", d2)
         os.environ.pop("DOENGLINGZ_E0_TRAIL", None)
+        # v0.11.13 W2①：L7-3 台账会话归属夹具（conv 键·本回合 vs 他方分账）
+        _kt = os.path.join(td, "kb_trail.jsonl")
+        with open(_kt, "w", encoding="utf-8") as _kf:
+            _kf.write('{"ts": "%s 00:32:00", "source": "cli", "conv": "CONVME"}\n' % d2)
+            _kf.write('{"ts": "%s 00:33:00", "source": "cli", "conv": "CONVOTHER"}\n' % d2)
+            _kf.write('{"ts": "%s 00:34:00", "source": "cli", "sbx": "abcdef0123456789", "conv": ""}\n' % d2)
+        _kb_env_saved = os.environ.get("CODEBUDDY_CONVERSATION_MESSAGE_ID")
+        _sbx_saved = os.environ.get("SANDBOX_CENTER_IPC_ADDRESS")
+        os.environ["DOENGLINGZ_KB_TRAIL"] = _kt
+        os.environ["CODEBUDDY_CONVERSATION_MESSAGE_ID"] = "CONVME"
+        os.environ["SANDBOX_CENTER_IPC_ADDRESS"] = "/tmp/workbuddy-sandbox-center-abcdef0123456789-2461.sock"
+        r_k1 = run(d2, "00:30", d2)     # conv匹配1+sbx匹配1 → 本回合2/他方1
+        os.environ["CODEBUDDY_CONVERSATION_MESSAGE_ID"] = "CONVNONE"
+        os.environ.pop("SANDBOX_CENTER_IPC_ADDRESS", None)
+        r_k2 = run(d2, "00:30", d2)     # 无匹配键 → 本回合0/他方3（⛔不冒充本回合）
+        if _kb_env_saved is None:
+            os.environ.pop("CODEBUDDY_CONVERSATION_MESSAGE_ID", None)
+        else:
+            os.environ["CODEBUDDY_CONVERSATION_MESSAGE_ID"] = _kb_env_saved
+        if _sbx_saved is None:
+            os.environ.pop("SANDBOX_CENTER_IPC_ADDRESS", None)
+        else:
+            os.environ["SANDBOX_CENTER_IPC_ADDRESS"] = _sbx_saved
+        os.environ.pop("DOENGLINGZ_KB_TRAIL", None)
+        # v0.11.14 L7-1 反恒真前置：撤掉一张卡（并删副本）→ 读数必须随对象减少而下降
+        open(os.path.join(td, "成长箱/learnings/LEARNINGS.md"), "w", encoding="utf-8").write(
+            "## [LRN-%s-092] 夹具乙\n**Logged**: %sT07:05:00+08:00\n### Summary\n正文\n" % (_c, d2))
+        os.remove(os.path.join(td, "成长箱/learnings/LEARNINGS.md.bak-fixture"))
+        r_l71m = run(d2, "00:30", d2)
         cases = [
             ("S9a L7-2 E0凭证窗内且backlog=0 → GO(第三出口)", r_e0["L7-2"][0], "GO", r_e0["L7-2"][1]),
             ("S9b L7-2 E0凭证backlog>0未反哺 → 必仍NO-GO(不洗白)", r_e0b["L7-2"][0], "NO-GO", r_e0b["L7-2"][1]),
@@ -852,6 +1006,19 @@ def _self_test():
             ("S5b L7-3 窗外引用显形他方不顶账", "他方=1" in r_same["L7-3"][1] and "日志引用1" in r_same["L7-3"][1], True, r_same["L7-3"][1]),
             ("S6 L7-4 时刻归因显形", "22:30" in r_cross["L7-4"][1], True, r_cross["L7-4"][1]),
             ("S7 NO-GO 机械短因前置", l2_pre[1].startswith("本回合未扫"), True, l2_pre[1]),
+            # v0.11.13 W2①：L7-3 会话归属分账用例
+            ("S10a L7-3 conv+sbx匹配→本回合2/他方1分账",
+             r_k1["L7-3"][0] == "GO" and "本回合2/他方1" in r_k1["L7-3"][1], True, r_k1["L7-3"][1]),
+            ("S10b L7-3 无匹配键→本回合0不冒充",
+             "本回合0/他方3" in r_k2["L7-3"][1], True, r_k2["L7-3"][1]),
+            # v0.11.14：L7-1 卡身份计数 + L7-2 归因措辞（L7-1 此前在自测里**零夹具**＝双计病存活的原因）
+            ("S11a L7-1 两真卡=2(引用/副本/窗外不顶账)", cnt71(r_l71["L7-1"][1]), "2", r_l71["L7-1"][1]),
+            ("S11b L7-1 明细含两张真卡编号",
+             ("LRN-%s-091" % _c) in r_l71["L7-1"][1] and ("LRN-%s-092" % _c) in r_l71["L7-1"][1], True, r_l71["L7-1"][1]),
+            ("S11c L7-1 窗外卡不入明细", ("LRN-%s-093" % _c) not in r_l71["L7-1"][1], True, r_l71["L7-1"][1]),
+            ("S11d L7-1 撤一张卡读数必降(⛔恒真计数)", cnt71(r_l71m["L7-1"][1]), "1", r_l71m["L7-1"][1]),
+            ("S9d L7-2 已扫有积压→仍NO-GO但归因不冒充未执行", "E0已扫" in r_e0b["L7-2"][1], True, r_e0b["L7-2"][1]),
+            ("S9e L7-2 无凭证⛔冒称已扫(反证S9d非文案兜绿)", "E0已扫" not in r_e0c["L7-2"][1], True, r_e0c["L7-2"][1]),
         ]
         bad = 0
         print("=== tsl_verify 锚点回归（D38 跨零点）===")

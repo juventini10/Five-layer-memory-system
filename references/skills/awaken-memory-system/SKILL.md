@@ -14,7 +14,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/awaken-memory-system/
 modifiable: true
-version: "8.5.4"
+version: "8.5.5"
 license: Proprietary
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -309,6 +309,13 @@ python3 -m pytest scripts/test_acceptance.py -q
 ## 📋 评估集
 
 > 独立文件 `references/eval-set.md`（应触发全量/应触发轻量/不应触发/运行时行为/边界条件，共 41 条）。版本升级时跑回归。
+
+## 📦 发布自包含依赖清单
+
+> 以下为作者侧宿主依赖，装机态缺失时按 `N/A（发布者工具·未安装）` 降级，不阻塞记忆刷新主流程。
+
+- `[记忆共享中心]/脚本中心/`
+- `[记忆共享中心]/脚本中心/changelog_guard.sh`
 
 ## 来源与参考
 

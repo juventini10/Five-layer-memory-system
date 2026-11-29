@@ -1,6 +1,31 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""platform_adaptation_check.py v0.9.4 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+"""platform_adaptation_check.py v0.10.1 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+v0.10.1（2026-11-29·Qoder CN）：Stop 收敛为 `stop_hook_aggregator.py` 后，接入率检查补读
+  `~/.qoder-cn/stop_hooks_registry.json` 花名册，按真实 provider 承载计分子，避免聚合拓扑假红。
+v0.10.0（2026-11-29·Qoder CN）：UserPromptSubmit 收敛为 `ups_aggregator.py --profile qodercn`；
+  接入率检查从 `QODERCN_PROVIDERS` 注册块派生共享 Hook 承载，避免把单一聚合拓扑误判成掉挂。
+v0.9.9（2026-11-28·Qoder Desktop）：UserPromptSubmit 六路直挂已收拢为 `ups_aggregator.py --profile qoderdesktop`；
+  接入率检查从聚合器 `QODERDESKTOP_PROVIDERS` 注册块派生五类共享 Hook 承载，避免把聚合拓扑误判成掉挂。
+v0.9.8（2026-11-28·Qoder Desktop）：adapter/installer ID `qoderdesktop` 与本检查器历史 ID `qoder-desktop`
+  在 CLI 入口归一，两者同读 `~/.qoder`；修复 `verify.sh --platform qoderdesktop` 直接透传导致的 argparse 拒绝。
+  既有 adapter 目录、capability.platform、配置根和运行台账不变，⛔不做全局重命名。
+v0.9.7（2026-11-17·Qoder Desktop·铁律注入静默失效根治轮）：四件同轮——
+  ①HOOKS 补第 13 项 rule_fragment_inject.py：此前矩阵 §二·七 第 209 行有独立登记行、7 端已落地，
+    却不在计数集内 ⇒ 任何端漏挂它本器结构性看不见（「12/12 无漂移」与「一个都没挂」读数相同）。
+    转正依据蓝图卡 #BC0116 双门槛（≥2 端验证 + 宪法级注入链路），⛔不是为凑分母提前转正。
+  ②全端写死分母改派生（zwork/minimaxcode/traecn 三处 `denominator = 12` 字面量 + zwork 两条消息串）：
+    病形实测——转正后 minimaxcode 读数变「13/12」（分子>分母＝机器字段自己说谎），与①同族病只发生在自己腿上。
+  ③WB Stop 聚合承载补认：旧实现按顶层命令子串匹配 ⇒ 聚合器承载的 7 件 Stop 全 ❌ ⇒ 既存 5/12 假红
+    （C-206「登记表与实盘脱钩」同族）；改读 stop_hooks_registry.json，registry 不可读则 [WARN] 不 credit（⛔不假绿）。
+    效果实证：workbuddy 由 [DRIFT] 5/12 → 实测 13/13（残余仅文档列待该端自跑 --fix）。
+  ④分母口径规则/头部说明归正为「一律由 HOOKS 派生·⛔任何端写死数字」。
+  验证：--src 全 12 端实跑 rc=0·无分子>分母读数·qoder-desktop 13/13 [OK]。
+v0.9.6（2026-11-05·SSOT柱子拆解任务卡·模块1）：fix_ssot_rate 并发根治——原裸 read-modify-write
+  无锁，两进程同跑 --fix 会丢更新/写半行（用例 40 轮实测 14 轮翻车）。修法：跨平台排它锁
+  （fcntl+msvcrt 降级·有界重试 5s 超时即 fail-open 守 Hook 三纪律·对齐 search_kb .rebuild.lock）
+  + tempfile/os.replace 原子写（chmod 保原权限·读者不见半行）；对外名 fix_ssot_rate 不变·调用方零改。
+  （同时把自记标题行从滞后的 v0.9.4 归正到当前 v0.9.6，v0.9.5 已存在但当时未同步标题行）
 v0.9.5（2026-10-25·Zwork·第 19 端）：新增 --src zwork 机械校验腿（皮叔令「要机械」——
   把 10-01 起挂账的「platform_adaptation_check zwork 键」收口）。本端=平台托管型软约束端，
   无 hook 注册面（capability.yaml 端声明 hooks_event/hook_stdout_inject/settings_json=false）
@@ -39,9 +64,10 @@ v0.6（2026-08-21）：新增 --fix 模式（C''方案·事件驱动drift修复�
   - Hook 纪律：无论哪种情况，exit 0 放行，确保流程不中断
 
 支持平台：
-  --src workbuddy      读 ~/.workbuddy/settings.json（12-Hook 清单·SSOT §二·七 真相源）
+  --src workbuddy      读 ~/.workbuddy/settings.json（共享 Hook 清单·分母随 HOOKS 派生·SSOT §二·七 真相源）
   --src hermes         读 ~/.hermes/config.yaml plugins.enabled（跨工具中立·Hermes 以插件形态接入）
   --src qoder-desktop  读 ~/.qoder/settings.json hooks（Qoder Desktop·SessionStart/UserPromptSubmit/Stop）
+  --src qoderdesktop   同 qoder-desktop 的安装包/适配器 ID 别名（入口归一，不改配置根）
   --src qoder-cn       读 ~/.qoder-cn/settings.json hooks（Qoder CN·crossend 适用）
   --src dsh            读 DSH 插件 src/index.js 实盘（STOP_GUARDS 数组 Stop 类 + pre-step 3 通道·
                        2026-08-22 v0.7 幽灵挂载根治：文档声称挂载↔插件实盘机械对账·DSH 走插件不走 settings.json）
@@ -98,7 +124,7 @@ HERMES_CONFIG = os.path.expanduser("~/.hermes/config.yaml")
 ZCODE_CONFIG = os.path.expanduser("~/.zcode/cli/config.json")
 AUTOCLAW_CONFIG = os.path.expanduser("~/.openclaw-autoclaw/openclaw.json")
 AUTOCLAW_PATROL = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_autoclaw_patrol.sh"
+    "[记忆共享中心]/脚本中心/route_autoclaw_patrol.sh"
 )
 # 2026-10-09 童灵根治：原指 脚本中心/route_autoclaw_patrol.sh（根目录扁平镜像，
 #   10-06 15:13 清理后缺失·同步器只投影开发工具顶层不投影子目录故不会重建）→ 实体真源在子目录。
@@ -109,24 +135,26 @@ LOBSTERAI_CONFIG = os.path.expanduser(
     "~/Library/Application Support/LobsterAI/openclaw/state/openclaw.json"
 )  # LobsterAI 运行时配置（macOS 应用标准路径·非 ~/.lobsterai——2026-08-22 实测可读）
 LOBSTERAI_PATROL = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_lobsterai_patrol.sh"
+    "[记忆共享中心]/脚本中心/route_lobsterai_patrol.sh"
 )
 # 2026-10-09 童灵根治：根目录扁平镜像 10-06 清理后缺失 → 对齐 Skill路由引擎/scripts 实体。
 LOBSTERAI_HOOKS_DIR = os.path.expanduser(
     "~/Library/Application Support/LobsterAI/openclaw/state/hooks"
 )
 TRAEWORK_PATROL = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_traework_patrol.sh"
+    "[记忆共享中心]/脚本中心/route_traework_patrol.sh"
 )  # Trae Work 运行时接入源（2026-10-09 童灵根治：根目录扁平镜像 10-06 清理后缺失→对齐子目录实体；无 CC 式 hooks 平台边界·守卫全挂 patrol 拉模式·实盘可读）
 DOUBAOWORK_PATROL = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/Skill路由引擎/scripts/route_doubaowork_patrol.sh"
+    "[记忆共享中心]/脚本中心/route_doubaowork_patrol.sh"
 )  # 豆包办公运行时接入源（2026-10-09 童灵根治：根目录扁平镜像 10-06 清理后缺失→对齐子目录实体；无 hooks+无 session_memory 平台边界·patrol 拉模式·实盘可读）
 DOUBAOWORK_HEARTBEAT = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/.patrol/last_run_doubaowork.ts"
+    "[记忆共享中心]/自定义层/待完成工作/路由家族/.patrol/last_run_doubaowork.ts"
 )  # 豆包办公巡逻心跳（2026-10-09 童灵根治：原指 脚本中心/.patrol/ 与 patrol 实写位置不符→对齐 patrol line26/37 实写路径；执行证据·新鲜度≤60min）
 DSH_PLUGIN = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/five-layer-memory/src/index.js"
-)  # DSH 插件真源（2026-10-09 童灵根治：原指 脚本中心/five-layer-memory 镜像 10-06 清理后缺失→对齐开发工具实体）
+    "~/开发/buluotuo-dsh/plugin/index.js"
+)  # DSH 插件真源（2026-11-19 根治：原指 开发工具/five-layer-memory/src/index.js＝CLI 旧世系源码，
+    # 而 Desktop 端实际装载的是 ~/开发/buluotuo-dsh（Plugin Manager 安装的 buluotuo-dsh 包）——
+    # 读数已漂移到不参与 Desktop 运行的旧副本；改指活体，仪器与实盘同面）
 SSOT = os.path.expanduser(
     # 2026-10-09 Trae CN 修：原指 脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md——
     # 该脚本中心镜像目录已缺失（读取恒失败→documented_rate 恒 None→对账静默跳过=假绿根因）。
@@ -141,7 +169,9 @@ LOG = os.path.expanduser(
 MINIMAX_PLUGIN_HOOKS = os.path.expanduser(
     "~/.minimax/plugins/bulutuo-guards/hooks/hooks.json"
 )
-# 本端 12 项共享分母清单（与其他端同口径：跨端同源共享件 11 + title_namer 族本端适配器 1）。
+# 本端 13 项共享分母清单（与其他端同口径：跨端同源共享件 12 + title_namer 族本端适配器 1）。
+# 2026-11-17 Qoder Desktop 转正轮：补 rule_fragment_inject.py——本端 Plugin hooks.json 实测
+#   已真挂（mac+win 两条命令条目），但旧清单不含它 ⇒ 本端分母静默少计 1 项（同族盲区）。
 # ⛔ 排除三项不入分母：reply_format_guard（合法停用）/ l3_conclusion_guard（全端永久关闭）/
 #   session_memory_quality_guard（N/A·Trae Work 专属·本端无 session_memory 数据结构）。
 # title_namer 族本端适配器名 = minimaxcode_title_namer.py（对齐 zcode_title_namer / traecode_title_namer 先例）。
@@ -149,14 +179,37 @@ MINIMAX_ITEMS = (
     "crossend_guard.py", "route_inject_prompt.py", "route_miss_feeder.py",
     "kb_inject_prompt.py", "route_unknown_unknown.py", "audit_search_kb.py",
     "route_audit.py", "route_guard_audit.py", "feedback_detect.py",
-    "rule_three_layer_guard.py", "card_id_guard.py",
+    "rule_three_layer_guard.py", "card_id_guard.py", "rule_fragment_inject.py",
     "minimaxcode_title_namer.py",
 )
 
-# 11-Hook 清单（SSOT §二·七 真相源·分母统一为 11·含 crossend_guard·2026-08-26 你拍板 12
-#   → 2026-09-12 起 11：l3_conclusion_guard 全端永久关闭移出清单，仿 reply_format_guard 全局移除先例）
+# 2026-11-26 Antigravity 机械校验腿：官方 ~/.gemini/config/hooks.json（6事件 camelCase protojson）
+# 经统一适配器 antigravity_hook_adapter.py 承载 13 项共享分母（含 antigravity_title_namer）。
+ANTIGRAVITY_HOOKS_JSON = os.path.expanduser("~/.gemini/config/hooks.json")
+ANTIGRAVITY_ADAPTER = os.path.expanduser(
+    "[记忆共享中心]/脚本中心/antigravity_hook_adapter.py"
+)
+ANTIGRAVITY_ITEMS = (
+    "crossend_guard.py", "route_inject_prompt.py", "route_miss_feeder.py",
+    "kb_inject_prompt.py", "route_unknown_unknown.py", "audit_search_kb.py",
+    "route_audit.py", "route_guard_audit.py", "feedback_detect.py",
+    "rule_three_layer_guard.py", "card_id_guard.py", "rule_fragment_inject.py",
+    "antigravity_title_namer.py",
+)
+
+# 13-Hook 清单（SSOT §二·七 真相源·分母统一为 13·含 crossend_guard·2026-08-26 你拍板 12
+#   → 2026-09-12 起 11：l3_conclusion_guard 全端永久关闭移出清单，仿 reply_format_guard 全局移除先例
+#   → 2026-10-09 起 12：session_title_namer 族转正
+#   → 2026-11-17 起 13：rule_fragment_inject.py 转正（Qoder Desktop 铁律注入静默失效根治轮·
+#     此前系矩阵第 209 行有独立登记行、7 端已落地并验证，却不在 HOOKS 计数集内
+#     ⇒ 任何端漏挂它，本对账器结构性看不见=「12/12 无漂移」与「一个都没挂」读数相同。
+#     转正依据 #BC0116 双门槛：①≥2 端落地并验证（实 7 端：WB 聚合承载/WBAI/QD/QCN/ZCode/TraeCN/MiniMax）
+#     ②属宪法级必需链路（规则注入·与 route_inject/kb_inject 同族）））
 # crossend_guard 定位：跨工具中立守卫（多工具共居家目录均需·非 Qoder 专属）
-# 分母口径规则：所有平台统一分母 = 11（含 crossend）·🔴待支持计入分母·N/A排除分母
+# 分母口径规则：分母一律由 HOOKS（含 crossend·现 13）派生，⛔任何端写死数字
+#   ·🔴待支持计入分母·N/A排除分母（历史口径注：2026-08-26 拍板统一 12 → 09-12 起 11 → 10-09 起 12 → 11-17 起 13）
+#   ⚠️各 check_* docstring 里的「分母=N」系该端立项当时的口径记录（含 2026-11-17 前的旧值），
+#      权威读数只看代码 len()——2026-11-17 Qoder Desktop 治尺轮把全部写死分母改为派生，未逐端重写他人说明。
 HOOKS = [
     ("crossend_guard.py", "SessionStart", True, "跨工具中立·多工具共居家目录均需·2026-08-26 你拍板统一分母"),
     ("route_inject_prompt.py", "UserPromptSubmit", True, ""),
@@ -176,6 +229,10 @@ HOOKS = [
     ("card_id_guard.py", "Stop", True, "AI学习库立场卡编号防撞·hook 模式 exit 0 放行"),
     ("session_title_namer 族", "SessionStart/UserPromptSubmit/pre-step", True,
      "2026-10-09 自实验区转正（门槛①7端落地+你令）·各端适配器名:session_title_namer(WB)/dsh_title_namer(DSH)/traecode_title_namer(TraeCN)/qodercn_title_namer(QCN)/qoderdesktop_title_namer(QD)/zcode_title_namer(ZCode)/wbai_title_namer(WBAI)/buluotuo-session-title-hook(Hermes插件)·已落地端的分子计法由各端 check 函数按其适配器名特判（未特判端分子暂少计1·回写期口径）"),
+    ("rule_fragment_inject.py", "UserPromptSubmit", True,
+     "2026-11-17 转正（铁律段预注入硬墙·Solution A 2026-09-01 建）·WB/Qoder Desktop 端经 ups_aggregator "
+     "provider `rule_fragment` 承载（台账留痕 ran/ok 实证·非顶层直挂）·MiniMax 端 Plugin 直挂·"
+     "各端 🔴待支持（无 UserPromptSubmit 事件面）计入分母不排除"),
 ]
 
 # 平台级合法停用（⛔排除分母·端特例版·对齐 reply_format 全局移除先例）：
@@ -187,10 +244,10 @@ SRC_EXCLUDED = {
 
 
 def log_line(msg):
-    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 [记忆共享中心] 占位符未展开，
+    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 ~/个人AI档案 占位符未展开，
     #   原地落盘会在包内造出 [记忆共享中心]/脚本中心/logs/*.log ⇒ 卫生门禁自指污染（verify 报红）。
     #   判据=占位符未展开即不写日志；用户机经安装器替换成真实 MC 路径后才落盘。
-    if "[记忆共享中心]" in LOG:
+    if "~/个人AI档案" in LOG:
         return
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
@@ -271,6 +328,34 @@ def actual_mounted(settings):
     return counted, dead_only, unverified_only
 
 
+def qoder_ups_carried(command, profile="qoderdesktop"):
+    """从 Qoder 系 UPS 聚合器注册块派生共享 Hook 承载集合（只读，不 import 执行）。"""
+    m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", command or "")
+    if not m:
+        return set()
+    path = os.path.expanduser(m.group(1))
+    if not os.path.isfile(path):
+        return set()
+    block_name = "QODERCN_PROVIDERS" if profile == "qodercn" else "QODERDESKTOP_PROVIDERS"
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+        block = re.search(r"%s\s*=\s*\[(.*?)\n\]" % block_name, text, re.S)
+        if not block:
+            return set()
+        providers = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", block.group(1)))
+    except Exception:
+        return set()
+    mapping = {
+        "rule_fragment": "rule_fragment_inject.py",
+        "kb_inject": "kb_inject_prompt.py",
+        "route_inject": "route_inject_prompt.py",
+        "route_miss": "route_miss_feeder.py",
+        "qoderdesktop_title_namer": "session_title_namer 族",
+        "qodercn_title_namer": "session_title_namer 族",
+    }
+    return {hook for provider, hook in mapping.items() if provider in providers}
+
+
 def documented_rate(col=3):
     """从 SSOT §二·七 接入率行提取指定平台列（col=1 起·与表头列序一致）。
 
@@ -327,17 +412,29 @@ def hermes_expected_from_ssot():
         return None
     hook_names = [h[0] for h in HOOKS]
     result = {}
+    hermes_col = None  # 2026-11-05 根治列漂移：原取末列（MiniMax 加入后错读他端格）→ 按表头 Hermes 列位读
     for line in txt.splitlines():
+        if hermes_col is None and line.startswith("|") and "Hermes" in line and "Hook" in line:
+            hdr = [h.strip() for h in line.split("|")]
+            if "Hermes" in hdr:
+                hermes_col = hdr.index("Hermes")
+            continue
         m = re.match(r"\|\s*([\w]+\.py)\s*（", line)  # 全角括号（
         if not m or m.group(1) not in hook_names:
             continue
         cells = [c.strip() for c in line.split("|")]
-        if len(cells) < 3:
+        if len(cells) < 3 or hermes_col is None or hermes_col >= len(cells):
             continue
-        # markdown 表格行尾是 `|`，split("|") 末元素为空串；
-        # 倒数第二格才是最后一列数据（Hermes 列）。
-        hermes_cell = cells[-2] if cells[-1] == "" else cells[-1]
+        hermes_cell = cells[hermes_col]
+        if "端适配承载" in hermes_cell:  # Hermes crossend=适配承载(=已接·⛔ 前缀防误判未接)
+            hermes_cell = "✅(端适配承载) " + hermes_cell
         result[m.group(1)] = hermes_cell
+    # title_namer 行名无 .py（"session_title_namer 族（..."）→正则漏→别名补
+    for line in txt.splitlines():
+        if line.startswith("|") and "session_title_namer" in line and "session_title_namer 族" not in result:
+            _c = [c.strip() for c in line.split("|")]
+            if hermes_col is not None and hermes_col < len(_c) and _c[hermes_col].startswith("✅"):
+                result["session_title_namer 族"] = _c[hermes_col]
     if not result:
         log_line("[platform_adaptation_check:hermes] §二·七 Hermes 列解析为空→疑似SSOT结构变更·需人工核对(非静默放行)")
     return result if result else None
@@ -403,7 +500,11 @@ def check_hermes():
         _spec = _ilu.spec_from_file_location("route_audit_hook_probe", os.path.expanduser("~/.hermes/plugins/route-audit-hook/__init__.py"))
         _mod = _ilu.module_from_spec(_spec)
         _spec.loader.exec_module(_mod)
-        _reach = {n: bool(_mod._find_script(n)) for n in ("route_audit.py", "route_guard_audit.py", "deident_plugins.py")}
+        # 探针名单须 == 插件 _AUDIT_SCRIPTS 职责（2026-11-05 根治：原误探 deident_plugins.py——
+        # deident 系发布期脱敏工具，非会话审计职责，SSOT 从未登记；插件头「由 deident 生成」
+        # 仅为脱敏补丁标记非运行时依赖，误读致假 DRIFT；同时补探 route_reconcile_report.py
+        # （_AUDIT_SCRIPTS 第三成员，原名单漏探=静默盲区）。
+        _reach = {n: bool(_mod._find_script(n)) for n in ("route_audit.py", "route_guard_audit.py", "route_reconcile_report.py")}
         _adapter = getattr(_mod, "_KB_ADAPTER", None)
         _reach["adapter"] = bool(_adapter and (os.path.isfile(_adapter) or os.path.isdir(_adapter)))
     except Exception as _e:
@@ -413,7 +514,7 @@ def check_hermes():
         if _miss:
             drift.append(f"插件同源诊断不可达: {_miss}（层1.5·A4'）")
         else:
-            log_line("[层1.5·import] 三脚本+adapter 经插件 _find_script 全可达（真源同源·零候选复刻）")
+            log_line("[层1.5·import] 三脚本(route_audit/route_guard_audit/route_reconcile_report)+adapter 经插件 _find_script 全可达（真源同源·零候选复刻）")
     # 对偶完整性自证（A4''②·修复面⊆观测面）
     if _reach is not None:
         log_line("[对偶] 修复面:插件候选→审计账本+import观测 / rp.custom_route→import观测 / adapter迁顶层→import观测(adapter位) ✓ 同构")
@@ -472,17 +573,24 @@ def dsh_actual_mounted():
         "kb_inject_prompt.py": ("spawnGetStdout(kbInject",),
         # 2026-09-10 新增·第 4 通道（对话标题统一命名·跨平台共享机制·首批 WB/DSH 接入）
         "dsh_title_namer.py": ("spawn('python3', [titleNamer", 'spawn("python3", [titleNamer'),
+        # 2026-11-19：铁律段预注入第 13 项接入（DSH 端补缺）
+        "rule_fragment_inject.py": ("spawnGetStdout(ruleFragment",),
     }
     for hook, patterns in pre_step_calls.items():
         if any(p in src for p in patterns):
             mounted.add(hook)
+    # 2026-11-19 DSH 特判（对齐 v0.9.1/v0.9.2/v0.9.3 他端先例）：本端适配器名 dsh_title_namer.py
+    # 不含 HOOKS 字面名「session_title_namer 族」→ 恒 ❌ 假红（尺没量到≠对象真缺）；按 HOOKS 注记补认。
+    if "dsh_title_namer.py" in mounted:
+        mounted.add("session_title_namer 族")
     return mounted
 
 
 def check_dsh(fix=False):
     """DSH 端 drift 校验（v0.7·幽灵挂载根治：文档声称↔插件实盘机械对账）。
 
-    分母=11（13-Hook 清单 - crossend N/A - reply_format ⛔合法停用）。
+    分母=len(applicable)（13-Hook 清单 − crossend N/A；reply_format_guard 2026-08-26 已整体移出清单，
+    不再作为减法项·原写「分母=11」系清单收敛前旧值——2026-11-17 派生校订，代码不写死数字）。
     依据 SSOT §二·七 分母口径注记 ①排除分母：crossend（N/A·DSH 无 Qoder 式跨端场景）
     + reply_format_guard（皮叔 2026-08-13 决策·pre-step 预防式 SOUL 契约注入已覆盖其职责·
     事后反馈注入打乱回复节奏·2026-08-16 从 STOP_GUARDS 移除·⛔合法停用排除分母·见 v1.3.14）。
@@ -783,7 +891,7 @@ def check_traework(fix=False):
     applicable = [h for h in HOOKS if h[0] in
                   {"route_audit.py", "route_guard_audit.py", "audit_search_kb.py",
                    "rule_three_layer_guard.py", "card_id_guard.py"}]
-    denominator = len([h for h in HOOKS if h[2]])  # 11：HOOKS 现 11 项·l3/reply 已移出·🔴待支持计入不排除
+    denominator = len([h for h in HOOKS if h[2]])  # 分母随 HOOKS 派生（⛔写死·2026-11-17 转正后自动扩）·🔴待支持计入不排除
     yes = sum(1 for n, _, _, _ in applicable if n in mounted)  # 实接共享=5·专属另计不含比值
     rate = f"{yes}/{denominator}"
     doc = documented_rate(7)  # Trae Work 列 = col 7·5/11
@@ -796,7 +904,7 @@ def check_traework(fix=False):
     detail = " | ".join(
         f"{n}:{'✅' if n in mounted else '❌'}" for n, _, _, _ in applicable
     )
-    detail += " | 🔴待支持(计入分母):route_inject/miss_feeder/kb_inject/l3/reply/unknown_unknown/feedback"
+    detail += " | 🔴待支持(计入分母):route_inject/miss_feeder/kb_inject/l3/reply/unknown_unknown/feedback/rule_fragment"
     detail += f" | 专属 session_memory_quality_guard.py:{'✅' if has_exclusive else '❌'}(另计)"
     if doc is not None and doc != str(yes):
         msg = (
@@ -847,16 +955,15 @@ def doubaowork_actual_mounted():
 def check_doubaowork(fix=False):
     """豆包办公端 drift 校验（2026-08-25 第10端机械校验·执行证据校验路径·第一性原理修正）。
 
-    诚实分母=11（HOOKS 现 11 项·l3_conclusion/reply_format 已移出清单·2026-10-09 随清单收敛；
-      旧口径 13-Hook - crossend=12 已过时，2026-08-25 第一性原理修正曾推翻原 8/12）：
+    诚实分母=13（HOOKS 现 13 项·rule_fragment_inject 2026-11-17 转正第 13 项；l3_conclusion/reply_format 归软约束·不计分子）：
       crossend N/A（Qoder 系专属·设计不适用）→ 唯一排除分母
-      3 入站改写（route_inject/miss_feeder/kb_inject·无 UserPromptSubmit 事件）+ feedback_detect
-      （无完整转录）→ 🔴待支持·计入分母（功能装不上·非排除）
+      5 件 🔴待支持·计入分母（功能装不上·非排除）：route_inject/miss_feeder/kb_inject/rule_fragment_inject
+      （无 UserPromptSubmit 事件）+ feedback_detect（无完整转录）
       6 个需要 transcript 的守卫（route_audit/audit_search_kb/route_guard_audit/unknown_unknown/
       reply_format/l3_conclusion）→ 🟡软约束（Skill 内校验 AI 自觉·非机械执行·不计入分子）
       实接机械执行 = 2 个文件级守卫（patrol 实挂·rule_three_layer/card_id）
-      → 接入率 2/11 (18%)。
-      对账 SSOT §二·七 豆包办公列（col 10·2/11）。
+      → 接入率 2/13 (15%)。
+      对账 SSOT §二·七 豆包办公列（col 10·2/13）。
 
     执行证据校验路径（创新·不读配置文件）：
       不读 settings.json（豆包办公无配置文件在文件系统），读巡逻脚本执行产物+心跳新鲜度（≤60min）。
@@ -877,7 +984,7 @@ def check_doubaowork(fix=False):
         heartbeat_fresh = False
     applicable = [h for h in HOOKS if h[0] in
                   {"rule_three_layer_guard.py", "card_id_guard.py"}]
-    denominator = len([h for h in HOOKS if h[2]])  # 11：HOOKS 现 11 项·l3/reply 已移出·🔴待支持计入·6转录类🟡软约束不计分子
+    denominator = len([h for h in HOOKS if h[2]])  # 分母随 HOOKS 派生（⛔写死）·🔴待支持计入·6转录类🟡软约束不计分子
     yes = sum(1 for n, _, _, _ in applicable if n in mounted)  # 实接机械执行=2
     rate = f"{yes}/{denominator}"
     doc = documented_rate(10)  # 豆包办公列 = 表头第11列(索引10)·2/11（documented_rate 按表头列序解析·不依赖星号格式）
@@ -891,7 +998,7 @@ def check_doubaowork(fix=False):
         f"{n}:{'✅' if n in mounted else '❌'}" for n, _, _, _ in applicable
     )
     detail += " | 🟡软约束(AI自觉·不计分子):route_audit/audit_search_kb/route_guard_audit/unknown_unknown/reply_format/l3_conclusion"
-    detail += " | 🔴待支持(计入分母):route_inject/miss_feeder/kb_inject/feedback_detect"
+    detail += " | 🔴待支持(计入分母):route_inject/miss_feeder/kb_inject/feedback_detect/rule_fragment"
     detail += f" | 心跳:{'✅新鲜≤60min' if heartbeat_fresh else '❌过期/缺失(巡逻未运行)'}"
     if doc is not None and doc != str(yes):
         msg = (
@@ -961,7 +1068,10 @@ def check_traecn(fix=False):
              "route_unknown_unknown.py", "audit_search_kb.py", "route_audit.py",
              "route_guard_audit.py", "feedback_detect.py", "rule_three_layer_guard.py",
              "card_id_guard.py", "rule_fragment_inject.py", "traecode_title_namer.py")
-    denominator = 12
+    # 分母派生自 items 本体（2026-11-17 与 zwork/minimaxcode 同批根治）：写死值在
+    #   分母转正时静默不跟 ⇒ 分子>分母的自相矛盾读数。⚠️本 items 仍是 HOOKS 的第二本账
+    #   （crossend N/A 排除＋端适配器名 traecode_title_namer 特判），合流属待立项，本轮只修尺不自扩面。
+    denominator = len(items)
     yes = sum(1 for n in items if n in mounted)
     rate = f"{yes}/{denominator}"
     doc = documented_rate(15)  # Trae CN 列 = 第 15 个平台列（表尾·2026-10-09 插列）
@@ -1020,7 +1130,7 @@ def minimaxcode_actual_mounted():
 def check_minimaxcode(fix=False):
     """MiniMax Code 端 drift 校验（第 21 端机械校验腿·2026-10-25·皮叔令「全面更新·该登记登记」）。
 
-    分母=12（与其他端同口径）：
+    分母=len(MINIMAX_ITEMS)（与其他端同口径·派生自清单本体，2026-11-17 rule_fragment_inject 转正后随其扩到 13）：
       UPS 直挂：route_inject_prompt / route_miss_feeder / kb_inject_prompt / rule_fragment_inject
       Stop 直挂：route_unknown_unknown / audit_search_kb / route_audit / route_guard_audit /
                  feedback_detect / rule_three_layer_guard / card_id_guard
@@ -1039,7 +1149,9 @@ def check_minimaxcode(fix=False):
             "minimaxcode", "~/.minimax/plugins/bulutuo-guards/hooks/hooks.json",
             MINIMAX_PLUGIN_HOOKS)
     items = MINIMAX_ITEMS
-    denominator = 12
+    # 分母派生自 items 本体（2026-11-17 根治·与 zwork 同批）：原写死 12 ⇒ MINIMAX_ITEMS
+    #   随转正扩到 13 后本端读数变成「13/12」（分子>分母＝机器字段自己说谎），同族病。
+    denominator = len(items)
     yes = sum(1 for n in items if n in mounted)
     rate = f"{yes}/{denominator}"
     doc = documented_rate(17)  # MiniMax Code 列 = 第 17 个平台列（表尾·2026-10-23 加列）
@@ -1072,6 +1184,114 @@ def check_minimaxcode(fix=False):
     return 0
 
 
+def antigravity_actual_mounted():
+    """读 Antigravity 实盘：~/.gemini/config/hooks.json + 适配器及目标脚本磁盘存在性。"""
+    try:
+        cfg = json.load(open(ANTIGRAVITY_HOOKS_JSON, encoding="utf-8"))
+    except Exception:
+        return None
+    evt_cmds = {"SessionStart": [], "PreInvocation": [], "Stop": []}
+    for _grp_name, grp in cfg.items():
+        if not isinstance(grp, dict):
+            continue
+        for evt in evt_cmds:
+            for h in grp.get(evt, []) or []:
+                if isinstance(h, dict) and h.get("type") == "command":
+                    evt_cmds[evt].append(h.get("command", ""))
+    # 兼顾 hooks.<Event> 形态
+    if isinstance(cfg.get("hooks"), dict):
+        for evt in evt_cmds:
+            for g in cfg["hooks"].get(evt, []) or []:
+                if isinstance(g, dict):
+                    for h in g.get("hooks", []) or []:
+                        if isinstance(h, dict) and h.get("type") == "command":
+                            evt_cmds[evt].append(h.get("command", ""))
+
+    all_blob = "\n".join(c for cs in evt_cmds.values() for c in cs)
+    mounted = {n for n in ANTIGRAVITY_ITEMS if n in all_blob}
+
+    if os.path.isfile(ANTIGRAVITY_ADAPTER):
+        try:
+            adapter_src = open(ANTIGRAVITY_ADAPTER, encoding="utf-8").read()
+        except Exception:
+            adapter_src = ""
+        _sc_root = os.path.expanduser("[记忆共享中心]/脚本中心")
+        _rel_targets = {
+            "route_inject_prompt.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_inject_prompt.py"),
+            "route_miss_feeder.py": os.path.join(_sc_root, "路由", "route_miss_feeder.py"),
+            "kb_inject_prompt.py": os.path.join(_sc_root, "kb_inject_prompt.py"),
+            "rule_fragment_inject.py": os.path.join(_sc_root, "记忆蒸馏", "rule_fragment_inject.py"),
+            "antigravity_title_namer.py": os.path.join(_sc_root, "adapters", "antigravity_title_namer.py"),
+            "route_unknown_unknown.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_unknown_unknown.py"),
+            "audit_search_kb.py": os.path.join(_sc_root, "audit_search_kb.py"),
+            "route_audit.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_audit.py"),
+            "route_guard_audit.py": os.path.join(_sc_root, "路由", "route_guard_audit.py"),
+            "feedback_detect.py": os.path.join(_sc_root, "记忆蒸馏", "feedback_detect.py"),
+            "rule_three_layer_guard.py": os.path.join(_sc_root, "守卫", "rule_three_layer_guard.py"),
+            "card_id_guard.py": os.path.join(_sc_root, "守卫", "card_id_guard.py"),
+        }
+        ss_blob = "\n".join(evt_cmds["SessionStart"])
+        pre_blob = "\n".join(evt_cmds["PreInvocation"])
+        stop_blob = "\n".join(evt_cmds["Stop"])
+        if "antigravity_hook_adapter.py" in ss_blob and "--session-start" in ss_blob:
+            _ce = os.path.expanduser("~/.gemini/config/hooks/crossend_guard.py")
+            if "crossend_guard.py" in adapter_src and os.path.isfile(_ce):
+                mounted.add("crossend_guard.py")
+        if "antigravity_hook_adapter.py" in pre_blob and "--pre-invocation" in pre_blob:
+            for item in ("route_inject_prompt.py", "route_miss_feeder.py", "kb_inject_prompt.py",
+                         "rule_fragment_inject.py", "antigravity_title_namer.py"):
+                if item in adapter_src and os.path.isfile(_rel_targets[item]):
+                    mounted.add(item)
+        if "antigravity_hook_adapter.py" in stop_blob and "--stop" in stop_blob:
+            for item in ("route_unknown_unknown.py", "audit_search_kb.py", "route_audit.py",
+                         "route_guard_audit.py", "feedback_detect.py", "rule_three_layer_guard.py",
+                         "card_id_guard.py"):
+                if item in adapter_src and os.path.isfile(_rel_targets[item]):
+                    mounted.add(item)
+    return mounted
+
+
+def check_antigravity(fix=False):
+    """Antigravity 端 drift 校验（2026-11-26·~/.gemini/config/hooks.json + antigravity_hook_adapter.py）。"""
+    mounted = antigravity_actual_mounted()
+    if mounted is None:
+        return report_source_missing(
+            "antigravity", "~/.gemini/config/hooks.json", ANTIGRAVITY_HOOKS_JSON)
+    items = ANTIGRAVITY_ITEMS
+    denominator = len(items)
+    yes = sum(1 for n in items if n in mounted)
+    rate = f"{yes}/{denominator}"
+    col = 17  # Antigravity 列 = 第 17 个平台列（表尾·2026-11-26 加列）
+    doc = documented_rate(col)
+    _df = documented_fraction(col)
+    if _df is not None and _df.split("/")[0] == str(yes) and _df.split("/")[1] != str(denominator):
+        _dm = (f"[DRIFT-DEN] antigravity 纯分母变更：文档 {_df} vs 计算 {yes}/{denominator}"
+               "（分子一致·分子门禁盲区）")
+        print(_dm); log_line(_dm)
+        if fix:
+            fix_ssot_rate("antigravity", yes, denominator, col)
+    detail = " | ".join(f"{n}:{'✅' if n in mounted else '❌'}" for n in items)
+    if doc is None:
+        msg = f"[WARN] antigravity 文档列(col{col})解析为空·无法对账——按实盘记录 {rate}（{detail}）"
+        print(msg); log_line(msg)
+        return 0
+    if doc != str(yes):
+        msg = (f"[DRIFT] antigravity 实测 {rate} ≠ 文档记录 {doc}/{denominator} —— "
+               f"SSOT §二·七 Antigravity 列与实盘脱节（{detail}）")
+        print(msg); log_line(msg)
+        if fix:
+            fix_ssot_rate("antigravity", yes, denominator, col)
+            missing = [n for n in items if n not in mounted]
+            if missing:
+                print(f"[SUGGEST] antigravity 清单内未挂：{', '.join(missing)}"
+                      " —— 确认是停用(改文档注记)还是漏挂(补 hooks.json/adapter)")
+                log_line(f"[SUGGEST] antigravity 未挂 {missing}")
+    else:
+        _ok = f"[OK] antigravity 接入率 {rate} 无漂移（{detail}）"
+        print(_ok); log_line(_ok)
+    return 0
+
+
 ZWORK_RECEIPT = os.path.expanduser(
     "~/Library/Application Support/AutoClaw-official/doenglingz/installed_manifest.json")
 ZWORK_AGENTS_MD = os.path.expanduser("[记忆共享中心]/AutoClaw/AGENTS.md")
@@ -1082,7 +1302,7 @@ ZWORK_SLICES_MANIFEST = os.path.expanduser(
 ZWORK_W2_HEARTBEAT = os.path.expanduser(
     "[记忆共享中心]/数字分身/scripts/last_run_doenglingz_slice_watch.ts")
 ZWORK_ROUTE_ENDPOINTS = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/route_endpoints.json")
+    "[记忆共享中心]/自定义层/待完成工作/路由家族/route_endpoints.json")
 ZWORK_CONFIG_ROOT = os.path.expanduser("~/Library/Application Support/AutoClaw-official")
 
 
@@ -1090,13 +1310,14 @@ def check_zwork(fix=False):
     """Zwork 端 drift 校验（第 19 端机械校验腿·2026-10-25·皮叔令「要机械」）。
 
     本端=平台托管型软约束端（capability.yaml 端声明 hooks_event/hook_stdout_inject/
-    settings_json=false·10-25 配置根 find 复核无任何 hooks/settings 面）⇒ 12-Hook
-    分子=0 是「装不上」的平台边界如实读数（🔴待支持计入分母·对齐 SSOT 口径），⛔不是缺口。
+    settings_json=false·10-25 配置根 find 复核无任何 hooks/settings 面）⇒ Hook
+    分子=0 是「装不上」的平台边界如实读数（分母随 HOOKS 派生·现 13·🔴待支持计入分母·
+    对齐 SSOT 口径），⛔不是缺口。
     机械核验对象=童灵包 v2.1.3 真接入承载（10-12 起在端·回执 install_receipt.py 产出
     ⛔禁手写）：8 件承载逐项机械判（回执 verdict/missing + 组件在盘 + K2 标记对 +
     准则节 + SOUL 锚 + 切片 src_hash + W2 心跳 + 观测层）+ 无 hook 面（出现即红=
     漂移方向只许偏红）。
-    对账 SSOT §二·七 Zwork 列（col 14）：接入率 0/12 + 端承载 +8
+    对账 SSOT §二·七 Zwork 列（col 14）：接入率 0/13（分母派生·2026-11-17 起，立项时 0/12）+ 端承载 +8
     （panel_snapshot v0.9.14 extra 同源·口径=installed capabilities+components+twin_core）。
     rc 恒 0（报告制·漂移只打印+日志，--fix 才动文档）。
     """
@@ -1167,7 +1388,7 @@ def check_zwork(fix=False):
                        "status=%s" % row.get("status")))
     except Exception as e:
         checks.append(("观测层(route_endpoints)", False, "读取失败:%s" % e))
-    # 13) 无 hook 注册面=平台边界（机械确认 0/12 的成因·出现 hook 面则偏红人工复核）
+    # 13) 无 hook 注册面=平台边界（机械确认 Hook 分子 0 的成因·出现 hook 面则偏红人工复核）
     hook_face = [p for p in (
         os.path.join(ZWORK_CONFIG_ROOT, "settings.json"),
         os.path.join(ZWORK_CONFIG_ROOT, "hooks.json")) if os.path.exists(p)]
@@ -1190,8 +1411,10 @@ def check_zwork(fix=False):
                         for name, ok, d in checks)
 
     # SSOT 对账（col 14 = Zwork 列）
-    yes = 0            # 12-Hook 分子：无 hook 注册面 ⇒ 0（平台边界·非缺口）
-    denominator = 12
+    yes = 0            # Hook 分子：无 hook 注册面 ⇒ 0（平台边界·非缺口·分母随 HOOKS 派生）
+    # 2026-11-17 Qoder Desktop 治尺：原写死 12 ⇒ HOOKS 转正扩项时本端分母静默不跟（=本次根治的
+    #   「漏项对仪器结构性看不见」同族病·只是发生在自己腿上）。改由 HOOKS 派生，⛔人肉填。
+    denominator = len([h for h in HOOKS if h[2]])
     doc = documented_rate(14)
     _df = documented_fraction(14)
     if _df is not None and _df.split("/")[0] == str(yes) and _df.split("/")[1] != str(denominator):
@@ -1219,17 +1442,17 @@ def check_zwork(fix=False):
         print(_dm); log_line(_dm)
     if doc is None:
         msg = ("[WARN] zwork 文档列(col14)解析为空·无法对账——按实盘记录 端承载 %d/8·"
-               "12-Hook 0/12 平台边界（%s）" % (承载_ok, detail))
+               "%d-Hook 0/%d 平台边界（%s）" % (承载_ok, denominator, denominator, detail))
         print(msg); log_line(msg)
         return 0
     if doc != str(yes):
-        msg = ("[DRIFT] zwork 实测 12-Hook %d/%d(平台边界) ≠ 文档记录 %s/%d —— "
-               "SSOT §二·七 Zwork 列与实盘脱节（%s）" % (yes, denominator, doc, denominator, detail))
+        msg = ("[DRIFT] zwork 实测 %d-Hook %d/%d(平台边界) ≠ 文档记录 %s/%d —— "
+               "SSOT §二·七 Zwork 列与实盘脱节（%s）" % (denominator, yes, denominator, doc, denominator, detail))
         print(msg); log_line(msg)
         if fix:
             fix_ssot_rate("zwork", yes, denominator, 14)
     else:
-        _ok = ("[OK] zwork 12-Hook 接入率 %d/%d 无漂移（平台边界·装不上非缺口）·"
+        _ok = ("[OK] zwork 接入率 %d/%d 无漂移（平台边界·装不上非缺口）·"
                "端承载机械核验 %d/8（%s）" % (yes, denominator, 承载_ok, detail))
         print(_ok); log_line(_ok)
     return 0
@@ -1259,7 +1482,78 @@ def documented_fraction(col):
 
 
 
+# SSOT 写锁（跨平台·2026-11-05 SSOT柱子拆解·模块1：fix_ssot_rate 原为裸 read-modify-write，
+#   并发 --fix 会丢更新/写半行；对齐 search_kb.py v2.2.10 flock+msvcrt 降级形态）
+try:
+    import fcntl
+    def _ssot_flock_ex(_fh): fcntl.flock(_fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    def _ssot_flock_un(_fh): fcntl.flock(_fh, fcntl.LOCK_UN)
+    _SSOT_HAS_LOCK = True
+except ImportError:
+    try:
+        import msvcrt
+        def _ssot_flock_ex(_fh): msvcrt.locking(_fh, msvcrt.LK_NBLCK, 1)
+        def _ssot_flock_un(_fh): pass
+        _SSOT_HAS_LOCK = True
+    except ImportError:
+        _SSOT_HAS_LOCK = False
+        def _ssot_flock_ex(_fh): pass
+        def _ssot_flock_un(_fh): pass
+
+
+def _ssot_acquire(timeout=5.0):
+    """取 SSOT 排它写锁·有界重试·fail-open：成功返锁文件对象，超时返 None。"""
+    try:
+        lf = open(SSOT + ".fix.lock", "a")
+    except Exception:
+        return None
+    if not _SSOT_HAS_LOCK:
+        return lf  # 无锁能力环境：不加锁仍走原子写（至少保证无半行）
+    import time as _t
+    _dl = _t.time() + timeout
+    while True:
+        try:
+            _ssot_flock_ex(lf.fileno())
+            return lf
+        except OSError:
+            if _t.time() >= _dl:
+                try:
+                    lf.close()
+                except Exception:
+                    pass
+                return None
+            _t.sleep(0.05)
+
+
+def _ssot_release(lf):
+    if lf is None:
+        return
+    try:
+        _ssot_flock_un(lf.fileno())
+    except Exception:
+        pass
+    try:
+        lf.close()
+    except Exception:
+        pass
+
+
 def fix_ssot_rate(args_src, yes, denominator, col):
+    """--fix 自动同步 SSOT 接入率行的对外入口（加锁包装·2026-11-05）。
+    read-modify-write 全程持排它锁；取锁超时→fail-open 跳过（守 Hook 三纪律·不阻断对话收尾）。"""
+    if "~/个人AI档案" in SSOT:  # 2026-11-05 C1(N8)：占位符未展开态(装机前)不写·对齐 log_line 卫生门禁意图（不静默产生包内脏文件）
+        return False
+    _lf = _ssot_acquire()
+    if _lf is None:
+        log_line("[platform_adaptation_check:fix] 取 SSOT 写锁超时/不可得→fail-open 跳过（不硬写）")
+        return False
+    try:
+        return _fix_ssot_rate_inner(args_src, yes, denominator, col)
+    finally:
+        _ssot_release(_lf)
+
+
+def _fix_ssot_rate_inner(args_src, yes, denominator, col):
     """--fix 模式：自动同步 SSOT §二·七 接入率行（低风险·可逆·机械替换）。
 
     同时更新分子和分母（如 13/13 → 12/12），确保分母随 Hook 清单变化。
@@ -1312,8 +1606,28 @@ def fix_ssot_rate(args_src, yes, denominator, col):
 
     if fixed:
         try:
-            with open(SSOT, "w", encoding="utf-8") as f:
-                f.write("\n".join(lines) + "\n")
+            import tempfile as _tf
+            _dir = os.path.dirname(SSOT) or "."
+            _mode = 0o644
+            try:
+                _mode = os.stat(SSOT).st_mode & 0o777
+            except Exception:
+                pass
+            fd, tmp = _tf.mkstemp(dir=_dir, prefix=".ssotfix_", suffix=".tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+                try:
+                    os.chmod(tmp, _mode)  # 保持原文件权限（mkstemp 默认 0600·不降权限）
+                except Exception:
+                    pass
+                os.replace(tmp, SSOT)  # POSIX/Win 皆原子替换·读者不见半行
+            except Exception:
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+                raise
             print(f"[FIXED] {args_src} SSOT §二·七 接入率已自动同步为 {yes}/{denominator}")
             return True
         except Exception:
@@ -1618,10 +1932,13 @@ def _retired_selftest():
     return ok == total
 
 
+SRC_ALIASES = {"qoderdesktop": "qoder-desktop"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="workbuddy",
-                    choices=["workbuddy", "hermes", "qoder-desktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork"],
+                    choices=["workbuddy", "hermes", "qoder-desktop", "qoderdesktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork", "antigravity"],
                     help="平台源：workbuddy=读 ~/.workbuddy/settings.json；hermes=读 config.yaml plugins.enabled；qoder-desktop=读 ~/.qoder/settings.json；qoder-cn=读 ~/.qoder-cn/settings.json；dsh=读插件 index.js 实盘（STOP_GUARDS+pre-step）；zcode=读 ~/.zcode/cli/config.json hooks.events 实盘；autoclaw=读 openclaw.json+patrol 实盘（2026-08-22 第7端）；lobsterai=读 openclaw.json plugins.allow+patrol+state/hooks 实盘（2026-08-22 第8端）；traework=读 route_traework_patrol.sh 实盘（2026-08-22 第9端·Trae Work 无 hooks 平台边界·守卫全挂 patrol 拉模式）；doubaowork=读 route_doubaowork_patrol.sh 实盘+心跳（2026-08-25 第10端·豆包办公无 hooks+无 session_memory·仅2文件级守卫可机械执行·执行证据校验路径不读配置文件）；workbuddyai=读 ~/.workbuddy-ai/settings.json（2026-09-11 第18端·WorkBuddy AI 国际版·与国内版同 schema 同代码双发行版）；traecn=读 ~/.trae-cn/hooks.json 实盘（2026-10-09 第20端·Trae CN 合并版·6事件命令式 Hook·分母11·crossend N/A·Stop 正文类经 traecn_transcript_adapter --run 承载）；zwork=读童灵包安装回执+端实体机械核验（2026-10-25 第19端·平台托管型软约束端·无 hook 注册面=0/12 平台边界·承载 8 件逐项机械判）")
     ap.add_argument("--fix", action="store_true",
                     help="自动修复模式：实测接入率与SSOT文档不一致时自动同步文档（低风险）；settings.json 缺 Hook 仅报告建议（高风险）")
@@ -1632,6 +1949,7 @@ def main():
     ap.add_argument("--retired-selftest", action="store_true",
                     help="check_retired 出厂夹具+变异自证（R1-R5·含『缺账必红』承重）")
     args = ap.parse_args()
+    args.src = SRC_ALIASES.get(args.src, args.src)
 
     if args.absorb_selftest:
         return _absorb_selftest()
@@ -1662,6 +1980,8 @@ def main():
         return check_minimaxcode(fix=args.fix)
     if args.src == "zwork":
         return check_zwork(fix=args.fix)
+    if args.src == "antigravity":
+        return check_antigravity(fix=args.fix)
 
     # 平台参数：配置文件 / SSOT 列 / 分母是否含 crossend（Qoder Desktop/CN 专属适用）
     if args.src == "qoder-desktop":
@@ -1694,12 +2014,39 @@ def main():
     # 避免把「聚合承载」误判成「未接入」（C-206 登记表与实盘脱钩同族病）。
     if args.src == "workbuddy":
         ups_carried = {"route_inject_prompt.py", "route_miss_feeder.py",
-                       "kb_inject_prompt.py", "session_title_namer 族"}
+                       "kb_inject_prompt.py", "session_title_namer 族",
+                       # 2026-11-17 Qoder Desktop 补：rule_fragment 系 ups_aggregator PROVIDERS
+                       # 第 152 行成员（台账 2026-11-15 18:04 实证 ran=true/ok=true/2777B）——
+                       # 转正入分母后若不补认，WB 顶层零命中即被判"未接入"=同款聚合承载假缺。
+                       "rule_fragment_inject.py"}
         _s, _u, _d = classify_entries(settings)
         ups_mounted = any("ups_aggregator.py" in c for _, c in _s) or \
                       any("ups_aggregator.py" in c for _, c in _u)
         if ups_mounted:
             mounted |= ups_carried
+        # 2026-11-17 Qoder Desktop 根治 WB Stop 侧同族假红（既存 5/12 DRIFT 真因）：
+        # WB Stop 已收敛为单出口 stop_hook_aggregator.py（顶层仅 1 条），其承载面写在同目录
+        # stop_hooks_registry.json（33 项）——顶层子串匹配判据读不到 ⇒ 7 件共享 Stop 全 ❌。
+        # ⛔不硬编码承载集合（防名册变更后再成第二本账）：从 settings 里的聚合器命令反推
+        # registry 路径，逐件以名册为承载证据；名册读不到则不 credit 且显形（不假绿优先）。
+        _agg_cmd = next((c for _, c in (_s + _u + _d) if "stop_hook_aggregator.py" in c), "")
+        if _agg_cmd:
+            _reg = os.path.join(os.path.dirname(os.path.abspath(
+                _agg_cmd.split("python3 ")[-1].split()[0])), "stop_hooks_registry.json")
+            stop_carried = set()
+            try:
+                _items = json.load(open(_reg, encoding="utf-8"))
+                _items = _items if isinstance(_items, list) else \
+                    _items.get("hooks", _items.get("items", []))
+                stop_carried = {i.get("name", "") if isinstance(i, dict) else str(i)
+                                for i in _items}
+            except Exception as _e:
+                _w = (f"[WARN] workbuddy Stop 聚合承载证据源不可读（{_reg}: {_e}）"
+                      f"——不 credit 承载件（⛔不假绿），7 件 Stop 按未接入计")
+                print(_w); log_line(_w)
+            if stop_carried:
+                mounted |= {n for n, _, _, _ in HOOKS
+                            if any(n.replace(".py", "") in s for s in stop_carried)}
     # 2026-10-23 童灵根治 国际版 title_namer 假缺 1：国际版适配器名=wbai_title_namer.py，
     # 不含字面串 "session_title_namer"→match_hooks 恒 ❌（实证：本会话标题即由该钩子写入
     # workbuddy.db sessions.custom_title）。按 HOOKS 清单第 140 行注记"各端适配器名特判"补认，
@@ -1713,6 +2060,10 @@ def main():
     # 与 wbai 同族——适配器别名不含 "session_title_namer" 字面串，按 HOOKS 注记特判补认。
     if args.src == "qoder-desktop":
         _s3, _u3, _d3 = classify_entries(settings)
+        _ups_cmd = next((c for _, c in (_s3 + _u3)
+                         if "ups_aggregator.py" in c and "--profile qoderdesktop" in c), "")
+        if _ups_cmd:
+            mounted |= qoder_ups_carried(_ups_cmd)
         if any("qoderdesktop_title_namer" in c for _, c in _s3) or \
            any("qoderdesktop_title_namer" in c for _, c in _u3):
             mounted.add("session_title_namer 族")
@@ -1731,10 +2082,43 @@ def main():
     # （AutoClaw/LobsterAI/Trae Work 的 title_namer ❌ 为矩阵行明记「未接·计入分母」=真缺非假缺·不特判）
     if args.src == "qoder-cn":
         _s5, _u5, _d5 = classify_entries(settings)
+        _ups_cmd = next((c for _, c in (_s5 + _u5)
+                         if "ups_aggregator.py" in c and "--profile qodercn" in c), "")
+        if _ups_cmd:
+            mounted |= qoder_ups_carried(_ups_cmd, profile="qodercn")
+        # Stop 已收敛为单一聚合器：真实 provider 在端配置根的花名册里，
+        # ⛔不能再按 settings 顶层子串判 7 件 Stop 未接入（与 WB 同型假红）。
+        _stop_cmd = next((c for _, c in (_s5 + _u5 + _d5)
+                          if "stop_hook_aggregator.py" in c), "")
+        if _stop_cmd:
+            _agg_path = _stop_cmd.split("python3 ")[-1].split()[0]
+            _reg_candidates = [
+                os.path.join(os.path.dirname(os.path.abspath(_agg_path)),
+                             "stop_hooks_registry.json"),
+                os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json"),
+            ]
+            _reg = next((p for p in _reg_candidates if os.path.isfile(p)), "")
+            if _reg:
+                try:
+                    _items = json.load(open(_reg, encoding="utf-8"))
+                    _items = _items if isinstance(_items, list) else \
+                        _items.get("hooks", _items.get("items", []))
+                    _names = {i.get("name", "") if isinstance(i, dict) else str(i)
+                              for i in _items}
+                    mounted |= {n for n, _, _, _ in HOOKS
+                                if any(n.replace(".py", "") in s for s in _names)}
+                except Exception as _e:
+                    _w = (f"[WARN] qoder-cn Stop 聚合承载证据源不可读（{_reg}: {_e}）"
+                          f"——不 credit 承载件（⛔不假绿）")
+                    print(_w); log_line(_w)
+            else:
+                _w = ("[WARN] qoder-cn Stop 聚合器已挂但花名册不可读"
+                      "——不 credit 承载件（⛔不假绿）")
+                print(_w); log_line(_w)
         if any("qodercn_title_namer" in c for _, c in _s5) or \
            any("qodercn_title_namer" in c for _, c in _u5):
             mounted.add("session_title_namer 族")
-    # 2026-08-26 你拍板：所有平台统一分母 = 12（含 crossend_guard）
+    # 分母 = len(hooks_eff)（含 crossend_guard·随 HOOKS 清单派生，2026-11-17 起 13）
     # crossend_guard 定位：跨工具中立守卫（多工具共居家目录均需）
     # 🔴待支持（因平台功能不支持）计入分母·N/A排除分母
     # 2026-09-12：端级合法停用排除分母（SRC_EXCLUDED·如 zcode 的 l3_conclusion）
@@ -1805,6 +2189,13 @@ if __name__ == "__main__":
         _rc = _e.code if isinstance(_e.code, int) else 0
         # 步2(2026-10-07 v? 报警噪声根治卡·你令彻底做完):检红rc归0——平台契约下 exit≠0专留真崩,
         #   检红可见性=输出红行+台账(_guard_log_exit/.out/patrol log);⛔不减一行红输出。
+        # rc语义边界(2026-11-05 残留项收口·设计取舍非缺陷·勿改成非0)：
+        #   [DRIFT] 红行=暴露「注册滞后」(实盘≠SSOT §二·七)。rc=0 仅表示本轮检测不阻断
+        #   对话(Hook fail-open)，⛔不代表 SSOT 已同步、更不代表面板已刷新。
+        #   处置路径：低风险(纯文档同步)由 --fix 端自动收敛；高风险(缺 Hook)仅 [SUGGEST] 报告。
+        #   单写入点现状：SSOT 自动写入仅 qoder-cn 一端(settings.json --src qoder-cn --fix)带 --fix，他端只检不写。
+        #   fix_ssot_rate 现已加跨平台锁(2026-11-05)，扩多端 --fix 的并发丢更新前置已解除；
+        #   ⚠️是否放开他端 --fix 属未决设计项(见任务卡/FU-244·涉多端并发写 SSOT 与 install 台账 sha)，待你裁。
         if _rc == 1:
             _rc = 0
 

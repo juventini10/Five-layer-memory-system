@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/doenglingz_guard_zcode.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/doenglingz_guard_zcode.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """doenglingz_guard_zcode.py —— Stop 钩子·童灵守护三查（数字分身常驻守卫·ZCode 端）
 设计定位：童灵"守护"职能（02-治理与灰度设计规范§五）在 ZCode 运行时刻的机械落点。

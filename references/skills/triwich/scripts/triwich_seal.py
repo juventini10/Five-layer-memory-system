@@ -1,7 +1,35 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-三明智结论块封口（triwich_seal v1.6.1）—— 阶段3 物理锁层 + 决策卡回访挂载
+三明智结论块封口（triwich_seal v1.6.4）—— 阶段3 物理锁层 + 决策卡回访挂载
+
+v1.6.4（2026-11-17·Qoder Desktop·你对「audit-ledger 接进哪条自动链」批「符合愿景最优解处理」）：**读数有了消费方**。
+  病名=有闸无监控（LRN-202610-02 睡眠闸上线因路径写错空转 21 天的同款病）：v1.6.3 的 `audit-ledger` 能复算读数，
+  但没有任何自动链跑它——读数只在有人想起时才存在=靠人记得，违反愿景①。
+  落点取证（三候选实测权衡·判据住 audit_ledger 不另立）：残余风险是慢变量（新孤儿已被 v1.6.2 登记门在写入侧关死，
+  剩链被截断/台账被手改/他工具绕门）⇒ 取**日频**：`audit-watch` 作为 `growth_chain.sh` 每日棒，
+  跑对账→与机器卡在册基线差分→只把**新增可疑**落成 `type: handoff` 债行，由既有管道
+  `open_items_scan.py`（每 6h）派进动态状态快照「工程债」块（你每轮启动都看得见）。
+  ⛔选 closeout 每轮 advisory：热路径每轮多一条=噪声埋信号，且拦的是同一批慢变量（真阳增量≈0）·
+  代价却是全端收尾行为改变（跨端契约·派单卡明令需字面令）。⛔选月报轮：30 天延迟对数据完整性事故过长。
+  基线唯一住所=机器卡 ⟦…⟧ 行（⛔第二份 state 文件）；报警只对「相对上次在册新增」敏感（⛔存量 4 张每天重复咬=永久红）。
+
+v1.6.3（2026-11-17·Qoder Desktop·皮叔令「按符合愿景最优解根治处理，我只要最终无问题的结果」）：**存量可见性**。
+  v1.6.2 的登记门只防「以后再造孤儿卡」，已漏在台账里的卡无人可复算——一次性 heredoc 数出来的 n=4
+  明天就等于没数过。新增 `audit-ledger` 子命令（只读·⛔删卡改件）把对账变常驻机器：逐张点名
+  「机制登记卡·容差内封印链无行」。判据取自存量 243 张机制卡的实测分布，三键分级（细则见 audit_ledger docstring）：
+  卡上 seal 哈希命中链 ∪ 同会话行 Δ≤容差 = 强配对；仅他会话行邻近 = 弱配对（会话标签失真嫌疑·另账不充数）；
+  容差内无任何行 = 可疑。⛔按「会话」串等值 join（字段形态不一，等值比误伤 106 张真卡=假阳性）；
+  ⛔单靠时间邻近（链密度≈8 行/天，±1h 会把他轮封认领成本轮封=假阴性）；⛔反向对账（链行多于卡片是常态）。
+
+v1.6.2（2026-11-17·Qoder Desktop·皮叔令「充分授权，我只要最终无问题的结果」）：**回访登记与封口脱钩洞**。
+  病名：record 的「无三明智完成签名（合规放行，不记录）」分支 code=0 但 sess=None，main 里的登记门
+  `if sealed or code == 0` 为真 ⇒ 台账落出一张链上没有的孤儿回访卡，且卡片「会话」字段回退成
+  另一会话的标签（2026-11-17 补封事故实锤 FU-251：链上无行 + 会话=agent%3Acloud-…）。
+  修法：登记门改为 `code == 0 and sess 非空`——sess 非空才等价「本轮确有可封签名」；幂等命中
+  （2026-10-06 FU-129 丢卡修复所要的场景）sess 亦非空，不回归。
+  负例夹具：tests/test_triwich_decision_room.py::test_负例_无签名不登记回访（旧判据下真落卡已复现）。
+  同批上游根治：渲染器 v1.8 封口可达性锁（签名行按消费者判据 triwich_seal.SIG_RE 校验，缺层级=拒渲）。
 
 v1.6.1（2026-10-21·WorkBuddy 端·皮叔令「这个问题要根治，实事求是的根治」）：**目录锁 → 文件锁**。
   根因（本轮实测取证）：WorkBuddy 沙箱路径代理层对「家目录/工作区路径」禁止 rmdir（删除目录），
@@ -143,7 +171,7 @@ import os
 import json
 import re
 import hashlib
-from datetime import datetime
+from datetime import datetime, timedelta
 
 SEAL_SALT = "triwich-seal-v1"
 _SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 2026-10-23 P10：自我定位改 __file__ 推导
@@ -418,6 +446,313 @@ def linkcheck(key_file):
     return 0, f"LINKCHECK:OK 键 {key_ts} ↔ seal={hits[0][2]} 互锁一致（hash {key_hash} 现算==链载）"
 
 
+# 台账↔链对账容差（秒）。record→register_followup 同进程相邻两行，211/243 张卡实测 Δ≤5s；
+# 默认放宽到 1h 只为容纳「幂等命中后补登记」「多端时钟差」两类合法距离。
+# ⛔把容差当主判据：链密度≈8 行/天，容差越大越会把别轮的封认领成本轮的封（假阴性方向）——
+# 强配对优先走哈希/同会话两个精确键，时间邻近只做兜底（audit_ledger 分级说明）。
+LEDGER_TOL_DEFAULT = 3600
+_MECH_HOW = "机制封口"  # 发起方式含此串＝本卡主张由封口机制登记，须能在链上找到配对
+
+
+def _norm_card_session(line):
+    """从登记行取会话标签：`会话:` 之后按 ` · ` 分段取首段，剥掉尾部混装注记。
+    实测多端把 seal 哈希/链长/补封说明直接续在会话字段里
+    （`hermes:653… · seal 046…`、`…json · 链尾seal=… · 会话:Qoder CN:…`），
+    不剥后缀则同一轮也等值不上——⛔把字段失真当未封口报。"""
+    m = re.search(r"会话[:：](.*)$", line)
+    if not m:
+        return ""
+    return m.group(1).strip().split(" · ")[0].strip()
+
+
+def audit_ledger(tol=LEDGER_TOL_DEFAULT, detail=None):
+    """v1.6.3 台账↔封印链对账（只读·⛔删卡改件）。v1.6.2 的新锁只防以后，
+    已漏在台账里的卡必须可复算——否则「n=4」只活在我这一次 heredoc 里=印象不是账。
+
+    三键分级（2026-11-17 存量 243 张机制卡取证·下列数字=本批一次取证快照，⛔当实时读数用——每次运行自带读数）：
+      强配对 = 卡上 seal 哈希命中链（4 张带哈希，3 命中）∪ 同会话行 Δ≤容差（216 张，其中 211 张 Δ≤5s）
+      弱配对 = 同会话无行、但容差内链上另有行（22 张全为 agent%3Acloud-… cohort ⇒ 会话标签失真嫌疑，非未封口）
+      可疑   = 容差内链上无任何行（4 张：FU-172/173/202/212，最近行距 2h~9.4h）
+    ⛔单一时间邻近当唯一判据：链密度≈8 行/天，±1h 窗口会把他轮封认领成本轮封=假阴性；
+    ⛔单一只看会话等值：字段形态不一会把 106 张真卡误判成孤儿=假阳性。判据从实测分布来。
+    链行多于卡片是常态（不是每轮都登记回访）⇒⛔反向对账。退出码只对「可疑」敏感，
+    弱配对/不可判显形不阻断（不同病种，各自立账，⛔混一个口径造成假绿或永久红）。"""
+    rows = []
+    for e in read_chain():
+        try:
+            rows.append((datetime.strptime(e[0], "%Y-%m-%d %H:%M:%S"), e[1], e[2]))
+        except Exception:
+            continue
+    if not os.path.exists(DECISION_ROOM_PATH):
+        return 1, f"AUDIT:FAIL 台账不存在（{DECISION_ROOM_PATH}）——无从对账"
+    with open(DECISION_ROOM_PATH, encoding="utf-8") as fh:
+        text = fh.read()
+    seals = {r[2] for r in rows}
+    by_sess = {}
+    for ts, sess, _ in rows:
+        by_sess.setdefault(sess, []).append(ts)
+    need = strong = weak = exempt = unverifiable = 0
+    suspects, weak_list, unverified = [], [], []
+
+    def _near(ts_list, ct):
+        return min((abs((x - ct).total_seconds()) for x in ts_list), default=None)
+
+    def _label(line):
+        s = _norm_card_session(line)
+        return s or "(无会话字段)"
+
+    for blk in text.split("\n## FU-")[1:]:
+        seq_m = re.match(r"(\d+)", blk)
+        if not seq_m:
+            continue
+        seq = "FU-" + seq_m.group(1)
+        line_m = re.search(r"^- 登记：(.*)$", blk, re.M)
+        if not line_m:
+            unverifiable += 1
+            unverified.append(f"{seq}(无登记行)")
+            continue
+        line = line_m.group(1)
+        how_m = re.search(r"发起方式[:：]\s*([^\s·]+)", line)
+        if _MECH_HOW not in (how_m.group(1) if how_m else ""):
+            exempt += 1
+            continue
+        need += 1
+        hash_m = re.search(r"seal\s*[:：]?\s*([0-9a-f]{16})", line)
+        if hash_m and hash_m.group(1) in seals:
+            strong += 1
+            continue
+        ts_m = re.match(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})", line)
+        if not ts_m:
+            unverifiable += 1
+            unverified.append(f"{seq}(登记时间无秒级·哈希亦不可寻)")
+            continue
+        ct = datetime.strptime(ts_m.group(1), "%Y-%m-%d %H:%M:%S")
+        sess = _label(line)
+        d_sess = _near(by_sess.get(sess, []), ct)
+        if d_sess is not None and d_sess <= tol:
+            strong += 1
+            continue
+        d_any = _near([r[0] for r in rows], ct)
+        if d_any is not None and d_any <= tol:
+            weak += 1
+            weak_list.append((sess, seq, d_any))
+        else:
+            suspects.append((sess, seq, d_any))
+    head = (f"机制登记卡需配对 {need}·强配对 {strong}·弱配对 {weak}·可疑 {len(suspects)}"
+            f"｜豁免(非机制发起) {exempt}·不可判 {unverifiable}｜容差 {tol}s·链长 {len(rows)}")
+    if detail is not None:
+        # v1.6.4 程序化出口：判据唯一住本函数，机器消费方（audit_ledger_watch）取结构化数据，
+        # ⛔让消费方去解析自己的输出字符串（解析即第二本账·格式一改就静默失灵）。
+        detail.update({"need": need, "strong": strong, "weak": weak, "exempt": exempt,
+                       "unverifiable": unverifiable, "unverified": list(unverified),
+                       "suspects": [s for _, s, _ in suspects],
+                       "suspect_rows": list(suspects), "head": head, "tol": tol})
+
+    def _grouped(items, with_gap=True):
+        """按会话标签归组（同 cohort 的卡标签相同·逐条重贴=噪声）；组内按卡号序。"""
+        out = []
+        buckets = {}
+        for sess, seq, d in items:
+            buckets.setdefault(sess, []).append((seq, d))
+        for sess, entries in buckets.items():
+            names = ", ".join(f"{s}({_human_gap(d) if with_gap and d is not None else '链为空'})"
+                              for s, d in sorted(entries, key=lambda x: int(x[0].split("-")[1])))
+            out.append(f"[会话 {_trunc(sess)}] {names}")
+        return out
+    notes = ""
+    if suspects:
+        notes += "\n🔴可疑: " + " ｜ ".join(_grouped(suspects))
+    if weak_list:
+        notes += ("\n⚠️弱配对（不计红·另账：链上有邻近行但会话标签不同名＝标签失真，"
+                  "⛔不当已配对充数）: " + " ｜ ".join(_grouped(weak_list)))
+    if unverified:
+        notes += ("\n⚠️不可判: " + ", ".join(unverified)
+                  + "（登记行不含秒级时间且无哈希可验，本件不猜其真伪）")
+    if suspects:
+        return 1, ("AUDIT:FAIL 台账有卡·封印链无行（同类脱钩存量·逐张判归属后再处置，"
+                   f"⛔批量删卡）\n{head}{notes}")
+    return 0, f"AUDIT:OK {head}{notes}"
+
+
+# ── v1.6.4 audit-ledger 的自动消费方（派单卡③落点·皮叔令「符合愿景最优解处理」2026-11-17）──
+# 主要矛盾：读数有人生产、没人消费＝有闸无监控（LRN-202610-02 睡眠闸空转 21 天同款病）。
+# 但新孤儿在写入侧已被 v1.6.2 登记门（code==0 ∧ sess 非空）关死，残余风险是慢变量
+# （链被截断／台账被手改／他工具绕门登记）⇒ 频率取「日」，落点取「已有读者的显形面」：
+#   open_items_scan.py 每 6 小时把 `type: handoff` 卡里含「到期」列的表格行派进动态状态快照
+#   「工程债」块（你每轮启动都看得见）——本件只生产这张机器卡，⛔不改那条已验证的管道。
+# ⛔挂 triwich_closeout 每轮热路径：各端每轮多一条 advisory＝噪声把信号埋了，
+#   且热路径拦到的也是同一批慢变量（真阳增量≈0），代价却是全端行为改变（跨端收尾契约）。
+LEDGER_WATCH_CARD = os.path.expanduser(
+    "[记忆共享中心]/自定义层/待完成工作/工程债-台账封印链新孤儿-机器卡.md")
+LEDGER_WATCH_DUE_DAYS = 7
+_WATCH_BASE_RE = re.compile(r"^\|[^\n|]*在册基线[^\n|]*\|\s*⟦([^⟧]*)⟧\s*\|", re.M)
+
+
+def _watch_seq_key(seq):
+    """FU 号按数字序排（FU-9 < FU-172）；非规范号退到字面序，⛔不因此崩。"""
+    m = re.match(r"FU-(\d+)$", str(seq))
+    return (0, int(m.group(1))) if m else (1, str(seq))
+
+
+def _watch_read_baseline(path=LEDGER_WATCH_CARD):
+    """取上次在册可疑集。基线就住在机器卡里——⛔另存第二份 state 文件（两本账必漂）。
+    返回 (status, set)：status ∈ first/ok/broken。
+    broken=卡存在但 ⟦…⟧ 标记解析不出 ⇒ 调用方如实重筑基线且⛔不报警
+    （把"读不出基线"当成"有新孤儿"＝误报；把误报藏起来＝假绿，两头都不干）。"""
+    if not os.path.exists(path):
+        return "first", set()
+    try:
+        text = open(path, encoding="utf-8").read()
+    except Exception:
+        return "broken", set()
+    m = _WATCH_BASE_RE.search(text)
+    if not m:
+        return "broken", set()
+    return "ok", {x.strip() for x in m.group(1).split(",") if x.strip()}
+
+
+def _watch_render(detail, added, removed, status, now, due):
+    """机器卡整表渲染（纯函数·夹具可直接断言·⛔测试不靠跑真链）。"""
+    suspects = sorted(detail["suspects"], key=_watch_seq_key)
+    verdict = ("✅ 无新增（存量另账，⛔每天重复咬同一批）" if not added else
+               f"🔴 新增可疑 {len(added)} 张：{', '.join(sorted(added, key=_watch_seq_key))}")
+    if status in ("first", "broken"):
+        verdict += f"（{'首跑筑基线' if status == 'first' else '基线不可解析·重筑'}·本轮不报警）"
+    lines = [
+        "---",
+        "type: handoff",
+        "status: 常驻机器卡·⛔手改",
+        f"date: {now:%Y-%m-%d}",
+        "tool: Qoder Desktop",
+        "topic: 台账↔封印链对账·新增可疑自动显形",
+        "related:",
+        "  - 技能配置/triwich/scripts/triwich_seal.py（生产方 audit_ledger_watch·判据住 audit_ledger）",
+        "  - 脚本中心/记忆蒸馏/open_items_scan.py（消费方·每 6 小时派进快照「工程债」块）",
+        "  - 自定义层/待完成工作/2026-11-17-台账孤儿卡归属-派单卡.md（存量归属另账·人工处置）",
+        "---",
+        "# 台账封印链新孤儿 · 机器卡（⚙️ 脚本派生·整表由脚本重写·⛔手改）",
+        "",
+        "> 生产方：`triwich_seal.py audit-watch`（作者侧运行链 `growth_chain.sh` 每日棒）。",
+        "> 判据唯一住所 = `audit_ledger()`，本卡只投影读数，⛔不另立判据、⛔不在别处存第二份基线"
+        "（基线=下表「在册基线」那一行的机器锚，重跑即更新；⛔正文别复写该锚形——占位形态污染机器锚＝LRN-202606-02 老病）。",
+        "> 报警口径 = **相对上次在册新增的可疑**；存量另立归属派单卡，⛔混一个口径造成永久红。",
+        "",
+        "## 一、最近实跑（读回回执＝「有闸≠有监控」的监控腿·LRN-202610-02）",
+        "",
+        "| 项 | 值 |",
+        "|:---|:---|",
+        f"| 实跑时刻 | {now:%Y-%m-%d %H:%M:%S} |",
+        f"| 读数 | {detail['head']} |",
+        f"| 在册基线 | ⟦{', '.join(suspects)}⟧ |",
+        f"| 本次判定 | {verdict} |",
+        f"| 消解 | {'，'.join(sorted(removed, key=_watch_seq_key)) + ' 已回到配对（本轮不再点名）' if removed else '无'} |",
+        "",
+        "## 二、新增可疑（债表·open_items_scan.py 按「到期」列消费）",
+        "",
+        "| 编号 | 事项 | 执行方 | 到期 | 状态 | 默认动作（到期未闭时机器怎么咬） |",
+        "|:---|:---|:---|:---|:---|:---|",
+    ]
+    if not added:
+        lines.append("| — | 无新增可疑（存量已另账·本卡不重复咬） | — | — | ✅ 无债 | — |")
+    else:
+        for sess, seq, d_any in detail["suspect_rows"]:
+            if seq not in added:
+                continue
+            lines.append(
+                f"| {seq} | 机制登记卡·封印链容差内无行（会话 {_trunc(sess)}·"
+                f"最近行距 {_human_gap(d_any) if d_any is not None else '链为空'}）"
+                f"｜发现 {now:%Y-%m-%d} | 端 AI | {due:%Y-%m-%d} | ⬜ 待处置 | "
+                f"逐张判归属写入归属派单卡 §三；⛔批量删卡（删卡＝销毁证据）；"
+                f"到期未闭→open_items_scan 每 6 小时在快照「工程债」块显形 |")
+    lines += [
+        "",
+        "## 三、复现",
+        "",
+        "```",
+        "cd [记忆共享中心]/技能配置/triwich && python3 scripts/triwich_seal.py audit-ledger   # 读数",
+        "cd [记忆共享中心]/技能配置/triwich && python3 scripts/triwich_seal.py audit-watch    # 对账+本卡重写",
+        "```",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def _watch_write(path, content):
+    """原子落盘（tmp + os.replace）·返回 (ok, 说明)。⛔半截写=下次基线读不出。"""
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.replace(tmp, path)
+        return True, ""
+    except Exception as e:
+        try:
+            os.unlink(path + ".tmp")
+        except Exception:
+            pass
+        return False, f"{type(e).__name__}: {e}"
+
+
+def audit_ledger_watch(tol=LEDGER_TOL_DEFAULT, card_path=None, force_now=None):
+    """v1.6.4 台账对账的自动消费方：跑 audit_ledger → 与机器卡在册基线差分 → 只把
+    **新增可疑**落成债行（open_items_scan 每 6 小时派进快照「工程债」块），并重写本卡。
+    退出码：新增可疑>0 → 1；机器卡落盘失败 → 1（监控断链＝有闸无监控，⛔静默失灵）；
+    其余（首跑筑基线／基线不可解析重筑／存量未变）→ 0。
+    ⛔本函数不改 audit_ledger 的判据与退出码语义；⛔不删卡、⛔不碰 seal.log、⛔不动别人的卡。
+    card_path/force_now 为夹具注入口（测试用临时目录，⛔不赌真机路径）。"""
+    detail = {}
+    code, msg = audit_ledger(tol, detail)
+    if not detail:  # 台账缺失/不可读——原样上报，⛔不猜基线
+        return code, msg
+    path = card_path or LEDGER_WATCH_CARD
+    now = force_now or datetime.now()
+    status, prev = _watch_read_baseline(path) if os.path.exists(os.path.dirname(path)) \
+        else ("missing-dir", set())
+    suspects = set(detail["suspects"])
+    added = [] if status in ("first", "broken", "missing-dir") else sorted(
+        suspects - prev, key=_watch_seq_key)
+    removed = [] if status in ("first", "broken", "missing-dir") else sorted(
+        prev - suspects, key=_watch_seq_key)
+    due = now + timedelta(days=LEDGER_WATCH_DUE_DAYS)
+    content = _watch_render(detail, added, removed, status, now, due)
+    if status == "missing-dir":
+        ok, err = False, f"显形落点目录不在位（{os.path.dirname(path)}）——⛔不往未知目录创建"
+    else:
+        ok, err = _watch_write(path, content)
+    head = detail["head"]
+    tag = ("AUDIT:WATCH:BASELINE" if status == "first" else
+           "AUDIT:WATCH:RESET" if status == "broken" else
+           "AUDIT:WATCH:SKIP" if status == "missing-dir" else
+           "AUDIT:WATCH:ALERT" if added else "AUDIT:WATCH:OK")
+    out = (f"{tag} {head}\n基线 {len(prev)}→{len(suspects)}"
+           f"｜新增 {len(added)}{'（' + ', '.join(added) + '）' if added else ''}"
+           f"｜消解 {len(removed)}{'（' + ', '.join(removed) + '）' if removed else ''}")
+    out += f"\n机器卡：{'已重写 ' + path if ok else '⛔未落盘 ' + err}"
+    if not ok:
+        return 1, out + "\n（显形断链＝有闸无监控·LRN-202610-02 病型·请查落点权限）"
+    return (1 if added else 0), out
+
+
+
+def _trunc(s, head=20, tail=16):
+    """会话标签限长：中间省略、头尾都留。
+    ⛔只截尾部——存量 cloud-sbf cohort 的标签前 38 字符完全相同，区分量在尾巴
+    （`…%3A7c96071b.json` vs `…%3Acron%3A3503…json`），截尾会让三组输出看着一模一样。"""
+    if len(s) <= head + tail + 1:
+        return s
+    return s[:head] + "…" + s[-tail:]
+
+
+def _human_gap(seconds):
+    """时距白话化（秒/分/天三档）——对账输出给人判量级用，⛔不精确到无意义的位数。"""
+    s = abs(seconds)
+    if s < 90:
+        return f"{int(s)}s"
+    if s < 7200:
+        return f"{s / 60:.0f}min"
+    return f"{s / 3600 / 24:.1f}d"
+
+
 def verify(tool=None, text_file=None):
     """校验（v1.4.0·与 record 同口径）：--text-file 优先（收尾传文本·session 派生同 record），
     否则回退会话探测。两者口径一致才能对账成功。"""
@@ -487,7 +822,7 @@ def verify(tool=None, text_file=None):
 # → 对探测到的**他端老会话**真写了一条封口（幻影链尾）。未知 flag 必须显式拒绝，⛔不猜测。
 KNOWN_FLAGS = {"tool", "text-file", "followup", "predict", "falsify", "deadline",
                "default", "window", "depth", "bias", "actual", "cause", "fix", "mechanism",
-               "key-file"}
+               "key-file", "tolerance"}
 
 
 def parse_kv(args):
@@ -878,10 +1213,14 @@ def main():
               "--window 窗口 --depth L1|L2|L3]")
         print("       triwich_seal.py followup | list | resolve 序号(裸数字或 FU-N 均可·如 3 / FU-3) --bias B? --actual … --cause … --fix … [--mechanism …]")
         print("       triwich_seal.py linkcheck --key-file 本轮键文件   (v1.6.0 键-链对账三态)")
+        print("       triwich_seal.py audit-ledger [--tolerance 秒=3600]   (v1.6.3 台账↔封印链对账·只读)")
+        print("       triwich_seal.py audit-watch  [--tolerance 秒=3600]   (v1.6.4 对账→相对基线差分→机器卡显形·日频自动链棒)")
         return 0
-    if mode not in ("record", "verify", "followup", "list", "resolve", "linkcheck"):
+    if mode not in ("record", "verify", "followup", "list", "resolve", "linkcheck",
+                    "audit-ledger", "audit-watch"):
         # v4.4.11·缝合修复：TW-3 help 闸上移时白名单闸被融丢（=R3-N2 修面不修链当场复发·被抓现行）——两闸并存：help 先给用法，未知子命令仍拒
-        print(f"SEAL:FAIL 未知子命令 {mode!r}（可选 record/verify/followup/list/resolve/linkcheck·--help 看用法）")
+        print(f"SEAL:FAIL 未知子命令 {mode!r}（可选 record/verify/followup/list/resolve/linkcheck/"
+              f"audit-ledger/audit-watch·--help 看用法）")
         return 2
     kv = parse_kv(args[2:] if mode == "resolve" else args[1:])
     bad = sorted(set(kv) - KNOWN_FLAGS)
@@ -905,7 +1244,11 @@ def main():
             out += "\nFOLLOWUP:FAIL --followup 给了参数但值为空——退回补填（空值≠未提供·登记是收尾义务，⛔静默丢失=A值分母失真）"
             code = code or 1
         elif kv.get("followup"):
-            if sealed or code == 0:
+            # v4.12.36（2026-11-17 Qoder Desktop）：判据由 `sealed or code == 0` 收到 `code == 0 and sess 非空`。
+            # 病名=「无完成签名（合规放行）」分支 code 也是 0 ⇒ 旧判据为它开门，登记出一张链上没有的
+            # 孤儿回访卡（台账与封口链分叉=双本账，2026-11-17 补封事故实锤 FU-251）。
+            # sess 非空才等价"本轮确有可封签名"；幂等命中（FU-129 当年要的正是这条）sess 亦非空 → 不回归。
+            if code == 0 and sess is not None:
                 # 2026-10-06 修复（FU-129 丢卡根因 L1）：原判据 sealed=False 有三来源
                 # （无签名/幂等命中/锁失败），把"FU 不登记"一律挂在它上面 ⇒ 幂等重跑必丢卡。
                 # 语义应取"链已闭合"= code==0；register_followup 已幂等（见上），重复调用不再建卡。
@@ -925,6 +1268,20 @@ def main():
     elif mode == "linkcheck":
         code, msg = linkcheck(kv.get("key-file"))
         out = msg if msg.startswith("LINKCHECK") else f"LINKCHECK:{'OK' if code == 0 else 'FAIL'} {msg}"
+    elif mode in ("audit-ledger", "audit-watch"):
+        tol = LEDGER_TOL_DEFAULT
+        if "tolerance" in kv:
+            raw = str(kv["tolerance"]).strip()
+            try:
+                tol = int(raw)
+            except ValueError:
+                print(f"SEAL:FAIL --tolerance 非整数（{raw!r}）——拒绝执行（⛔不静默回退默认值·判据参数写错≠没给参数）")
+                return 1
+            if tol < 0:
+                print("SEAL:FAIL --tolerance 为负——拒绝执行（容差=时间距离上限，负值无意义）")
+                return 1
+        code, msg = (audit_ledger_watch(tol) if mode == "audit-watch" else audit_ledger(tol))
+        out = msg if msg.startswith("AUDIT") else f"AUDIT:{'OK' if code == 0 else 'FAIL'} {msg}"
     else:
         code, msg = verify(kv.get("tool"), kv.get("text-file"))
         out = f"SEAL:{'OK' if code == 0 else 'FAIL'} {msg}"

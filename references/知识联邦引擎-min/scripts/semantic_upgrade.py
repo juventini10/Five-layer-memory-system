@@ -40,13 +40,7 @@ def say(tag, msg):
 
 
 def run(cmd, timeout=None):
-    # F4（审查 2026-10-19）：FileNotFoundError/TimeoutExpired 不再裸 traceback——
-    # 兜成 returncode≠0 的 CompletedProcess，让调用侧走显式 rc=2/回滚路径（契约 §退出码）。
-    try:
-        return subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        import subprocess as _s
-        return _s.CompletedProcess(cmd, 1, "", "%s: %s" % (type(e).__name__, e))
+    return subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
 
 
 def engine_paths(root):
@@ -66,8 +60,15 @@ def pick_python(root):
             return p
     except Exception:
         pass
-    cand = os.path.join(root, ".venv-st", "Scripts", "python.exe") if os.name == "nt" else os.path.join(root, ".venv-st", "bin", "python")  # 2026-10-19 Win反馈 min
+    _rel = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")  # A-7
+    cand = os.path.join(root, ".venv-st", *_rel)
     return cand if os.path.isfile(cand) else sys.executable
+
+
+def venv_python_path(venv_dir, os_name):
+    """按平台派生 venv 解释器路径；os_name 显式传入，便于无 Windows 单测。"""
+    rel = ("Scripts", "python.exe") if os_name == "nt" else ("bin", "python")
+    return os.path.join(venv_dir, *rel)
 
 
 def ensure_venv(root, dry):
@@ -76,14 +77,11 @@ def ensure_venv(root, dry):
     补进 dual/large 前置——复用 Base 腿已定稿设计（venv 建在引擎内），⛔不新发明。
     返回 venv python 路径；失败返回 None（调用侧按 前置缺 rc=2 处置）。"""
     venv_dir = os.path.join(root, "scripts", ".venv")
-    # F4：Windows venv 实体=Scripts\python.exe，POSIX=bin/python——写死 bin/ 在 Win 恒判不存在+pip 必炸
-    vpy = os.path.join(venv_dir, "Scripts", "python.exe") if os.name == "nt" \
-        else os.path.join(venv_dir, "bin", "python")
+    vpy = venv_python_path(venv_dir, os.name)
     if os.path.isfile(vpy):
         return vpy
     say("②", "引擎 venv 不在位（P26 根治：dual/large 自建，不再让用户在⛔不存在的 venv 里 pip）→"
-              "自动创建 venv + 安装工具链（onnxruntime/optimum-onnx/sentence-transformers·含 torch 级依赖·"
-              "下载量数百MB级·全程可见可中断·F10 告知如实）")
+              "自动创建 venv + 安装工具链（onnxruntime/optimum-onnx·约数十MB·全程可见）")
     if dry:
         say("②", "[DRY] python -m venv %s，再用该 venv 的 python -m pip install onnxruntime optimum-onnx sentence-transformers" % venv_dir)
         return vpy
@@ -108,8 +106,9 @@ def rollback(q):
         try:
             os.rename(q["quant_dir"], dst)
             print("   （回滚=移走保留 %s，⛔未删除，可人工找回）" % os.path.basename(dst))
-        except OSError:
-            pass
+        except OSError as exc:
+            print("   ❌ 回滚失败：量化目录仍在 %s（%s）；⛔不得宣称已回 base 态" % (q["quant_dir"], exc))
+            raise
 
 
 # ── ① 母体检查/下载 ──

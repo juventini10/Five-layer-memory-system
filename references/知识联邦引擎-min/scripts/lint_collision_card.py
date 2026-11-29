@@ -21,11 +21,11 @@ lint_collision_card.py — 立场卡（碰撞产出）schema 合规校验（生�
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 import sys, os, re, glob
 
-# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=开发工具/知识联邦引擎/scripts 同逻辑·路径收口 _paths 零硬编码）） ====
+# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=中心引擎 scripts/（旧址 2026-10-15 C 批退役）·路径收口 _paths 零硬编码）） ====
 from _paths import INSTALLED, AILIB_DIR
 LIB = AILIB_DIR
 COLLISION_RE = re.compile(r"\[(C-[0-9]+)\s*[×x]\s*(C-[0-9]+)\]")      # 当前schema: C-XXX 方括号

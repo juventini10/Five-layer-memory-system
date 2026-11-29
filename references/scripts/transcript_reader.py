@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# version: v1.1（2026-11-29·新增 Stop 载荷 transcript_path 缺省时的 session_id 定位）
 """transcript_reader.py — 跨端 transcript 读取·单一真源（2026-09-23 童灵根治）
 
 【病根】"读 JSONL transcript 提 assistant 正文"这件事被 N 个守卫脚本各自实现一遍，
@@ -41,6 +42,7 @@ except ImportError:
         def flock(fh, op):
             return None
     fcntl = _NoFcntl()
+import glob
 import json
 import os
 import sys
@@ -57,7 +59,7 @@ _ROLE_TYPES = ("assistant", "user", "system")
 # 正解：⛔不改成 fail-closed（会阻断对话），而是**行为继续 fail-open，事实留痕**。
 #       本模块是所有读 transcript 守卫的必经之路 → 此处埋点，一处实现、全族可观测。
 DEFAULT_EVENT_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                 "logs", "runtime", "transcript_parse_events.jsonl")  # 自推导·两环境同构（作者侧=开发工具/logs·用户侧=脚本中心/logs·2026-09-30 by ZCode）
+                                 "logs", "runtime", "transcript_parse_events.jsonl")  # 自推导·两环境同构（2026-11-03 路径同源回扫后作者侧=用户侧=脚本中心/logs·代码本就走 __file__ 自推导无需改·2026-09-30 by ZCode）
 EVENT_LOG = os.environ.get("TRANSCRIPT_EVENT_LOG", DEFAULT_EVENT_LOG)
 
 
@@ -76,6 +78,28 @@ def _log_event(kind, path, detail=""):
             fcntl.flock(f, fcntl.LOCK_UN)
     except Exception:
         pass  # 探针自身永不阻断（守卫三纪律）
+
+
+def resolve_transcript_path(payload):
+    """Stop 载荷未显式给 transcript_path 时，按 session_id 在端配置根定位。
+
+    Qoder CN 真实落点＝<config>/projects/<cwd_sug>/<session_id>.jsonl。
+    只接受唯一 session 文件；多命中取最新 mtime，找不到返回空串（由调用方留痕）。
+    """
+    if not isinstance(payload, dict):
+        return ""
+    explicit = payload.get("transcript_path") or payload.get("transcriptPath")
+    if explicit and os.path.isfile(os.path.expanduser(str(explicit))):
+        return os.path.expanduser(str(explicit))
+    sid = str(payload.get("session_id") or payload.get("sessionId") or "").strip()
+    if not sid:
+        return ""
+    cfg = os.environ.get("QODERCN_CONFIG_DIR") or os.path.expanduser("~/.qoder-cn")
+    hits = glob.glob(os.path.join(cfg, "projects", "*", sid + ".jsonl"))
+    hits = [p for p in hits if os.path.isfile(p)]
+    if not hits:
+        return ""
+    return max(hits, key=lambda p: os.path.getmtime(p))
 
 
 def flatten_content(content):
@@ -325,6 +349,25 @@ def self_test():
         assert len(assistant_texts(broken)) == 1, "损坏行应跳过、好行保留"
         assert assistant_texts("/nonexistent/x.jsonl") == [], "不存在路径应返回空不抛"
         assert iter_messages(wb)[0][0] == "user", "role 提取应为 user"
+
+        # Stop 载荷缺 transcript_path 时，按 session_id 在端配置根定位。
+        cfg = os.path.join(d, "qodercn")
+        bucket = os.path.join(cfg, "projects", "cwd-slug")
+        os.makedirs(bucket, exist_ok=True)
+        sess = os.path.join(bucket, "sess-resolve.jsonl")
+        with open(sess, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"role": "assistant", "content": "resolved"}) + "\n")
+        old_cfg = os.environ.get("QODERCN_CONFIG_DIR")
+        os.environ["QODERCN_CONFIG_DIR"] = cfg
+        try:
+            assert resolve_transcript_path({"session_id": "sess-resolve"}) == sess
+            assert resolve_transcript_path({"transcript_path": sess}) == sess
+            assert resolve_transcript_path({"session_id": "not-found"}) == ""
+        finally:
+            if old_cfg is None:
+                os.environ.pop("QODERCN_CONFIG_DIR", None)
+            else:
+                os.environ["QODERCN_CONFIG_DIR"] = old_cfg
 
         # 工具调用（跨端统一表达）
         tc_wb = tool_calls(wb)

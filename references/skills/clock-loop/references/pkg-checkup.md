@@ -48,6 +48,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
   - ✅DO `python3 "${BULUO_PKG_ROOT:-[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包}/references/scripts/platform_compat.py" "${BULUO_PKG_ROOT:-[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包}"`
     L1 静态检查:必含文件(INSTALL.md/CHANGELOG/步骤文件)+无 `~/` 之外的绝对路径残留+skills(白名单9)/templates(记忆蓝图)/步骤结构完整 → `0 fail`。含检查⑩单平台路径假设(硬编码 /tmp/ 无平台声明→FAIL·源自 awaken v7.16→v7.20 心跳路径五版误报)、检查⑪发布者工具泄漏(用户端运行指令引用 buluotuo-release-sync/changelog_guard/知识联邦引擎等发布者专属工具而无 N/A 降级声明→FAIL·源自 mirror-sync 守护判定第二次复发，准入标准=确定性grep+零LLM裁决+有复发史，1.5.3新增)与检查⑫共享中心目录名硬编码(安装脚本默认值写死单一目录名如 `${MEMORY_CENTER:-$HOME/个人AI档案}` 且无候选列表/探测逻辑→FAIL·源自 DSH 加强包 v0.1.1→v0.1.2 目录名通用化改造：不同用户共享目录名不同(个人AI档案/共享中心/记忆中心…)，写死单一默认值=其他用户不设环境变量直接跑=误报"未装布洛陀"；隐私检查只管绝对路径泄漏、没管"默认值写死单一目录名"的适配性死角——Loop 首轮未发现，1.5.4新增)。
     > 已知局限(检查⑪):现靠黑名单枚举工具名,清单外新工具漏报;治本=路径特征法(抓 `/开发工具/` 子路径而非工具名),第三次复发或重构 platform_compat 时上。详见脚本 docstring。
+> **豁免声明窗口方向（2026-11-01 B1.5o 实证两拦）**：承诺路径判据的降级声明窗=**命中行或其后 20 行**（向后窗·声明写命中行**前**一行无效）——包内文档写含 `脚本中心/` 路径的行时，声明（作者侧/未随包分发/发布者侧）✅DO 落同行尾或其后 20 行内。
     > 2026-10-28 琥珀收窄轮反哺新增两尺（同脚本已实装·变异夹具先红后绿六例全过）：检查⑮ launchd 载体执行形态（plist 单 arg 含空格整串/-c整串=exit127死腿·多命令串豁免）＋检查⑯ 双端语义同构（成对 *.sh↔*.ps1 一端含噪音排除/白名单机制锚另一端无对应信号=FAIL·条文68语义层延伸·amber 风暴案）——判据本体见安装包哲学条文7 mac 变体段。
 - Step B1.5：包隐藏态件扫描（2026-10-07 包清洁案新增·判据即时生效不依赖脚本改造）
   - ✅DO `find "<包根>" -name ".*" -type f ! -name ".gitignore" ! -name ".gitattributes"` → **计数必须=0**；非0→🔴输出清单逐项出包（tracked走 git rm·untracked移琥珀存证）+补 manifest 对应条目 exclude+dry-run 验不回灌
@@ -149,6 +150,12 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
   - ⚠️ **两张嘴检查**：SKILL.md 声明"不分发"而裁剪表没登记＝表与声明打架（本批实证 good-good-study 两件）。认声明也认表，缺一即红。
   - 🔌 熔断器（脚本不可读/包根缺失）：跳过并⚠️显形「Skill 入包完整性腿未跑」，⛔ 不假绿。
   - 来源：`[来源: 用户质询「为什么会有这种低级错误？其他入包 Skill 有没有？」| 日期: 2026-10-27 | 反哺标题: 交集模式对「包面目录为空」结构性失明——缺件必须显形]`
+  - ✅DO **D9 判据自身的双向夹具**：`python3 [记忆共享中心]/脚本中心/tests/test_pack_completeness_noise.py` rc=0（10 腿）
+    为什么钉这条：D9 会因**放宽判据**而变绿——2026-11-12 实证两例，一类该进包（真缺口走 `mirror_include.sh`），
+    一类属"备份永不出包"却被 `.bak$` 模式漏判成缺口（`*.bak-20261104`）。判据被放宽后"真缺口还能不能被抓"
+    就只剩夹具能证明；⛔拿"这次绿了"当证据＝用被测对象自证（《守卫编写规范》§3.9 变异测试族）。
+    夹具三形：正例真缺件必红／负例 `.bak`＋日期后缀不红**且** `.bakX`/`.bak-notadate` 仍红／变异恒真·恒假各必红＋未变异对照。
+    缺件（端用户侧未随包分发本夹具）⇒ 按熔断器口径显形「D9 夹具腿未跑」，⛔ 不因此判 D9 绿。
 
 - Step B1.5n：生成型派生量归一化（2026-10-27·安装包哲学条文 78 落地·D2 连跑 0/1/1 案）
   - ✅DO 比对类判据（源≡包 / drift / parity）在**生成型文件**上须先归一化派生量：
@@ -175,6 +182,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
     ```
     import re, pathlib, collections
     pkg = pathlib.Path("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills").expanduser()
+    CONT = ("其二", "其三", "补丁", "追加", "复审", "补 —", "补 ")  # 续记段豁免：同号续记（v3.16.0 其二/v4.4.21 补丁 C4 型）=合法形态·triwich 先例
     bad = []
     for sk in sorted(pkg.iterdir()):
         sm = sk / "SKILL.md"
@@ -182,19 +190,54 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
         m = re.search(r'^version:\s*"?([^"\n]+)"?', sm.read_text(encoding="utf-8"), re.M)
         cl = next((c.read_text(encoding="utf-8") for c in (sk/"references"/"CHANGELOG.md", sk/"CHANGELOG.md") if c.exists()), None)
         if not (m and cl): bad.append(f"{sk.name}: 缺SKILL version或CHANGELOG"); continue
-        top = re.findall(r'^### (v[\d.]+)', cl, re.M)
-        if not top: bad.append(f"{sk.name}: CHANGELOG 无段头"); continue
-        if top[0][1:] != m.group(1): bad.append(f"{sk.name}: SKILL={m.group(1)} ≠ 顶条={top[0]}")
-        dup = [k for k, c in collections.Counter(top).items() if c > 1]
-        if dup: bad.append(f"{sk.name}: 重复段 {dup}")
-        nums = [[int(x) for x in s[1:].split('.')] for s in top]
-        if any(nums[i] < nums[i+1] for i in range(len(nums)-1)): bad.append(f"{sk.name}: 段序非降序")
+        heads = [l for l in cl.splitlines() if l.startswith("### v")]
+        main = [l for l in heads if not any(mk in l for mk in CONT)]
+        if not main: bad.append(f"{sk.name}: 无主版本段"); continue
+        topv = re.match(r'### (v[\d.]+)', main[0]).group(1)
+        if topv[1:] != m.group(1): bad.append(f"{sk.name}: SKILL={m.group(1)} ≠ 顶条={topv}")
+        keys = [re.match(r'### (v[\d.]+)', l).group(1) for l in main]
+        dup = [k for k, c in collections.Counter(keys).items() if c > 1]
+        if dup: bad.append(f"{sk.name}: 主段重复 {dup}")
+        nums = [([int(x) for x in k[1:].split('.')] + [0]*4)[:4] for k in keys]  # 补零定长：防 v3.3 vs v3.3.1 前缀错序
+        if any(nums[i] < nums[i+1] for i in range(len(nums)-1)): bad.append(f"{sk.name}: 主段序非降序")
     print("\n".join(bad) if bad else "✅ 全部 Skill 记账自洽")
     ```
     输出非空=🔴记账欠账，同轮抬齐（SKILL 抬版或 CHANGELOG 补条·按实装真相定方向）。首跑实录（2026-11-01·11 skill）：clock-loop/growth-box/system-logger/triwich 四件有重复段+段序欠账——**判据有牙的证词=首跑即抓存量**。
   - ⛔DO NOT 以「CHANGELOG 顶条比 SKILL 新=别人 WIP」当常态豁免——归属轮要抬就同轮抬齐；发布时包内必须自洽（投影面全等·2026-11-01 本案即此形态带病进发布窗口被清障拦下）。
+  - ✅DO **清史操作纪律（2026-11-01 清史轮两坑反哺）**：①双登合并时**段头行⛔入「独有行」集**——dup 段标题行会被当独有账目粘回基底段尾=段中段复活（本轮三件同病·B1.5p 复跑自捕后精确删除修复）；②版本号比较/排序**补零定长**（v3.3 vs v3.3.1 前缀比较错序实证·判据脚本已内置）；③同号不同批次=合法续记形态（加「其二/补丁 N/追加」后缀沿 triwich 惯例），⛔DO NOT 改历史版本号（伪造历史）也⛔DO NOT 双登置之（判据红）。
   - 来源：`[来源: 发布前清障实证 | 日期: 2026-11-01 | 反哺标题: Skill 记账自洽——SKILL frontmatter 与 CHANGELOG 顶条对账入尺]`
 
+- Step B1.5q：修复副本对账（包面+投影同名实体全须带修复锚·2026-11-03·issue#9 蒸馏调度器案外部反馈落地）
+  - ✅DO 对近7日修复过的执行脚本（*.py/*.sh），逐一枚举 `find <包根>/references -name <脚本名>` 与 WinCI 投影仓同名实体，按**修复锚点串**（该次修复引入的唯一子串）grep 逐组核对全在位；软链落点免检（自动同源），存档包/记忆琥珀豁免（冻结快照不回改）
+  - 失败处理：🔴 任一实体副本缺锚=包面混装旧版 → 阻断发布，重落修复/mirror-sync 后复跑（⛔要求字节一致——脱敏形态天然不同，锚点串在位即判据）
+  - 来源：`[来源: 成长箱反哺 | 日期: 2026-11-03 | 反哺标题: 脚本修复须过「包内副本全量对账」]`（外部用户版本对照表实锤"全系同款未加固·窗口期由用户承担"；立场卡 #C234 包内假绿同族·#Z0050 实际演绩判据）
+- Step B1.5r：公开仓 open issues 采集（外部反馈输入源·2026-11-03·issue#9 滞留25h无人显形案）
+  - ✅DO 阶段1标准展示前执行 `gh api "repos/用户名/Five-layer-memory-system/issues?state=open&per_page=30"`（公开仓清单以发布仓登记为准），缺陷类并入步骤0专项分析表单、feature 类转待办台账；采集结果落报告留痕一行（条数+时间戳）——使"扫过没有"事后可检
+  - 失败处理：gh 通道不可达 → 报告显式记「⚠️本轮未采集issues」，⛔静默当"无issue"处理
+  - 来源：`[来源: 成长箱反哺 | 日期: 2026-11-03 | 反哺标题: Loop发布检查增「公开仓open issues采集」输入源]`
+- Step B1.5s：verify.sh §1.6 注册面**显式声明**分支双向夹具（2026-11-13·Qoder Desktop 入包案·假红仪器家族病第五现）
+  - ✅DO `python3 [记忆共享中心]/脚本中心/tests/test_verify_regface_branch.py` rc=0（9 腿：正例 1／负例 5／变异 2／对照 1）
+  - 缘起：§1.6「delivered 逐件三查」的注册面按 plat **硬写分支**，缺端即落到末尾 else 读 `~/.zcode/cli/config.json`——
+    zwork／hermes／minimaxcode／traecn 四次入包都踩过，2026-11-13 qoderdesktop 第五现（报 2/16 假红，其余 14 件因 ZCode 恰好同名而假绿）。
+    修法 v1＝由端声明 `settings_json: true` **推断**注册面 = `<config_root>/settings.json`。
+    🔴 修法 v1 被同轮**跨端回归实测推翻**：WorkBuddy 有该键但 settings.json 是 aggregator 形态（4 事件 10 条，
+    Stop/UserPromptSubmit 由 `stop_hook_aggregator.py`／`ups_aggregator.py` 代发）⇒ 逐件直读把 WB 从
+    21 OK/13 MISS 翻成 6 OK/28 MISS（17 件新假红）。推断＝拿一个端的形态冒充另一个端＝声明造假族。
+    修法 v2（现行）＝端在 capability.yaml **显式声明** `hooks_register_face: "<CFG>/settings.json"`，
+    `<CFG>` 由 verify.sh 已算好的 CFG_DIR 经 argv[4] 注入（承条文20 三层同权·与安装器同源）；
+    ⛔未声明端保持原 plat 分支行为（本轮只给实测干净的 qoderdesktop 16/16、qodercn 26/26 声明；
+    workbuddy 的 aggregator 判据失明另立工单，⛔不为凑绿改它判据）。
+  - 为什么必须钉夹具：只验"这次 16/16 绿"＝用被测对象自证；新分支若"读谁都读到"同样显示全 OK。
+    摘牙变异（判据置假 / `<CFG>` 占位不替换）必红 + **推断复活必红**（N5：只给 `settings_json: true`、不声明面 ⇒ 红），
+    才证明分支承重且旧推断未悄悄回来（《守卫编写规范》§3.9 变异测试族）。
+  - ✅DO **类级修法必跑跨端回归**（改 shared 判据/验收器一处覆盖多端时·2026-11-13 WB 假红案立的必跑腿）：
+    `git archive HEAD` 导出基线包 → 同一判据面逐端复跑基线与现态 → 比对每端 `OK/MISS/ADV` 计数与逐件状态行；
+    **他端不得出现新增 MISS/红**（本端全绿不构成放行理由——WB 那 17 件新假红是在本端 16/16 全绿的状态下发生的，
+    只有 delta 比对能显形）。逐端读数落报告留痕，⛔只报"本端绿"。
+  - 代码来源＝从 verify.sh 现场抽 §1.6 的 heredoc 体（按内容锚 `delivered, gaps = section(`·⛔行号锚＝改文即漂，⛔复制实现＝第二本账）；
+    抽取命中≠1、变异针命中≠1 ⇒ exit 2（仪器故障，⛔当判据绿）。
+  - 🔌 熔断器（夹具不随包分发·端用户侧缺件）：显形「B1.5s 夹具腿未跑」，⛔ 不因此判 §1.6 绿（承 D9 夹具同口径·登记 `author-qa-exclude.json`）。
+  - 来源：`[来源: 2026-11-13 Qoder Desktop 端适配入包轮实盘 | 日期: 2026-11-13 | 反哺标题: 逐端硬写分支=每接一端必踩的假红仪器；由同键推断端形态=把假红送到另一端去，注册面须由端显式声明]`
 - Step B2：衍生加强包巡检（防静默死守卫·2026-08-11 反哺）
   - ✅DO 遍历 `[记忆共享中心]/发布库/五层记忆系统/` 下所有 `*加强包*` 目录（如 千问办公加强包 / Qoder系加强包(Desktop+QoderWork)），对每个衍生包执行：
     - `bash "<衍生包>/_sync-check.sh" --check`（资产漂移自检：手动副本 vs 权威源指纹比对，`0 FAIL` = 同步健康）
@@ -329,6 +372,35 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 - ✅DO: 学习路径的阶段2使用standard-collection-template.md的5轮结构,不用多维评分表
 - ✅DO: 学习路径的阶段3交付学习总结(已学概念+掌握度),不用评分表
+- Step B1.5t：条文固定入口的「件·部署腿·端形态」三联闸（2026-11-28·知识联邦 2.2.23 案反哺·承 B1.5m Skill入包完整性 与 B1.5h 引擎链路功能面 之间的空白）
+  - ✅DO **第一闸·条文入口必须有件**：把包内条文模板里出现的可执行入口全抠出来，逐个回包检件——
+    `cd <包根> && for n in $(grep -ho '[^ `]*脚本中心/[A-Za-z0-9_.-]\+' adapters/doubaowork/templates/*.md | xargs -n1 basename | sort -u); do f=$(find . -name "$n" -not -path "*/references/skills/*" | head -1); [ -n "$f" ] && echo "✅ $n → $f" || echo "🔴 $n 包内零命中"; done`
+    实测背景：customPrompt 第 12 条写死「跑 `脚本中心/kbask`」，而包内 `find . -name kbask` 零命中 ⇒ 端用户机装完照条文跑必报「文件不存在」，
+    且**两个版本都没人报**（用户反馈原话「上个版本也是这样，用户装了没反应」）。零命中条目一律判 🔴 阻断发布。
+  - ✅DO **第二闸·件必须有部署腿**：包内有件 ≠ 装完有件，逐件回安装面查落点——
+    `for n in kbask kb_call_audit; do echo "$n: setup=$(grep -c "$n" <包根>/adapters/doubaowork/setup.sh) install_scripts=$(grep -c "$n" <包根>/install_scripts.py)"; done`
+    两处都 0 = 「包内有件、装完没件」，属 B1.5m 同族的第二形态（B1.5m 查源有包无，本闸查包有装完无）。**任一为 0 判 🔴**。
+  - ✅DO **第三闸·入口点向的资源必须按端形态可达**：入口脚本的资源候选序，须同时覆盖作者机与端机两形态，且实跑 exit 0——
+    `grep -n 'BULUOTU_MC\|CANDS\|知识联邦引擎' <包根>/adapters/doubaowork/scripts/kbask | head -5` ＋ `BULUOTU_MC=<隔离HOME装完的MC> bash <MC>/脚本中心/kbask --probe; echo rc=$?`
+    实测病灶：作者机引擎在 `<MC>/脚本中心/知识联邦引擎`，而端机由 `install_scripts.py` ③ 把 `references/知识联邦引擎-min` 落 `<MC>/知识联邦引擎`
+    ⇒ 只认作者形态的入口在端上恒 exit 3（静默不可用）。候选序必须两条都含，且 `--probe` rc≠0 判 🔴（⛔「文件在位」当绿）。
+  - ✅DO **第四闸·必备件清单冻结**（2026-11-29 补·第三闸首跑即假绿的真因）：
+    引擎/入口「跑得起来」与「有件可跑」是两件事，先把必备件清单钉死再谈探活——
+    `for f in scripts/search_kb.py route_table.json; do [ -f "<包根>/references/知识联邦引擎-min/$f" ] && echo "✅ $f" || echo "🔴 $f 未随包"; done`
+    背景：2.2.23 包内 `references/知识联邦引擎-min` 有 21 个脚本却**没有检索主脚本 `search_kb.py`**，
+    而入口 `kbask` 的探测判据恰恰就是它 ⇒ 端机装完恒 exit 3「引擎不可达」，与「引擎没装」混为一谈。
+  - 🔴 **隔离 HOME 才是端形态，换 MC 不叫端形态**（2026-11-29 实测反例·本闸自身差点假绿）：
+    只设 `BULUOTU_MC=<隔离MC>`、不动 `HOME` 时，`search_kb` 的布局回退会读**作者机** `~/Local_Obsidian_Vault` 真库，
+    检索照样返回 10 条真实卡 ⇒ 仪器显示全绿，端上却是空库零命中。
+    ✅DO 一律 `H=$(mktemp -d) && HOME="$H" BULUOTU_MC="$H/mc" bash ...`；
+    且必须补一条**正召回腿**：在 `<MC>/知识库/AI学习库` 放一张带 `card_id/topic/type` 的真卡，断言查询命中 `[1]`；
+    只验 `--probe` rc=0 是「能启动」，不是「能查到」——两件事在端用户眼里都叫「装完有没有用」。
+  - 失败处理：三闸任一 🔴 → 阻断发布；第一闸红=「条文指向空气」，第二闸红=「装完没有」，第三闸红=「装了不能用」，三种病修法不同，⛔不合并成一句「补件」了事。
+  - ✅DO **负例翻色**（承条文 58 纪律·未翻色的绿灯=未验证的绿灯）：本轮至少把包内一个入口件临时改名，断言第一闸转红后复原。
+  - 缘起（反哺 内部记录 同族第二次）：知识联邦引擎这一模块 2026-10 那次是「组件 diff 只查 skills 口袋，引擎整模块 9→19 件漏名」，本轮是「入口件根本没进包 + 引擎落点两形态」。
+    同一模块两次栽在「包/端之间那一层没人查」，满足 #C0301「错误型重复才可回流」的跨轮成立条件，故入尺。
+  - 来源：`[来源: 2026-11-28 安装包 2.2.23 落包轮实盘 | 日期: 2026-11-28 | 反哺标题: 条文里的固定入口，必须在包里有件、在安装面有部署腿、在端形态下能跑通三关齐全才算随包分发]`
+
 - ⛔DO NOT: 让学习任务走评估路径的1.5知识网络构建--原因是加载评估模式/权重对学习任务无意义,浪费Token
 - ⛔DO NOT: 让评估任务走学习路径的5轮checklist--原因是学习结构没有多维评分,无法给出质量评分
 

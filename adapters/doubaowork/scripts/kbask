@@ -1,0 +1,141 @@
+#!/bin/bash
+# kbask v1.4 — 知识联邦检索的唯一入口（路径稳定器 + 必备件探针 + 调用物证）
+# v1.4（2026-11-29·Trae CN 全链根治）：根目录由「环境变量或家目录默认」改为**入口自定位**——
+#   kbask 物理落在 <MC>/脚本中心/ 下，脚本位置本身就是 MC 的证据（dirname 两层即得），
+#   端用户自定义安装路径时不设 BULUOTU_MC 也不会误判「引擎不可达」。环境变量仍最高优先（可覆盖）。
+# v1.3（2026-11-29·端装机实证）：仅判「引擎目录在不在」不够——包内 `references/知识联邦引擎-min`
+#   曾有 route_table.json + 21 个脚本却**没有检索主脚本 search_kb.py**，而探测判据正是它，
+#   于是端用户机装完 kbask 恒 exit 3「引擎不可达」，与「引擎真的没装」混淆，无法归因。
+#   分层：目录在而无 search_kb.py → exit 4「引擎在位·缺必备件」；目录全无 → exit 3「引擎不可达」。
+# 立此文件的第一性原理：路径写进条文就必然随目录迁移而失效（2026-11-28 实锤：
+#   customPrompt 第12条指 开发工具/知识联邦引擎，真身早已搬到 脚本中心/知识联邦引擎，
+#   照条文实跑报 No such file）。治理次序应为：条文只认固定入口，入口自己探测真身。
+# 三层职责：
+#   ① 探测：按候选序找第一个含 scripts/search_kb.py 的引擎目录
+#   ② 检索：透传全部参数给 search_kb.py，原样输出
+#   ③ 留痕：每次调用追加一行 json 到 .kb_call_log.jsonl（供 kb_call_audit 抽检）
+# 用法：
+#   kbask "任务描述"
+#   kbask --drill 相对HOME路径
+#   kbask --probe          # 只探活，不检索（巡检探针用）
+# 退出码：0 正常 / 2 参数错 / 3 引擎不可达（目录全无）/ 4 引擎在位但缺必备件 search_kb.py / 其他=search_kb.py 原码
+set -u
+
+# 根目录解析（v1.4 入口自定位）：①环境变量 ②脚本位于 <MC>/脚本中心 时反推 MC ③家目录默认
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+if [ -n "${BULUOTU_MC:-}" ]; then
+  ROOT="$BULUOTU_MC"
+elif [ "$(basename "$SELF_DIR")" = "脚本中心" ]; then
+  ROOT="$(dirname "$SELF_DIR")"
+else
+  ROOT="$HOME/个人AI档案"
+fi
+# 日志目录随引擎落点走：作者机在 脚本中心/知识联邦引擎；端用户机由 install_scripts 落 <MC>/知识联邦引擎
+LOG_DIR="$ROOT/脚本中心/知识联邦引擎"; [ -d "$LOG_DIR" ] || LOG_DIR="$ROOT/知识联邦引擎"
+LOG="$LOG_DIR/.kb_call_log.jsonl"
+CANDS=(
+  "$ROOT/脚本中心/知识联邦引擎"
+  "$ROOT/知识联邦引擎"
+  "$ROOT/开发工具/知识联邦引擎"
+)
+
+find_engine() {
+  for c in "${CANDS[@]}"; do
+    if [ -f "$c/scripts/search_kb.py" ]; then
+      printf '%s' "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# v1.3：目录在、脚本缺 → 第三种态，⛔不再与「引擎不可达」混报
+find_dir_no_script() {
+  for c in "${CANDS[@]}"; do
+    if [ -d "$c" ] && [ ! -f "$c/scripts/search_kb.py" ]; then
+      printf '%s' "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# 用 python3 生成 json 行，避免引号与中文转义问题
+log_line() {
+  local status="$1" engine="$2" hits="$3" rc="$4"; shift 4
+  local q="$*"
+  mkdir -p "$(dirname "$LOG")"
+  python3 - "$LOG" "$status" "$engine" "$hits" "$rc" "$q" <<'PY' 2>/dev/null || true
+import json, os, sys, datetime
+log, status, engine, hits, rc, q = sys.argv[1:7]
+rec = {
+    "ts": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+    "day": datetime.datetime.now().strftime("%Y-%m-%d"),
+    "status": status,
+    "engine": engine or None,
+    "hits": int(hits) if str(hits).isdigit() else None,
+    "rc": int(rc),
+    "query": q,
+    "caller": os.environ.get("KBA_CALLER", "unknown"),
+}
+with open(log, "a", encoding="utf-8") as f:
+    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+PY
+}
+
+ENGINE="$(find_engine)" || ENGINE=""
+BROKEN_DIR="$(find_dir_no_script 2>/dev/null || true)"
+
+if [ "$#" -eq 0 ]; then
+  echo "用法: kbask \"任务描述\" | kbask --drill <相对HOME路径> | kbask --probe" >&2
+  exit 2
+fi
+
+if [ "$1" = "--probe" ]; then
+  if [ -n "$ENGINE" ]; then
+    echo "KBA_PROBE ✅ 引擎可达：$ENGINE"
+    log_line "probe_ok" "$ENGINE" "" 0 "--probe"
+    exit 0
+  elif [ -n "$BROKEN_DIR" ]; then
+    echo "KBA_PROBE 🟡 引擎在位但缺必备件：${BROKEN_DIR}（缺 scripts/search_kb.py）"
+    echo "   处置：重跑安装包（≥2.2.24 必备件清单含 search_kb.py），或把 ${BROKEN_DIR}/scripts/search_kb.py 补回。"
+    log_line "probe_no_script" "$BROKEN_DIR" "" 4 "--probe"
+    exit 4
+  else
+    echo "KBA_PROBE 🔴 引擎不可达（候选全失效）：${CANDS[*]}"
+    log_line "probe_fail" "" "" 3 "--probe"
+    exit 3
+  fi
+fi
+
+if [ -z "$ENGINE" ] && [ -n "$BROKEN_DIR" ]; then
+  echo "🟡 知识联邦引擎在位但缺必备件 search_kb.py：${BROKEN_DIR}" >&2
+  echo "   ⛔ 这不是「引擎没装」，是包内必备件没随包/没落地。" >&2
+  echo "   处置：重跑安装包（≥2.2.24 必备件清单含 search_kb.py）；核查见 find . -name search_kb.py" >&2
+  log_line "engine_no_script" "$BROKEN_DIR" "" 4 "$*"
+  exit 4
+fi
+
+if [ -z "$ENGINE" ]; then
+  echo "🔴 知识联邦引擎不可达（候选路径全失效）：" >&2
+  for c in "${CANDS[@]}"; do echo "   - $c" >&2; done
+  echo "   处置：确认引擎真身位置后，把该路径补进 kbask 的 CANDS 数组。" >&2
+  log_line "engine_missing" "" "" 3 "$*"
+  exit 3
+fi
+
+OUT="$(cd "$ENGINE" && python3 scripts/search_kb.py "$@" 2>&1)"
+RC=$?
+printf '%s\n' "$OUT"
+
+HITS="$(printf '%s\n' "$OUT" | grep -cE '^\[[0-9]+\]')"
+if [ "$RC" -eq 0 ]; then ST=ok; else ST=error; fi
+log_line "$ST" "$ENGINE" "$HITS" "$RC" "$@"
+
+# drill 失败自解释：避免"路径不存在"被当成引擎故障
+if [ "$RC" -ne 0 ] && [ "${1:-}" = "--drill" ]; then
+  echo "" >&2
+  echo "💡 --drill 只吃「相对 个人AI档案 的路径」，且必须是 search_kb 输出里那条真实路径（卡文件按型号分目录：立场卡在 AI学习库/，概念卡另有池目录）。" >&2
+  echo "   拿不准就先搜：bash ~/个人AI档案/脚本中心/kbask \"#编号 或 关键词\"，从命中行的路径照抄。" >&2
+fi
+exit "$RC"

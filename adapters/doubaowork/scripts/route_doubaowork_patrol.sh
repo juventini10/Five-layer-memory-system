@@ -43,7 +43,7 @@ run_guard_standalone() {
     echo "[$(date +%H:%M:%S)] $name SKIP（缺件·降级不阻塞）: $path" >> "$LOG"
     return 0
   fi
-  env -u PYTHONHOME -u PYTHONPATH python3 "$path" "$@" >> "$PATROL_DIR/$name.out" 2>&1
+  env -u PYTHONHOME -u PYTHONPATH python3 "$path" "$@" >> "$PATROL_DIR/$name.out" 2>&1 < /dev/null
   local rc=$?
   echo "[$(date +%H:%M:%S)] $name exit=$rc" >> "$LOG"
   return $rc

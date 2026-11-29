@@ -2,6 +2,12 @@
   "_readme": "L1 派生配对豁免册·scope=mac_only|win_only·reason/basis 必填(空壳=L1判红)·候选扫描生成+依据自动定性 2026-10-10",
   "exemptions": [
     {
+      "file": "adapters/doubaowork/scripts/route_doubaowork_reconcile.sh",
+      "scope": "mac_only",
+      "reason": "仅 macOS 运行：依赖 launchctl、launchd、plist",
+      "basis": "件内实测引用 launchctl launchd plist（grep 在位·2026-11-28 跨端包面收口补登）"
+    },
+    {
       "file": "adapters/zcode/privacy/desensitize-guard.sh",
       "scope": "mac_only",
       "reason": "仅 macOS 运行：依赖 plist",
@@ -732,6 +738,24 @@
       "scope": "mac_only",
       "reason": "仅 macOS 运行：依赖 launchd",
       "basis": "件内实测引用 launchd（grep 在位·2026-10-12）"
+    },
+    {
+      "file": "references/scripts/panel_alert.sh",
+      "scope": "not_on_windows_path",
+      "reason": "唯一调用方 panel_live_watch.sh 已登记 mac_only（launchd/fswatch 守护），本件不在 Windows 运行路径上",
+      "basis": "2026-11-04 实测定性：panel_live_watch.sh:100 `bash \"$ALERT_SH\"` 为唯一调用点；件内仅 bash+python 标准库+hook_protocol.alert（stderr/stdout/台账），无 osascript/launchd 依赖"
+    },
+    {
+      "file": "references/hooks/panel_alert.sh",
+      "scope": "not_on_windows_path",
+      "reason": "唯一调用方 panel_live_watch.sh 已登记 mac_only（launchd/fswatch 守护），本件不在 Windows 运行路径上",
+      "basis": "2026-11-04 实测定性：panel_live_watch.sh:100 `bash \"$ALERT_SH\"` 为唯一调用点；件内仅 bash+python 标准库+hook_protocol.alert（stderr/stdout/台账），无 osascript/launchd 依赖"
+    },
+    {
+      "file": "references/digital-twin/devtools/panel_alert.sh",
+      "scope": "not_on_windows_path",
+      "reason": "唯一调用方 panel_live_watch.sh 已登记 mac_only（launchd/fswatch 守护），本件不在 Windows 运行路径上",
+      "basis": "2026-11-04 实测定性：panel_live_watch.sh:100 `bash \"$ALERT_SH\"` 为唯一调用点；件内仅 bash+python 标准库+hook_protocol.alert（stderr/stdout/台账），无 osascript/launchd 依赖"
     }
   ],
   "_gaps_note": "以下件既无 .ps1 对应也无 mac 专属依据 ⇒ 判为真缺口，保持空壳让 L1 持续报红，⛔不硬造豁免（清单见 gaps 文件）",

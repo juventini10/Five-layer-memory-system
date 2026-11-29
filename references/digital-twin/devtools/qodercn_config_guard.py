@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# version: v0.39（2026-11-29·Qoder CN·Stop 单一聚合基准归真）：检测到 stop_hook_aggregator 在场时，动态把旧 31 条直挂基准替换为 1 条聚合入口；未检测到聚合器时保留原 BASELINE，既有直挂形态与自测夹具不变。
+# version: v0.38（2026-11-29·Qoder CN·UPS 聚合器注入收讫假红根治）：settings 只挂 ups_aggregator(qodercn,json) 时，provider 内部 text 留痕不再当顶层裸文本直挂；新增聚合器在位/不在位双向夹具 35/35b。
 # version: v0.34（2026-10-30·Qoder CN·你批「去推进」·**查⑧端根 env 必带**）：新增 `_missing_root_env`——分身四件（closeout/tree/echo/declare/guard）任一挂在命令里却不带 DOENGLINGZ_CONFIG_DIR／WORKBUDDY_CONFIG_DIR／TSL_INJECT_STATE ⇒ 默认落 ~/.workbuddy、读错根（今日 closeout「tier=无档位」假红的成因）⇒ 进 dead_shape 通道报警。判据只锁读端根的脚本，⛔不泛化（多了就是新假红）。真机 A/B：修后 4 条全 OK 零新红；负例＝去掉 env 的命令立即被点名。｜前值 version: v0.33（2026-10-30·Qoder CN·你批「改」）：**条件型钩子假红根治**——settings.json 的 hook 可带 `if` 字段（如 `Bash(git push *)`），只在条件成立时执行；本守卫把「条件没满足」的零回执与「能跑却不跑」同判 NEVER_RAN，实测 PostToolUse 的 sescan_shim --layer=l3 每周顶一条假红。修=新增 `_condition_of()` 读 if 表达式，liveness 对「零回执 + 有 if + 无任何全史痕迹」单列 `CONDITIONAL_NEVER`（ℹ️ 不计红、不进 rc），判据⛔不整体放宽：无 if 的零回执照报 NEVER_RAN（负例 44b 钉住），有历史的条件钩子仍走 probed/stale。自测 +2（44/44b 双向）。备份=记忆琥珀/qodercn_config_guard_bak-20261030.py。｜前值 version: v0.32（2026-10-28·Qoder CN·皮叔令「必须彻彻底底根治」）：126 风暴根因定案——官方插件注册 qodersec-launch.cmd（Windows 批处理），macOS 无 cmd.exe 必 rc=126；守卫原归因「会话级劣化·重登录自愈」对本案不成立。新增 _known_cause 双向判据：命令含 .cmd 且本端 sescan-engine 镜像 launcher 在位 → KNOWN_CAUSE 不升档；镜像缺失照报FLIP_ALERT。⛔不放宽其他命令。备份=记忆琥珀/qodercn-guard-v031-bak-20261028.py）｜前值 version: v0.31（2026-10-27·Qoder CN·皮叔令「符合愿景最优解处理」·**铁律-026 执行位落地**：新增 Stop 件 `reply_time_truth_guard.py`——产出签名时刻晚于当前真实时刻 ⇒ 必为编造（零假阳性判据·反向不判）× 挂载与基准同轮（第六条教训不再重演）。自测 5/5 含变异承重）｜前值 version: v0.30（2026-10-27·Qoder CN·皮叔令「修」·**死形态挂载 + 基准欠账根治**：`suspend_candidate_scan.py` 在 settings.json 挂 `type: "callback"`（产品只认 "command"） ⇒ 从上线起一次没跑且不报错（liveness NEVER_RAN 真因＝形态非低频）＋ BASELINE 未登记 ⇒ 「实挂未入库1」；两账本同轮补齐。⚠️ 同时暴露 check 判据只比**总数**不比**成员** ⇒ 总数相等即报绿（假绿同族·#2 判据不全），本条只补账不扩判据·扩尺另立卡）｜前值 version: v0.29（2026-10-27·Qoder CN·皮叔令「修」·**check 提示路径写死根治**：提示行 `python3 [记忆共享中心]/脚本中心/qodercn_config_guard.py check` 硬写单一路径，而本件在作者机住 `脚本中心/守卫/`、装机端经 installer 扁平落 `<MC>/脚本中心/` ⇒ 照抄即 Errno 2（本轮实锤）。改 `_self_path = os.path.abspath(__file__)` 推导，两侧皆准（先例＝本件 v0.18 `hps` 同目录推导同族根）。自测 95/0 无回归）｜前值 version: v0.28（2026-10-27·GitHub issues #1-#5 外部用户 tiger5325 八连报根治批·作者机假设四连拆）：
 #   ①#1 Windows 判活全红（6/6 NEVER_RAN vs hits=1007）——_needle_of 认不出带引号脚本 token
 #     （token 以 `.py"` 结尾⇒endswith 判假⇒整条命令当针子⇒与转义回执永不相等）+ 回执侧 display_text
@@ -148,8 +150,7 @@ LIGHT_BASELINE = {
              "platform_adaptation_check.py",        # 端一致性健康
              "path_landing_truth_guard.py",         # 路径落地守卫
              "session_title_namer_qoder.py"],       # 标题命名（Stop 腿·issue#1 实挂形状）
-    "UserPromptSubmit": ["rule_fragment_inject.py",  # 规则同步
-                         "qodercn_title_namer.py"],  # 标题命名（UPS 腿）
+    "UserPromptSubmit": ["ups_aggregator.py UserPromptSubmit --profile qodercn"],
 }
 LIGHT_MAX_MOUNTS = 8
 _LAST_FORM = {"form": "full", "expect": 0}   # 最近一次 check() 的形态快照（main/report 显形用）
@@ -207,19 +208,9 @@ BASELINE = {
         "sescan_shim.py review --platform=qoder --mode=hook --layer=l1",
     ],
     "UserPromptSubmit": [
-        "route_inject_prompt.py UserPromptSubmit",
-        "route_miss_feeder.py",
-        "kb_inject_prompt.py UserPromptSubmit",
-        "doenglingz_inject_prompt.py",
-        "position3_notify.py",
-        "secret_key_guard.py",
-        "ttl_expiry_guard.py",
-        "qodercn_title_namer.py",
-        "philosophy_radar_inject.py UserPromptSubmit",
-        # 2026-10-03 v2.0.0 安装器补装·同轮登记
-        "rule_fragment_inject.py",
-        "session_tail_inject.py",
-        "qodercn_hook_probe.py",
+        # 2026-11-29：单一 UPS 聚合入口。provider 真源在 ups_aggregator.py，
+        # 顶层只挂聚合器，避免多钩子并联、顺序漂移与静默失败。
+        "ups_aggregator.py UserPromptSubmit --profile qodercn",
     ],
     # 2026-10-03 "crossend_guard.py --stop" 孤儿挂载撤除（新版脚本不读argv·Stop侧第一类扫描职责
     #   由 doenglingz_guard 每轮承载且带台账 leak_entry_files 字段；ROSTER 亦无此条——本端向新用户装机态对齐）
@@ -240,35 +231,21 @@ BASELINE = {
         "gate_runner.py",
         "delivery_boundary_guard.py",
         "triwich_closeout_guard.py --report",
-        # v0.30（2026-10-27·Qoder CN·皮叔令「修」）：suspend_candidate_scan.py 实挂未登记 + 死形态
-        #   （settings.json 写 `type: "callback"` 而产品只认 `"command"` ⇒ 挂了不跑·不报错·无痕迹
-        #   ⇒ liveness 报 NEVER_RAN 真因是形态不是低频）。挂载与基准同轮补（本条第六次重演教训）。
         "suspend_candidate_scan.py",
-        # v0.31（2026-10-27·Qoder CN）：铁律-026 执行位落地——回复产出签名「未来时刻」判据。
-        #   立据＝本端顺推上一轮时间写 15:42/16:55 而实取 09:22，TSL --since 落进未来窗口
-        #   扫出"L7 全红"假象。判据零假阳性：签名时刻不可能晚于当前真实时刻。
         "reply_time_truth_guard.py",
-        # v0.12（2026-09-26·Qoder CN）：本端补挂 TSL/D 轴两件守卫并同轮登记基准。
-        #   ⛔本文件 changelog 已三次写"挂载与基准登记必须同轮，否则新钩子首响即被报⚠️多余1"
-        #   （v0.5/v0.8/v0.11），本轮第四次重演——补挂当轮只改了 settings.json 没动基准，
-        #   于是 tsl_closeout 一上线就同时吃了「多余1」与「真崩 exit=1」两条报警。
+        "ups_receipt_guard.py",
         "doenglingz_level_declare_guard.py",
         "tsl_closeout_guard.py",
         "report_backlog_guard.py --json",
         "record_card_trigger.py",
-        # 2026-10-03 v2.0.0 安装器补装·同轮登记
         "reply_tail_guard.py",
         "twin_changelog_guard.py",
         "twin_verdict_ledger.py",
-        # v0.18（2026-10-07）补登记：常驻守卫两条 + asyncRewake 探针（探针退役须同轮销账）
         "path_landing_truth_guard.py --hook",
         "devtools_single_source_guard.py --json",
         "qodercn_asyncrewake_probe.py",
-        # 2026-10-09（Qoder CN·本守卫第六次逮住"挂载与基准不同轮"，这次的坑是我自己踩的）：
-        #   Stop 挂 tsl_tree_hook.py（TSL 树来源补齐·06 v1.149）时只登了 hook_baseline.json，
-        #   未登本 BASELINE ⇒ 首响即报「⚠️多余1」＋「🔴从未执行」。v0.5/v0.8/v0.11/v0.12/v0.18 已写五次，
-        #   v0.18 注记原话是"第五次重演"——本轮为第六次。⛔不写空口教训：根治方向=把「挂载↔基准」双向对账从人工纪律升级为机械锁——v0.24 已落地销账侧（absorb 三证机械收编·本端第七次重演后你令推进）；「新增钩子未同轮登记则拒绝落笔」的挂载侧拦截仍未落地（需产品写入闸·超守卫能力边界·继续挂账）。
         "tsl_tree_hook.py",
+        "handoff_label_guard.py",
     ],
 }
 
@@ -643,6 +620,17 @@ def _baseline_for(live_cmds):
     return BASELINE, "full"
 
 
+def _effective_baseline(base_act, live_cmds):
+    """Stop 聚合器在场时，把旧 31 条直挂基准替换为 1 条聚合入口。
+
+    未检测到聚合器时保留原 BASELINE，既有直挂形态与自测夹具行为不变。
+    """
+    out = {k: list(v) for k, v in base_act.items()}
+    if any(evt == "Stop" and "stop_hook_aggregator.py" in cmd for evt, cmd in (live_cmds or [])):
+        out["Stop"] = ["stop_hook_aggregator.py"]
+    return out
+
+
 def check():
     """返回 (缺失列表, 死形态列表, 意外多余列表, 已挂总数)。v0.28：基准按形态感知选择。"""
     _ensure_ext()
@@ -656,6 +644,7 @@ def check():
     # v0.34 查⑧：读端根却未声明端根 env（今日假红同类·进 dead_shape 同通道）
     dead_shape.extend(_missing_root_env(live_cmds))
     base_act, form = _baseline_for(live_cmds)
+    base_act = _effective_baseline(base_act, live_cmds)
     _LAST_FORM["form"] = form
     _LAST_FORM["expect"] = sum(len(v) for v in base_act.values())
     missing = []
@@ -1225,6 +1214,7 @@ def liveness(session_id=None, self_name=None):
     # v0.28（issue#4）：「应挂未挂」面同源走形态感知基准——轻装端不得多出全装 56 条假 NEVER_RAN
     _live_form_cmds = _parse_live()[0]
     _base_act = _baseline_for(_live_form_cmds)[0] if _live_form_cmds is not None else BASELINE
+    _base_act = _effective_baseline(_base_act, _live_form_cmds)
     for _e, _ns in _base_act.items():
         for _n in _ns:
             if any(_e2 == _e and _n in _m and _n != _m for _e2, _m in _judge):
@@ -1565,6 +1555,27 @@ def _inject_text_red(d):
     return d.get("host") == "qodercn" or str(d.get("reason", "")).startswith("fingerprint:qodercn")
 
 
+def _ups_aggregator_active():
+    """Qoder CN UPS 是否已收敛为单一聚合出口。
+
+    只认实盘 settings：聚合器在位时，provider 的 hook_protocol text 留痕是
+    聚合器内部子进程输出，不是宿主顶层裸文本直挂；最终形态由聚合器
+    --hook-protocol=json 决定。聚合器不在位时，本端 text 仍按原判据照红。
+    """
+    try:
+        with open(_settings_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        for group in (d.get("hooks", {}).get("UserPromptSubmit", []) or []):
+            for h in (group.get("hooks", []) if isinstance(group, dict) else []):
+                cmd = str(h.get("command", ""))
+                if ("ups_aggregator.py" in cmd and "--profile qodercn" in cmd
+                        and "--hook-protocol=json" in cmd):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def injection_receipt():
     """查⑦ 注入收下率（2026-09-04 根治·愿景①「不靠人记得」）。
 
@@ -1579,7 +1590,10 @@ def injection_receipt():
     返回 (reds, warns, info_dict)。任何异常 → 整体放行（Hook 三纪律）。
     """
     reds, warns = [], []
-    info = {"sent_json": 0, "sent_text": 0, "accepted": 0, "dropped": 0, "gui_log": ""}
+    aggregator_active = _ups_aggregator_active()
+    info = {"sent_json": 0, "sent_text": 0, "accepted": 0, "dropped": 0,
+            "gui_log": "", "aggregator_active": aggregator_active,
+            "provider_text_ignored": 0}
     try:
         cutoff = datetime.now() - __import__("datetime").timedelta(minutes=INJECT_ROUNDS_WINDOW_MIN)
         with open(_hp_ledger_path(), encoding="utf-8") as f:
@@ -1607,7 +1621,10 @@ def injection_receipt():
                         warns.append("协议留痕 host 异常: %s" % d.get("host"))
                 else:
                     info["sent_text"] += 1
-                    if _inject_text_red(d):
+                    if aggregator_active and d.get("script") != "ups_aggregator.py":
+                        # 聚合器内部 provider 的 text 留痕；最终出口由聚合器 JSON envelope 决定。
+                        info["provider_text_ignored"] += 1
+                    elif _inject_text_red(d):
                         reds.append("本端仍按裸文本输出（协议声明/指纹漏配）：%s"
                                     % d.get("script", "?"))
         gl = _newest_gui_hooks()
@@ -2247,10 +2264,10 @@ def self_test():
 
         broken = json.loads(json.dumps(full))
         broken["hooks"]["UserPromptSubmit"] = [g for g in broken["hooks"]["UserPromptSubmit"]
-                                               if "position3_notify" not in json.dumps(g)]
+                                               if "ups_aggregator.py" not in json.dumps(g)]
         json.dump(broken, open(sfile, "w"), ensure_ascii=False)
         m, d, x, _ = check()
-        case("2 负例·缺 position3_notify→check 报缺失", any("position3_notify" in i for i in m))
+        case("2 负例·缺 UPS 聚合入口→check 报缺失", any("ups_aggregator.py" in i for i in m))
 
         flat = json.loads(json.dumps(full))
         flat["hooks"]["Stop"].append({"command": "python3 x/doenglingz_guard.py"})
@@ -2267,10 +2284,10 @@ def self_test():
             t = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S").timestamp()
             os.utime(sfile, (t, t))
 
-        write_runs([("2026-08-29T10:00:00.000+08:00", "python3 x/position3_notify.py")])
+        write_runs([("2026-08-29T10:00:00.000+08:00", "python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn")])
         freeze_cfg()
         lv = liveness()
-        case("4 有回执→该条判为已执行", not any("position3_notify" in i for i in lv.never))
+        case("4 有回执→该条判为已执行", not any("ups_aggregator.py" in i for i in lv.never))
         case("5 负例·其余基准零回执→报从未执行",
              len(lv.never) == sum(len(v) for v in BASELINE.values()) - 1)
         case("5b 配置早于回执→不误判为待周期", not lv.pending)
@@ -2310,8 +2327,8 @@ def self_test():
 
         # 8 可阻断事件 exit2=阻断信号；两条具名通道（HookRunner / unknown error 缩进行）都要认
         cli("2026-08-29T10:01:20.000+08:00",
-            HR % ("python3 x/position3_notify.py", "UserPromptSubmit", 2, "deny"))
-        cli_raw("  python3 x/position3_notify.py: unknown error, exit code 2, stderr: 阻断：需先跑三问")
+            HR % ("python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn", "UserPromptSubmit", 2, "deny"))
+        cli_raw("  python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn: unknown error, exit code 2, stderr: 阻断：需先跑三问")
         lv = liveness()
         case("8 可阻断事件 exit2→阻断信号（两条具名通道同判·不污染真崩数）",
              lv.failures == 1 and lv.blocks == 2)
@@ -2894,6 +2911,54 @@ def self_test():
         _stub34 = (lambda d: d.get("host") == "qodercn" or str(d.get("reason", "")).startswith("fingerprint"))(_rows34[0]) is True
         case("34e 变异位在场·旧判据会把 WB 行误红（34 的绿有分辨力）", _live34 and _stub34)
 
+        # 35 UPS 聚合器内部 provider 的 text 留痕不是顶层裸文本直挂。
+        #    真机病灶：settings 只挂 ups_aggregator(qodercn,json)，provider 仍各自写 text 台账，
+        #    旧判据把这些内部行当成本端裸文本输出，误报“注入被判弃6”。
+        _led35 = os.path.join(root, "hp35.jsonl")
+        _rows35 = [
+            {"script": "doenglingz_inject_prompt.py", "mode": "text", "host": "qodercn",
+             "bytes": 50, "reason": "fingerprint:qodercn", "ts": _ts34},
+            {"script": "kb_inject_prompt.py", "mode": "text", "host": "qodercn",
+             "bytes": 50, "reason": "fingerprint:qodercn", "ts": _ts34},
+            {"script": "ups_aggregator.py", "mode": "json", "host": "qodercn",
+             "bytes": 500, "reason": "", "ts": _ts34},
+        ]
+        with open(_led35, "w", encoding="utf-8") as f35:
+            for _row in _rows35:
+                f35.write(json.dumps(_row, ensure_ascii=False) + "\n")
+        _s35 = os.path.join(root, "settings35.json")
+        _agg_cmd = "python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn --hook-protocol=json"
+        json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": _agg_cmd}]}]}},
+                  open(_s35, "w", encoding="utf-8"))
+        _old35 = os.environ.get("QCN_SETTINGS")
+        os.environ["QCN_SETTINGS"] = _s35
+        os.environ["QCN_HP_LEDGER"] = _led35
+        try:
+            _r35, _w35, _i35 = injection_receipt()
+        finally:
+            if _old35 is None:
+                os.environ.pop("QCN_SETTINGS", None)
+            else:
+                os.environ["QCN_SETTINGS"] = _old35
+            os.environ.pop("QCN_HP_LEDGER", None)
+        case("35 聚合器在位·内部provider text不误报本端裸文本",
+             len(_r35) == 0 and _i35.get("aggregator_active") is True
+             and _i35.get("provider_text_ignored") == 2)
+        json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 x/doenglingz_inject_prompt.py"}]}]}},
+                  open(_s35, "w", encoding="utf-8"))
+        os.environ["QCN_SETTINGS"] = _s35
+        os.environ["QCN_HP_LEDGER"] = _led35
+        try:
+            _r35b, _w35b, _i35b = injection_receipt()
+        finally:
+            if _old35 is None:
+                os.environ.pop("QCN_SETTINGS", None)
+            else:
+                os.environ["QCN_SETTINGS"] = _old35
+            os.environ.pop("QCN_HP_LEDGER", None)
+        case("35b 负例·聚合器不在位·本端text照红（判据未修成失明）",
+             len(_r35b) == 2 and _i35b.get("aggregator_active") is False)
+
         # ── 37 v0.26 G12-R2 同名崩并档（任务卡 G12 病灶②·双向回归·变异位 37g）──
         def _mkhard(ts, cmd="python3 x/old_hook.py", code=2):
             return (ts, cmd, "Stop", code, "crash", "Traceback (most recent call last): boom")
@@ -3104,8 +3169,7 @@ def self_test():
                         {"hooks": [{"type": "command", "command": "python3 x/path_landing_truth_guard.py --hook"}]},
                         {"hooks": [{"type": "command", "command": "python3 x/session_title_namer_qoder.py Stop"}]}],
                     "UserPromptSubmit": [
-                        {"hooks": [{"type": "command", "command": "python3 x/rule_fragment_inject.py"}]},
-                        {"hooks": [{"type": "command", "command": "python3 x/qodercn_title_namer.py"}]}]}
+                        {"hooks": [{"type": "command", "command": "python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn"}]}]}
             if drop:
                 base[drop[0]] = [g for g in base[drop[0]] if drop[1] not in json.dumps(g)]
             for evt, c in (extra_evts or []):
@@ -3119,18 +3183,18 @@ def self_test():
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None
         _m42, _d42, _x42, _n42 = check()
-        case("42 轻装形态（6针全挂）→ check 无欠账·FORM=light（形态不同≠欠账62条）",
+        case("42 轻装形态（5针全挂）→ check 无欠账·FORM=light（形态不同≠欠账62条）",
              not _m42 and not _x42 and _LAST_FORM["form"] == "light")
-        json.dump({"hooks": _mount_light(drop=("UserPromptSubmit", "rule_fragment_inject"))},
+        json.dump({"hooks": _mount_light(drop=("UserPromptSubmit", "ups_aggregator.py"))},
                   open(_s42, "w", encoding="utf-8"))
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None
         _m42b, _, _, _ = check()
         case("42b 轻装丢一针→只报那一针（不退化成全装噪声·判据强度不降）",
-             len(_m42b) == 1 and "rule_fragment_inject" in _m42b[0])
+             len(_m42b) == 1 and "ups_aggregator.py" in _m42b[0])
         json.dump({"hooks": _mount_light(extra_evts=[
             ("Notification", "python3 x/alien_a.py"), ("CwdChanged", "python3 x/alien_b.py"),
-            ("FileChanged", "python3 x/alien_c.py")])}, open(_s42, "w", encoding="utf-8"))
+            ("FileChanged", "python3 x/alien_c.py"), ("SessionEnd", "python3 x/alien_d.py")])}, open(_s42, "w", encoding="utf-8"))
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None
         _m42c, _, _, _ = check()
@@ -3144,12 +3208,12 @@ def self_test():
         _runs_with("runs42", ['2026-10-26T16:00:00.000+08:00 WARN  [session=s turn=t] hook.started '
                               'hook_name="UserPromptSubmit" hook_event_name="UserPromptSubmit" '
                               'source="user" hook_index=1 total_hooks=1 '
-                              'display_text="python3 x/qodercn_title_namer.py"'])
+                              'display_text="python3 x/ups_aggregator.py UserPromptSubmit --profile qodercn"'])
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None
         _lv42 = liveness()
         case("42d liveness 同源：轻装端 never 只含轻装欠针（⛔不多出全装假红）",
-             len(_lv42.never) == 5 and not any("sescan_shim" in i for i in _lv42.never))
+             len(_lv42.never) == 4 and not any("sescan_shim" in i for i in _lv42.never))
         os.environ["QCN_SETTINGS"] = _keep42
         _MOUNT_MEM["key"] = None
         _PARSE_LIVE_MEM["key"] = None

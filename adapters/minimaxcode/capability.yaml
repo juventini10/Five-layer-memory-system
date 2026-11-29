@@ -46,8 +46,9 @@ missing_semantics:
   launchd_patrol: n_a       # 本端无 OS 定时器；巡检走 SessionStart 钩子
 
 # ─── 条文33 · 端侧功能面映射声明（2026-10-25 实盘盘点·17 条命令）───
-# 口径：17 条 = UPS 6 + Stop 8 + SessionStart 3（⛔命令条数≠功能件数·
-#   Stop 8 条是「适配器包裹形态」——接入率分子按【被包脚本名】计，不按命令条数计）
+# 口径：20 条 = UPS 6 + Stop 10 + SessionStart 4（⛔命令条数≠功能件数·
+#   Stop 10 条＝8 条「适配器包裹形态」+ 2 条「TSL 直挂形态」——接入率分子按【被包脚本名】计，不按命令条数计）
+#   TSL 两件（tsl_tree_hook / tsl_closeout_guard）⛔不裹适配器：脚本自产宿主 Stop 单 JSON 契约
 # src 分派：references/scripts（脚本中心投影）/ references/digital-twin/devtools（分身 devtools 投影）
 hooks_surface:
   delivered:
@@ -69,6 +70,10 @@ hooks_surface:
     - {script: feedback_detect.py, event: Stop, src: references/scripts, wrapper: minimaxcode_hook_adapter.py}
     - {script: rule_three_layer_guard.py, event: Stop, src: references/scripts, wrapper: minimaxcode_hook_adapter.py, note: 铁律硬墙}
     - {script: card_id_guard.py, event: Stop, src: references/scripts, wrapper: minimaxcode_hook_adapter.py}
+    # —— Stop TSL 两件（2026-11-29 补齐·⛔直挂不裹适配器：脚本自产宿主 Stop 单 JSON 契约）——
+    #   与作者机实盘 hooks.json 逐字同口径（DOENGLINGZ/WORKBUDDY/TSL 三根 env 指向端根·timeout 60）。
+    - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, note: TSL·只验不产·自产JSON契约故直挂}
+    - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, note: TSL·round哈希对账·自产JSON契约故直挂}
     # —— SessionStart（3 条·⛔不裹适配器：实测零 HOOK_INVALID_OUTPUT·纯文本可投递）——
     - {script: memory_pointer_reachability_guard.py, event: SessionStart, src: references/scripts}
     - {script: crossend_guard.py, event: SessionStart, src: references/scripts}

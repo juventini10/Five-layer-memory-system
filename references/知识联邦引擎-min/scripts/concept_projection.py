@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 concept_projection.py — 概念卡下游收窄派生段生成器（生产脚本·非 lint 管道）
-数据来源: [记忆共享中心]/知识库/AI学习库/INDEX.md 的「碰撞来源」列（已有数据·零新建）
+数据来源: _paths.AILIB_DIR/INDEX.md（2026-10-12波次2后实位=vault 2-知识库/09-AI学习库；原壳路径措辞订正）的「碰撞来源」列（已有数据·零新建）
 产出: 向概念卡([记忆共享中心]/知识库/概念卡/C-XXX*.md)正文末尾
       注入标记包裹的「下游收窄」派生段。仅物化已有数据，永不手工维护。
 设计依据: 概念卡演化-L3最优方案.md §四（projection 层·Event Sourcing 映射）
@@ -14,15 +14,18 @@ concept_projection.py — 概念卡下游收窄派生段生成器（生产脚本
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 import sys, os, re, glob
 from datetime import datetime
 
-# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=开发工具/知识联邦引擎/scripts 同逻辑·路径收口 _paths 零硬编码）） ====
+# ==== 路径配置（端用户版（2026-10-10 腿F案入包·真源=中心引擎 scripts/（旧址 2026-10-15 C 批退役）·路径收口 _paths 零硬编码）） ====
 from _paths import INSTALLED, AILIB_DIR, CONCEPTS_DIR
+from source_hash import resolve_source  # 源寻址唯一真源（守卫编写规范原则1：⛔不内联第二套 regex）
 INDEX = os.path.join(AILIB_DIR, "INDEX.md") if AILIB_DIR else None
 CONCEPT_DIR = CONCEPTS_DIR
+# vault 根（概念卡住 <vault>/2-知识库/08-概念层·上溯两级；⛔硬编码机名路径，随 _paths 推导同源）
+VAULT = os.path.abspath(os.path.join(CONCEPT_DIR, "..", "..")) if CONCEPT_DIR else None
 PROJ_RE = re.compile(r"<!-- PROJECTION:AUTO-GENERATED.*?<!-- /PROJECTION -->", re.S)
 TOP_N = 5  # 防概念卡退化为目录页（§4.4 上限）
 
@@ -66,7 +69,43 @@ def concept_file(cid):
     return fs[0] if fs else None
 
 
-def render_block(insights, date):
+def fm_sources(txt):
+    """抽 frontmatter source_cards 段条目。格式权威=extract_concepts allowlist（三型），本件只读；
+    寻址一律交 source_hash.resolve_source（⛔不复制 regex——双本账同源病）。"""
+    m = re.search(r"^source_cards:\n((?:  - .+\n)+)", txt, re.M)
+    return [ln.strip()[2:].strip() for ln in m.group(1).splitlines()] if m else []
+
+
+def render_sources(txt):
+    """来源投影段（2026-10-20 C-001案·同日双证）：把脚本侧寻址键补上「人可解析」层——
+    根因=属性面板把 frontmatter 纯文本渲染成伪可点（点击=检索不存在的笔记名落空）；正文真链才可跳。
+    vault 内→全路径限定 wiki 链（⛔裸文件名——防重名歧义，当日实锤 2026-07-26.md 双份幽灵）；
+    vault 外→原样盘路径显形（⛔造假链）。"""
+    srcs = fm_sources(txt)
+    if not srcs:
+        return []
+    lines = ["", "## 来源（自动派生 · 可点击跳转）", ""]
+    for s in srcs:
+        try:
+            path, typ = resolve_source(s)
+        except Exception:
+            path, typ = None, "resolve-error"
+        if path and os.path.exists(path) and VAULT and os.path.abspath(path).startswith(VAULT + os.sep):
+            rel = os.path.relpath(path, VAULT)
+            lines.append("- %s → [[%s]]" % (s, rel[:-3] if rel.endswith(".md") else rel))
+        elif path and os.path.exists(path):
+            lines.append("- %s → `%s`（📂 vault 外·复制路径打开）" % (s, path))
+        else:
+            lines.append("- %s → ⚠️ 源不可解析（%s）" % (s, typ))
+    return lines
+
+
+def render_block(insights, date, src_lines):
+    if not insights:
+        # 零碰撞卡兜底（2026-10-20 同日二修）：伪链接病覆盖全概念层，⛔只治碰撞卡=留半病
+        lines = ["<!-- PROJECTION:AUTO-GENERATED — 勿手改，由 concept_projection.py 全量重写 -->"]
+        lines += src_lines + ["", "<!-- /PROJECTION -->"]
+        return "\n".join(lines)
     lines = [
         "<!-- PROJECTION:AUTO-GENERATED — 勿手改，由 concept_projection.py 全量重写 -->",
         f"## 下游收窄（自动派生 · {date}）",
@@ -78,7 +117,7 @@ def render_block(insights, date):
         lines.append(f"- **{cid}** · {topic}")
     if len(insights) > TOP_N:
         lines.append(f"- （另有 {len(insights) - TOP_N} 条，见 INDEX.md）")
-    lines += [
+    lines += src_lines + [
         "",
         "> ⚠️ 上方 definition 是源的摘要，未包含以上约束。使用前请一并阅读。",
         "<!-- /PROJECTION -->",
@@ -110,7 +149,7 @@ def main():
                 open(fp, "w", encoding="utf-8").write(stripped)
                 print(f"[purge] {cid}")
             continue
-        block = render_block(insights, date)
+        block = render_block(insights, date, render_sources(txt))
         if dry:
             print(f"[dry] {cid} ({os.path.basename(fp)}): +{len(insights)} 条下游")
             for bl in block.split("\n"):
@@ -118,6 +157,25 @@ def main():
         else:
             open(fp, "w", encoding="utf-8").write(stripped + "\n" + block + "\n")
             print(f"[write] {cid}: 注入 {len(insights)} 条下游")
+    # 兜底轮（v20261020 同日二修）：未碰撞卡也补来源段（只补真有 source_cards 的；已有 PROJECTION 段者不重复动）
+    if not purge:
+        hit = set(inv.keys())
+        for fp in sorted(glob.glob(os.path.join(CONCEPT_DIR, "C-*.md"))):
+            cid = os.path.basename(fp).split("-")[0] + "-" + os.path.basename(fp).split("-")[1]
+            if cid in hit:
+                continue
+            txt2 = open(fp, encoding="utf-8").read()
+            if PROJ_RE.search(txt2):
+                continue
+            src2 = render_sources(txt2)
+            if not src2:
+                continue
+            b2 = render_block([], date, src2)
+            if dry:
+                print(f"[dry-backfill] {os.path.basename(fp)}: +来源段 {len(src2) - 3} 条")
+            else:
+                open(fp, "w", encoding="utf-8").write(txt2.rstrip() + "\n" + b2 + "\n")
+                print(f"[backfill] {os.path.basename(fp)}")
 
 
 if __name__ == "__main__":

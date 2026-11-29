@@ -99,6 +99,8 @@ def main():
                     help="剪除孤儿链（断链/真源已无对应目录）·v0.2 新增·默认只报告")
     ap.add_argument("--all-ends", action="store_true",
                     help="遍历 $HOME/.*/skills 全部桥接窗口修复（v0.3·检测/修复同判据）")
+    ap.add_argument("--verbose", action="store_true",
+                    help="展开全量明细（默认全绿零动作时折叠为计数）")
     global ARGS
     ARGS = ap.parse_args()
 
@@ -199,9 +201,14 @@ def run_one(dest, create_missing=True):
     print(f"\n【需要修复/建立】{len(fixed)} 个:")
     for n, r in fixed:
         print(f"  {'→ 已建' if not ARGS.dry else '→ 将建'}  {n:28} ({r})")
-    print(f"\n【无需处理】{len(skipped)} 个:")
-    for n, r in skipped:
-        print(f"  ✓ {n:28} {r}")
+    # 输出收敛（v0.4·2026-11-19）：全绿零动作时 85 项明细折叠为计数——
+    # 22 个端各打一套=1870 行冗余，信息熵极低。⛔ 有修复/有失败仍逐项展开展示证据。
+    _brief = (not ARGS.dry and len(fixed) == 0 and len(errors) == 0
+              and not getattr(ARGS, "verbose", False))
+    print(f"\n【无需处理】{len(skipped)} 个" + ("（明细略·--verbose 展开）" if _brief else ":"))
+    if not _brief:
+        for n, r in skipped:
+            print(f"  ✓ {n:28} {r}")
     if errors:
         print(f"\n【失败】{len(errors)} 个:")
         for n, e in errors:
@@ -215,4 +222,29 @@ def run_one(dest, create_missing=True):
 
 
 if __name__ == "__main__":
-    main()
+    # 输出收敛（v0.4·2026-11-19·皮叔授权·降低阅读与磁盘成本）：
+    #   全绿零动作 → 折叠为一行摘要；有修复/有失败/有孤儿链/--dry/--verbose → 明细照旧。
+    #   ⛔ 告警层永不折叠：失败与孤儿链一律原样出声，可观测性不因收敛而削。
+    import io as _io
+    import contextlib as _ctx
+    import datetime as _dt
+    _cap = _io.StringIO()
+    _rc = 0
+    try:
+        with _ctx.redirect_stdout(_cap):
+            main()
+    except SystemExit as _e:
+        _rc = _e.code if isinstance(_e.code, int) else 0
+    _out = _cap.getvalue()
+    _quiet = ("已处理 0 个链接" in _out and "0 个失败" in _out
+              and "孤儿链" not in _out
+              and "--dry" not in sys.argv and "--verbose" not in sys.argv)
+    if _quiet:
+        _line = next((l for l in reversed(_out.splitlines()) if l.startswith("✅")),
+                     "全绿零动作")
+        print(f"[{_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {_line}")
+    else:
+        sys.stdout.write(_out)
+        sys.stdout.flush()
+    if _rc:
+        sys.exit(_rc)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/release_privacy_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/安装发布/release_privacy_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """release_privacy_guard.py — 发布包隐私门禁（零容忍项·2026-10-05 皮叔令"隐私入库必须彻底根治，不能再犯"）
 

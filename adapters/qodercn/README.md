@@ -11,12 +11,12 @@
 | 1 | setup.sh | 检测 ~/.qoder-cn/ 存在 → 不存在则创建基础骨架 |
 | 2 | setup.sh | rules/ 软链（core-identity/soul/user + execution-guidelines ← 包内承载件；动态状态快照/问卷答案/题目库 ← 记忆中心） |
 | 3 | setup.sh | AGENTS.md / MEMORY.md 实体写入（全文注入通道·已存在不覆盖） |
-| 4 | 安装器 | settings.json hooks 注册（4 事件×对应脚本 + extra_hooks Stop 守卫·setup ⛔不碰 settings.json 防双写） |
+| 4 | 安装器 | settings.json hooks 注册（UPS/Stop 各收敛为单一聚合入口；Stop provider 名册机械派生·setup ⛔不碰 settings.json 防双写） |
 | 5 | setup.sh | skills/ 软链指向 记忆中心/技能配置/ |
 | 6 | setup.sh | 自验证 → 0 FAIL = 端专属面完整 |
 
 ## 能力
-- hooks: ✅ (Stop/UserPromptSubmit/PreToolUse/SessionStart)
+- hooks: ✅ (Stop/UserPromptSubmit/PreToolUse/SessionStart；UPS/Stop 单一聚合入口)
 - rules: ✅ (alwaysApply)
 - AGENTS: ✅ (global_context 全文注入)
 - custom_directive: ✅ (走 rules/ 通道 = execution-guidelines.md)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/user_machine_fixture.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/安装发布/user_machine_fixture.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """user_machine_fixture.py —— 「用户机」夹具闸门（端到端·防作者机假绿）
 
@@ -115,7 +115,7 @@ TUPLE_PAT = re.compile(r'\(\s*"([A-Za-z0-9_\-]+\.py)"\s*,')
 #
 # 事实：`platform_adaptation_check / evolution_deviation / route_evolution_suggest /
 #      self_optimization_engine / panel_snapshot` 五个**依赖作者侧设施**
-#      （开发工具/logs · 知识联邦引擎 · ~/.qoder-cn · 自定义层/待完成工作/）
+#      （脚本中心/logs · 知识联邦引擎 · ~/.qoder-cn · 自定义层/待完成工作/）
 #      ⇒ 端用户机器上**前提不成立** ⇒ pruner 判它们 out_of_scope（裁决正确）。
 #      ⇒ 由 `route-audit-hook` 单点调用，且每处都有 `os.path.isfile()` 保护
 #         ⇒ 用户机上**优雅跳过、不崩**——这正是要的降级。
@@ -125,11 +125,11 @@ TUPLE_PAT = re.compile(r'\(\s*"([A-Za-z0-9_\-]+\.py)"\s*,')
 #
 # ⛔ 白名单必须**逐个写明理由**，⛔ 禁止通配。理由不成立 ⇒ 立刻删掉该条目。
 OPTIONAL_AUTHOR_SIDE = {
-    "platform_adaptation_check.py": "作者多端接入率校验·依赖开发工具/logs",
-    "evolution_deviation.py":     "作者侧信号层·依赖开发工具/logs+知识联邦引擎",
-    "route_evolution_suggest.py": "作者侧建议生成·依赖开发工具/logs+知识联邦引擎",
+    "platform_adaptation_check.py": "作者多端接入率校验·依赖脚本中心/logs",
+    "evolution_deviation.py":     "作者侧信号层·依赖脚本中心/logs+知识联邦引擎",
+    "route_evolution_suggest.py": "作者侧建议生成·依赖脚本中心/logs+知识联邦引擎",
     "self_optimization_engine.py":"作者控制环·依赖自定义层/待完成工作/（已出包）",
-    "panel_snapshot.py":          "作者面板监视·读 ~/.qoder-cn + 写 开发工具/logs/runtime",
+    "panel_snapshot.py":          "作者面板监视·读 ~/.qoder-cn + 写 脚本中心/logs/runtime",
     # Hermes 端专属守卫（2026-10-03 补·夹具 rc=1 定案·⛔ 逐条写明理由·禁通配）：
     #   ① hermes_core_budget_guard —— 守 Hermes 官方契约 `register_system_prompt_section`
     #      的 max_chars=4000 硬上限（超限静默失效·防「恒驻核预算爆掉却没人知道」）。
@@ -145,7 +145,7 @@ OPTIONAL_AUTHOR_SIDE = {
     #    ⚠️ 与上 5 件同类：插件侧均有 os.path.isfile/isdir 保护 ⇒ 不崩、只静默跳过。
     "doenglingz_inject_prompt.py": "数字分身域·W1上岗行+W3域切片注入·端用户无分身域结构",
     "gate_runner.py":              "数字分身域·读 数字分身/gates + 童灵·人格规格书",
-    "guard_registry_check.py":     "作者侧设施·引用 开发工具/logs + 知识联邦引擎",
+    "guard_registry_check.py":     "作者侧设施·引用 脚本中心/logs + 知识联邦引擎",
     "twin_changelog_guard.py":     "数字分身域·童灵规格书↔CHANGELOG 同步守卫",
     "twin_verdict_ledger.py":      "数字分身域·运行期裁决台账",
 }

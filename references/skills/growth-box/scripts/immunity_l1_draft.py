@@ -125,6 +125,9 @@ def parse_gate_tsv(text):
     return rows
 
 
+DUP_LOG = []  # 等值重复合并留痕（消费侧打印显形·防静默吞信号·#S109 读数底线）
+
+
 def resolve_anchors(rows):
     """按别名锚把工单映射到真源抗体。定位必须唯一：0 命中=missing，>1 命中=ambiguous，
     两者一律 Fail-Closed（⛔不得回退内置 detect 副本、⛔不得凭猜挑一条）。"""
@@ -140,7 +143,18 @@ def resolve_anchors(rows):
         elif len(cand) == 0:
             missing.append(wid)
         else:
-            ambiguous[wid] = cand
+            # 等值重复合并（2026-11-03 并发窗86组复制案·#C0315 消费面审计·你令按愿景推进）：
+            # 同一抗体被重复登记→(去空白title,去空白cmd)全等者合并取首条=resolved+DUP_LOG留痕；
+            # 不等值者仍 ambiguous Fail-Closed——只并无争议的同物，⛔不凭猜挑真分叉。
+            uniq = {}
+            for r in cand:
+                k = (re.sub(r"\s+", "", r.get("title", "")), re.sub(r"\s+", "", str(r.get("cmd", ""))))
+                uniq.setdefault(k, []).append(r)
+            if len(uniq) == 1:
+                resolved[wid] = cand[0]
+                DUP_LOG.append((wid, len(cand), cand[0].get("lineno")))
+            else:
+                ambiguous[wid] = [v[0] for v in uniq.values()]
     return resolved, missing, ambiguous
 
 
@@ -587,6 +601,8 @@ def run(wids=None, as_json=False, quiet=False):
         print("⛔ 真源不可读（Fail-Closed·⛔不回退内置副本）：%s" % err)
         return 1
     resolved, missing, ambiguous = resolve_anchors(rows)
+    if DUP_LOG and not quiet:
+        print('⚠️ 等值重复抗体合并 %d 单：%s（留痕可回溯·真分叉不受影响）' % (len(DUP_LOG), ','.join(w for w, _, _ in DUP_LOG)))
     results = []
     for wid in (wids or sorted(TITLES.keys())):
         if wid in missing:
@@ -916,6 +932,24 @@ def selftest():
         shutil.rmtree(tmpd, ignore_errors=True)
     # T9 正控夹具：五条真源 detect 必须"坑在能响、坑修能停"（P-L1a 根治·防恒盲天线）
     _ctl, ctl_rc = run_positive_controls(quiet=True)
+    _rows_synth = [
+        {"src": "x.md", "title": "甲坑 标题", "cmd": "grep -q a f", "lineno": "1"},
+        {"src": "x.md", "title": "甲坑 标题 ", "cmd": "grep  -q a f", "lineno": "9"},
+    ]
+    # 直接测合并分支：临时注入 SOURCE_ANCHORS 同src别名
+    _SA_save = dict(SOURCE_ANCHORS)
+    SOURCE_ANCHORS["WT1"] = ("x.md", ["甲坑"])
+    DUP_LOG.clear()
+    try:
+        rr, mm, aa = resolve_anchors(_rows_synth)
+        ck("T10 等值重复→合并resolved+留痕", "WT1" in rr and len(DUP_LOG) == 1, str(DUP_LOG))
+        _rows_div = [{"src": "x.md", "title": "甲坑 标题", "cmd": "grep -q a f", "lineno": "1"},
+                     {"src": "x.md", "title": "甲坑 标题", "cmd": "grep -q b f", "lineno": "9"}]
+        DUP_LOG.clear()
+        rr2, mm2, aa2 = resolve_anchors(_rows_div)
+        ck("T11 不等值仍ambiguous Fail-Closed", "WT1" in aa2 and len(rr2) == 0, str(list(aa2)))
+    finally:
+        SOURCE_ANCHORS.clear(); SOURCE_ANCHORS.update(_SA_save); DUP_LOG.clear()
     ck("T9 五工单正控全通过", ctl_rc == 0 and len(_ctl) == 5,
        str([(w, k, a, b) for w, k, a, b, _l in _ctl]))
     total = n_ck[0]

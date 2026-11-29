@@ -14,7 +14,7 @@ author: 布洛陀体系（Zwork 端适配）
 source: zwork-adapted
 upstream: 守护判据真源=数字分身设计哲学 06-跨端适配规范（§2.7 三查）+06 §2.2.0 端清单 JSON
 modifiable: true
-version: "1.0.0"
+version: "1.0.1"
 license: Proprietary
 ---
 
@@ -29,7 +29,7 @@ license: Proprietary
 ### 查① 恒驻核标记区段完整（8 要素之 K2 载体）
 ```bash
 grep -c "K2 core_slice 开始\|K2 core_slice 结束\|L6 反向约束 开始\|L6 反向约束 结束" \
-  ~/个人AI档案/AutoClaw/AGENTS.md
+  [记忆共享中心]/AutoClaw/AGENTS.md
 ```
 判据：4 行全命中=✅；任一缺失=🔴（标记对断裂·禁手工补写——走生成器单向流水线重部署）。
 
@@ -37,8 +37,8 @@ grep -c "K2 core_slice 开始\|K2 core_slice 结束\|L6 反向约束 开始\|L6 
 ```bash
 python3 - << 'PY'
 import json, hashlib, os
-spec = os.path.expanduser("~/个人AI档案/数字分身/童灵·人格规格书.md")
-man = json.load(open(os.path.expanduser("~/个人AI档案/数字分身/K2切片蒸馏/slices/manifest.json")))
+spec = os.path.expanduser("[记忆共享中心]/数字分身/童灵·人格规格书.md")
+man = json.load(open(os.path.expanduser("[记忆共享中心]/数字分身/K2切片蒸馏/slices/manifest.json")))
 now = hashlib.sha256(open(spec, "rb").read()).hexdigest()[:12]
 print("FRESH" if now == man.get("src_hash") else f"STALE now={now} manifest={man.get('src_hash')}")
 PY
@@ -47,8 +47,8 @@ PY
 
 ### 查③ 端实体在场+卡号纪律（五系统文件等价物·对账吸收判据）
 ```bash
-test -f ~/个人AI档案/AutoClaw/SOUL.md && grep -c "把沉淀当资产" ~/个人AI档案/AutoClaw/SOUL.md
-grep -c "buluotuo:execution-guidelines-v1" ~/个人AI档案/AutoClaw/AGENTS.md
+test -f [记忆共享中心]/AutoClaw/SOUL.md && grep -c "把沉淀当资产" [记忆共享中心]/AutoClaw/SOUL.md
+grep -c "buluotuo:execution-guidelines-v1" [记忆共享中心]/AutoClaw/AGENTS.md
 ```
 判据：SOUL 命中≥1 且标记对 ≥2=✅。
 
@@ -58,7 +58,7 @@ grep -c "buluotuo:execution-guidelines-v1" ~/个人AI档案/AutoClaw/AGENTS.md
 |---|---|---|
 | 1 恒驻核在位 | AGENTS.md 标记区段（查①） | 机械 |
 | 2 Memory 指针卡 | Run 注入·可答「童灵是什么+规格书在哪」 | 行为抽检 |
-| 3 W1 契约兑现 | slice-nav-zwork 仪式三件 | 行为抽检 |
+| 3 W1 契约兑现 | slice-nav-zwork 三行 D3 块 | 行为抽检 |
 | 4 切片新鲜 | manifest src_hash（查②） | 机械 |
 | 5 端实体+纪律 | SOUL/AGENTS 锚点（查③） | 机械 |
 | 6 W2 同步 | `数字分身/scripts/last_run_doenglingz_slice_watch.ts` 心跳 | 机械 |
@@ -75,7 +75,7 @@ grep -c "buluotuo:execution-guidelines-v1" ~/个人AI档案/AutoClaw/AGENTS.md
 D3 上岗回合末·调用端专属校验器并**逐行 relay stdout**（⛔自绘/改层状态/只写指针行）：
 
 ```bash
-python3 ~/个人AI档案/脚本中心/分身/zwork_tsl_verify.py --window 30
+python3 [记忆共享中心]/脚本中心/分身/zwork_tsl_verify.py --window 30
 ```
 
 - 树恒定归**回复末段**（后验对账·正文评估→TSL树→产出签名→署名）。

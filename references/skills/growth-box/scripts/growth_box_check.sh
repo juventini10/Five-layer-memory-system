@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
 # growth_box_check.sh — 成长箱晋升提醒 + 抗体复发扫描（只读巡检 learnings/ + 命中留痕仅追加记录文件）
+# Version: 2.2（v2.2·2026-11-29） — C6 重复抗体根治：
+#                           收集阶段跳过 infos=C6 的重复项，antibody_gate --run 同口径去重，
+#                           同一命令不再重复执行、重复计数、重复写免疫历史。
 # Version: 2.1 (2026-09-19) — 离源台账去重锚根治（工单 D19②·皮叔令「按推荐继续」）：
 #                           ① 退役台账登记/去重的锚由**标题**改为**抗体命令 sha1 前 12**。
 #                              实证缺陷：标题可匿名（E9.2 那条链上 9 条全署「未命名抗体」）→ 第二条不同命令
@@ -219,9 +222,13 @@ else
   #   GB_ANTIBODY_LIMIT=N / GB_ANTIBODY_OFFSET=M：分批巡检开关（v1.9 新增）
   #   依据（2026-09-15 实测）：沙箱限制是**单次调用的文件打开峰值**（非会话累积）——
   #   limit=10 连跑 3 次全通、limit=15 单次即 137 ⇒ 把全量切成 ≤10 条的批、逐批跑，总量不受损。
-  skip_n="${GB_ANTIBODY_OFFSET:-0}"; seen_n=0
+  skip_n="${GB_ANTIBODY_OFFSET:-0}"; seen_n=0; c6_duplicate_total=0
   while IFS=$'\x1f' read -r src_name lineno cmd title codes dup infos; do
     [[ -z "${cmd:-}" ]] && continue
+    if [[ ",${infos:-}," == *,C6,* ]]; then
+      c6_duplicate_total=$((c6_duplicate_total + 1))
+      continue
+    fi
     seen_n=$((seen_n + 1))
     [[ "$skip_n" -gt 0 && "$seen_n" -le "$skip_n" ]] && continue
     antibody_total=$((antibody_total + 1))
@@ -282,7 +289,7 @@ else
     [[ -n "$hits_append" ]] && printf '%s' "$hits_append" >> "$HITS_LOG"
     [[ -n "$immun_append" ]] && printf '%s' "$immun_append" >> "$IMMUN_LOG"
   fi
-  echo "  ── 抗体扫描完成 · 共 $antibody_total 条抗体 · 命中 $hit_total 条${unver_total:+ · 未复验 $unver_total 条（执行异常）}（留痕: ${HITS_LOG}）"
+  echo "  ── 抗体扫描完成 · 共 $antibody_total 条抗体 · C6 重复跳过 $c6_duplicate_total 条 · 命中 $hit_total 条${unver_total:+ · 未复验 $unver_total 条（执行异常）}（留痕: ${HITS_LOG}）"
   if [[ "$antibody_total" -eq 0 ]]; then
     echo "  ⚠️ gate 未返回任何抗体（源文件变动或扫描异常）——核对: python3 \"$GATE_PY\" --list"
   fi

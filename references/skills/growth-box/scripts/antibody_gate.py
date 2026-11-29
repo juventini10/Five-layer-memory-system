@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 antibody_gate.py —— 抗体写入端机械门禁 + 标准生成器
-Version: 1.8.0（首版 1.0.0·2026-09-15；现行判据 C1~C12·真值取本件 VERSION 常量，v4.12.3 补历史注）
+Version: 1.8.2（首版 1.0.0·2026-09-15；现行判据 C1~C12·真值取本件 VERSION 常量，v4.12.3 补历史注）
 
 定位：抗体（反哺日志 `🛡 复发检测条件` 字段）的**唯一校验器**——
       写入端（E4/E5）拦截 + 巡检端（growth_box_check / Stop 守卫）复核，三处共用本实现（单一真相源）。
@@ -65,7 +65,8 @@ import re
 import subprocess
 import sys
 
-VERSION = "1.8.1"   # v1.8.1（2026-10-12·B-2 承接）：selftest 去生产依赖——C8/C11 用例自建临时夹具（原写死生产绝对路径且两条判据会读文件；换根实测 rc 0→1，夹具化后换根仍 rc=0）
+VERSION = "1.8.2"   # v1.8.2（2026-11-29·C6 根治）：--run 与 --list 共用同文件去重序号，C6 重复项不再执行
+                  # v1.8.1（2026-10-12·B-2 承接）：selftest 去生产依赖——C8/C11 用例自建临时夹具（原写死生产绝对路径且两条判据会读文件；换根实测 rc 0→1，夹具化后换根仍 rc=0）
                   # v1.8.0（2026-10-12 方向反抗体根治）：+C12 登记态自证——--check-cmd 配 --expect clean|hit 时实跑抗体对撞声明（实跑态≠声明=拦；坑词用正断言/正词用反断言的方向语义不可机械判，但登记时点期望态是写侧已知事实）   # v1.7.0（2026-10-01 否定假红根治）：+C11 否定式提及独占命中（决定段单文件 grep 的模式在目标文件只以"非…"前缀出现=词面假红·S1061 同案·写入端拦）
                   # v1.6.0（2026-09-23 免疫验真）：+C10 平台反转形态（`grep -L` 作退出码源·GNU=有文件被选中0／BSD·macOS=全部含锚0，两端相反→Mac 端假命中+真复发漏报；8 条抗体已改 `! grep -q` 反断言并 9/9 双向可证伪）
                   # v1.5.0（2026-09-19）：+C9 检测对象错位（抗体问「账本里是否还有未结案条目提到该词」而非「行为是否复发」→永不免疫）
@@ -604,7 +605,12 @@ def run_antibodies(paths, timeout=30.0, stream=None):
     for p in paths:
         if not os.path.isfile(p):
             continue
+        seen = set()
         for _lineno, cmd, _label in extract_antibodies(p):
+            key = cmd.strip()
+            if key in seen:
+                continue                      # C6：与 emit_list 同口径，重复项不执行、不占 idx
+            seen.add(key)
             res = "M"
             note = ""
             try:

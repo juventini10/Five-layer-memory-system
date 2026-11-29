@@ -30,7 +30,20 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_PKG = os.path.dirname(os.path.dirname(_HERE))
+def _find_pkg(start):
+    """2026-11-03 体检红账根治：向上逐级找含 install_scripts.py 的真源目录（包内/作者侧通用）。"""
+    d = start
+    for _ in range(6):
+        if os.path.isfile(os.path.join(d, "install_scripts.py")):
+            return d
+        d = os.path.dirname(d)
+    _c = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+    if os.path.isfile(os.path.join(_c, "install_scripts.py")):
+        return _c
+    raise FileNotFoundError("install_scripts.py 未找到（向上 6 级 + 包路径兜底）")
+
+
+_PKG = _find_pkg(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("ins", os.path.join(_PKG, "install_scripts.py"))
 ins = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ins)
@@ -105,6 +118,15 @@ def t4_two_yaml_paths():
         _t("两路 system_file_paths 一致",
            a.get("system_file_paths") == b.get("system_file_paths"))
         _t("两路 config_root 一致", a.get("config_root") == b.get("config_root"))
+    for pid in ("antigravity", "minimaxcode"):
+        cap = ins._mini_yaml(open(os.path.join(_PKG, "adapters", pid, "capability.yaml"), encoding="utf-8").read())
+        rows = cap.get("extra_hooks") or []
+        _t("%s extra_hooks 全为五元组" % pid,
+           bool(rows) and all(isinstance(r, list) and len(r) == 5 for r in rows),
+           repr([len(r) for r in rows]))
+        _t("%s 嵌套 deps 保持列表" % pid,
+           all(isinstance(r[4], list) for r in rows),
+           repr(rows[0][4] if rows else None))
 
 
 def t5_falsification():
@@ -211,11 +233,46 @@ def t9_key_protocol():
     _t("负例：裸名键「SOUL」被协议判出", "+SOUL" in neg and "-SOUL.md" in neg, repr(neg))
 
 
+def t10_user_profile_form():
+    print("T10 第四形态 user-profile://（2026-11-29 WB 落点迁移修正·glob 经声明进入）")
+    tmp = tempfile.mkdtemp()
+    try:
+        _old = os.path.join(tmp, "user-aaa-old-personal")
+        _new = os.path.join(tmp, "user-bbb-new-personal")
+        os.makedirs(_old); os.makedirs(_new)
+        open(os.path.join(_new, "SOUL.md"), "w", encoding="utf-8").write("x")
+        cap = {"system_file_paths": {"SOUL.md": "user-profile://SOUL.md"},
+               "system_file_profile_glob": "user-*-personal"}
+        tg = ins.system_file_targets(tmp, cap)
+        _t("多候选取最近修改（宿主活跃档）", tg["SOUL.md"] == os.path.join(_new, "SOUL.md"), repr(tg["SOUL.md"]))
+        # 零命中 ⇒ 回落配置根（旧版宿主兼容）
+        cap2 = {"system_file_paths": {"SOUL.md": "user-profile://SOUL.md"},
+                "system_file_profile_glob": "user-none-*-personal"}
+        tg2 = ins.system_file_targets(tmp, cap2)
+        _t("零命中回落配置根", tg2["SOUL.md"] == os.path.join(tmp, "SOUL.md"), repr(tg2["SOUL.md"]))
+        # glob 声明缺失 ⇒ 同样回落（旧声明兼容）
+        cap3 = {"system_file_paths": {"SOUL.md": "user-profile://SOUL.md"}}
+        tg3 = ins.system_file_targets(tmp, cap3)
+        _t("glob 声明缺失回落配置根", tg3["SOUL.md"] == os.path.join(tmp, "SOUL.md"), repr(tg3["SOUL.md"]))
+        # 真端对账：WB 声明四件全部 user-profile:// 且 glob 在位
+        capwb = ins.load_capability(os.path.join(_PKG, "adapters/workbuddy/capability.yaml"))
+        wbp = capwb.get("system_file_paths") or {}
+        _t("WB 四件 md 声明=user-profile:// 形态",
+           all(str(wbp.get(k, "")).startswith("user-profile://") for k in SSOT5[:4]), repr(wbp))
+        _t("WB glob 声明在位", bool(capwb.get("system_file_profile_glob")), repr(capwb.get("system_file_profile_glob")))
+        tgwb = ins.system_file_targets(os.path.expanduser("~/.workbuddy"), capwb)
+        _t("WB 四件落点解析均存在（作者机实盘）",
+           all(os.path.isfile(v) for k, v in tgwb.items() if k in SSOT5[:4]), repr(tgwb))
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     print("=== 项 3/4 承重验收 · 系统文件落点解析 ===\n")
     for fn in (t1_flat_default, t2_hermes_declared, t3_segments,
                t4_two_yaml_paths, t5_falsification, t6_cjk_safe, t7_endpoint_neutral,
-               t8_three_forms, t9_key_protocol):
+               t8_three_forms, t9_key_protocol, t10_user_profile_form):
         fn()
         print("")
     print("=" * 52)

@@ -30,9 +30,9 @@ CARD_GLOBS = [os.path.join(P, "AI学习库", "技能卡#K*.md"),
               os.path.join(P, "AI学习库", "立场卡#S*.md"),
               os.path.join(P, "数字分身", "童灵·人格规格书.md")]
 MECH_SOURCES = {  # 机械真源登记表（新增源须在此登记，⛔让 checker 自己猜路径）
-    "W1_TRIGGERS": os.path.join(P, "开发工具", "doenglingz_inject_prompt.py"),
-    "W1_VERBS": os.path.join(P, "开发工具", "doenglingz_inject_prompt.py"),
-    "RUNTIME_TRIGGERS": os.path.join(P, "开发工具", "doenglingz_inject_prompt.py"),
+    "W1_TRIGGERS": os.path.join(P, "脚本中心", "分身", "doenglingz_inject_prompt.py"),
+    "W1_VERBS": os.path.join(P, "脚本中心", "分身", "doenglingz_inject_prompt.py"),
+    "RUNTIME_TRIGGERS": os.path.join(P, "脚本中心", "分身", "doenglingz_inject_prompt.py"),
     "gates": os.path.join(P, "数字分身", "devtools"),
 }
 CLAIM = re.compile(r"(点名[A-Za-z0-9]{0,8}即|即等于启动|即自动等于|自动等于启动|硬门[^。]{0,12}启动)")  # v1.1：删裸「触发词」（任何提及词表的卡都会被要求登记锚＝打击面过宽；T4 夹具自曝）

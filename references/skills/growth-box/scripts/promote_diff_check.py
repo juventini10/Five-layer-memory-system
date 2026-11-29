@@ -22,6 +22,7 @@ LEDGERS = {
  9: ('成长箱条目状态', os.path.join(ARCH, '成长箱/learnings/LEARNINGS.md'), r'\*\*Status\*\*: (promoted|pending)'),
  10: ('状态总线', os.path.join(ARCH, '数字分身/state_bus.json'), None),
  11: ('中央变更账', os.path.join(ARCH, '变更日志.md'), None),
+ 12: ('执行器档位列', os.path.join(ARCH, '成长箱/learnings/INDEX.md'), r'档位[:=]'),
 }
 
 
@@ -56,7 +57,7 @@ def main():
             ok.append('⑭%d %s：存在（内容核对须人工/后续事务）' % (no, name)); continue
         hit = len(re.findall(pat, t, re.M))
         (ok if hit else missing).append('⑭%d %s：命中 %d 处' % (no, name, hit) if hit else '⑭%d %s：零命中' % (no, name))
-    print('\n=== 十一本账差集（本器只覆盖可机械探测的 8 本，③④⑦由 gen_rule_triggers/three_layer_guard 终检覆盖）===')
+    print('\n=== 十二本账差集（本器只覆盖可机械探测的 9 本，③④⑦由 gen_rule_triggers/three_layer_guard 终检覆盖）===')
     for l in ok: print(' 在册  ', l)
     for l in missing: print(' ⛔缺  ', l)
     print('\n结论：%s' % ('差集为空' if not missing else '有 %d 本待补——不可宣告晋升完成' % len(missing)))

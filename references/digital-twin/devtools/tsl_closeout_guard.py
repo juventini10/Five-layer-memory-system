@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_closeout_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_closeout_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """tsl_closeout_guard.py — TSL 收尾守卫（腿3·观察层·2026-09-21·v1.1 2026-10-09 Qoder 任务卡六改点⑥联动 tree_hook 当回合真跑证据）
 
@@ -21,10 +21,11 @@ except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import sys,os,json
 for _p in (os.path.dirname(os.path.abspath(__file__)),  # 同目录自推导（用户侧=脚本中心·transcript_reader 同部署面·2026-09-30 by ZCode）
-           os.path.expanduser("[记忆共享中心]/脚本中心"), os.path.expanduser("[记忆共享中心]/脚本中心")):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
+           os.path.expanduser("[记忆共享中心]/脚本中心"), _SCROOT):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 import transcript_reader as _tr  # 跨端解析·单一真源（2026-09-23 童灵根治）
+import tsl_round as _tround  # Qoder CN round 绑定与 fenced block 单一真源
 # v1.0 档位判据（2026-10-05 童灵代行·根治 TSL 禁令失效四犯）：
 #   档位函数复用 tsl_tree_hook 同名实现（⛔不复制粘贴——复制=第二本账=混合态根因）。
 #   导入失败→降级为无门控（保守侧：不假红，也不假装覆盖）。
@@ -35,7 +36,7 @@ except Exception:
 FRESH_WINDOW_SEC = 600  # stamp 时间戳落在此窗口内 = 本回合产物（非 D3 档树义务为零 ⇒ 只可能是 AI 自跑）
 CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.expanduser("~/.cache/tsl_verify")
    # ^ 2026-09-26 补测试缝：自测/探针须可整根重定向缓存根，否则夹具会往真 stamps.log/eight_check.log 里写条目（本轮实测污染过 1 条假 stamp，已删）。
-__version__ = "v1.2"   # 版本机械载体（2026-09-26 与注入器同律：⛔版本只活在文档手写号里）· v1.0 腿1 档位门控（2026-10-05 童灵代行）· v1.1 change⑥联动 tree_hook 当回合真跑证据（2026-10-09 Qoder 任务卡：⛔把 hook 代跑判成假红）· v1.2(2026-10-30 Qoder CN·假红「tier=无档位」根治配套)：档位腿原先靠每条钩子命令各写 TSL_INJECT_STATE 才对，本端只写了 DOENGLINGZ_CONFIG_DIR ⇒ 子件读 WB 根 ⇒ 本会话 D3 查成空 ⇒ 每次 Stop 一条假红；tsl_tree_hook v1.6 已把默认根归一到三段式，本件加 T-CFG 代码面用例（端根 env 穿透＋TSL_夹具缝优先·自测 17/17）。⚠️ 施工自曝：T-CFG 首两跑皆红，两次都是**夹具自己错**（先把台账文件名写成 inj.jsonl，再拿 12 小时前的旧 ts 撞 session_d_tier 的 60min 新鲜期）——判据没坏，仪器先坏，见 PAT-058。
+__version__ = "v1.3"   # v1.3（2026-11-29·Qoder CN·round 绑定根治）：只认最后真实 user 后的 fenced TSL block，按 session/bundle/stdout 哈希精确比对；层行解析加锚，归因总览含 L0 不再误报。前值 v1.2。   # 版本机械载体（2026-09-26 与注入器同律：⛔版本只活在文档手写号里）· v1.0 腿1 档位门控（2026-10-05 童灵代行）· v1.1 change⑥联动 tree_hook 当回合真跑证据（2026-10-09 Qoder 任务卡：⛔把 hook 代跑判成假红）· v1.2(2026-10-30 Qoder CN·假红「tier=无档位」根治配套)：档位腿原先靠每条钩子命令各写 TSL_INJECT_STATE 才对，本端只写了 DOENGLINGZ_CONFIG_DIR ⇒ 子件读 WB 根 ⇒ 本会话 D3 查成空 ⇒ 每次 Stop 一条假红；tsl_tree_hook v1.6 已把默认根归一到三段式，本件加 T-CFG 代码面用例（端根 env 穿透＋TSL_夹具缝优先·自测 17/17）。⚠️ 施工自曝：T-CFG 首两跑皆红，两次都是**夹具自己错**（先把台账文件名写成 inj.jsonl，再拿 12 小时前的旧 ts 撞 session_d_tier 的 60min 新鲜期）——判据没坏，仪器先坏，见 PAT-058。
 def _narration_vs_tree(text, tree_text):
     """v0.7 口径来源判据（2026-09-26 皮叔令「我一定要根治」）。
 
@@ -78,7 +79,7 @@ def _tree_binding(text, cache=None):
         out = {}
         for l in txt.splitlines():
             l = re.sub(r"\[[^\]]*\]", "", l)          # 剥掉 [累计…] 附注，防把括号里的状态当主状态
-            m = re.search(r"(L\d(?:-\d)?)", l)
+            m = re.match(r"^[│├└─\s]*(L\d(?:-\d)?)\s", l)
             if not m:
                 continue
             st = re.search("(✅做到|🔴没做|🟡存疑|⚪查)", l[m.end():])
@@ -121,7 +122,7 @@ def _tree_binding(text, cache=None):
         def _bodies(txt):
             out = {}
             for l in txt.splitlines():
-                m = re.search(r"(L\d(?:-\d)?)", l)
+                m = re.match(r"^[│├└─\s]*(L\d(?:-\d)?)\s", l)
                 if not m:
                     continue
                 out[m.group(1)] = _norm_line(l)
@@ -359,6 +360,37 @@ def _selftest():
     except Exception as _e:
         n_cases += 1
         print("  ❌ E2E main() 端到端 自检自身异常：%s: %s" % (type(_e).__name__, _e))
+    # v1.3 Qoder CN round 绑定与归因行误报根治。
+    try:
+        import datetime as _dd
+        _body = ("🧾 TSL 机械核验 v0.11.16\n├─ L0 接入态 ✅做到\n"
+                 "🔏 TSL-stamp deadbeef\n📌 归因总览：本窗口✅=L0,L1 · 他方产出不顶账=无 · ⚪无锚=0")
+        _art = {"round_id": "b1", "session_id": "qcn-s1", "bundle_id": "b1",
+                "since": "2026-11-29 13:00", "stamp": "deadbeef",
+                "stdout_sha256": _tround.sha256_text(_body), "tree_sha256": "cafebabe",
+                "full_stdout": _body, "created_at": _dd.datetime.now().isoformat(timespec="seconds")}
+        _block = _tround.fenced_block(_body)
+        _cases = [
+            ("Q1 标准 fenced block", _tround.validate_reply(_block, _art, "qcn-s1", "b1")[0]),
+            ("Q2 改一字拒绝", not _tround.validate_reply(_block.replace("L0", "L1", 1), _art, "qcn-s1", "b1")[0]),
+            ("Q3 倒序拒绝", not _tround.validate_reply(_tround.fenced_block("\n".join(reversed(_body.splitlines()))), _art, "qcn-s1", "b1")[0]),
+            ("Q4 双 block 拒绝", not _tround.validate_reply(_block + "\n" + _block, _art, "qcn-s1", "b1")[0]),
+            ("Q5 错 bundle 拒绝", not _tround.validate_reply(_block, _art, "qcn-s1", "b2")[0]),
+        ]
+        _old_cache = globals()["CACHE"]
+        globals()["CACHE"] = os.path.join(td, "qcache")
+        os.makedirs(os.path.join(CACHE, "trees"), exist_ok=True)
+        open(os.path.join(CACHE, "trees", "deadbeef.txt"), "w", encoding="utf-8").write(
+            "├─ L0 接入态 ✅做到\n")
+        _viol = _tree_binding(_block)
+        globals()["CACHE"] = _old_cache
+        _cases.append(("Q6 归因行含 L0 不误报", not any("L0" in x for x in _viol)))
+        for _name, _good in _cases:
+            ok += int(_good); n_cases += 1
+            print("  %s %s" % ("✅" if _good else "❌", _name))
+    except Exception as _e:
+        n_cases += 1
+        print("  ❌ Qoder CN round 自检自身异常：%s: %s" % (type(_e).__name__, _e))
     print("自测 %d/%d %s" % (ok, n_cases, "全绿" if ok == n_cases else "有红"))
     import shutil as _sh
     _sh.rmtree(td, ignore_errors=True)
@@ -373,15 +405,37 @@ def main():
         return _selftest()
     try: data=json.load(sys.stdin)
     except Exception: return 0
-    tp=data.get("transcript_path") or ""
+    tp=_tr.resolve_transcript_path(data)
     sid=data.get("session_id") or ""   # v1.0：档位判据按本会话过滤（⛔不读全局最新行=串台源）
     # 跨端解析走单一真源（2026-09-23 童灵根治）：
     # 原实现先按 '"type":"assistant"' 预过滤行，而 WB 端该行 type 是 "message"
     # → 一行都进不来（预过滤失明）；即便进来 content 也在顶层（取值失明）＝双重失明。
     text="\n".join(_tr.assistant_texts(tp))
     if not text: return 0  # 取不到回复=不判定（诚实·不瞎报）
-    # v0.4b 判定面修正（夹具实证：截断树无"├─ L0"行致 has_tsl=False=守卫整个没进判定——
-    #   洞比预想深：不止"半棵树放行"，是"半棵树让守卫根本不认识它是树"。识别词扩三形态：）
+    qcn_round_valid = False
+    qcn_artifact = None
+    cache_dir = CACHE
+    _rp = _tround.round_path()
+    _round_fresh = False
+    try:
+        import time as _time
+        _round_fresh = os.path.isfile(_rp) and (_time.time() - os.path.getmtime(_rp)) < 86400
+    except Exception:
+        _round_fresh = False
+    if _round_fresh:
+        cache_dir = _tround.cache_root()
+        # 全端统一：只取最后真实 user 后的回复，且只认当前 session/bundle 的唯一 fenced block。
+        text = _tround.round_text_from_transcript(tp) or text
+        qcn_artifact = _tround.load_round()
+        latest = _tround.latest_bundle(sid, _tround.config_root())
+        bid = str((latest or qcn_artifact or {}).get("bundle_id", ""))
+        _ok, _why = _tround.validate_reply(text, qcn_artifact, sid, bid)
+        if not _ok:
+            _v("TSL round 绑定失败：" + _why)
+            print("🔴 TSL 收尾违规：当前回合 fenced block 与 session/bundle/stdout 哈希不一致。"
+                  "请用 tsl_emit.py 重新产出并原样 relay。已留痕。")
+            return 0
+        qcn_round_valid = True
     has_tsl=has_tsl_shape(text)   # v1.0：形态识别收敛到单一真源（原内联五选一·与本类 TSL_SHAPE_MARKERS 重复=双本账）
     if not has_tsl: return 0
     # v0.3 八要素机械痕（2026-09-23 三问拆穿"分级放权"：判权给有逃逸动机者=012预演；
@@ -417,9 +471,9 @@ def main():
                       "树义务仅 D3，AI ⛔ 不得自跑校验器/手绘 stamp/自画树。已留痕 w1_not_honored。"
                       % (_tier or "无档位"))
             return 0
-    lr=os.path.join(CACHE,"last_run.txt")
-    ran=False
-    if os.path.isfile(lr):
+    lr=os.path.join(cache_dir,"last_run.txt")
+    ran = bool(qcn_round_valid)
+    if not ran and os.path.isfile(lr):
         try:
             import datetime
             ts=open(lr,encoding='utf-8').read().split("\t")[0]
@@ -467,7 +521,7 @@ def main():
         print("🔴 TSL 收尾违规：回复里的 TSL 树无脚本 stamp 行——树须由 tsl_verify --full 产出并 relay 原文。已留痕。")
         return 0
     known=set()
-    _sl=os.path.join(CACHE,"stamps.log")
+    _sl=os.path.join(cache_dir,"stamps.log")
     if os.path.isfile(_sl):
         for l in open(_sl,encoding='utf-8',errors='replace'):
             parts=l.split("\t")
@@ -481,16 +535,17 @@ def main():
     # v0.9 修正一：本块原用局部名 `_tr` 承载树体文本，与模块级 `import transcript_reader as _tr`
     #   同名 → Python 把 `_tr` 判为 main() 局部名 → L153 的 `_tr.assistant_texts(tp)` 直接
     #   UnboundLocalError，守卫每次 Stop 都 rc=1（＝本腿实际从未产出过判定）。改局部名 `_tree_txt`。
-    _tree_txt = ""
+    _tree_txt = str((qcn_artifact or {}).get("full_stdout", ""))
     _tp = os.path.join(CACHE, "last_tree.txt")
     try:
-        if os.path.isfile(_tp):
+        if not _tree_txt and os.path.isfile(_tp):
             _tree_txt = open(_tp, encoding="utf-8", errors="replace").read()
         if _tree_txt:
             for _m in _narration_vs_tree(text, _tree_txt):
                 _v("v0.7 口径来源：" + _m)
-        for _m in _tree_binding(text):
-            _v("v0.8 章树绑定：" + _m)
+        if not qcn_round_valid:
+            for _m in _tree_binding(text):
+                _v("v0.8 章树绑定：" + _m)
     except Exception as _e:
         # v0.9 修正二：原 `except: pass` 后紧跟"伪造凭证"print＝异常被喊成指控、真伪造却不喊，
         #   事实与指控反接。现：异常只显形为判据自身故障（Fail-Loud·⛔不冒充内容违规）。

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.1 → v0.2
+# version: v0.3（2026-11-28·同任务告警续轮识别）：新增 is_hook_alert，供注入器与 Stop 守卫跳过重复模板/规则重算。
 """hook_protocol.py — UserPromptSubmit 注入钩子的「输出协议」单一真源适配器。
 
 ## v0.2 病根（2026-10-07·你「上岗回复老不按模板」三问根治）
@@ -44,8 +44,8 @@ position3_notify.py 四个注入钩子各自复制了一份一模一样的 _zcod
 4. 默认 text：未知端维持裸文本（WorkBuddy 实测吃 text，⛔不擅改他人合法形态）
 
 冲突纪律：argv 与指纹同时在场且不一致 → 按 argv 走，但留痕标 conflict（不静默）。
-保守纪律：表内只收"已实测"的端。/.qoder/(Qoder Desktop) 形态未实测→不进表，
-   维持默认 text，待实测再登记（同 cross-end-guard 守卫保守判定纪律）。
+保守纪律：表内只收"已实测"的端。/.qoder/（Qoder Desktop）于 2026-11-28
+   经宿主日志实测为 text 拼接，已登记 TEXT_HOSTS_BY_PATH；argv 显式声明仍最高优先。
 
 ## 留痕（取证=机制的一部分，不是临时脏活）
 每次运行 append 一行到 logs/runtime/hook_protocol_ledger.jsonl：
@@ -92,6 +92,13 @@ JSON_HOSTS_BY_PATH = {
 TEXT_HOSTS_BY_PATH = {
     "/.workbuddy/": "workbuddy",
     "/.minimax/": "minimaxcode",  # 2026-10-23 MiniMax Code 端·载荷 transcript_path 含端根（text 形态·与 WB 同口径）
+    # 2026-11-05 补三条纯标签（⛔改形态：这三端本就走默认 text，argv 声明仍最高）：
+    #   病根=A机制漏用归因轮发现 emit 台账里 host="" 占 147 条、无法按端归因，
+    #   而 audit 侧 _host_of 已能由 transcript 路径认出这些端（同源判据，非新造）。
+    "/.workbuddy-ai/": "workbuddy-ai",
+    "/.hermes/": "hermes",
+    "/.qoder/": "qoderdesktop",
+    "/.gemini/": "antigravity",
 }
 
 LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl")
@@ -100,6 +107,18 @@ MAX_LEDGER_LINES = 2000
 # ── 派发心跳（2026-09-21 端用户连坐案例）──────────────────────────────────
 # 路径单一真源：guard_heartbeat_check.py 动态对账本常量（--selfcheck 漂移绊线）。
 HB_DIR = os.path.join(os.path.expanduser("~"), ".workbuddy", "hooks", ".heartbeats")
+
+# 同任务告警续轮：这些消息由 Stop/PreToolUse 钩子生成，不是用户新任务。
+# 判据只认行首具名钩子前缀，避免把用户真实输入中的方括号误判为系统告警。
+HOOK_ALERT_PREFIXES = (
+    "[规则可见性·", "[配置守卫·", "[档位对账告警", "[落点真值守卫",
+    "[doenglingz", "[tsl_", "[systemlog", "[系统日志", "[feeder]",
+)
+
+
+def is_hook_alert(text):
+    """True=钩子告警续轮。调用方应跳过新任务模板与触发规则重算。"""
+    return bool(text and str(text).lstrip().startswith(HOOK_ALERT_PREFIXES))
 
 
 def touch_heartbeat(script=None):
@@ -599,6 +618,8 @@ def self_test():
     if len(kept) != len(rows):  # 自测行不留在生产台账（防自污染·同 S022 廉价命中教训）
         with open(LEDGER, "w", encoding="utf-8") as f:
             f.writelines(kept)
+    chk("T19 规则可见性告警识别为同任务续轮", is_hook_alert("[规则可见性·abc] 漏列规则"))
+    chk("T20 用户真实方括号输入不误判", not is_hook_alert("[规则可见性] 是我要讨论的概念"))
     print("自测结果：%d 通过 / %d 失败（自测行已从生产台账剔除）" % (ok, fail))
     return 0 if fail == 0 else 1
 

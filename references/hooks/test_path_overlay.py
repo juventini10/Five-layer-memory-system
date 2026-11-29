@@ -18,11 +18,12 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_TRUE_DIR = HERE if os.path.isfile(os.path.join(HERE, "path_overlay.py")) else os.path.dirname(HERE)  # 2026-11-03 域搬真源在 脚本中心/ 根
 PKG = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 spec = il.spec_from_file_location("path_overlay",
-                                  os.path.join(HERE, "path_overlay.py"))
+                                  os.path.join(_TRUE_DIR, "path_overlay.py"))
 PO = il.module_from_spec(spec)
 spec.loader.exec_module(PO)
 
@@ -118,7 +119,7 @@ os.environ["BULUOTUO_PATH_OVERRIDE"] = os.path.join(TMP, "nope.py")
 ck("O10 env 指不存在⇒空表不崩", PO.load_override() == {})
 
 # O11 端中立：代码无端名/作者路径
-src_po = open(os.path.join(HERE, "path_overlay.py"), encoding="utf-8").read()
+src_po = open(os.path.join(_TRUE_DIR, "path_overlay.py"), encoding="utf-8").read()
 import ast
 tree = ast.parse(src_po)
 docids = set()

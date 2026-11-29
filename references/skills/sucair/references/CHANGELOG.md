@@ -3,8 +3,18 @@ name: CHANGELOG
 description: 历史版本变更记录。当前版本信息在 SKILL.md 头部。
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
+### v4.20.1 — 2026-11-29（改名收口：正文称呼「读书助手」→「素裁」·触发词保留）
+
+- **背景**：2026-09-30 包面 README 已把产品名改为「素裁 / sucair」（CHANGELOG 记「读书助手更名『素裁 / sucair』」），但源侧 SKILL.md 本体标题、description 首句与正文 8 处仍写「读书助手」，包内 INSTALL 两处表更把「读书助手 / sucair / 素裁」三名列在同一行⇒同一 Skill 三个名，用户与 AI 均无法判定现行名。
+- **改名定性**：非错别字修正。产品名承载力不足才是根因——Skill 职责已从「读书做笔记」演进为「知识包生产线（精华+永久卡片+题库写入知识池）」，旧名装不下新内容。
+- **改法**：源侧 SKILL.md 正文称呼统一「读书助手」→「素裁」（标题行、description 首句、优先级声明、互斥分工表述、铁律行、阶段表 L1 行、写入新卡片行、功能定位行、功能重叠行共 9 处）；**trigger 字段与 description 触发词表内的「读书助手」保留**（旧口令直呼不断），仅触发表括注改「（旧名仍可直呼·现行名『素裁』）」。
+- **包面**：INSTALL 两处 Skill 表「读书助手 / sucair / 素裁」三列并排改「素裁 / sucair」两列；包内 SKILL.md 本体由 mirror-sync 投影同步（`skills-bulk-sucair`·intersection_only·deident_only）。
+- **验证**：源侧「读书助手」残留仅 3 处且全为触发词相关（frontmatter trigger 行、description 触发词行、触发表行）；「素裁」出现 11 处；版本真值守卫生效，本条随内容变更抬 patch 4.20.0→4.20.1。
+- 回滚点=记忆琥珀/sucair改名素裁-20261129/。
+
 ### v4.20.0 — 2026-10-28 16:2x（母卡 trust 接通：bp_index_verify 等价机验上线）
 
+- **2026-11-27 跨平台修复（scripts 实现级·不抬 SKILL 主版本）**：`scripts/assign_kb_no.py` 补齐 `fcntl` `try/except ImportError` 守卫 + Windows `msvcrt` 回落锁 + `tempfile.gettempdir()` 临时路径，消除全平台包 `platform_compat.py` P1 红灯；同步投影至全平台包副本。
 - 动因：蓝图卡任务卡 §十-6 挂账——46 母卡写 `trust:` 但引擎 `trust_of()` 只读 `verified:`，声明态≠运行态；皮叔 2026-10-28 授权按愿景自决。
 - 新增 `scripts/bp_index_verify.py` v1.0：母卡 source_files 在位级机验（⛔引文级=过度工程）；夹具 5/5（正/负/空集判红/目录缺/类型不误检）；REG:skip 登记=任务卡§四十八+本条。
 - 真跑读数：47 母卡｜过验 43 双写 `verified:[machine:bp_index_verify v1.0]`｜挂红 4（源文件声明 glob 花括号/迁移旧径不可机械回指=母卡真缺陷，转生成器修复需求，⛔升档）。

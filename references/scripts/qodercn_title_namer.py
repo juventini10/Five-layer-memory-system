@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/qodercn_title_namer.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/内容创作/qodercn_title_namer.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # version: v0.2
 """qodercn_title_namer.py — Qoder CN 专属适配器：UserPromptSubmit 钩子新会话首轮自动命名对话标题。
 

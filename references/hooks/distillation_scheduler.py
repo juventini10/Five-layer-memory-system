@@ -23,12 +23,30 @@ except Exception: pass
 import re
 import json
 import subprocess
+import sys
 from pathlib import Path
 from datetime import datetime, date
 
-DISTILLATION_CENTER = Path('[记忆共享中心]') / "记忆蒸馏" / "蒸馏中心.md"
-LOG_SCRIPT = Path('[记忆共享中心]') / "技能配置" / "system-logger" / "scripts" / "append_log_entry.py"
-BANNER_SCRIPT = Path.home() / "[记忆共享中心]/技能配置/system-logger/scripts/render_mode_banner.py"
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
+DISTILLATION_CENTER = Path(rp("archive_root", "记忆蒸馏", "蒸馏中心.md"))
+LOG_SCRIPT = Path(rp("skills", "system-logger", "scripts", "append_log_entry.py"))
+BANNER_SCRIPT = Path(rp("skills", "system-logger", "scripts", "render_mode_banner.py"))
 
 START_MARKER = "<!-- DISTILLATION-TODO:START -->"
 END_MARKER = "<!-- DISTILLATION-TODO:END -->"
@@ -89,7 +107,7 @@ def _load_core():
 
     🔴 2026-10-03 位置根治（triwich L2 裁决落地）：core 随 awaken Skill 分发到
        $MC/技能配置/awaken-memory-system/scripts/（INSTALL.md:420-421 实测落点）·
-       ⛔ 原 `Path.home()/Path('[记忆共享中心]') / "开发工具"/...` 指向作者侧资产、不入包 ⇒ 端用户必崩。
+       ⛔ 原作者侧绝对路径指向开发资产、不入包 ⇒ 端用户必崩。
        launchd 经软链执行时 __file__.resolve() 落在 $MC/脚本中心/ ⇒ 候选1（数字分身相对路径）不命中，
        由候选2 home 形态兜底命中·两候选指向同一实体文件。找不到即 FAIL，绝不静默跳过。
     """
@@ -100,7 +118,7 @@ def _load_core():
     _here = Path(__file__).resolve()
     _cands = [
         _here.parents[2] / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py",
-        Path('[记忆共享中心]') / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py",
+        Path(rp("skills", "awaken-memory-system", "scripts", "distill_due_core.py")),
     ]
     _p = next((c for c in _cands if c.exists()), None)
     if _p is None:
@@ -117,16 +135,10 @@ def _load_core():
 
 def parse_latest_expected_dates(content: str) -> dict:
     """解析蒸馏中心，提取每套蒸馏最近的预期下次日期。
-    取最近一个月段（## YYYY-MM），在该段内找每套蒸馏的最近一行，提取最后一列（预期下次）。
+    全文单一口径扫描（distill_due_core.extract_expected），不依赖 ## YYYY-MM 月段结构。
+    issue#9 根治（2026-11-03·tiger5325报告）：原「缺月段 return {} 早退」短路了下方委托——
+    蒸馏中心一旦格式重构无月段，调度器静默失明、月度蒸馏整月漏跑无信号（F01实测2026-10/11两月）。
     """
-    # 找到所有月份段
-    month_sections = re.findall(
-        r'## (\d{4}-\d{2})\n(.*?)(?=\n## |\n---|\Z)',
-        content, re.DOTALL
-    )
-    if not month_sections:
-        return {}
-
     # v1.1 盲区修补（2026-10-01·ZCode·你令附带发现根治）：原逻辑只扫最新月段——
     # 类型在最新月段无行时（如系统日志蒸馏最后一跑落在上一月段）即整体隐身=调度盲区
     # （实锤：2026-10-01 TODO 只标了成长箱、漏标预期 2026-10-01 的系统日志蒸馏）。
@@ -161,7 +173,7 @@ def check_overdue(expected_dates: dict, today: date = None) -> list:
     return overdue
 
 
-CAND_FILE = str(Path.home() / "[记忆共享中心]/未知未知/待确认候选.md")  # 源文件无import os·用已有Path惯例（负例B0逮出）
+CAND_FILE = str(Path(rp("archive_root", "未知未知", "待确认候选.md")))
 CAND_BACKLOG_THRESHOLD = 15  # ≈1.5倍单批正常量（10/批），超=消费面停摆信号
 
 
@@ -233,7 +245,7 @@ def generate_todo_section(overdue: list, today_str: str) -> str:
         )
     # 飞轮复核逾期探针（2026-10-26 根治：提醒面月度 vs 断链阈值14天频率错配）
     try:
-        dlog = str(Path.home() / "[记忆共享中心]/数字分身/scripts/drift_check_remind.log")
+        dlog = str(Path(rp("twin", "scripts", "drift_check_remind.log")))
         fm = re.findall(r'距你最近一次复核 (\d{4}-\d{2}-\d{2}) 已 (\d+) 天', open(dlog, encoding="utf-8").read())
         if fm and int(fm[-1][1]) >= 14:
             lines.append(
@@ -281,7 +293,7 @@ def update_distillation_center(content: str, todo_section: str) -> str:
 # 判据：去重键＝**(逾期项集合 × 逾期周档)**，⛔按日去重（同日只一条 ≠ 整月只一条）。
 #       同集合同周档 → 只提醒一次；跨过 7/14/21 天档视为升级、允许再提醒一次；
 #       集合变化（新增逾期项／某项被清）→ 立即再提醒。留痕状态文件与被提醒对象同目录，可删可回收。
-REMINDER_STATE = Path.home() / "[记忆共享中心]/数字分身/scripts/distillation_scheduler_state.json"
+REMINDER_STATE = Path(rp("twin", "scripts", "distillation_scheduler_state.json"))
 
 
 def reminder_signature(overdue, today=None):
@@ -333,7 +345,7 @@ def write_system_log(overdue: list) -> bool:
 - **工具**：豆包
 - **完成**：<NOW>
 - **类型**：提醒
-- **涉及文件**：[记忆共享中心]/记忆蒸馏/蒸馏中心.md（待做蒸馏区域已更新）
+- **涉及文件**：<记忆共享中心>/记忆蒸馏/蒸馏中心.md（待做蒸馏区域已更新）
 - **对话摘要**：每日检查蒸馏中心逾期项（L1机械发现层·v1.2 起同「逾期集合×周档」去重，⛔每日刷同一条提醒）
 - **结论**：⚠️ 发现{len(overdue)}项蒸馏逾期：{summary}。童灵可读取蒸馏中心待做区域，说对应触发词激活Skill执行。童灵是调度器不是执行者（PAT-047），蒸馏由对应Skill按完整流程执行。
 - **来源**：🟢验证
@@ -484,8 +496,53 @@ def run_self_test():
     return rc
 
 
+def refresh_todo_only() -> int:
+    """立即重算待做区（不写系统日志提醒·幂等·失败不阻断调用方）。
+
+    用法：`python3 distillation_scheduler.py --refresh`
+    调用时机：任一蒸馏 Skill 的 C6/终检**写完 ✅ 账行之后**——让待做区即刻反映
+    「该项已完成」，消除「完成到销账」的窗口（重复派发/重复劳动的来源）。
+
+    ⛔ 与 main() 的差别：main() 每日档会**写系统日志提醒**（含去重签名），
+       本入口**只刷待做区状态**——完成瞬间再刷一条提醒＝噪声面（提醒疲劳的来源）。
+    ⛔ 幂等：同一账本状态重复跑，待做区内容逐字不变。
+    """
+    try:
+        if not DISTILLATION_CENTER.exists():
+            print(f"❌ 蒸馏中心不存在: {DISTILLATION_CENTER}")
+            return 1
+        content = DISTILLATION_CENTER.read_text(encoding="utf-8")
+        expected_dates = parse_latest_expected_dates(content)
+        overdue = check_overdue(expected_dates)
+        today_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        todo_section = generate_todo_section(overdue, today_str)
+        new_content = update_distillation_center(content, todo_section)
+        # 幂等护栏：内容无变化则不写盘（避免无谓 mtime 抖动触发他端 watcher）
+        if new_content == content:
+            print(f"✅ 待做区已是最新（{len(overdue)} 项逾期·无变化·未写盘）")
+            return 0
+        DISTILLATION_CENTER.write_text(new_content, encoding="utf-8")
+        print(f"✅ 待做区已重算（{len(overdue)} 项仍逾期·已刷新·未发提醒）")
+        return 0
+    except Exception as e:
+        # ⛔ 失败不阻断调用方：蒸馏本体已完成·待做区同步是辅助面·降级不阻塞销账
+        print(f"⚠️ 待做区重算失败（不阻断销账）: {e}")
+        return 0
+
+
 if __name__ == "__main__":
     import sys
     if "--self-test" in sys.argv:
         exit(run_self_test())
+    if "--refresh" in sys.argv:
+        # ── v1.3（2026-11-02·你「启动月度蒸馏=能做的全做完」根因修复）──────────────
+        # 病根：完成行落账后，待做区要等**次日**调度器跑才清 → 完成到销账之间有窗口，
+        #   窗口内读到的人会以为该项还没做 → 重跑（重复劳动+双本账）。
+        #   实锤（2026-11-02）：10-23 18:38 生成的待做区，到 11-02 22:32 成长箱蒸馏已完成，
+        #   但待做区仍挂「🧠 成长箱蒸馏 ⏳待执行」⇒ 派发清单会重复派发已完成的项。
+        # 修法：给完成方一个**立即重算**入口——Skill 的 C6/终检写完 ✅ 账行后调本入口，
+        #   待做区即刻重算（不写系统日志提醒·只刷状态·幂等）。
+        #   ⛔ 只刷待做区·不产提醒（提醒归每日档·避免"完成后又刷一条提醒"的噪声面）。
+        #   ⛔ 失败不阻断调用方（蒸馏已完成 ≠ 待做区必须同步成功·降级不阻塞销账）。
+        exit(refresh_todo_only())
     exit(main())

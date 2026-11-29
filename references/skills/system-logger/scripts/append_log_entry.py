@@ -11,6 +11,7 @@ value, so it is physically impossible to write a fabricated timestamp.
 Usage:
   printf '%s' "$ENTRY_BODY" | python3 append_log_entry.py --tool WorkBuddy [--logdir DIR] [--reflection]
   python3 append_log_entry.py --guard-line [--logdir DIR]   # 独立产出 changelog_guard 检测行（v3.10.24）
+  python3 append_log_entry.py --tool WorkBuddy --raw ...    # 机器兼容：stdout 裸验证块（默认带 diff 框）
 
 ENTRY_BODY must contain a line `- **完成**：<NOW>` (placeholder) OR omit the
 `完成` field entirely (the script inserts it). A literal HH:MM in the 完成
@@ -291,13 +292,16 @@ def run_guard_line():
         out = err = ""
         try:
             try:
+                # v3.17.0（批4-W2④·2026-11-10 计时实证）：--check 实测基线=空闲 0.9s/带载 45.4s/
+                #   bash -x 追踪 ~15s（最大单段 JUDGE_AWK 6.5s）——90s 超时在并行会话负载尖峰下
+                #   间歇破线（本端 11-09/10 两次「超时 90s 未返回」实锤）⇒ 提至 240s（≥2 倍观测峰值）。
                 cp = subprocess.run(
-                    ["bash", guard_script, "--check"], capture_output=True, timeout=90
+                    ["bash", guard_script, "--check"], capture_output=True, timeout=240
                 )
                 out = cp.stdout.decode("utf-8", "replace").strip()
                 err = cp.stderr.decode("utf-8", "replace").strip()
             except subprocess.TimeoutExpired:
-                guard_line = "⚠️ changelog_guard --check 超时 90s 未返回（AI 需手动跑 --check 核实）"
+                guard_line = "⚠️ changelog_guard --check 超时 240s 未返回（AI 需手动跑 --check 核实）"
             if not guard_line:
                 import json as _json
                 j = _json.loads(out)
@@ -381,9 +385,13 @@ def main():
     ap.add_argument("--guard-line", action="store_true",
                     help="v3.10.24: 独立产出 changelog_guard 检测行（不写条目）——验证块输出前调用")
     ap.add_argument("--verify-reply", metavar="REPLY_FILE",
-                    help="v3.13.0: 检测 AI 回复是否包含流程完成令牌（🔖 流程完成令牌：{hash}）。"
-                         "传入回复文本文件路径，或用 - 从 stdin 读取。exit 0=包含令牌（流程完成），"
-                         "exit 1=不包含令牌（流程未完成，需重新 relay 验证块）。")
+                    help="v3.20.0: 检测 AI 回复是否包含完整 diff 框验证块与合法流程完成令牌。"
+                         "传入回复文本文件路径，或用 - 从 stdin 读取。exit 0=完整带框且令牌合法，"
+                         "exit 1=缺框/缺令牌/令牌非法；--allow-raw 可兼容旧裸块。")
+    ap.add_argument("--raw", action="store_true",
+                    help="v3.20.0: 机器兼容逃生口——stdout 只输出裸验证块，不包 diff 代码框（默认带框）")
+    ap.add_argument("--allow-raw", action="store_true",
+                    help="v3.20.0: 验签兼容旧回复——允许无 diff 框的裸验证块（默认要求带框）")
     ap.add_argument("--repair-orphans", action="store_true",
                     help="v3.20.0: 独立巡检模式——扫描当日日志的签发账本，机械重建被并发吞没的条目"
                          "（用写入端留存的原文副本·⛔不凭记忆重写）。可挂 cron 定期跑。")
@@ -396,7 +404,7 @@ def main():
         return 0
 
     if args.verify_reply:
-        return verify_reply_token(args.verify_reply)
+        return verify_reply_token(args.verify_reply, require_fence=not args.allow_raw)
     if args.repair_orphans:
         return repair_orphans_mode(args.logdir)
     if not args.tool:
@@ -429,7 +437,13 @@ def main():
     # 童灵思考标记（v3.10.15 新增·v1.2 2026-09-05 更名：反思→思考·你裁定认错偏置）
     if args.reflection:
         # 在第一个 ### 标题后添加 [童灵思考] 前缀
-        body = re.sub(r"(^###\s+)", r"\1[童灵思考] ", body, count=1, flags=re.M)
+        # v2026-11-11（QD 端两次实测「### [童灵思考] [童灵思考] …」双前缀·未升 frontmatter 版本，
+        #   原因：当时 frontmatter=3.19.10 与本件已在用的 v3.20.0 特性本就不齐，不再制造第三个数）：
+        #   原实现无条件插入，而 AI 抄既有条目格式时标题常自带前缀 → 同一身份被写两遍。
+        #   蒸馏按前缀扫描（L96）不受影响，但双前缀污染段名唯一性（「名字即货币」）。
+        #   修法＝幂等化：已带前缀不再补，⛔不要求 AI 记得裸写标题。
+        if not re.search(r"^###\s+\[童灵思考\]", body, re.M):
+            body = re.sub(r"(^###\s+)", r"\1[童灵思考] ", body, count=1, flags=re.M)
         # 如果没有 ### 标题，在第一个 ## 标题后添加
         if not re.search(r"^###\s+", body, re.M):
             # ⚠️ 2026-10-02 段名归一（你指正）：兜底标题原写「童灵认知深化」，与 2026-09-05
@@ -682,15 +696,16 @@ def main():
 
     # v3.12.0 回复验证块：脚本机械产出，AI 只许逐字 relay（防误·设计消除错误）。
     # 漂移在架构上不可能——AI 接触不到任何格式构造权。
-    emit_verify_block(logfile, today, now_hm, args.tool, body, token_hash)
+    emit_verify_block(logfile, today, now_hm, args.tool, body, token_hash, fenced=not args.raw)
     return 0
 
 
-def emit_verify_block(logfile, today, now_hm, tool, body, token_hash):
-    """机械产出回复验证块（diff 块）。AI 只许逐字 relay，接触不到构造权。
+def emit_verify_block(logfile, today, now_hm, tool, body, token_hash, fenced=True):
+    """机械产出回复验证块（默认 diff 代码框）。AI 只许逐字 relay，接触不到构造权。
 
     段2 的全部行（📍文件/⏰时间/🔧工具/📋校验/📋变更日志检测/🔖流程完成令牌）均由脚本算值填，
-    与 flow-write.md 步骤5 模板逐字一致。设计消除错误：AI 无法改写/表格化/增删任何行。
+    与 flow-write.md 步骤5 模板逐字一致。v3.20.0 起代码框也由脚本产出，AI 不再决定要不要框；
+    --raw 仅保留给机器兼容消费者。
 
     v3.13.0(2026-09-02·回复完整性令牌机制): 验证块末尾新增「🔖 流程完成令牌」——
     唯一 hash（sha256(time+random)前8位），AI 不能伪造。SKILL.md 声明：系统日志流程完成的
@@ -786,6 +801,8 @@ def emit_verify_block(logfile, today, now_hm, tool, body, token_hash):
         seals_line = "⚪ 自签 seal 回验：未执行（%s）" % type(_e).__name__
     # v3.14.0：令牌已在写入前生成，并已内嵌进条目（- **seal**：行）+ 记入 seal_ledger.log
     #   （append-only）。此处只负责把同一枚值打进验证块——保证「条目内 seal ≡ 回复令牌」。
+    if fenced:
+        print("```diff")
     print("📝 系统日志已写入")
     print("━━━━━━━━━━━━━━━")
     print()
@@ -804,14 +821,17 @@ def emit_verify_block(logfile, today, now_hm, tool, body, token_hash):
     print("📋 变更日志检测：%s" % changelog)
     print()
     print("🔖 流程完成令牌：%s" % token_hash)
+    if fenced:
+        print("```")
 
 
-def verify_reply_token(reply_path):
-    """v3.13.0: 检测 AI 回复是否包含流程完成令牌。
+def verify_reply_token(reply_path, require_fence=True):
+    """v3.20.0: 检测 AI 回复是否包含完整 diff 框验证块与合法流程完成令牌。
 
-    流程完成令牌格式：`🔖 流程完成令牌：{8位hash}`
-    - 包含令牌 → exit 0（流程完成）
-    - 不包含令牌 → exit 1（流程未完成，需重新 relay 验证块）
+    默认要求：```diff 代码框 + 框内「🔖 流程完成令牌：{8位hash}」。
+    --allow-raw 仅用于兼容旧回复，允许无框裸块。
+    - 带框且令牌合法 → exit 0（流程完成）
+    - 缺框 / 缺令牌 / 令牌非法 → exit 1（流程未完成）
 
     这是防错层兜底（事后检测），不是防误层根治（事前消除）。
     防误层根治是：flow-write.md 步骤5 声明「系统日志流程完成的唯一标志是回复末尾包含此令牌」，
@@ -831,9 +851,18 @@ def verify_reply_token(reply_path):
             print("error: 无法读取回复文件 %s: %s" % (reply_path, e), file=sys.stderr)
             return 2
 
-    # 检测流程完成令牌：🔖 流程完成令牌：{8位十六进制hash}
+    # v3.20.0：默认只认完整 diff 框，代码框本身也是完成契约的一部分。
     token_pattern = r"🔖\s*流程完成令牌[：:]\s*([0-9a-f]{8})"
-    m = re.search(token_pattern, text)
+    fenced_pattern = (r"```diff[ \t]*\r?\n📝 系统日志已写入\r?\n.*?"
+                      r"🔖\s*流程完成令牌[：:]\s*([0-9a-f]{8})\r?\n```")
+    m = re.search(fenced_pattern, text, re.S)
+    if m is None and not require_fence:
+        m = re.search(token_pattern, text)
+    if m is None and require_fence:
+        print("❌ 回复完整性：未通过（缺 diff 框或框内验证块不完整）", file=sys.stderr)
+        print("⚠️ 系统日志流程未完成——默认要求完整 ```diff 代码框，框内含 📝 系统日志已写入 与 🔖 流程完成令牌。", file=sys.stderr)
+        print("📌 修复：重新逐字 relay append_log_entry.py stdout 的完整带框验证块；旧回复验签可用 --allow-raw。", file=sys.stderr)
+        return 1
     if m:
         token = m.group(1)
         # 审查F1：与最近签发值比对（格式合法 ≠ 本会话签发）

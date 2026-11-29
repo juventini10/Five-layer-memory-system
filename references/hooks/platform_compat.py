@@ -158,6 +158,21 @@ def check_backslash_paths(pkg: Path) -> list:
     return issues
 
 
+# ── 检查⑩ 判据常量（提到模块级=供 --self-test 变异注入·⛔不是判据放宽）──
+_LP_LINE_MARKERS = ("Windows", "macOS", "Mac", "Linux", "Unix", "平台", "⛔", "示例", "example")
+_LP_HEADING_MARKERS = ("Windows", "macOS", "Mac", "Linux", "Unix", "平台")
+# ⚠️2026-11-12 修仪器（建 --self-test 正例逐豁免形态必绿时当场暴露）：原写法是 raw 串里的
+#   双反斜杠 r"...|\\$env:TEMP|\\u5e73台分支|\\u7b49价替换" —— regex 读作「字面反斜杠 + $env/u5e73…」，
+#   于是文档承诺的三种豁免形态里 **$env:TEMP / 平台分支 / 等价替换 两支永不可能命中**，
+#   只有 %TEMP% 那支真生效（今晚守卫编写规范的豁免恰好写的 %TEMP% 才没被这颗哑弹坑到）。
+#   仪器比自己的文档更严＝使用者按文档声明却仍被红，下一步就是"顺手把检查调松"——病根在弹不在人。
+_LP_DECL_RE = re.compile(r"Windows.*(%TEMP%|\$env:TEMP|平台分支|等价替换)")
+_LP_TMP_RE = re.compile(r"/tmp/[A-Za-z0-9_\-{]")  # 具体路径才算，/tmp/* 泛指不算
+# 非运行时指令的叙述形态（表格行=对照数据；下列关键词行=反例/禁令叙述），命中即不算违规。
+_LP_CONTENT_SKIP_KEYS = ("违规", "⛔DO NOT", "禁止", "固化", "变更说明")
+_LP_TABLE_ROW_PREFIX = "|"
+
+
 def check_unix_path_assumption(pkg: Path) -> list:
     """检查⑩（1.6）：.md 运行时指令中硬编码 /tmp/ 具体路径且无平台声明。
     背景：awaken v7.16→v7.20 硬编码 Unix 心跳路径，Windows 无 /tmp → 全员永远误报（实际复发史）。
@@ -165,12 +180,14 @@ def check_unix_path_assumption(pkg: Path) -> list:
       a) 命中行自身含平台标记（Windows/macOS/Mac/Linux/Unix/平台/⛔/示例/example）
       b) 命中行所属章节的任一级标题含平台标记（如 §10.2 macOS 故障排查）
       c) 文件内存在跨平台声明行（同行含 Windows 与 %TEMP%/$env:TEMP/平台分支/等价替换之一）
+    判据自证：`--self-test`（负例必红＋6 类正例必绿＋4 处变异必红·2026-11-12 补·
+      由 three_way_gate ⑤包内行为腿每次发布随跑）。
     """
     issues = []
-    line_markers = ("Windows", "macOS", "Mac", "Linux", "Unix", "平台", "⛔", "示例", "example")
-    heading_markers = ("Windows", "macOS", "Mac", "Linux", "Unix", "平台")
-    decl_re = re.compile(r"Windows.*(%TEMP%|\$env:TEMP|\u5e73台分支|\u7b49价替换)")
-    tmp_re = re.compile(r"/tmp/[A-Za-z0-9_\-{]")  # 具体路径才算，/tmp/* 泛指不算
+    line_markers = _LP_LINE_MARKERS
+    heading_markers = _LP_HEADING_MARKERS
+    decl_re = _LP_DECL_RE
+    tmp_re = _LP_TMP_RE
 
     for f in pkg.rglob("*.md"):
         rel = str(f.relative_to(pkg))
@@ -195,9 +212,9 @@ def check_unix_path_assumption(pkg: Path) -> list:
             if not tmp_re.search(line):
                 continue
             # 跳过表格行与反例/禁止/固化叙述行（非用户端执行指令；检查器注释明定"运行时指令"）
-            if line.strip().startswith("|"):
+            if line.strip().startswith(_LP_TABLE_ROW_PREFIX):
                 continue
-            if any(k in line for k in ("违规", "⛔DO NOT", "禁止", "固化", "变更说明")):
+            if any(k in line for k in _LP_CONTENT_SKIP_KEYS):
                 continue
             if any(k in line for k in line_markers):
                 continue
@@ -207,6 +224,95 @@ def check_unix_path_assumption(pkg: Path) -> list:
                 continue
             issues.append(f"单平台路径假设(/tmp/无平台声明): {rel}:{i+1}")
     return issues
+
+
+# ── 检查⑩ 夹具数据（--self-test 用·合成件，⛔不是真包样本）──
+_LP_ST_INSTR = "运行 python3 /tmp/probe_a.py 取实时读数。"   # 无平台标记的运行时指令（负例内核）
+_LP_ST_FILES = {
+    # 负例：判据必须开火
+    "N1_neg_plain.md": "# 取证\n\n" + _LP_ST_INSTR + "\n",
+    # 正例·豁免c 文件级声明的四种承诺形态（其中三种历史上是哑弹，见 _LP_DECL_RE 上方注）
+    "P_decl_pctemp.md": "# 临时目录\n\n本件在 Windows 端以 %TEMP% 等价替换。\n\n" + _LP_ST_INSTR + "\n",
+    "P_decl_envtemp.md": "# 临时目录\n\n本件在 Windows 端写入 $env:TEMP 对应目录。\n\n" + _LP_ST_INSTR + "\n",
+    "P_decl_branch.md": "# 临时目录\n\n本件按 Windows / macOS 平台分支取路径。\n\n" + _LP_ST_INSTR + "\n",
+    "P_decl_equiv.md": "# 临时目录\n\n本件在 Windows 端做等价替换后执行。\n\n" + _LP_ST_INSTR + "\n",
+    # 正例·豁免a 行内标记 / 豁免b 标题标记
+    "P_line_marker.md": "# 取证\n\n在 macOS 上" + _LP_ST_INSTR + "\n",
+    "P_heading_marker.md": "# 取证\n\n## Windows 路径说明\n\n" + _LP_ST_INSTR + "\n",
+    # 正例·泛指路径不算 / 表格行不算 / 禁令叙述不算
+    "P_generic.md": "# 清理\n\n清理 /tmp/* 下的全部历史产物。\n",
+    "P_table.md": "# 对照\n\n| 心跳路径 | /tmp/probe_c.py |\n",
+    "P_narrative.md": "# 禁令\n\n禁止把 /tmp/probe_d.py 当端用户运行时指令。\n",
+}
+_LP_ST_POSITIVES = tuple(k for k in sorted(_LP_ST_FILES) if not k.startswith("N1"))
+# 变异表：(被抽掉的判据常量, 变异值, 必须转红的正例, 说明)。每条豁免都配一个"抽掉它就漏"的反证。
+_LP_ST_MUTANTS = (
+    ("_LP_DECL_RE", re.compile(r"Windows.*(%TEMP%|\\$env:TEMP|\\平台分支|\\等价替换)"),
+     ("P_decl_envtemp.md", "P_decl_branch.md", "P_decl_equiv.md"),
+     "声明正则退回双反斜杠哑弹形态（2026-11-12 修仪器前的真实形态）"),
+    ("_LP_TMP_RE", re.compile(r"/tmp/"),
+     ("P_generic.md",), "泛指 /tmp/* 也算具体路径=判据变严，正例被误伤"),
+    ("_LP_LINE_MARKERS", (),
+     ("P_line_marker.md",), "行内平台标记豁免被抽掉"),
+    ("_LP_HEADING_MARKERS", (),
+     ("P_heading_marker.md",), "标题平台标记豁免被抽掉"),
+    ("_LP_CONTENT_SKIP_KEYS", (),
+     ("P_narrative.md",), "禁令/反例叙述豁免被抽掉"),
+    ("_LP_TABLE_ROW_PREFIX", "~",
+     ("P_table.md",), "表格行豁免被抽掉"),
+)
+
+
+def _selftest() -> int:
+    """检查⑩ 判据自证（双向夹具·2026-11-12 补·由 three_way_gate ⑤包内行为腿每次发布随跑）。
+
+    为什么必须是夹具而不是"跑一遍真包"：真包此刻 0 红，把判据改松的变异在真包上照样全绿——
+    单向绿灯证明不了仪器在开机（缺陷②类）。故每条豁免都配一个"抽掉它就必红"的变异，
+    豁免与开火互为反证；且每轮都断言负例仍红，防变异把仪器改成瞎子来凑绿。
+    """
+    import shutil
+    import tempfile
+    d = Path(tempfile.mkdtemp(prefix="lp_selftest_"))
+    fails = []
+    try:
+        for name, text in _LP_ST_FILES.items():
+            (d / name).write_text(text, encoding="utf-8")
+
+        def _reds():
+            return {i.split(": ")[1].split(":")[0]
+                    for i in check_unix_path_assumption(d)}
+
+        def _assert(tag, cond, detail):
+            print(("  ✅ " if cond else "  ❌ ") + tag + (" — " + detail if detail and not cond else ""))
+            if not cond:
+                fails.append(tag)
+
+        base = _reds()
+        _assert("负例必红 N1_neg_plain", "N1_neg_plain.md" in base,
+                "判据不开火=仪器瞎了，本轮所有绿灯不可信")
+        _assert("正例必绿 %d 类豁免形态" % len(_LP_ST_POSITIVES),
+                not (set(_LP_ST_POSITIVES) & base),
+                "误伤名单: %s" % sorted(set(_LP_ST_POSITIVES) & base))
+
+        for name, value, must_flip, why in _LP_ST_MUTANTS:
+            original = globals()[name]
+            try:
+                globals()[name] = value
+                red = _reds()
+                _assert("变异必红 %s" % name,
+                        "N1_neg_plain.md" in red and set(must_flip) <= red,
+                        "%s｜期望 %s 转红且负例仍红，实得 %s" % (why, list(must_flip), sorted(red)))
+            finally:
+                globals()[name] = original
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    if fails:
+        print("SELF-TEST RED: 检查⑩ 判据自证 %d 项未过（负例必红/正例必绿/变异必红）" % len(fails))
+        return 1
+    print("SELF-TEST GREEN: 检查⑩ 负例1 + 正例%d + 变异%d 全过"
+          % (len(_LP_ST_POSITIVES), len(_LP_ST_MUTANTS)))
+    return 0
 
 
 # 发布者专属工具（安装包不携带，用户端引用必须带降级声明）
@@ -383,6 +489,8 @@ def check_unix_only_imports(pkg: Path) -> list:
             continue
         try:
             src = f.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue  # 文件在遍历/读取之间消失：显式跳过，不让竞态崩溃整轮检查
         except (UnicodeDecodeError, PermissionError):
             continue
         try:
@@ -804,7 +912,7 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
     双形态两强度（⛔一刀切会把存量变新阻塞）：
     ①双拼畸形（`~/` + 盘符，如 ~/C:/Users/...）→ 零容忍 FAIL：expanduser 对已含盘符路径
       原样拼接的必然产物，出现即坏。
-    ②模板 `[记忆共享中心]` 前缀行 → 棘轮 baseline：登记基线数，新增即红，⛔要求一次清零。
+    ②模板 `~/个人AI档案` 前缀行 → 棘轮 baseline：登记基线数，新增即红，⛔要求一次清零。
       baseline 下调只能人工跑 CLI（检查器自身不写，防"自己给自己发绿"）。
 
     判据绑定结构位置（2026-10-10 自纠）：首版全文扫把**注释里的病历描述**
@@ -813,7 +921,7 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
     """
     issues = []
     dbl = re.compile(r"~/[A-Za-z]:[/\\]")
-    ph = "[记忆共享中心]"
+    ph = "~/个人AI档案"
     n_ph = 0
     for p in sorted(pkg.rglob("*")):
         if not p.is_file() or "__pycache__" in str(p):
@@ -869,7 +977,7 @@ def gen_exemptions(pkg: Path) -> int:
 
 def update_placeholder_baseline(pkg: Path) -> int:
     """棘轮基线唯一写点（人工 CLI 调用·检查器自身绝不写自己的基线）。"""
-    ph = "[记忆共享中心]"
+    ph = "~/个人AI档案"
     n = 0
     for p in pkg.rglob("*"):
         if p.is_file() and "__pycache__" not in str(p) and p.suffix in (
@@ -885,38 +993,487 @@ def update_placeholder_baseline(pkg: Path) -> int:
 
 
 
+def _venv_expr_has_platform_signal(node: ast.AST) -> bool:
+    """表达式自身是否直接读取 os.name / sys.platform（不扫全文、不认字符串提示）。"""
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Attribute) and isinstance(sub.value, ast.Name):
+            if (sub.value.id, sub.attr) in (("os", "name"), ("sys", "platform")):
+                return True
+    return False
+
+
+def _venv_is_function_body_child(child: ast.AST, scope: ast.AST) -> bool:
+    """child 是否在函数/lambda 执行体中，而非默认值/装饰器等外层求值表达式。"""
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return any(child is stmt for stmt in scope.body)
+    if isinstance(scope, ast.Lambda):
+        return child is scope.body
+    return False
+
+
+def _venv_in_platform_branch(node: ast.AST, parents: dict, derived_names: set) -> bool:
+    """node 是否位于 os.name/sys.platform（含其派生变量）分支的 body/else 中。"""
+    child = node
+    cur = parents.get(child)
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) \
+                and _venv_is_function_body_child(child, cur):
+            return False  # 函数体延迟执行，定义处的外层平台分支不能豁免函数体
+        if isinstance(cur, (ast.If, ast.IfExp)):
+            platform_test = (_venv_expr_has_platform_signal(cur.test)
+                             or any(isinstance(n, ast.Name) and n.id in derived_names
+                                    for n in ast.walk(cur.test)))
+            if isinstance(cur, ast.If):
+                in_branch = (any(child is stmt for stmt in cur.body)
+                             or any(child is stmt for stmt in cur.orelse))
+            else:
+                in_branch = child is cur.body or child is cur.orelse
+            if platform_test and in_branch:
+                return True
+        child = cur
+        cur = parents.get(cur)
+    return False
+
+
+def _venv_guarded_by_prior_platform_return(node: ast.AST, parents: dict,
+                                           derived_names: set) -> bool:
+    """同一语句块中，前置平台条件分支是否以 return/raise 终止控制流。
+
+    常见合法形态：if os.name == "nt": return Scripts/python.exe；随后 return bin/python。
+    后续语句只在平台条件为假时可达，不能因它不在 else 分支里就误报。
+    """
+    cur = node
+    while cur in parents:
+        parent = parents[cur]
+        stop_at_function = (isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+                            and _venv_is_function_body_child(cur, parent))
+        for field in ("body", "orelse"):
+            seq = getattr(parent, field, None)
+            if not isinstance(seq, list) or cur not in seq:
+                continue
+            idx = seq.index(cur)
+            for prev in reversed(seq[:idx]):
+                if not isinstance(prev, ast.If):
+                    continue
+                platform_test = (_venv_expr_has_platform_signal(prev.test)
+                                 or any(isinstance(n, ast.Name) and n.id in derived_names
+                                        for n in ast.walk(prev.test)))
+                terminates = (len(prev.body) == 1
+                              and isinstance(prev.body[0], (ast.Return, ast.Raise)))
+                if platform_test and terminates:
+                    return True
+        if stop_at_function:
+            return False  # 当前函数体内未找到守卫，不跨函数边界借用外层早返回
+        cur = parent
+    return False
+
+
+def _venv_parent_function_scope(scope: ast.AST, parents: dict):
+    """返回外层函数/lambda 作用域；类命名空间不构成方法的闭包。"""
+    cur = parents.get(scope)
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            return cur
+        cur = parents.get(cur)
+    return None
+
+
+def _venv_platform_derived_names(tree: ast.AST, parents: dict, scope=None) -> set:
+    """收集单个词法作用域内由平台条件/平台分支赋值的变量名。
+
+    模块/外层函数派生名可被内层函数读取；兄弟函数的局部派生名不得泄漏。
+    """
+    if scope is None:
+        scope = tree
+
+    def _belongs(node: ast.AST) -> bool:
+        cur = parents.get(node)
+        while cur is not None and cur is not scope:
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                return False
+            cur = parents.get(cur)
+        return cur is scope
+
+    scope_names = set()
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        args = scope.args
+        scope_names.update(a.arg for a in (
+            list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs)
+            + ([args.vararg] if args.vararg else [])
+            + ([args.kwarg] if args.kwarg else [])))
+
+    assignments = []
+    for node in ast.walk(scope):
+        if not _belongs(node):
+            continue
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            scope_names.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node is not scope:
+            scope_names.add(node.name)
+        elif isinstance(node, ast.Import):
+            scope_names.update(a.asname or a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            scope_names.update(a.asname or a.name for a in node.names)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            scope_names.add(node.name)
+
+        if isinstance(node, ast.Assign):
+            assignments.append((node, node.value, node.targets))
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            assignments.append((node, node.value, [node.target]))
+
+    inherited = set()
+    if scope is not tree:
+        parent_scope = _venv_parent_function_scope(scope, parents)
+        inherited = _venv_platform_derived_names(tree, parents, parent_scope or tree)
+    derived = inherited - scope_names
+
+    changed = True
+    while changed:
+        changed = False
+        for node, value, targets in assignments:
+            names = {n.id for target in targets for n in ast.walk(target)
+                     if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            if not names:
+                continue
+            value_derived = (_venv_expr_has_platform_signal(value)
+                             or any(isinstance(n, ast.Name) and n.id in derived
+                                    for n in ast.walk(value)))
+            if value_derived or _venv_in_platform_branch(node, parents, derived):
+                new = names - derived
+                if new:
+                    derived.update(new)
+                    changed = True
+    return derived
+
+
+def _venv_join_is_platform_derived(node: ast.Call, parents: dict, derived_names: set) -> bool:
+    """仅豁免当前 join：身处平台分支，或路径实参直接/间接使用平台派生变量。"""
+    if (_venv_in_platform_branch(node, parents, derived_names)
+            or _venv_guarded_by_prior_platform_return(node, parents, derived_names)):
+        return True
+    return any(_venv_expr_has_platform_signal(arg)
+               or any(isinstance(n, ast.Name) and n.id in derived_names
+                      for n in ast.walk(arg))
+               for arg in node.args)
+
+
+def _venv_scope_for_node(node: ast.AST, parents: dict):
+    """返回节点执行时所属的最近函数/lambda 作用域；模块级节点返回 None。"""
+    child = node
+    cur = parents.get(child)
+    while cur is not None:
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) \
+                and _venv_is_function_body_child(child, cur):
+            return cur
+        child = cur
+        cur = parents.get(cur)
+    return None
+
+
+def _venv_is_fixture_path(path: Path, pkg: Path) -> bool:
+    """仅排除显式 fixtures/tests 目录；不按文件名跳过生产件。"""
+    return any(part.lower() in _VENV_FIXTURE_DIRS
+               for part in path.relative_to(pkg).parts[:-1])
+
+
+# L4 双向夹具：负例证明“别处有平台信号”不再一票豁免；正例覆盖分支与派生变量。
+# 仅按显式目录排除夹具；文件名含 test/check 的生产件仍必须扫描。
+_VENV_FIXTURE_DIRS = {"fixtures", "tests"}
+_VENV_ST_FILES = {
+    "N1_plain.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python")
+""",
+    "N2_unrelated_signals.py": """import os
+import sys
+IS_WIN = os.name == "nt"
+PLAT = sys.platform
+HINT = "Scripts/python.exe"
+
+def pick(root):
+    return os.path.join(root, "bin", "python")
+""",
+    "N3_nonreturning_platform_branch.py": """import os
+
+def pick(root):
+    if os.name == "nt":
+        bindir = "Scripts"
+    return os.path.join(root, "bin", "python")
+""",
+    "N4_unused_derived.py": """import os
+
+def pick(root):
+    rel = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+    return os.path.join(root, "bin", "python")
+""",
+    "N5_cross_function_scope.py": """import os
+
+def win_pick(root):
+    if os.name == "nt":
+        pyexe = os.path.join("Scripts", "python.exe")
+    else:
+        pyexe = os.path.join("bin", "python")
+    return os.path.join(root, pyexe)
+
+def bad_pick(root):
+    pyexe = ".venv"
+    return os.path.join(root, pyexe, "bin", "python")
+""",
+    "N6_python3.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python3")
+""",
+    "N7_pip3.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "pip3")
+""",
+    "guard_selftest_check.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python")
+""",
+    "N9_test_named_production.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python")
+""",
+    "N10_nested_function_boundary.py": """import os
+
+def outer(root):
+    if os.name == "nt":
+        def inner():
+            return os.path.join(root, "bin", "python")
+        return inner
+    return None
+""",
+    "P1_platform_branch.py": """import os
+
+def pick(root):
+    if os.name == "nt":
+        return os.path.join(root, "Scripts", "python.exe")
+    else:
+        return os.path.join(root, "bin", "python")
+""",
+    "P2_derived_variables.py": """import os
+
+def pick(root):
+    if os.name == "nt":
+        bindir, pyexe = "Scripts", "python.exe"
+    else:
+        bindir, pyexe = "bin", "python"
+    return os.path.join(root, bindir, pyexe)
+""",
+    "P3_alias_branch.py": """import os
+import sys
+PLAT = sys.platform
+
+def pick(root):
+    if PLAT == "win32":
+        return os.path.join(root, "Scripts", "python.exe")
+    else:
+        return os.path.join(root, "bin", "python")
+""",
+    "P4_inline_branch.py": """import os
+
+def pick(root):
+    return (os.path.join(root, "Scripts", "python.exe") if os.name == "nt"
+            else os.path.join(root, "bin", "python"))
+""",
+    "P5_early_return.py": """import os
+
+def pick(root):
+    if os.name == "nt":
+        return os.path.join(root, "Scripts", "python.exe")
+    return os.path.join(root, "bin", "python")
+""",
+    "P6_early_return_python3.py": """import os
+
+def pick(root):
+    if os.name == "nt":
+        return os.path.join(root, "Scripts", "python.exe")
+    return os.path.join(root, "bin", "python3")
+""",
+}
+_VENV_ST_FIXTURE_FILES = {
+    "fixtures/N1_ignored.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python")
+""",
+    "tests/N2_ignored.py": """import os
+
+def pick(root):
+    return os.path.join(root, "bin", "python3")
+""",
+}
+_VENV_ST_NEGATIVES = tuple(k for k in sorted(_VENV_ST_FILES)
+                          if k.startswith("N") or k == "guard_selftest_check.py")
+_VENV_ST_POSITIVES = tuple(k for k in sorted(_VENV_ST_FILES) if k.startswith("P"))
+_VENV_ST_MUTANTS = (
+    ("_venv_in_platform_branch", lambda *args, **kwargs: False,
+     ("P1_platform_branch.py", "P3_alias_branch.py", "P4_inline_branch.py"),
+     "局部平台分支判定被移除"),
+    ("_venv_platform_derived_names", lambda tree, parents, scope=None: set(),
+     ("P3_alias_branch.py",), "平台派生变量跟踪被移除"),
+    ("_venv_guarded_by_prior_platform_return", lambda *args, **kwargs: False,
+     ("P5_early_return.py", "P6_early_return_python3.py"), "早返回平台守卫识别被移除"),
+)
+
+
+def _selftest_venv_platform_form() -> int:
+    """L4 自证：负例必红、正例必绿、抽掉局部判据后正例必转红。"""
+    import shutil
+    import tempfile
+    d = Path(tempfile.mkdtemp(prefix="venv_platform_selftest_"))
+    fails = []
+    try:
+        for name, text in list(_VENV_ST_FILES.items()) + list(_VENV_ST_FIXTURE_FILES.items()):
+            target = d / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+
+        def _reds():
+            return {issue.split(": ", 1)[1].rsplit(":", 1)[0]
+                    for issue in check_venv_platform_form(d)}
+
+        def _assert(tag, cond, detail):
+            print(("  [PASS] " if cond else "  [FAIL] ") + tag
+                  + (" — " + detail if detail and not cond else ""))
+            if not cond:
+                fails.append(tag)
+
+        base = _reds()
+        _assert("负例必红 %d 类" % len(_VENV_ST_NEGATIVES),
+                set(_VENV_ST_NEGATIVES) <= base,
+                "漏报名单: %s" % sorted(set(_VENV_ST_NEGATIVES) - base))
+        _assert("正例必绿 %d 类" % len(_VENV_ST_POSITIVES),
+                not (set(_VENV_ST_POSITIVES) & base),
+                "误伤名单: %s" % sorted(set(_VENV_ST_POSITIVES) & base))
+        _assert("显式fixtures/tests夹具排除 %d 类" % len(_VENV_ST_FIXTURE_FILES),
+                not (set(_VENV_ST_FIXTURE_FILES) & base),
+                "夹具误报名单: %s" % sorted(set(_VENV_ST_FIXTURE_FILES) & base))
+
+        original_read_text = Path.read_text
+        def _racing_read_text(self, *args, **kwargs):
+            if self.name == "N1_plain.py":
+                raise FileNotFoundError("simulated vanish")
+            return original_read_text(self, *args, **kwargs)
+        Path.read_text = _racing_read_text
+        try:
+            race_issues = check_venv_platform_form(d)
+        finally:
+            Path.read_text = original_read_text
+        _assert("文件消失竞态显形不崩",
+                any("L4扫描竞态" in x for x in race_issues),
+                "实得 %s" % race_issues[:3])
+
+        for name, value, must_flip, why in _VENV_ST_MUTANTS:
+            original = globals()[name]
+            try:
+                globals()[name] = value
+                red = _reds()
+                _assert("变异必红 %s" % name,
+                        set(_VENV_ST_NEGATIVES) <= red and set(must_flip) <= red,
+                        "%s｜期望 %s 转红且负例仍红，实得 %s"
+                        % (why, list(must_flip), sorted(red)))
+            finally:
+                globals()[name] = original
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    if fails:
+        print("SELF-TEST RED: L4 venv平台派生 %d 项未过" % len(fails))
+        return 1
+    print("SELF-TEST GREEN: L4 负例%d + 正例%d + 变异%d 全过"
+          % (len(_VENV_ST_NEGATIVES), len(_VENV_ST_POSITIVES), len(_VENV_ST_MUTANTS)))
+    return 0
+
+
+def _selftest_unix_only_import_race() -> int:
+    """P1 自证：读取竞态遇文件消失时显式跳过，其余文件仍正常检查。"""
+    import shutil
+    import tempfile
+    from unittest.mock import patch
+
+    d = Path(tempfile.mkdtemp(prefix="unix_import_race_selftest_"))
+    try:
+        (d / "vanishing.py").write_text("import fcntl\n", encoding="utf-8")
+        (d / "still_bad.py").write_text("import fcntl\n", encoding="utf-8")
+        original = Path.read_text
+
+        def _racing_read(path, *args, **kwargs):
+            if path.name == "vanishing.py":
+                raise FileNotFoundError(str(path))
+            return original(path, *args, **kwargs)
+
+        try:
+            with patch.object(Path, "read_text", _racing_read):
+                issues = check_unix_only_imports(d)
+            ok = (any("still_bad.py" in issue for issue in issues)
+                  and not any("vanishing.py" in issue for issue in issues))
+            detail = "实得 %s" % issues
+        except Exception as exc:
+            ok = False
+            detail = "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    print(("  [PASS] " if ok else "  [FAIL] ")
+          + "文件消失竞态显式跳过且其余缺陷仍检出"
+          + (" — " + detail if not ok else ""))
+    return 0 if ok else 1
+
+
 def check_venv_platform_form(pkg: Path) -> list:
-    """L4（2026-10-19 布洛陀2.2.4 Win反馈 A-1~A-7 反哺）：venv/解释器相对路径写死 POSIX 形态
-    （os.path.join(dir, "bin", "python"/"pip")）且无平台分支 → Windows 上恒判 os.path.exists=False
-    → 语义检索重投分支永不进 → 静默降级 BM25，且连续多轮全绿 Loop 无人发现。
-    缺口定位：check_unix_only_imports 只抓 Unix-only「import」(fcntl类)，抓不到
-             「路径片段字面量」(bin/python)；检查⑫只抓记忆中心「目录名」硬编码，抓不到二进制形态。
-    判定：AST 中 os.path.join 调用的字符串实参同时含 "bin" 与 ("python"|"pip")，
-         且该文件无平台派生信号(os.name/sys.platform/"Scripts"/"python.exe"/'"nt"') → FAIL。
-    已知局限（保守防假红）：文件若因其它原因含 os.name 即整体豁免，可能漏报"同文件别处仍写死"；
-         精度优先于召回（门禁假红摧毁信任），此为诚实边界。
+    """L4：venv/解释器相对路径写死 POSIX 形态即 FAIL。
+
+    覆盖 bin/{python,python3,pip,pip3}。豁免只看当前 os.path.join：身处
+    os.name/sys.platform 派生分支、路径实参使用同作用域平台派生变量，或被同块
+    前置平台条件 return/raise 守卫。兄弟函数的派生名不得互相豁免；仅显式
+    fixtures/tests 目录排除，文件名含 test/check 的生产件仍扫描。
     """
     issues = []
-    _SIGNAL = ("os.name", "sys.platform", "Scripts", "python.exe", '"nt"')
     for f in pkg.rglob("*.py"):
         if not f.is_file() or "__pycache__" in f.parts or ".git" in f.parts or f.name.endswith(".bak"):
+            continue
+        if _venv_is_fixture_path(f, pkg):
             continue
         try:
             src = f.read_text(encoding="utf-8")
             tree = ast.parse(src, filename=str(f))
+        except FileNotFoundError:
+            issues.append("L4扫描竞态: %s 读取时消失" % f.relative_to(pkg))
+            continue
+        except OSError as exc:
+            issues.append("L4扫描竞态: %s 读取失败（%s）" % (f.relative_to(pkg), exc))
+            continue
         except (UnicodeDecodeError, PermissionError, SyntaxError):
             continue
-        if any(_s in src for _s in _SIGNAL):
-            continue  # 已有平台派生信号，视为已按 os.name 处理
-        if any(_k in f.name.lower() for _k in ("test", "check")):
-            continue  # 自测/守卫夹具常在 tmp 下故意造 bin/python 假路径测判据=阴性样本，⛔不报（取证腿④·已知局限：可能漏报真名 test/check 的生产件）
+        parents = {}
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+        derived_cache = {}
+
+        def _derived_for(node):
+            scope = _venv_scope_for_node(node, parents)
+            if scope not in derived_cache:
+                derived_cache[scope] = _venv_platform_derived_names(tree, parents, scope)
+            return derived_cache[scope]
+
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "join"):
                 continue
             _consts = [a.value for a in node.args
                        if isinstance(a, ast.Constant) and isinstance(a.value, str)]
-            if "bin" in _consts and ("python" in _consts or "pip" in _consts):
+            if "bin" in _consts and any(name in _consts for name in ("python", "python3", "pip", "pip3")):
+                if _venv_join_is_platform_derived(node, parents, _derived_for(node)):
+                    continue
                 issues.append(f"venv形态写死bin/(缺平台分支): {f.relative_to(pkg)}:{node.lineno}")
     return issues
 
@@ -1055,6 +1612,11 @@ def check_empty_or_stub_scripts(pkg: Path) -> list:
 
 
 def main():
+    if "--self-test" in sys.argv:
+        rc = _selftest()
+        rc_venv = _selftest_venv_platform_form()
+        rc_race = _selftest_unix_only_import_race()
+        sys.exit(1 if (rc or rc_venv or rc_race) else 0)
     only_author = "--only-author-path" in sys.argv
     _p0 = [x for x in sys.argv[1:] if not x.startswith("--")]
     _pkg0 = Path(_p0[0]).resolve() if _p0 else DEFAULT_PKG

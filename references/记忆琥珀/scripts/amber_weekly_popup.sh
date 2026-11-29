@@ -1,23 +1,28 @@
 #!/bin/bash
-# [G2-2 fail-loud 守卫 v2·检测串运行时拼装——字面量拆两段拼接，任何占位符替换正则均不可命中本行]
-_self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
-_PH='[记忆共享'_'中心]'
-if grep -Fq "\"$_PH" "$_self" 2>/dev/null; then
-  echo "❌ $(basename "$0"): 检测到未替换的记忆中心占位符——请按 step6.5b 完成占位符替换后再运行（拒绝字面运行·防静默假目录）" >&2
-  exit 1
-fi
-
-
 # amber_weekly_popup.sh — 琥珀周报弹窗（加强渠道，保底仍是唤醒Skill读盘）
+# 真源（2026-11-16 入册 mirror-manifest: amber-weekly-popup-sh）：本文件同时是
+#   ① 作者运行面（记忆琥珀/engine/amber-weekly-popup.sh 软链至此）
+#   ② 交付面 Mac（发布包 references/记忆琥珀/scripts/amber_weekly_popup.sh 由 mirror-sync 派生）
+#   —— 一份字节只住一处，⛔不再手抄包内件（#C0364 真源唯一）
 # 设计：每周日 19:30 由 launchd 定时触发（com.memoryamber.weeklypopup.plist）
 #   出口 = display dialog 中央模态框（与成就系统 achievement_tracker.py L287 同款）
 #   文案规范：大白话——零AI基础、零电脑基础的人也能看懂要做什么（大白话文案规范）
 #     禁用词：pin / 滚动区 / 永久区 / major —— 对人只说"临时备份 / 永久收藏"
 #     行动指引必须带位置：说了怎么存，就要说存在哪（大白话文案规范）
 #   ⚠️ 只提醒不代判：收藏与否永远由人决定
+# 🔌 G2-2 根治改判（2026-11-16 二轮·童灵 D3·夹具⑧腿抓出）：
+#   第一版守卫是「grep 自己的源码找占位字面量」，实测两头都是病：
+#   ① 假阴性：检测串本想拆两段再拼接，写成 '[记忆共享'_'中心]' —— 中间那段 `'_'` 是**字面下划线**
+#      不是空拼接 ⇒ grep 实为找 "[记忆共享_中心] ⇒ 投毒副本 rc=0，守卫从未生效过。
+#   ② 结构性危险：凡是"源码里留占位字面量给自己检测"的写法，都会被 step6.5b/b2 的全局替换
+#      连检测串一起改掉（Win 版实测：.Replace 把 Contains('［记忆共享中心］') 改成 Contains(真路径)
+#      ⇒ 替换成功后恒真 ⇒ 每次 exit 1 ⇒ Windows 用户永远看不到弹窗）。守卫自己成了新病根。
+#   ⇒ 归位（路径正确性不靠自检源码，靠结构判据）：中心必须**同时具备** 记忆琥珀/engine 与 记忆规则
+#      才认定；全落空则 fail-loud exit 2。原病（漏替换⇒路径是字面量⇒目录不存在⇒读数恒 0 而弹窗照弹）
+#      被结构闸直接堵死：假路径过不了闸 ⇒ 无数据可显示 ⇒ 不弹 ⇒ 台账不落 ⇒ 下次补弹。⛔不需要源码级自检。
 set -u
 # 记忆中心定位（C03·2026-10-14 E2E 实跑根治·与 amber_checkup.sh 同型同判据）：
-# 本行原写死 `$HOME/记忆共享中心/记忆琥珀`——是「字面目录名」而非占位符 `[记忆共享中心]`，
+# 本行原写死 `$HOME/记忆共享中心/记忆琥珀`——是「字面目录名」而非占位符 `［记忆共享中心］`，
 # step6.5b 的 sed 命中不了它；用户中心改名同样落空 → 周报永远读不到 永久收藏 数据。
 # 口径：环境变量 > 真源自定位 > 具名候选 > 结构兜底 > 全落空 fail-loud（⛔不静默兜底假路径）
 _is_center() { [ -d "$1/记忆琥珀/engine" ] && [ -d "$1/记忆规则" ]; }   # 同时具备才认定，防撞名误命中
@@ -56,7 +61,9 @@ fi
 
 # 补偿守卫（关机错过补弹·静默幂等）：只在「最近一个周日19:30已过 且 该周期还没弹过」时才弹
 # 正常周日19:30触发=该弹；开机RunAtLoad触发=本周期弹过就静默退出，没弹过就补弹一次
+# 送达台账口径（回执化）：LOG 只记"点击确认"的送达——没点掉=没送达，下次登录补弹
 LOG="$AMBER_DIR/engine/logs/weekly-popup.log"
+ERR_LOG="$AMBER_DIR/engine/logs/weekly-popup.err"
 now_epoch=$(date +%s)
 dow=$(date +%w)
 target=$(date -v-"${dow}"d -v19H -v30M -v0S +%s)
@@ -72,6 +79,17 @@ fi
 afplay /System/Library/Sounds/Glass.aiff >/dev/null 2>&1 &
 
 # 中央模态框（大白话文案 + 存放位置指引）
-osascript -e "tell app \"System Events\" to display dialog \"这一周，我自动帮你临时备份了 ${bak_week} 次。\n（临时备份只保留 7 天，之后会自动清掉）\n\n${perm_msg}\n\n如果这周有写完、改好的重要文件，想永远留住——\n就对 AI 说：帮我永久保存某某文件。\n\n收藏好的文件都在这里：\n记忆共享中心 → 记忆琥珀 → 永久收藏\" with title \"🟠 每周备份小管家 · $(date '+%m月%d日')\" buttons {\"知道了\"} default button \"知道了\" with icon note giving up after 60" >/dev/null 2>&1
+# 无 giving up：弹窗常驻直到点击才关（广播改提醒——60s 自动消失等于没人看也记送达，是假绿）
+# ⚠️ with timeout：AppleEvent 回复超时默认 120s，人不在桌前超过它 osascript 就带 -1712 先退出，
+#    之后点击无人记账 ⇒ 本周期台账永缺 ⇒ 每次开机重复补弹。抬到 24h 让 rc 真反映有没有点掉。
+# 位置行用 $(basename "$_MC") 实报目录名（2026-11-16 根治）：原写死"记忆共享中心"是通用叫法，
+#   用户中心改名后指引就指错地方——探测已锁定真路径，文案就该报真路径。
+osascript -e 'with timeout of 86400 seconds' -e "tell app \"System Events\" to display dialog \"这一周，我自动帮你临时备份了 ${bak_week} 次。\n（临时备份只保留 7 天，之后会自动清掉）\n\n${perm_msg}\n\n如果这周有写完、改好的重要文件，想永远留住——\n就对 AI 说：帮我永久保存某某文件。\n\n收藏好的文件都在这里：\n$(basename "$_MC") → 记忆琥珀 → 永久收藏\" with title \"🟠 每周备份小管家 · $(date '+%m月%d日')\" buttons {\"知道了\"} default button \"知道了\" with icon note" -e 'end timeout' >/dev/null 2>>"$ERR_LOG"
+pop_rc=$?
 
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] 周报弹窗已发送：临时备份+${bak_week} / ${perm_msg}" >> "$AMBER_DIR/engine/logs/weekly-popup.log"
+# 回执化：点击确认=已送达入台账；失败只落 err 不记台账（补偿守卫下次登录自动补弹）
+if [ "$pop_rc" -eq 0 ]; then
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] 周报弹窗已送达（点击确认）：临时备份+${bak_week} / ${perm_msg}" >> "$LOG"
+else
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] 周报弹窗发送失败 rc=${pop_rc}——未记送达，等下次开机补弹（stderr 见上）" >> "$ERR_LOG"
+fi

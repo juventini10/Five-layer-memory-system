@@ -22,6 +22,8 @@ related: ../../自定义层/待完成工作/三明智4.0-决策卡schema定稿.m
 | 登记（待回访） | `python3 scripts/triwich_seal.py record --followup "任务简述" --predict "预测" --falsify "判假方式" --deadline "YYYY-MM-DD" --default "no-op：…" --window "回访窗口" --depth L1` | 每轮三明智收尾封口时（本轮有可预测结论则必填·对齐阶段A收尾协议"必填非记得才填"） |
 | 前置筛查 | `python3 scripts/triwich_seal.py followup` | Step0 键铸造后（列出全部待回访条目·命中即先回访再分析） |
 | 回访销账 | `python3 scripts/triwich_seal.py resolve {seq} --actual "实际结果" --bias B1-B9 --cause "归因(差在哪一环)" --fix "修正动作" --mechanism mechanism` | 回访完成后（状态翻转+结果回填·mechanism=mechanism机制发起/manual人工发起/AI想起） |
+| 存量对账（只读） | `python3 scripts/triwich_seal.py audit-ledger [--tolerance 秒=3600]` | 怀疑"台账有卡·链上无对应封口行"时（triwich_seal v1.6.3·⛔不改盘；rc=1=有可疑卡待逐张归属，⛔批量删卡） |
+| 对账→自动显形 | `python3 scripts/triwich_seal.py audit-watch [--tolerance 秒=3600]` | 每日运行链 `growth-box/scripts/growth_chain.sh` 末棒「台账对账」（v1.6.4·判据住 `audit_ledger`，本件只当消费方）。口径=**相对机器卡在册基线新增**的可疑 → 重写 `自定义层/待完成工作/工程债-台账封印链新孤儿-机器卡.md`（`type: handoff`＋「到期」列）→ `open_items_scan.py` 每 6 小时派进动态快照「⚠️ 工程债」块，⛔靠人记得跑；rc=1=有新增可疑**或**显形落盘失败（有闸无监控当场显形）；⛔手改该卡、⛔把存量 4 张混进报警口径 |
 
 - **G2 统计口径**：A = 已回访条目中 `发起方式:mechanism` 占比 → 目标 1.0（"Skill 回访我"）。
 - **G3 月度回流（接口mapping插座⑧）**：system-logger 月度蒸馏时✅DO读本文件条目区，产出「偏差类型分布（B1-B9 频率）+ 卡点环节聚类 + 决策倾向模式」入月报——不依赖用户记得（愿景④更懂用户）。
@@ -35,8 +37,9 @@ related: ../../自定义层/待完成工作/三明智4.0-决策卡schema定稿.m
 |---|------|------------|----------|---------|
 | 1 | **M3 数据门分母**（"≥20 条"数什么） | decision-room 决策卡**有效登记数**（误封口作废声明不占计数） | 本文件 FU 条目区 | 数 `^## FU-` 条目·扣作废标记条目 |
 | 2 | **A 值（G2 判定）** | 已回访条目中 `发起方式:mechanism` 占比（剔除开关前存量 manual 基线条目 FU-3——G2 立项 §三"存量既往任务不计入分子做基线"·2026-09-17 童灵裁决落盘） | 本文件条目状态行 | 逐条读状态行统计 |
-| 3 | 采样进度（阶段A 决策门/常态收集） | 阶段A采样台账行数（编号=计数唯一源·#12 缺行合法） | 阶段A采样清单-三明智4.0.md | 数该表 `^| NN \|` 行 |
+| 3 | 采样进度（阶段A 决策门/常态收集） | 阶段A采样台账行数（编号=计数唯一源·#12 缺行合法） | 阶段A采样清单-三明智4.0.md | 数该表 `^\| NN \|` 行 |
 | 4 | 封口行为健康度 | seal.log 链长+verify 链尾一致 | scripts/seal.log | `triwich_seal.py verify --tool {端} --text-file {结论块文件}` |
+| 5 | 台账↔链配对健康度（存量卡有没有对应的封口行） | `audit-ledger` 三键分级读数：**强配对**（卡上 seal 哈希命中链 或 同会话容差内有链行）＝已配对；**弱配对**（仅他会话行邻近＝会话标签失真，不计红·另账归因）；**可疑**（容差内无任何链行）＝待逐张归属。⚠️ 报给你看的口径分两层：**存量可疑**＝归属派单卡（一次性处置），**新增可疑**＝`audit-watch` 相对基线的差分（日常报警）——⛔混一个口径造成永久红或把新事故埋进存量 | 本文件 FU 条目区 + scripts/seal.log + 机器卡 `工程债-台账封印链新孤儿-机器卡.md` | `triwich_seal.py audit-ledger`（读数·rc=1=有可疑卡·⛔批量删卡）／`triwich_seal.py audit-watch`（自动链同款读数＋基线差分·重写机器卡） |
 
 > 分工一句话：**决策卡管裁决（本文件）·采样台账管卡点观察·seal 管过程完整性**——数 M3 只看 #1；引用台账编号或链长宣称 M3 进度=口径错误（2026-09-16 FU-12 裁决先例）。分母定义若需变更（如③引擎立项后统计口径扩展）→ 须修订本表并留 CHANGELOG 痕迹，⛔不口头变更。
 

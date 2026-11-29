@@ -19,10 +19,38 @@ except Exception: pass
 import json, math, os, re, hashlib
 from datetime import datetime
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-VEC = os.path.join(os.path.dirname(BASE), "童灵·人格向量.json")
+# ── A4 来源唯一性迁移（2026-10-18）：路径不再由 __file__ 位置派生 ──
+#   搬入 脚本中心/分身/ 后「脚本所在目录的上一级」会算到 脚本中心/，切片将错落
+#   脚本中心/K2切片蒸馏/slices —— 即本文件注释自证过的旧病（"致安装器与 ~15 个 hook
+#   找不到切片"）在中心复发。取径改走 runtime_paths 单一出口
+#   （键 twin / twin_spec / twin_slices 早在位，见 runtime_paths.json 14 键，⛔新增键）。
+#   装载姿势照本仓先例：中心子目录跨目录引 rp＝12 件在用形态。
+#   ⚠️ 一律 realpath 而非 abspath：旧址将以软链形态被 slice_watch 调用，
+#   abspath(__file__) 返回的是软链路径 ⇒ dirname(dirname()) 错位到档案根
+#   （对齐 install_script_center.py 那条 2026-10-05 三验实抓警告 + realpath 下沉判据）。
+def _rp_find_root(_d):
+    """两态自适应上溯：作者端件在 <档案>/脚本中心/分身[/d4_behavior]，装机端件在 <MC>/数字分身/k2-slice-generator。
+    逐级向上，每级试「该目录」与「该目录/脚本中心」，命中 runtime_paths.py 即返回（≤4 级）。
+    ⛔写死上溯级数（2026-10-18 A5 写死两级令 d4_behavior 层 22 支装载必崩·本窗自纠）。"""
+    for _ in range(4):
+        for _c in (_d, os.path.join(_d, "脚本中心")):
+            if os.path.isfile(os.path.join(_c, "runtime_paths.py")):
+                return _c
+        _up = os.path.dirname(_d)
+        if _up == _d:
+            break
+        _d = _up
+    return None
+
+
+import sys as _rp_sys
+_RP_ROOT = _rp_find_root(os.path.dirname(os.path.realpath(__file__)))
+if _RP_ROOT and _RP_ROOT not in _rp_sys.path:
+    _rp_sys.path.insert(0, _RP_ROOT)
+from runtime_paths import rp
+VEC = rp("twin", "童灵·人格向量.json")
 # 切片输出恒定落 <数字分身>/K2切片蒸馏/slices/（2026-10-05 路径口径收敛·审计 P1-1 方案C·与安装器/hook/端 Skill/入门指南口径一致）
-SLICES = os.path.join(os.path.dirname(BASE), "K2切片蒸馏", "slices")
+SLICES = rp("twin_slices")
 
 # 常模（均值, 标准差）·用于把原始分换算成百分位、判定显著性
 NORMS = {"Honesty-Humility": (3.19, 0.62), "Emotionality": (3.43, 0.62), "Extraversion": (3.50, 0.57),

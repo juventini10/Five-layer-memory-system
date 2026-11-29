@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 真源（2026-11-16 入册 mirror-manifest: amber-weeklypopup-plist-template）：
+     由 mirror-sync 单向派生到发布包 references/记忆琥珀/scripts/。
+     排班口径（⛔改动须与 amber_weekly_popup.sh / amber-weekly-popup.ps1 的补偿守卫同步）：
+       Weekday=0 19:30 = 每周日 19:30 正点；RunAtLoad=true = 错过（关机/睡眠）后登录补弹一次。
+       「补弹」不是「改到周一」——脚本内有周期台账守卫，本周期已送达则补跑静默退出。
+-->
+
 <plist version="1.0">
 <dict>
 	<key>Label</key>

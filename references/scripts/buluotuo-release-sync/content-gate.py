@@ -52,7 +52,7 @@ except Exception:
 THIS_DIR = Path(__file__).resolve().parent
 DEFAULT_SIGNATURES = THIS_DIR / "contamination-signatures.json"
 DEFAULT_PACKAGE = Path(os.path.expanduser(
-    "[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包"
+    os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
 ))  # 2026-09-30 退役断线：手跑默认扫唯一发布线（generate_release 显式传参优先）
 
 
@@ -103,16 +103,19 @@ def _frontmatter_version(text: str):
     return m.group(1) if m else None
 
 
-# ── 版本轴判据（2026-10-01 修判据·你裁定"不存在发布前/发布后两个版本状态"）────
+# ── 版本轴判据（2026-10-01 修判据·你裁定"不存在发布前/发布后两个版本状态"；
+#    2026-10-22 同步《版本命名规范》v3.3——你裁定废止 `[未发布]` 占位备注）────
 # 依据《版本命名规范》：§1 版本串统一纯数字（2026-09-01 已废意象后缀），
-# §4.1 发布包内强制同步「version.md / INSTALL / CHANGELOG 顶段头」，其中
-# **CHANGELOG 顶段头发布前为 `[未发布]`、发版时 relabel 为 `[X.Y.Z]`**。
+# §4.1② v3.3 起 CHANGELOG 顶段头**恒写具体版本号**（改完即进位），发布状态
+# 由 LAST-PUBLISHED 锚行承载——发版那一刻只移锚行，段头不再 relabel。
 # 原实现把 `[未发布]` 当成与 version.md 竞争的"版本串"，于是：
 #   ① 任何尚未发布的包 100% 报 version-drift（真包实测 1 红 + 连带 4 处 label-miss）；
 #   ② 有人为消红把状态塞进版本串（version.md=2.0.0-dev）⇒ 状态住了两个载体、
 #      且 `-dev` 会随归档文件名叫成 `V2.0.0-dev.zip`（用户可见）⇒ 宣称位反而更乱。
-# 现判据：状态**只住 CHANGELOG 段头**；版本串必须纯数字 X.Y(.Z)，带后缀即红。
+# 现判据：版本串必须纯数字 X.Y(.Z)，带后缀即红；段头行残留"未发布/占号"注记
+#   且该号已发布 ⇒ version-changelog-stale-mark 开火（2.2.9 账实错案根治腿）。
 _UNRELEASED_MARKS = {"未发布", "unreleased"}
+_STALE_MARK_RX = re.compile("未发布|占号")
 _VERSION_PURE_RX = re.compile(r"\d+\.\d+(?:\.\d+)?")
 
 
@@ -122,7 +125,7 @@ def _is_version_str(s):
 
 
 def _is_unreleased_mark(s):
-    """CHANGELOG 顶段头是否为 §4.1 授权的未发布状态词。"""
+    """CHANGELOG 顶段头是否为历史遗留的裸未发布状态词（v3.3 前旧形态·豁免比对）。"""
     return (s or "").strip().lower() in _UNRELEASED_MARKS
 
 
@@ -185,7 +188,7 @@ def structural_scan(pkg_root: Path, sig: dict) -> list:
                     ssot_pure = False
                     add("version-state-suffix",
                         "版本串必须纯数字 X.Y(.Z)（《版本命名规范》§1 已废一切后缀）。"
-                        "发布状态只许住 CHANGELOG 顶段头（§4.1：发布前 [未发布]、发版时 relabel）。"
+                        "发布状态由 CHANGELOG 的 LAST-PUBLISHED 锚行承载（§4.1② v3.3：顶段头恒写具体号）。"
                         "实测后果：一处 -dev 连带制造 version-drift + 4 处 label-miss 共 5 红，"
                         "并让归档名变成 V2.0.0-dev.zip（用户可见）",
                         vf_name, "version.md=" + v)
@@ -196,7 +199,7 @@ def structural_scan(pkg_root: Path, sig: dict) -> list:
             if m:
                 top = m.group(1).strip()
                 if _is_unreleased_mark(top):
-                    pass  # §4.1 授权的未发布态标记——不参与版本串比对（发版时 relabel 后自动回到比对）
+                    pass  # v3.3 前旧形态裸[未发布]段头——豁免比对；发布态错账由 stale-mark 腿兜住
                 elif not _is_version_str(top):
                     add("version-changelog-head-bad",
                         "CHANGELOG 顶段头既不是 [未发布] 状态词、也不是纯版本号 X.Y(.Z)——"
@@ -204,6 +207,19 @@ def structural_scan(pkg_root: Path, sig: dict) -> list:
                         cf_name, "顶段头=[" + top + "]")
                 else:
                     marks[cf_name] = top
+        # 4b) 已发布号段头残留"未发布/占号"注记（v3.3 废止令的机检腿）
+        #     病根实证 2026-10-22：2.2.9 已发 GitHub release，段头仍挂"占号·⛔未发布"
+        #     被 WorkBuddy 检出——①取号正则只读方括号内，括号外注记门禁历来看不见；
+        #     ②v3.3 废止占位备注时只改了规范文档，本门禁判据注释与逻辑没跟批。
+        cl_text = _read_text(cf) if cf.is_file() else ""
+        lp = re.search(r"LAST-PUBLISHED:\s*(\d+\.\d+(?:\.\d+)?)", cl_text)
+        hm = re.search(r"^##\s*\[[^\]]+\].*$", cl_text, re.MULTILINE)
+        if lp and hm and _STALE_MARK_RX.search(hm.group(0)):
+            add("version-changelog-stale-mark",
+                "段头版本已发布（LAST-PUBLISHED=%s），段头行仍带\"未发布/占号\"注记——"
+                "《版本命名规范》§4.1② v3.3 已废止占位备注，对外读者账实误导（2.2.9 案同型）。"
+                "发版封口动作=删段头注记+上移 LAST-PUBLISHED 锚行" % lp.group(1),
+                cf_name, hm.group(0)[:80])
         ff_name = c.get("frontmatter_file", "")
         if ff_name:
             ff = pkg_root / ff_name
@@ -255,23 +271,41 @@ def structural_scan(pkg_root: Path, sig: dict) -> list:
     return findings
 
 
-def personal_path_findings(pkg_root: Path) -> list:
+def personal_path_findings(pkg_root: Path, wl_path=None) -> list:
     """个人路径白名单对账（v1.3.0·2026-09-20·事前变换漏网的出包机械拦截层）。
 
-    背景：content-gate 特征库不含「[记忆共享中心]」路径字面量（2026-09-20 16:23 实锤）
+    背景：content-gate 特征库不含「个人AI档案」路径字面量（2026-09-20 16:23 实锤）
     ——变换规则(relocate/deident)漏新形态时，出包环节此前零机械拦截。
-    白名单外新文件含「[记忆共享中心]」→ findings（拒发）。
+    白名单外新文件含「个人AI档案」→ findings（拒发）。
     白名单: personal-path-whitelist.json（当日人工定性结论固化·53 文件四类）。
     判据单一真源 = personal_path_audit.scan（同目录·命令行/本门禁两入口共用）。
-    fail-closed：审计器缺失或白名单缺失 = 返回 findings 拒发（拒绝盲放）。
+    `wl_path` 形参仅供 `--self-test` 夹具注入合成台账，默认仍是同目录正式白名单。
+    fail-closed：审计器/白名单缺失 → **发布链侧**返回 findings 拒发（拒绝盲放）。
+    装机端例外（2026-11-12 根治）：包只分发本件单文件（其审计器+白名单台账裁定不入包），
+    用户机上这条红线保护的对象（作者隐私）根本不存在，硬拒发=给用户一条无法执行的指令。
+    故以「同目录是否有 mirror-manifest.json」区分发布链/装机副本：装机副本显形跳过并
+    打 stderr 告警（⚠️ 非通过），发布链仍 fail-closed——与本文件 unmanaged_inventory
+    「台账缺失→[]（不误伤）」同一判据形态。
     """
+    release_chain = (Path(__file__).resolve().parent / "mirror-manifest.json").exists()
+
+    def _skip_if_installed_copy(why: str):
+        if release_chain:
+            return None
+        print(f"⚠️ 个人路径腿跳过：{why}（装机副本·本腿在发布链侧才真跑·⚠️ 非通过）", file=sys.stderr)
+        return []
+
     try:
         import personal_path_audit
     except ImportError:
+        if (s := _skip_if_installed_copy("审计器 personal_path_audit.py 未随包分发")) is not None:
+            return s
         return [{"pattern": "personal_path_audit_missing", "file": "<gate>",
                  "desc": "个人路径审计器缺失——发布机必须部署 personal_path_audit.py（拒发）"}]
-    wl_path = Path(__file__).resolve().parent / "personal-path-whitelist.json"
+    wl_path = Path(wl_path) if wl_path else (Path(__file__).resolve().parent / "personal-path-whitelist.json")
     if not wl_path.exists():
+        if (s := _skip_if_installed_copy(f"白名单不存在: {wl_path}")) is not None:
+            return s
         return [{"pattern": "personal_path_whitelist_missing", "file": "<gate>",
                  "desc": f"白名单不存在: {wl_path}——拒绝盲放（先定性建白名单再出包）"}]
     try:
@@ -281,9 +315,151 @@ def personal_path_findings(pkg_root: Path) -> list:
         return [{"pattern": "personal_path_audit_broken", "file": "<gate>",
                  "desc": f"个人路径审计器故障: {e}——fail-closed 拒发（修好再出包）"}]
     return [{"pattern": "personal_path_new_file", "file": f,
-             "desc": f"白名单外新出现「[记忆共享中心]」×{n}——定性后:合法保留入白名单(留痕)/否则修源侧走 relocate 占位化"}
+             "desc": f"白名单外新出现「个人AI档案」×{n}——定性后:合法保留入白名单(留痕)/否则修源侧走 relocate 占位化"}
             for f, n in sorted(hits.items()) if f not in allowed]
 
+
+_NA_LEG = 2  # 夹具腿对外合法出口之一：本上下文不适用（⚪ 非通过、非失败）
+
+
+def _fixture_leg_context() -> str:
+    """夹具腿上下文："installed"（端上装机副本）/"release"（发布链）/"chain_broken"（作者机发布链破损）。
+
+    ⛔不拿「同目录有无 mirror-manifest.json」单信号自证——那是自我循环：manifest 一旦在作者机上
+    丢失，本应炸红的降级会被自己判成"装机态"从而变 N/A（把保护吞掉）。第二信号取作者侧专属件
+    generate_release.py（不在 mirror-manifest 任何 pkg 面里 ⇒ 装机副本必无、发布链必有）。
+    """
+    _here = Path(__file__).resolve().parent
+    _author = (_here / "generate_release.py").exists()
+    _chain = (_here / "mirror-manifest.json").exists()
+    if _author and _chain:
+        return "release"
+    return "chain_broken" if _author else "installed"
+
+
+def _selftest_personal_path() -> int:
+    """个人路径白名单腿 双向夹具（2026-11-12 补·安装包对齐轮当晚立的债）。
+
+    当晚对「守卫编写规范.md」做了白名单定性（12 处逐条实读），但这条豁免通道本身没有
+    任何正/负例：判据一旦被改松、或键形被写错，下一次发布照样全绿——绿灯证明不了开机。
+    本夹具验五件事（合成件，⛔不碰真台账）：
+      1 负例必红：白名单外文件含「个人AI档案」→ 必出 finding（拒发）
+      2 正例必绿：同件以 scan() 返回的 pkg-relative 形态入册 → 必静默
+      3 形态敏感：同件以**绝对路径形态**入册 → 仍必红（键形错=登记了却零保护，
+        且不会报错，只给假绿——今晚最可能重犯的坑）
+      4 fail-closed：白名单文件缺失 → 必出 whitelist_missing，⛔不得静默 []
+      5 发布链门：mirror-manifest.json 必须在位——它一旦丢失，本腿在作者机上
+        静默 return []（跳过≠通过），这条断言把"跳过"变成红灯
+    上下文分流（2026-11-12 包面实测补）：装机副本无发布链，本腿按设计走「显形跳过」，
+      4 项行为断言没有被测对象——硬跑只会打 4 个 ❌ 假红（谎报仪器坏了），故显式 ⚪ N/A。
+    """
+    if _fixture_leg_context() == "installed":
+        print("  ⚪ 个人路径白名单腿 N/A（装机副本无作者侧发布链件·本腿只在发布链真跑·⚪ 非通过）")
+        return _NA_LEG
+    import shutil
+    import tempfile
+    fails = []
+    rel = "references/templates/记忆蓝图/夹具件.md"
+    d = Path(tempfile.mkdtemp(prefix="pp_selftest_"))
+
+    def _assert(tag, cond, detail=""):
+        print(("  ✅ " if cond else "  ❌ ") + tag + ("" if cond else " — " + detail))
+        if not cond:
+            fails.append(tag)
+
+    try:
+        target = d / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("本件引用 [记忆共享中心]/情境层/动态状态快照.md 作为反例。\n", encoding="utf-8")
+
+        def _mk(name, files):
+            p = d / name
+            p.write_text(json.dumps({"files": files}, ensure_ascii=False), encoding="utf-8")
+            return p
+
+        _assert("发布链门 mirror-manifest.json 在位（缺=本腿静默跳过）",
+                (Path(__file__).resolve().parent / "mirror-manifest.json").exists(),
+                "同目录无 mirror-manifest.json → personal_path_findings 走装机副本分支返回 []")
+
+        a = personal_path_findings(d, _mk("unlisted.json", {}))
+        _assert("负例必红（白名单外→finding）",
+                len(a) == 1 and a[0]["file"] == rel and a[0]["pattern"] == "personal_path_new_file",
+                "实得 %s" % a)
+
+        b = personal_path_findings(d, _mk("ok.json", {rel: {"cat": "doc_history"}}))
+        _assert("正例必绿（pkg-relative 键入册→静默）", b == [], "实得 %s" % b)
+
+        c = personal_path_findings(d, _mk("absform.json", {str(target): {"cat": "doc_history"}}))
+        _assert("形态敏感（绝对路径键入册→仍必红）",
+                len(c) == 1 and c[0]["file"] == rel,
+                "键形写错却被当成已登记=假绿，实得 %s" % c)
+
+        e = personal_path_findings(d, d / "不存在的台账.json")
+        _assert("fail-closed（台账缺失→whitelist_missing 非空）",
+                len(e) == 1 and e[0]["pattern"] == "personal_path_whitelist_missing",
+                "静默放行=改松判据的免费通道，实得 %s" % e)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    if fails:
+        print("SELF-TEST RED: 个人路径白名单腿 %d 项未过" % len(fails))
+        return 1
+    print("SELF-TEST GREEN: 个人路径白名单腿 负例1+正例1+形态敏感1+fail-closed1+发布链门1 全过")
+    return 0
+
+
+
+
+# ── 纳管面对账（2026-10-13 判据洞根治：checker扫描面必须=纳管面∪豁免面 · 分阶段advisory）──
+_UNM_MANIFEST = Path(__file__).resolve().parent / "mirror-manifest.json"
+_UNM_EXEMPT = Path(__file__).resolve().parent / "unmanaged-exemptions.json"
+_UNM_HARD_SINCE = None   # 填"YYYY-MM-DD"后未纳管未豁免=计入findings拒发（存量定性期满翻转）
+
+def unmanaged_inventory(pkg_root: Path) -> list:
+    """包内 既无manifest条目 又无豁免台账 的文件相对路径清单。台账缺失→[]（不误伤）。"""
+    try:
+        manifest = json.loads(_UNM_MANIFEST.read_text(encoding="utf-8"))
+        es = manifest.get("entries", [])
+    except Exception:
+        return []
+    PK = Path(os.path.expanduser(str(pkg_root)))
+    try:
+        rels_single = {os.path.relpath(os.path.expanduser(e["pkg"]), PK) for e in es if e.get("pkg")}
+        rels_dir = [os.path.relpath(os.path.expanduser(e["pkg_dir"]), PK) for e in es if e.get("pkg_dir")]
+    except Exception:
+        return []
+    package_only_files = set()
+    for key in ("package_only_files_v2", "excluded_package_only_files", "package_owned"):
+        package_only_files.update(str(x) for x in manifest.get(key, []) if isinstance(x, str))
+    package_only_dirs = [str(x).rstrip("/") for x in manifest.get("package_only_dirs_v2", [])
+                         if isinstance(x, str) and str(x).rstrip("/")]
+    exempt_pats = []
+    if _UNM_EXEMPT.exists():
+        try:
+            raw_pats = json.loads(_UNM_EXEMPT.read_text(encoding="utf-8")).get("patterns", [])
+            for item in raw_pats:
+                if isinstance(item, str) and item:
+                    exempt_pats.append(item)
+                elif isinstance(item, dict):
+                    pat, reason = item.get("pattern"), item.get("reason")
+                    if isinstance(pat, str) and pat and isinstance(reason, str) and reason.strip():
+                        exempt_pats.append(pat)
+        except Exception:
+            exempt_pats = []
+    import fnmatch
+    out = []
+    for r, _d, fs in os.walk(PK):
+        for f in fs:
+            if f.endswith(".pyc") or "__pycache__" in r or f == ".DS_Store":
+                continue
+            rel = os.path.relpath(os.path.join(r, f), PK)
+            if (rel in rels_single or rel in package_only_files
+                    or any(rel.startswith(d + "/") for d in rels_dir + package_only_dirs)):
+                continue
+            if any(fnmatch.fnmatch(rel, pat) for pat in exempt_pats):
+                continue
+            out.append(rel)
+    return sorted(out)
 
 def scan_all(pkg_root: Path) -> list:
     """完整包扫描 = 文本特征 + 结构检查 + 个人路径白名单对账。发布前门禁总入口
@@ -335,6 +511,44 @@ def scan_package(pkg_root: Path, sig: dict) -> list:
     return findings
 
 
+def _selftest_unmanaged_exemptions() -> int:
+    import tempfile
+    global _UNM_MANIFEST, _UNM_EXEMPT
+    old_manifest, old_exempt = _UNM_MANIFEST, _UNM_EXEMPT
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "pkg"
+            root.mkdir()
+            (root / "install_scripts.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "other.py").write_text("x = 2\n", encoding="utf-8")
+            (root / "pkg.py").write_text("x = 3\n", encoding="utf-8")
+            (root / "owned.py").write_text("x = 4\n", encoding="utf-8")
+            (root / "excluded.py").write_text("x = 5\n", encoding="utf-8")
+            (root / "pkgdir").mkdir()
+            (root / "pkgdir" / "inside.py").write_text("x = 6\n", encoding="utf-8")
+            manifest = Path(td) / "manifest.json"
+            manifest.write_text(json.dumps({
+                "entries": [],
+                "package_only_files_v2": ["pkg.py"],
+                "package_owned": ["owned.py"],
+                "excluded_package_only_files": ["excluded.py"],
+                "package_only_dirs_v2": ["pkgdir/"],
+            }), encoding="utf-8")
+            exempt = Path(td) / "exempt.json"
+            exempt.write_text(json.dumps({"patterns": [
+                {"pattern": "install_scripts.py", "reason": "fixture·包自有"},
+                {"pattern": "other.py"},
+            ]}, ensure_ascii=False), encoding="utf-8")
+            _UNM_MANIFEST, _UNM_EXEMPT = manifest, exempt
+            got = unmanaged_inventory(root)
+            ok = got == ["other.py"]
+            print(("  ✅ " if ok else "  ❌ ") +
+                  "纳管豁免 dict schema：有效 pattern+reason 豁免，缺 reason 不豁免且不崩溃 → %s" % got)
+            return 0 if ok else 1
+    finally:
+        _UNM_MANIFEST, _UNM_EXEMPT = old_manifest, old_exempt
+
+
 def main():
     parser = argparse.ArgumentParser(description="布洛陀发布包 内容门禁")
     parser.add_argument("--package", default=str(DEFAULT_PACKAGE),
@@ -350,11 +564,27 @@ def main():
     parser.add_argument("--json", action="store_true", help="机器可读输出")
     parser.add_argument("--quiet", action="store_true", help="只输出结论行")
     parser.add_argument("--self-test", action="store_true",
-                        help="版本轴判据自测：正例必绿 + 4 类负例必红 + 3 处变异证承重")
+                        help="判据自测（三条腿都跑）：版本轴=正例必绿+4 类负例必红+3 处变异证承重；"
+                             "个人路径白名单腿=负例必红+pkg-relative 正例必绿+绝对路径键仍必红"
+                             "+台账缺失 fail-closed+发布链门在位；纳管豁免=dict schema 正负例")
     args = parser.parse_args()
 
     if args.self_test:
-        sys.exit(_version_selftest())
+        # 腿清单=本处单一登记处，并对外聚合为一行可机读分数（SELF-TEST LEGS n/N）。
+        #   病根（2026-11-12 安装包对齐轮自逮）：调用方旧口径 any("SELF-TEST") 单腿即可满足
+        #   =「版本轴腿没跑也算绿」的静默半绿。分数不匹配（n≠N）即红，加腿忘跑会被逮。
+        _legs = [("版本轴", _version_selftest()),
+                 ("个人路径白名单", _selftest_personal_path()),
+                 ("纳管豁免", _selftest_unmanaged_exemptions())]
+        _ok = [n for n, rc in _legs if rc == 0]
+        _na = [n for n, rc in _legs if rc == _NA_LEG]
+        _bad = [n for n, rc in _legs if rc not in (0, _NA_LEG)]
+        # 分母=适用腿数（N/A 腿单列不入分母·也不冒充绿灯）
+        print("SELF-TEST LEGS %d/%d PASS%s：%s"
+              % (len(_ok), len(_ok) + len(_bad),
+                 " +%d N/A(%s)" % (len(_na), "+".join(_na)) if _na else "",
+                 "+".join(_ok) if _ok else "无适用腿"))
+        sys.exit(0 if not _bad else 1)
 
     sig_path = Path(os.path.expanduser(args.signatures))
 
@@ -363,6 +593,7 @@ def main():
         sys.exit(2)
 
     sig = _load_signatures(sig_path)
+    _unm = []
 
     # 待写内容模式优先：直接扫即将写入的内容（write_file 的 content 参数）
     # 无需文件存在即可拦'将要写的内容'，是 pre_tool_call 拦新文件的正确姿势。
@@ -417,6 +648,10 @@ def main():
             print(f"❌ 包根目录不存在: {pkg_root}")
             sys.exit(2)
         findings = scan_package(pkg_root, sig) + personal_path_findings(pkg_root)
+        # 纳管面对账 advisory(只报不拦·_UNM_HARD_SINCE到期翻转拒发)
+        _unm = unmanaged_inventory(pkg_root)
+        if _unm:
+            print(f"⚠️ 纳管面缺口: {len(_unm)} 个包内文件未纳管未豁免（扫描面>纳管面·定性批处理中·清单见 --json detail/unmanaged_list）")
 
     if args.json:
         print(json.dumps({
@@ -425,6 +660,8 @@ def main():
             "clean": len(findings) == 0,
             "hit_count": len(findings),
             "findings": findings,
+            "unmanaged_count": len(_unm),
+            "unmanaged_list": _unm,
         }, ensure_ascii=False, indent=2))
         sys.exit(1 if findings else 0)
 
@@ -468,11 +705,12 @@ _SELFTEST_SIG = {
 }
 
 
-def _mk_fixture(root, ver, cl_head, install_claim):
-    """造最小假包：version.md + CHANGELOG 顶段头 + INSTALL 宣称位。"""
+def _mk_fixture(root, ver, cl_head, install_claim, last_pub=None):
+    """造最小假包：version.md + CHANGELOG 顶段头（可选 LAST-PUBLISHED 锚行）+ INSTALL 宣称位。"""
     p = Path(root)
     (p / "version.md").write_text('version: "%s"\n' % ver, encoding="utf-8")
-    (p / "CHANGELOG.md").write_text("# 变更记录\n\n## [%s] — 2026-10-01\n\n### 新增\n- x\n"
+    anchor = ("<!-- LAST-PUBLISHED: %s (GitHub release v%s) -->\n\n" % (last_pub, last_pub)) if last_pub else ""
+    (p / "CHANGELOG.md").write_text("# 变更记录\n\n" + anchor + "## [%s] — 2026-10-01\n\n### 新增\n- x\n"
                                     % cl_head, encoding="utf-8")
     (p / "INSTALL.md").write_text("# 🏮 布洛陀 %s — 多平台安装入口\n" % install_claim,
                                   encoding="utf-8")
@@ -513,13 +751,22 @@ def _version_selftest() -> int:
          ["version-label-miss"]),
         ("T5 段头形态非法（既非状态词也非版本号）", "2.0.0", "进行中", "2.0.0",
          ["version-changelog-head-bad"]),
+        ("T6 预发布正常态（新号已进位未发布·段头干净）", "2.1.0", "2.1.0", "2.1.0", [], "2.0.0"),
+        ("T9 旧形态裸[未发布]段头+锚行在（v3.3 后非法）", "2.0.0", "未发布", "2.0.0",
+         ["version-changelog-stale-mark"], "2.0.0"),
+        ("T7 已发布号段头干净（v3.3 正常形态）", "2.0.0", "2.0.0", "2.0.0", [], "2.0.0"),
+        ("T8 已发布号段头仍挂占号注记（2.2.9 案复现）", "2.0.0",
+         "2.0.0] — 2026-10-21（占号·⛔未发布：待下次发布批定稿最终号", "2.0.0",
+         ["version-changelog-stale-mark"], "2.0.0"),
     ]
     fails = 0
     scan = _load()
     with tempfile.TemporaryDirectory() as td:
         print("── 版本轴判据自测 ──")
-        for name, ver, head, claim, expect in cases:
-            root = _mk_fixture(td, ver, head, claim)
+        for case in cases:
+            name, ver, head, claim, expect = case[:5]
+            last_pub = case[5] if len(case) > 5 else None
+            root = _mk_fixture(td, ver, head, claim, last_pub)
             got = _ver_findings(scan, root)
             ok = got == sorted(expect)
             print(("  ✅ " if ok else "  ❌ ") + name +
@@ -540,23 +787,30 @@ def _version_selftest() -> int:
              ("T2", "2.0.0-dev", "未发布", "2.0.0", "version-state-suffix")),
             ("M3 宣称位腿短路", "        if lc.get(\"enabled\") and ssot_pure:",
              "        if False:", ("T4", "2.0.0", "未发布", "1.7.2", "version-label-miss")),
+            ("M4 stale-mark腿短路（负例必红翻转）",
+             "        if lp and hm and _STALE_MARK_RX.search(hm.g" "roup(0)):",
+             "        if False:",
+             ("T8", "2.0.0", "2.0.0] — 2026-10-21（占号·⛔未发布：待下次发布批定稿最终号", "2.0.0",
+              "version-changelog-stale-mark", "2.0.0")),
         ]
         print("── 变异测试（证明判据分支承重）──")
-        for mname, a, b, (_t, ver, head, claim, should_disappear) in muts:
+        for mname, a, b, mcase in muts:
+            _t, ver, head, claim, should_disappear = mcase[:5]
+            m_last_pub = mcase[5] if len(mcase) > 5 else None
             try:
                 mscan = _load(a, b)
             except AssertionError as exc:
                 print("  ❌ %s — 变异锚点失效：%s" % (mname, exc))
                 fails += 1
                 continue
-            root = _mk_fixture(td, ver, head, claim)
+            root = _mk_fixture(td, ver, head, claim, m_last_pub)
             got = _ver_findings(mscan, root)
             ok = should_disappear not in got
             print(("  ✅ " if ok else "  ❌ ") + "%s — 短路后 %s 应消失，实得 %s"
                   % (mname, should_disappear, got or "无"))
             if not ok:
                 fails += 1
-    print(("\n🟢 版本轴自测全绿（用例 5 + 变异 3）" if fails == 0
+    print(("\n🟢 版本轴自测全绿（用例 9 + 变异 4）" if fails == 0
            else "\n🔴 版本轴自测 %d 项失败——判据有假绿/假红，勿据此发货" % fails))
     return 0 if fails == 0 else 1
 

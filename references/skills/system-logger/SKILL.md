@@ -1,17 +1,17 @@
 ---
 name: system-logger
 description: >
-  系统日志。多端统一系统日志写入Skill。当用户说"系统日志/任务日志/写日志/记日志/记录任务/记入系统日志/计入系统日志/更新系统日志"时务必使用此Skill。
+  系统日志。多端统一系统日志写入Skill。当用户要求"写日志/记日志/记录任务/记入系统日志/计入系统日志/更新系统日志/追加系统日志/做系统日志/系统月报/月度系统蒸馏"时务必使用此Skill。
   每次完成实质性任务后自动触发。支持月度系统蒸馏（"系统月报"）。
-  NOT for 纯闲聊、纯问答等不产生实质产出的对话。
-compatibility: workbuddy, qclaw, trae, trae-work, wukong, qoderwork, qoder-desktop, qoder-cn, qwen-work, autoclaw, zcode, catpaw, dsh, workbuddyai
+  NOT for 仅查看、读取、查阅或分析既有日志；这类请求只读日志，不启动写入流程。
+compatibility: workbuddy, qclaw, trae, trae-work, wukong, qoderwork, qoder-desktop, qoder-cn, qwen-work, autoclaw, zcode, catpaw, dsh, workbuddyai, antigravity
 allowed-tools: [Read, Write, Bash, SearchReplace, Glob]
 dependencies: [scripts/normalize_tool.py, scripts/systemlog_gate_check.py, scripts/reconcile_overview.py, scripts/append_log_entry.py, scripts/render_mode_banner.py, scripts/systemlog_watch.sh, scripts/systemlog_normalize_fix.py, scripts/install_watch.sh]
 author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/system-logger/
 modifiable: true
-version: "3.19.10"
+version: "3.20.2"
 license: MIT
 complies_with: 文件格式规范 v2.3.0 · 指令编写规范 v4.8
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -36,7 +36,7 @@ AIGC:
 |:--|:--|
 | 接任务先判断该不该触发（含管辖权重叠·实质性判定） | `## ⚠️ 铁律声明` |
 | 看清输出质量底线与Goodhart防御 | `## 📐 质量与证据声明` |
-| 收到"系统日志/写日志"等指令，定路径与触发词 | `## 触发条件` |
+| 收到"写日志/记入系统日志/系统月报"等写入或蒸馏指令，定路径与触发词 | `## 触发条件` |
 | 走月度蒸馏触发命令 | `## 触发命令` |
 | 确认记不记（default_to_action） | `## 行动倾向` |
 | 四道防误机制/步序阻断（写错物理拦截在哪） | `## 🛡️ Poka-Yoke防误层（S级）` |
@@ -86,8 +86,8 @@ AIGC:
 | 触发方式 | 场景 | 路径 |
 |---------|------|:----:|
 | 自动触发 | 实质性任务完成后 | 日写入 |
-| "系统月报" | 月度蒸馏 | 月度蒸馏 |
-| "写日志" / "记日志" | 用户主动要求记录 | 日写入 |
+| "系统月报" / "月度系统蒸馏" | 月度蒸馏 | 月度蒸馏 |
+| "写日志" / "记日志" / "记录任务" / "记入系统日志" / "更新系统日志" | 用户主动要求写入或更新 | 日写入 |
 
 > enforcing 三层＋外部环境依赖声明叙述全文 → `references/沿革与依赖存档.md`（v3.19.0 外置·宿主件降级行为查询时 Read）；机械本体=各守卫/脚本自身，⛔本行文字不替代任何拦截。
 ### 不应该触发
@@ -97,6 +97,7 @@ AIGC:
 | 纯闲聊/纯问答 | 无实质产出 |
 | 改typo/格式微调 | 非实质性任务 |
 | 纯读取文件未做修改 | 无产出 |
+| 仅查看、读取、查阅或分析既有日志 | 查询非写入，不启动日志写入流程 |
 
 ### "实质性任务"判定标准
 
@@ -118,7 +119,7 @@ AIGC:
 
 | 命令 | 场景 |
 |------|------|
-| `系统日志` / `写系统日志` / `记系统日志` / `记录任务` / `写入系统日志` | 明确指令，执行**日写入流程** |
+| `写日志` / `记日志` / `记录任务` / `记入系统日志` / `计入系统日志` / `更新系统日志` / `追加系统日志` / `做系统日志` | 明确写入指令，执行**日写入流程** |
 | `系统月报` / `月度系统蒸馏` | 明确指令，执行**月度蒸馏流程** |
 | `月报` / `月度蒸馏` | 仅当带"系统"前缀时走系统日志月度蒸馏；否则优先处理每日伙伴触发 |
 | 完成实质性任务后 ✅DO 执行 | 系统级——✅DO 头部已声明，触发表同步确认。⛔DO NOT 手动Edit跳过系统日志Skill——原因是手动Edit跳过=系统日志Skill成为摆设，多端日志统一依赖此流程 |
@@ -170,6 +171,7 @@ cat >> 依赖 POSIX O_APPEND 原子性，并发追加不互相覆盖；检测靠
 | 4 | 对已存在的日志文件未先Read全文就直接Write | Write是全量覆盖——不先Read=原有内容丢失。来源：TE-20260702-001 |
 | 5 | 独立追加计数器文件（已废弃·v3.6.0） | 派生数据独立写入=双本账漂移结构回归。来源：TE-20260716-001 |
 | 6 | 手写字面时间戳（绕过 `append_log_entry.py`） | 时间值=AI 概率路径产物必漂（2026-08 日志第442行处实锤 20:46 vs mtime 14:35）；脚本内 `date` 是唯一真源，字面时间=物理锚点被绕过 |
+| 7 | 丢掉 `diff` 代码框，只 relay 裸验证块 | v3.20.0 起代码框由脚本确定性产出，框是完成契约的一部分；缺框默认验签不过 |
 
 ---
 ## 写入流程（主链步骤1→2→2.5→3→4→5，附5.6-5.8保障步·✅DO 全部完成）
@@ -249,6 +251,15 @@ cat >> 依赖 POSIX O_APPEND 原子性，并发追加不互相覆盖；检测靠
 ## 📦 发布自包含依赖清单（2026-09-15 立·Skill 自包含体检配套）
 
 > 全表 → `references/沿革与依赖存档.md`「发布自包含依赖清单」块（v3.19.0 外置·装机/换机诊断时 Read·成长箱整件外置先例）。
+>
+> 机械自包含声明（守卫只读本节）：
+>
+> - `[记忆共享中心]/脚本中心/changelog_guard.sh`
+> - `[记忆共享中心]/脚本中心/changelog-guard/changelog_guard.sh`（旧路回退候选）
+> - `[记忆共享中心]/脚本中心/git_commit_safe.sh`
+> - `[记忆共享中心]/脚本中心/guard_invocation_logger.py`
+>
+> 以上 `changelog_guard.sh`、`git_commit_safe.sh`、`guard_invocation_logger.py` 属作者侧发布工具，未随本安装包分发；端用户缺失时按 N/A 跳过，不得判失败。
 
 ---
 ## 📋 日志格式规范（强制执行）

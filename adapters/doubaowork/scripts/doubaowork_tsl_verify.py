@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# Win console UTF-8 guard (auto by build chain · V9)
-try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8")
-except Exception: pass
 """
 doubaowork_tsl_verify.py — 豆包办公端童灵TSL（会话级L7验证清单）机械校验器
 
@@ -33,20 +29,21 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-__version__ = "v0.1.0"
+__version__ = "v0.2.1"  # 2026-10-11 L5判据换向根治：mtime窗口→src_hash对账（见 check_l5）
 SCRIPT_NAME = "doubaowork_tsl_verify"
 
-# ── 路径配置（记忆中心根由 BULUOTU_MC 声明·⛔内置默认值=条文47违例）──
+# ── 路径配置（安装时由setup.sh替换为真实路径，模板用占位符）──
 HOME = os.path.expanduser("~")
-# B修源·条文47(2026-10-06·死承诺根治：注释称setup.sh替换·实setup.sh无此锚=默认值从未被换)
-MC_BASE = os.environ.get("BULUOTU_MC", "")
-if not MC_BASE:
-    print("❌ tsl_verify: 读不到记忆中心根·请 BULUOTU_MC=<你的记忆中心路径> 前缀运行（⛔档案根默认值已删·无声明不空转）", file=sys.stderr)
-    sys.exit(1)
-USER_MD = os.path.join(HOME, ".doubaowork-config", "USER.md")
+MC_BASE = os.environ.get("BULUOTU_MC", os.path.join(HOME, "个人AI档案"))
+# 2026-11-28 路径归一：真身在 个人AI档案/豆包办公系统文件/USER.md，旧 ~/.doubaowork-config 仅作回退
+USER_MD = next((c for c in (os.path.join(MC_BASE, "豆包办公系统文件", "USER.md"),
+                            os.path.join(HOME, ".doubaowork-config", "USER.md")) if os.path.isfile(c)),
+               os.path.join(MC_BASE, "豆包办公系统文件", "USER.md"))
 SLICES_DIR = os.path.join(MC_BASE, "数字分身", "K2切片蒸馏", "slices")
+SPEC_MD = os.path.join(MC_BASE, "数字分身", "童灵·人格规格书.md")
+SLICE_MANIFEST = os.path.join(SLICES_DIR, "manifest.json")
 GROWTH_BOX = os.path.join(MC_BASE, "成长箱")
-AI_LIB = os.path.join(HOME, "[日记仓库]", "2-知识库", "09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步·立场卡已迁入vault
+AI_LIB = os.path.join(HOME, "Local_Obsidian_Vault", "2-知识库", "09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步·立场卡已迁入vault
 SYSLOG_DIR = os.path.join(MC_BASE, "工作日志", "系统日志")
 STAMPS_LOG = os.path.join(HOME, ".cache", "tsl_verify", "stamps.log")
 
@@ -142,12 +139,20 @@ def check_l4():
 
 
 def check_l5():
-    """L5守护三查：切片新鲜度可查；8要素/试金石执行——⚪"""
+    """L5守护三查：切片新鲜度=src_hash对账·现算（⛔不用mtime窗口）。判据换向根治
+    （2026-10-11 假红实锤）：旧判据「目录mtime<24h」与 W2 幂等 watcher（规格书未变
+    →不touch盘）结构性冲突——同步态维持>24h 必红，越健康越红。新判据把"源未变"
+    本身当同步证据，全自动免人工（愿景①）；失配报双hash供定位。"""
     if not dir_exists(SLICES_DIR):
         return ("L5 守护三查", "🔴没做", "切片目录缺失")
-    latest = dir_latest_mtime(SLICES_DIR)
-    fresh = "新鲜" if latest and (time.time() - latest) / 60 < 1440 else "需更新"
-    detail = f"切片{fresh}·8要素/试金石执行⚪查不了（平台边界型·软约束）"
+    try:
+        src = hashlib.sha256(open(SPEC_MD, "rb").read()).hexdigest()[:12]
+        man = json.load(open(SLICE_MANIFEST, encoding="utf-8")).get("src_hash", "")
+        fresh = "切片已同步(src_hash=%s)" % src if (src and src == man) \
+            else "切片需更新(spec=%s≠manifest=%s)" % (src, man or "缺失")
+    except Exception:
+        fresh = "切片对账不可用(规格书/manifest读取失败)"
+    detail = f"{fresh}·8要素/试金石执行⚪查不了（平台边界型·软约束）"
     return ("L5 守护三查", "🟡软约束", detail)
 
 

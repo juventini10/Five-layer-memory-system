@@ -30,9 +30,37 @@ import datetime
 #      口径一致（单一真源）。此前落 BASE/slices，部署态脚本在 k2-slice-generator/ 时
 #      会错落 k2-slice-generator/slices，致安装器与 ~15 个 hook 找不到切片。
 #   不写死任何机器的绝对路径，拷贝到任意端、无参数即可跑。
-BASE = os.path.dirname(os.path.abspath(__file__))
-SPEC_DEFAULT = os.path.join(os.path.dirname(BASE), "童灵·人格规格书.md")
-OUT_DEFAULT = os.path.join(os.path.dirname(BASE), "K2切片蒸馏", "slices")
+# ── A4 来源唯一性迁移（2026-10-18）：路径不再由 __file__ 位置派生 ──
+#   搬入 脚本中心/分身/ 后「脚本所在目录的上一级」会算到 脚本中心/，切片将错落
+#   脚本中心/K2切片蒸馏/slices —— 即本文件注释自证过的旧病（"致安装器与 ~15 个 hook
+#   找不到切片"）在中心复发。取径改走 runtime_paths 单一出口
+#   （键 twin / twin_spec / twin_slices 早在位，见 runtime_paths.json 14 键，⛔新增键）。
+#   装载姿势照本仓先例：中心子目录跨目录引 rp＝12 件在用形态。
+#   ⚠️ 一律 realpath 而非 abspath：旧址将以软链形态被 slice_watch 调用，
+#   abspath(__file__) 返回的是软链路径 ⇒ dirname(dirname()) 错位到档案根
+#   （对齐 install_script_center.py 那条 2026-10-05 三验实抓警告 + realpath 下沉判据）。
+def _rp_find_root(_d):
+    """两态自适应上溯：作者端件在 <档案>/脚本中心/分身[/d4_behavior]，装机端件在 <MC>/数字分身/k2-slice-generator。
+    逐级向上，每级试「该目录」与「该目录/脚本中心」，命中 runtime_paths.py 即返回（≤4 级）。
+    ⛔写死上溯级数（2026-10-18 A5 写死两级令 d4_behavior 层 22 支装载必崩·本窗自纠）。"""
+    for _ in range(4):
+        for _c in (_d, os.path.join(_d, "脚本中心")):
+            if os.path.isfile(os.path.join(_c, "runtime_paths.py")):
+                return _c
+        _up = os.path.dirname(_d)
+        if _up == _d:
+            break
+        _d = _up
+    return None
+
+
+import sys as _rp_sys
+_RP_ROOT = _rp_find_root(os.path.dirname(os.path.realpath(__file__)))
+if _RP_ROOT and _RP_ROOT not in _rp_sys.path:
+    _rp_sys.path.insert(0, _RP_ROOT)
+from runtime_paths import rp
+SPEC_DEFAULT = rp("twin_spec")
+OUT_DEFAULT = rp("twin_slices")
 
 DOMAIN_TRIGGERS = {
     "L2": ["分析", "为什么", "本质", "底层", "模式", "分类"],
@@ -86,7 +114,7 @@ def main():
     #   复制到位并改名（口径同 INSTALL.md「首次由 AI 复制骨架模板到 数字分身/ 根、改名」）。
     #   旧行为=裸 FileNotFoundError 栈，对非编程用户是死胡同；此处给出源路径、目标文件名、可复制的两条命令。
     if not os.path.exists(args.spec):
-        tpl = os.path.join(os.path.dirname(BASE), "onboarding", "童灵·人格规格书-骨架模板.md")
+        tpl = rp("twin", "onboarding", "童灵·人格规格书-骨架模板.md")
         print("\n[X] 没找到规格书，生成器没法跑：\n   %s" % args.spec)
         print("   规格书不是预置文件，需要先从骨架模板复制过来并改名：")
         print("     源模板：%s" % tpl)

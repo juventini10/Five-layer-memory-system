@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: v0.1
+# version: v0.2
 """dsh_session_title_batch.py — DSH 历史会话标题批量统一命名（对齐 WB session_title_batch_rename.py）
 
 机制（真相源=DSH 源码 `dsh-session-title/lib/index.js`）
@@ -40,7 +40,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from session_title_utils import make_title  # noqa: E402
 from dsh_session_repair import compress as _shared_compress, assert_frame_contract  # noqa: E402
 
-ROOT_DEFAULT = os.path.expanduser("~/.dsh/sessions")
+# 会话根：认 DSH_HOME（桌面 App 的 harness 目录在 ~/Library/Application Support/dsh-desktop/harness，不是 ~/.dsh）
+# 2026-11-19 根治：写死 ~/.dsh/sessions ⇒ App 内 --title-for 恒 rc=1 ⇒ 插件 rename
+# 拿到空标题直接 return ⇒ 标题永远停在宿主 fallback / LLM 生成值。
+DSH_HOME = os.environ.get("DSH_HOME") or os.path.expanduser("~/.dsh")
+ROOT_DEFAULT = os.path.join(DSH_HOME, "sessions")
 MESSAGE_ROLE_BY_TYPE = {
     "system/message": "system",
     "user/message": "user",
@@ -330,7 +334,7 @@ def cmd_apply(root, session=None, force=False, dry=False, ignore_lock=False):
     return 0
 
 
-def resolve_target(arg):
+def resolve_target(arg, root=None):
     """把 --verify 的参数解析为**该会话目录下 mtime 最新**的会话文件（与批量改写口径一致）。
 
     ⚠️ 2026-09-10 教训：同目录并存 v3 与旧格式文件，直接 glob 第一个会验到**未被改写的那个**
@@ -338,15 +342,15 @@ def resolve_target(arg):
     """
     if os.path.isfile(arg):
         return arg
-    cands = [p for p in session_files(ROOT_DEFAULT) if arg in p]
+    cands = [p for p in session_files(root or ROOT_DEFAULT) if arg in p]
     if not cands and os.path.isdir(arg):
-        cands = [p for p in session_files(ROOT_DEFAULT) if os.path.dirname(p) == arg.rstrip("/")]
+        cands = [p for p in session_files(root or ROOT_DEFAULT) if os.path.dirname(p) == arg.rstrip("/")]
     if not cands:
         return arg
     return max(cands, key=os.path.getmtime)
 
 
-def cmd_title_for(uuid: str) -> int:
+def cmd_title_for(uuid: str, root=None) -> int:
     """**只产出**该会话应有的标题文本（⛔不写任何文件）——供 DSH 插件调官方 rename。
 
     为什么需要这个模式（2026-09-10 第一性原理裁定）：
@@ -358,7 +362,7 @@ def cmd_title_for(uuid: str) -> int:
     stdout: 一行标题（已有合规 user 标题则原样返回·幂等）
     返回码: 0=有可用标题 / 1=无标题可生成
     """
-    cands = [p for p in target_files(ROOT_DEFAULT) if uuid in p]
+    cands = [p for p in target_files(root or ROOT_DEFAULT) if uuid in p]
     if not cands:
         return 1
     events = load_events(cands[0])
@@ -411,7 +415,7 @@ def main():
                     help="只产出该会话应有的标题文本（不写文件）——供 DSH 插件调官方 rename")
     a = ap.parse_args()
     if a.title_for:
-        sys.exit(cmd_title_for(a.title_for))
+        sys.exit(cmd_title_for(a.title_for, a.root))
     if a.verify:
         sys.exit(cmd_verify(a.verify))
     if a.scan:

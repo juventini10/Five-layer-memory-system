@@ -258,7 +258,7 @@ def drift_checks():
     guard = _resolve_devtools("doenglingz_level_declare_guard.py")
     try:
         g = open(guard, encoding="utf-8").read()
-        m = re.search(r"童灵·D\(\[([123]+)\]\)", g)   # ⛔[123] 只吃一个字符＝恒不命中（本轮第 3 次同型·靠自己的负例逮出）
+        m = re.search(r"_TIER_LINE\s*=.*D\(\[([123]+)\]\)", g)   # 守卫 v1.12 起档位正则收进 _TIER_LINE；旧裸「童灵·D([123])」锚已失效
         covered = bool(m) and sorted("D" + c for c in m.group(1)) == sorted(tiers)
         out.append(("守卫正则覆盖全部档位", "OK" if covered else "FAIL", ""))
     except Exception as e:

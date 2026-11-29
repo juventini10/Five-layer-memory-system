@@ -50,7 +50,7 @@ import os, re, sys, glob
 from datetime import date
 
 HOME = os.path.expanduser("~")
-AILIB_DIR = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "知识库", "AI学习库")
+AILIB_DIR = os.path.join(os.path.expanduser("[记忆共享中心]"), "知识库", "AI学习库")
 MANDATE_DATE = date(2026, 8, 24)  # 查证清单强制起始日
 
 # 初审状态标记（含 L3/L4：2026-09-11 修复——derive 可将卡升到 L3/L4 使 L2 被覆盖，
@@ -67,7 +67,7 @@ REQUIRED_SUBS = [
 
 # ── 人类网关语义（认可=闭环·v1.2 状态驱动·根治 v1.1 字面/实现漂移）────────
 # 唯一真相源 = 分身质证进度表「四 线B 进度」表的状态列。状态即语义，措辞不再一刀切。
-PROGRESS_TABLE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "自定义层", "待完成工作", "分身质证进度表.md")
+PROGRESS_TABLE = os.path.join(os.path.expanduser("[记忆共享中心]"), "自定义层", "待完成工作", "分身质证进度表.md")
 
 # ⚠️ 更正（2026-09-21·一词一义根治）：下句把 APPROVED 单义为"你已质证认可"不准确——
 #   APPROVED 实含两类主体：①你亲质证认可 ②机制层自动通过（皮叔 2026-09-08 分层终审授权）。

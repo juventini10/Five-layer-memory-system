@@ -259,3 +259,30 @@ def test_15_distill_core_suite_still_green():
     r = _run(ROOT, "scripts/test_distill_core.py")
     # test_distill_core.py 自带 unittest/pytest 两种入口，直接执行时以 exit code 判定
     assert r.returncode == 0, r.stdout + r.stderr
+
+if __name__ == "__main__":
+    # 直跑垫片（2026-11-03 合并轮·C 案）：保证无 pytest 环境可跑——只兜 tmp_path 一个 fixture，
+    # 有 pytest 的机器仍应以 `python3 -m pytest -q` 为主入口（fixture 语义更完整）。
+    import inspect
+    import tempfile
+    import traceback
+    _failed = []
+    for _name, _fn in sorted(globals().items()):
+        if not (_name.startswith("test_") and callable(_fn) and getattr(_fn, "__module__", "") == __name__):
+            continue
+        _kwargs, _td = {}, None
+        if "tmp_path" in inspect.signature(_fn).parameters:
+            _td = tempfile.TemporaryDirectory(prefix=_name + "_")
+            _kwargs["tmp_path"] = Path(_td.name)
+        try:
+            _fn(**_kwargs)
+            print("PASS", _name)
+        except Exception:
+            _failed.append(_name)
+            print("FAIL", _name)
+            traceback.print_exc()
+        finally:
+            if _td:
+                _td.cleanup()
+    print(f"直跑判定：{'✅ 全过' if not _failed else '❌ ' + ', '.join(_failed)}（共 {len([1 for n, f in globals().items() if n.startswith('test_') and callable(f) and getattr(f, '__module__', '') == __name__])} 例）")
+    sys.exit(1 if _failed else 0)

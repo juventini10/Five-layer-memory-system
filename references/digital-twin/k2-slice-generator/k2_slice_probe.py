@@ -16,9 +16,38 @@ except Exception: pass
 import os
 import re
 import sys
+from pathlib import Path
 
-SPEC_DEFAULT = os.path.expanduser("[记忆共享中心]/数字分身/童灵·人格规格书.md")
-SOUL_DEFAULT = os.path.expanduser("~/.workbuddy/SOUL.md")
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
+SPEC_DEFAULT = rp("twin_spec")
+
+
+def _default_soul() -> Path:
+    base = Path.home() / ".workbuddy"
+    candidates = [base / "SOUL.md"]
+    candidates.extend(sorted(base.glob("user-*-personal/SOUL.md")))
+    candidates.extend(sorted(base.glob("user-*/SOUL.md")))
+    existing = [p for p in candidates if p.is_file()]
+    return max(existing, key=lambda p: p.stat().st_mtime) if existing else base / "SOUL.md"
+
+
+SOUL_DEFAULT = str(_default_soul())
 
 
 def layer_sections(text):

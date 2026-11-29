@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/verifier_target_fidelity_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/verifier_target_fidelity_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 r"""verifier_target_fidelity_guard.py — 验证器保真度守卫（Hermes 端 · 2026-10-03 立）
 
@@ -79,7 +79,7 @@ TARGET_SCRIPTS = (
 # 允许硬编码的目录角色：日志/账本落点（不是被测脚本）
 NON_TARGET_DIRS = ("logs", "log", "账本", "ledger", "heartbeat", "changelog-guard")
 # 发布态占位符：出现即视为「未写死作者机路径」的正确形态（2026-10-08 立）
-MC_PLACEHOLDER = "[记忆共享中心]"
+MC_PLACEHOLDER = os.path.expanduser("[记忆共享中心]")
 # 档位判据的关键否定语境（判据③用）
 NEGATION_PROBES = (
     "我没有启动童灵",              # 10-01 用户质证原判例

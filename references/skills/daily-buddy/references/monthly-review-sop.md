@@ -52,7 +52,12 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 **设计哲学**：把"数据准确呈现"从靠AI自觉变成靠系统机制强制。AI写月报时只能引用快照中的数据，每个数据自带定义+来源+采集时间，从源头消除字段歧义和误读。
 
 **执行前检查**：
-- [ ] 当月日记目录存在且≥28天
+- [ ] **数据源完整性门禁已跑且 exit 0**（v3.56.0新增·脚本物理拦截·替代原"≥28天"文本自检）：
+```bash
+bash [记忆共享中心]/技能配置/daily-buddy/scripts/dbbin.sh check_source_integrity.py --type monthly --month YYYY-MM
+```
+  - exit 0 = 当月应得周报齐备（归属规则=ISO周周日落点所在月·扫描基数见输出 `weeks_scanned`）→ 继续；`diary_missing_soft` 非空 → 欠账清单✅DO 写入月报 ❖ 质量评估（软标注不阻塞·日记主观内容 AI⛔不代写）
+  - exit 6 = 当月周报缺 → **阻塞**：先走工作流E逐周补（周报=派生文档可补做，月报量化数据链才完整）；你明确不补时 `--skip-weekly WXX,WXX` 有痕放行（写欠账台账·月报❖显形·连续2月同周次欠账→伙伴建议点名）
 - [ ] `scripts/monthly_data_snapshot.py` 存在
 
 **执行**：

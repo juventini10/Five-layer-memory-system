@@ -27,7 +27,7 @@ import subprocess
 from datetime import datetime
 
 MC = os.path.expanduser("[记忆共享中心]")
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 WINDOW_DAYS = 7
 
 # 环节 → 路径关键词（按序优先匹配：一个文件只归一个环节）

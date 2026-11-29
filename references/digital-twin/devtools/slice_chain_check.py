@@ -15,8 +15,9 @@ slice_chain_check.py — 包自检 ⑬「数字分身·恒驻切片链 dry-run�
 判据（在**隔离沙箱**里跑真生成链·⛔不触碰用户真实规格书/切片目录/任何端恒驻文件）
 --------------------------------------------------------------------------------
 1. 沙箱=临时目录复刻「数字分身/」相对结构：
-   复制包内 references/digital-twin/k2-slice-generator/k2_slice_generator.py 与
-   onboarding/童灵·人格规格书-骨架模板.md（改名 童灵·人格规格书.md）
+   复制包内 references/digital-twin/k2-slice-generator/k2_slice_generator.py、
+   references/scripts/runtime_paths.py 与 onboarding/童灵·人格规格书-骨架模板.md
+   （改名 童灵·人格规格书.md），并在沙箱写最小 runtime_paths.json
    ⇒ 生成器自推导 BASE/SPEC/OUT 全落沙箱内（脚本路径口径·零绝对路径依赖）。
 2. 断言逐步要求全真：
    ① 生成器 rc==0
@@ -50,6 +51,7 @@ import sys
 import tempfile
 
 GEN_REL = os.path.join("references", "digital-twin", "k2-slice-generator", "k2_slice_generator.py")
+RP_REL = os.path.join("references", "scripts", "runtime_paths.py")
 TPL_REL = os.path.join("references", "digital-twin", "onboarding", "童灵·人格规格书-骨架模板.md")
 SPEC_NAME = "童灵·人格规格书.md"
 LAYERS = ["core_slice", "L2_", "L3_", "L4_", "L5_", "L6_"]
@@ -69,9 +71,10 @@ def run_check(pkg_root, quiet=False):
             print(msg)
 
     gen_src = os.path.join(pkg_root, GEN_REL)
+    rp_src = os.path.join(pkg_root, RP_REL)
     tpl_src = os.path.join(pkg_root, TPL_REL)
-    if not (os.path.isfile(gen_src) and os.path.isfile(tpl_src)):
-        missing = [p for p in (gen_src, tpl_src) if not os.path.isfile(p)]
+    if not (os.path.isfile(gen_src) and os.path.isfile(rp_src) and os.path.isfile(tpl_src)):
+        missing = [p for p in (gen_src, rp_src, tpl_src) if not os.path.isfile(p)]
         print("❌ 包结构缺件（切片链无源可跑）: %s" % "; ".join(missing))
         return 3
 
@@ -81,8 +84,16 @@ def run_check(pkg_root, quiet=False):
         # 复刻「数字分身/」相对结构（沙箱内自推导路径·⛔不落真实档案）
         twin = os.path.join(tmp, "数字分身")
         os.makedirs(os.path.join(twin, "k2-slice-generator"))
-        shutil.copy2(gen_src, os.path.join(twin, "k2-slice-generator", "k2_slice_generator.py"))
+        gen_dst = os.path.join(twin, "k2-slice-generator", "k2_slice_generator.py")
+        shutil.copy2(gen_src, gen_dst)
+        shutil.copy2(rp_src, os.path.join(twin, "k2-slice-generator", "runtime_paths.py"))
         shutil.copy2(tpl_src, os.path.join(twin, SPEC_NAME))
+        with open(os.path.join(twin, "k2-slice-generator", "runtime_paths.json"), "w", encoding="utf-8") as fh:
+            json.dump({
+                "twin": twin,
+                "twin_spec": os.path.join(twin, SPEC_NAME),
+                "twin_slices": os.path.join(twin, "K2切片蒸馏", "slices"),
+            }, fh, ensure_ascii=False)
 
         # ① 生成器 rc==0
         r = subprocess.run([sys.executable,

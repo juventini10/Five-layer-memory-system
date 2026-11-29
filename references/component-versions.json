@@ -1,29 +1,29 @@
 {
- "package_version": "2.2.12",
- "as_of": "2026-11-01",
+ "package_version": "2.2.33",
+ "as_of": "2026-11-29",
  "components": {
-  "system_rules": "v8.51",
+  "system_rules": "v8.59",
   "skills": {
-   "awaken-memory-system": "8.5.4",
-   "clock-loop": "4.21.12",
-   "daily-buddy": "3.54.4",
-   "good-good-study": "1.2.16",
-   "growth-box": "4.16.0",
+   "awaken-memory-system": "8.5.5",
+   "clock-loop": "4.23.3",
+   "daily-buddy": "3.56.1",
+   "good-good-study": "1.2.19",
+   "growth-box": "4.20.1",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
-   "sucair": "4.20.0",
-   "system-logger": "3.19.10",
-   "triwich": "4.12.26"
+   "sucair": "4.20.1",
+   "system-logger": "3.20.2",
+   "triwich": "4.12.38"
   },
   "script_system": {
-   "files": 301,
+   "files": 320,
    "version": "1.0.0"
   },
   "digital_twin": {
    "as_of": "2026-10-08",
    "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
    "files": {
-    "devtools": 265,
+    "devtools": 276,
     "scripts": 16,
     "gates": 5,
     "k2-slice-generator": 3,
@@ -45,31 +45,33 @@
   "minimaxcode": true,
   "zcode": true,
   "doubaowork": true,
-  "autoclaw": false,
+  "autoclaw": true,
   "hermes": true,
   "lobsterai": true,
-  "zwork": true
+  "zwork": true,
+  "antigravity": true,
+  "qoderdesktop": true
  },
  "planned_platforms": [
   "qwen",
   "teleagent"
  ],
- "_note": "platform_support 仅计入已支持端（adapters/<端>/capability.yaml 存在）；planned_platforms 为规划中占位端，不计入支持数。新增端确认进包时，同步更新本文件 + INSTALL.md Step -0.9 平台表 + README.md 平台说明。",
+ "_note": "platform_support 以 adapters/<端>/capability.yaml 实盘集合为准：12 个适配器全部 true，表示适配层已进包，不表示端到端推荐等级；qwen/teleagent 无 capability.yaml，仅列 planned_platforms。新增端必须同步本文件、INSTALL 平台表、README。",
  "platform_support_notes": {
-  "as_of": "2026-10-25",
+  "as_of": "2026-11-27",
   "why": "状态表的诚实标注与 INSTALL.md 同步（⛔ 不在此处发明新口径）",
   "ends": {
    "workbuddy": {
     "status": "完整",
-    "get": "规则三文件+19钩子·自动注入",
+    "get": "规则三文件+40钩子·自动注入",
     "manual": false,
     "note": "hooks_event=true ⇒ install_scripts 即完整部署链①②③·⛔不需 setup.sh"
    },
    "qodercn": {
     "status": "完整",
-    "get": "规则三文件+4事件钩子·自动注入",
+    "get": "规则三文件+5事件钩子·UPS 单一聚合入口+宿主收讫对账",
     "manual": false,
-    "note": "同上（install_scripts 承载）"
+    "note": "2026-11-29：UserPromptSubmit 收敛为 ups_aggregator --profile qodercn，11 provider 内部执行；Stop ups_receipt_guard 对账 bundle_id。"
    },
    "traecn": {
     "status": "完整",
@@ -95,9 +97,10 @@
     "note": "⚠️ 本端无规则目录·无 alwaysApply·唯一通道=设置里的文本框 ⇒ 粘贴+保存必须用户手动（2026-10-02 补 adapters/doubaowork/setup.sh）"
    },
    "autoclaw": {
-    "status": "完整",
+    "status": "兼容层（旧客户端）",
     "get": "规则三文件+extensions注入插件+crontab巡检",
-    "manual": false
+    "manual": false,
+    "note": "旧 AutoClaw 客户端适配层仍在包内，可与 Zwork 并存；新客户端优先使用 Zwork。"
    },
    "hermes": {
     "status": "完整",
@@ -106,16 +109,28 @@
     "note": "2026-10-11 你令去标注「未适配完毕」：已适配。依据=实盘三层全过（L1/L2/L3 各 18/18·装漏检测 18 个全在·rc=0）+ 沙箱干净装机 rc=0（脚本中心 283·分身套件 44·规则三层 3/3·插件落盘挂载 18/18）+ 声明层 5 处错配已根治（v1.3.130）+ 隔离链 6 断点已修（v1.3.129）。插件数 16→18 实盘订正（此前 capability delivered 漏登 transform-gate/verify-gate）。L2 加载层为宿主进程行为·沙箱验不了·真机验过。（原 2026-10-07「未适配完毕」标注与 2026-10-02 实装记录见 git 历史）"
    },
    "lobsterai": {
-    "status": "完整（未适配完毕）",
-    "get": "规则三文件+4个 OpenClaw 插件",
+    "status": "适配层进包（未适配完毕·暂不推荐）",
+    "get": "AGENTS.md 头部准则 + 4 个 OpenClaw 插件（rules 注入未完成）",
     "manual": false,
-    "note": "2026-10-07 决策：支持列表中出现但标注（未适配完毕）·暂不推荐用户安装；适配完成后去掉标注"
+    "note": "2026-10-07 起明确标注未适配完毕；capability rules_inject=false，暂不推荐用户安装。platform_support=true 仅表示适配层在包内，不代表端到端完整可用。"
    },
    "zwork": {
     "status": "完整（平台托管型·对账吸收）",
     "get": "五系统文件等价物对账（端实体+平台 Memory）+setup 对账器（只读·零写入）",
     "manual": false,
     "note": "平台托管型第四型（06 规范 §2.7.2.1）：无 hooks/插件/cron/settings.json/rules 注入目录，唯一机制级注入位=平台 Memory Run 级注入；端分立：adapters/autoclaw=旧客户端⛔不混同。2026-10-08 zwork D3 接入轮·Qoder CN 代补（原提交声称已改 cv·实盘 diff 无此文件）"
+   },
+   "qoderdesktop": {
+    "status": "完整",
+    "get": "五系统文件+rules/常驻+AGENTS/MEMORY+settings.json 4事件20条（作者机含2探针共6/22）",
+    "manual": false,
+    "note": "2026-11-13 入包；2026-11-29 对齐 UPS 单入口+17 Stop，包内 4 事件 20 条；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
+   },
+   "antigravity": {
+    "status": "完整",
+    "get": "GEMINI.md+六件规则+原生hooks.json/skills.json+4组统一适配器",
+    "manual": false,
+    "note": "2026-11-27 入包；Google Antigravity App/IDE/CLI，规则使用 trigger:，禁止 alwaysApply。"
    }
   },
   "excluded": [

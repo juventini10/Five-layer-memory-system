@@ -24,6 +24,35 @@ v3.2.0 (2026-10-29 · 命令式前缀通道)：
       skill-forge 在每句含"Skill"的话里全部误触发（60 条真实语料污染 10 条 = 17%）。
   验证：目标用例 4 变体全绿 + 负例 3 条不误触（三明治的文件在哪/Looping/循环播放）+
       60 条真实语料 diff=1（仅目标句，零扩散）。
+v3.3.0 (2026-11-11 · 输入资格 + 强度分级 · PAT-142 三次实锤根治)：
+  病：同一模式三次「弱证据 → 祈使指令」假阳性（内部记录/002/003）——
+      ① `笔记本` 被子串词素 `笔记` 拽到 sucair「请调用该 Skill 执行」；
+      ② 后台任务通知（[SYSTEM NOTIFICATION…]）里的 tool-use-id `call_a654140e…`
+         被 description 碎片 `65`（←"10/65/25 slide ratio"）命中 hyperframes-cut-the-curve；
+      ③ 你要 Three.js 页面，`学习` 词素把 good-good-study 硬指令进来。
+      结构性成因两条：(a) 非用户消息只有 `[SYSTEM:`（冒号）一条，真身形态是
+          `[SYSTEM NOTIFICATION`（空格）⇒ 整类后台通知漏出门槛；本端 Hook payload 实测
+          只有 prompt/session_id/permission_mode/hook_event_name，拿不到 origin.kind/isMeta，
+          所以输入资格只能按**文本形态**判（原"读 payload 来源字段"的判据落不了地）。
+          (b) `_SEMANTIC_CORES` 69 条 ∩ `_BROAD_WORDS` 17 条 = 7 ⇒ 62 个词素产出的命中整族
+          绕过宽词宾语域闸（①条件 `all(w in _BROAD_WORDS)` 恒 False 直接放行）。
+  根治（四刀·分层防御·各刀独立兜底可证）：
+      刀1 `_is_junk_trig` 补形态判据：无中文且 ASCII 字母 <3 的触发词（纯数字/短碎片）判垃圾。
+      刀2 `_broad_object_veto` 加 weak 入参：词素通道整体按宽词送宾语域闸（⛔再往 _BROAD_WORDS 手抄）。
+      刀3 通道强度位：`hit_detail()` 返回 weak（strong=整词/命令前缀，weak=词素散列），
+           `route_detail()` 供注入侧分级——weak 唯一命中降级为「候选提示（非指令）」并停发格式契约。
+      刀4 输入资格：`[SYSTEM:`→`[SYSTEM`（空格形态）+ `_PATH_ROOTS` 补 `var`
+           （macOS /var/folders/… 的 output-file 不再以 UUID 串参与子串匹配）。
+  验证：`--gate-regression` 双技能面全绿（作者面 30 条断言 / 注入面 ~/.qoder/skills 27 条，
+      夹具技能不在当前面⇒⚪ 显形跳过，⛔冒充通过）；新增 X3 非用户消息组 + M5a/M5b 两层变异
+      （只废前缀层⇒垃圾词闸单独兜住 / 两层全废⇒通知复活，证两层都真在被算且非单点依赖）、
+      S 强度组 4 条真原话 + M4 弱通道表变异；真语料 1487 条双向 diff（注入面 34 件技能）：
+      命中 801→794，总命中数 944→937，差异 7 条**全部是被删掉的假阳性**（6 条通知/引用体的
+      数字碎片→hyperframes-cut-the-curve ＋ 1 条"任务卡…留读书记录"→sucair），
+      无任何一条真阳被删、无新增命中（缩小/新增/扩大三类计数=0）。三条病案原话逐条复跑：
+      ①③降级为非指令候选，②零注入。
+  ⚠️ 诚实边界：C 组（日记类误杀=0）按构造近似恒真——④豁免使"含日记词"与"被否决"互斥，
+      真·召回损失仪器是上面的语料双向 diff，不是 C 组（详见 _gate_regression 内注）。
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
@@ -60,10 +89,16 @@ def _discover_skills():
 SKILLS = _discover_skills()
 
 # 匹配面过滤：非用户消息前缀（防御性；Hook 层另有输入源过滤）
-_NON_USER_PREFIXES = ("[SYSTEM:", "[Subagent", "[Inter-session", "<autoclaw-terminal-recovery>", "[Attached file:", "Background subagent")
+# v3.3.0 刀4a：`[SYSTEM:` → `[SYSTEM`——真身形态是 `[SYSTEM NOTIFICATION - NOT USER INPUT]`
+#   （空格非冒号），一个冒号漏掉整类后台任务通知（内部记录 实锤：通知被硬路由）。
+#   ⚠️ 本端 Hook payload 实测只有 prompt/session_id/permission_mode/hook_event_name 四字段，
+#   拿不到 origin.kind/isMeta ⇒ 输入资格只能按**文本形态**判，⛔把"读 payload 来源字段"写进判据（会落不了地）。
+_NON_USER_PREFIXES = ("[SYSTEM", "[Subagent", "[Inter-session", "<autoclaw-terminal-recovery>", "[Attached file:", "Background subagent")
 # 本地绝对路径根：剥离后其子串（如路径中的"评估""分析"）不再参与技能匹配；
 # 匹配到中文标点/行尾为止（路径目录名可含空格，如"02 待评估文案"）
-_PATH_ROOTS = re.compile(r"/(?:Users|Volumes|tmp|private|Applications|Library|System|etc|usr|opt|dev)[^，,。；;）)]*")
+# v3.3.0 刀4b：补 `var`——macOS 临时目录/后台任务 output-file 全在 /var/folders/…，
+#   原表漏收导致 UUID 串整段参与子串匹配（与刀1 的 `65` 病例同链）。
+_PATH_ROOTS = re.compile(r"/(?:Users|Volumes|tmp|private|var|Applications|Library|System|etc|usr|opt|dev)[^，,。；;）)]*")
 
 # ── 系统注入块识别（2026-08-29·路由侧补齐·对齐 route_audit.strip_injected）──
 # 只匹配"人话"，⛔DO NOT 拿系统注入的内容当路由信号——注入里的"记忆系统"
@@ -175,6 +210,10 @@ _SEMANTIC_CORES = [
 _SEMANTIC_EXEMPT = {
     ("good-good-study", "评估"), ("daily-buddy", "记忆"),
     ("clock-loop", "工程"), ("素然启镜", "文案"),
+    # v1.2（2026-11-09 你确认✓·误触发根治）：awaken 契约="记忆"单独不触发须配动词
+    #   （SKILL.md §触发与模式路由·语境限定）；裸词素走散列兜底致"记忆点"类误命中。
+    #   动词组合（唤醒记忆/检查记忆/启动记忆系统…）在 trig 短语通道不受影响（正例回归夹具）。
+    ("awaken-memory-system", "记忆"), ("awaken-memory-system", "记忆系统"),
     # v1.1（2026-10-11 22:3x）：win-ps1 desc明写"钩子"单项已删（desc批处理）·
     # 剩余衍生源=长短语"Stop 钩子不触发"——通用钩子讨论仍全域命中→豁免对加回
     ("win-ps1-python-resolution", "钩子"),
@@ -190,12 +229,23 @@ _EN_STOPWORDS = {"or", "and", "the", "of", "to", "in", "on", "a", "an", "is", "a
 
 
 def _is_junk_trig(w):
-    """垃圾触发词判据：纯标点/符号（无任何字母数字汉字）或英文语法虚词（小写停用词）。"""
+    """垃圾触发词判据：纯标点/符号（无任何字母数字汉字）、英文语法虚词（小写停用词），
+    或**形态不合格**（PAT-142 取证新增·2026-11-11·v3.3.0 刀1）。
+
+    形态闸用正向判据（含汉字 ∨ ASCII 字母 ≥3），⛔枚举坏碎片黑名单——名单必漏，
+    同本文件 L223「穷举失败后换判据层」血泪教训同构（#C0125 同族：特征库穷举不全⇒改白名单式判据）。
+    实证病：description 里的 `10/65/25 slide ratio` 被 extract_words 按 `/` 切成 `65` 留在 trig，
+      经 `w in text` 子串匹配命中一条后台任务通知里的 `call_a654140e…`
+      ⇒ 注入「请调用 hyperframes-cut-the-curve（不要绕过）」（内部记录 离线复现取证）。
+      同族碎片：`10`/`25`/`or`。
+    """
     if not w:
         return True
     if not re.search(r"[A-Za-z0-9\u4e00-\u9fff]", w):
         return True
     if w.lower() in _EN_STOPWORDS:
+        return True
+    if not re.search(r"[\u4e00-\u9fff]", w) and len(re.findall(r"[A-Za-z]", w)) < 3:
         return True
     return False
 
@@ -417,9 +467,20 @@ def _domain_declared(trig, signals):
     return any(any(o in w for w in tl) for o in signals)
 
 
-def _broad_object_veto(hit_words, text, trig):
-    """返回否决证据（list·空=不否决）。①②③成立且④⑤不成立才否决。"""
-    if not hit_words or not all(w in _BROAD_WORDS for w in hit_words):
+def _broad_object_veto(hit_words, text, trig, weak=False):
+    """返回否决证据（list·空=不否决）。①②③成立且④⑤不成立才否决。
+
+    v3.3.0 刀2（PAT-142·两表不闭合根治）：①的条件由「命中词全在 `_BROAD_WORDS` 手抄 17 条」
+      扩为「全在宽词表 **∨ 本次命中全来自词素散列通道**（weak）」。
+      病根实测：`_SEMANTIC_CORES` 69 条 ∩ `_BROAD_WORDS` 17 条 = **仅 7 条**，
+      ⇒ `笔记`/`学习`/`文案`/`记忆`/`读书`… 62 个词素产出的命中**整族绕过宽词宾语域闸**
+      （`all(w in _BROAD_WORDS …)` 恒 False ⇒ 直接 return []）。
+      weak 由 `hit_detail()` 按通道来源机械传入，⛔不再往 `_BROAD_WORDS` 手抄新词
+      （#C0048：派生数据运行时解析源文件，⛔脚本内手抄字面表——两表不闭合就是这个病）。
+    """
+    if not hit_words:
+        return []
+    if not weak and not all(w in _BROAD_WORDS for w in hit_words):
         return []
     sig = [o for o in _ENG_OBJECTS if o in text]
     act = [a for a in _ENG_ACTIONS if a in text]
@@ -477,20 +538,40 @@ def _prefix_command_hit(skill, text):
     return [m.group(1).lower()] if m else []
 
 
-def hit(skill, text):
+# 弱通道名单（v3.3.0 刀3·真源）：出现在此集合的通道 ⇒ 命中判为 weak ⇒ 下游⛔下发祈使指令。
+#   为何是表不是内联常量：强度分级必须能被回归闸的变异组证明"真在被算"（#S257 检测机制靠纪律会衰减）；
+#   内联布尔表达式无法被短路，M4 变异组就无从下手——分级会退化成"写在注释里的承诺"。
+_WEAK_CHANNELS = {"morpheme"}
+
+
+def hit_detail(skill, text):
+    """判定层主函数。返回 (是否命中, 命中词, 证据, 是否弱命中)。
+
+    强度（v3.3.0 刀3·PAT-142 强指令分级·真源=通道来源，⛔另立名单）：
+      strong（weak=False）= 原生触发短语整词命中 ∨ 命令式前缀通道——你真说了该 Skill 写明的话
+      weak （weak=True） = 仅语义标签散列通道命中——词素被子串匹配拽进来的（`笔记`⊂`笔记本`）
+    下游消费方 = route_inject_prompt.py：strong 才下条件式调用提示，weak 一律降级为候选提示（非指令）。
+    取证（2026-11-11·三条真原话离线复现）：sucair←`笔记`／good-good-study←`学习` 皆 weak 通道，
+      即三次假阳性里的两次都是"弱通道 + 强指令"的错配（内部记录/003）。
+    """
     desc = get_desc(skill)
     trig, excl = extract_words(desc)
     mention, m_evidence = _is_self_mention(text, desc)
     hit_words = [w for w in trig if w and not _is_junk_trig(w) and w in text]
+    channel = "phrase"
     if not hit_words:
         hit_words = _prefix_command_hit(skill, text)   # 命令式前缀通道（大小写不敏感）
+        if hit_words:
+            channel = "command"
     if not hit_words:
         # 降级：语义标签散列通道（自然语言离散结构兜底）
         tags = semantic_tags(trig)
         hit_words = [t for t in tags if t and t in text and not _is_junk_trig(t)
                      and not (t not in trig and (skill, t) in _SEMANTIC_EXEMPT)]
+        channel = "morpheme"
+    weak = (channel in _WEAK_CHANNELS)
     if not hit_words:
-        return False, [], []
+        return False, [], [], weak
     # 「纯提问」还需**句中无实义宾语**——否则「为什么这个设计有问题」会被误杀
     #   （它命中「为什么」但宾语是"这个设计"= 有分析对象）。判据：疑问词之外还出现
     #   长度 ≥2 的中文/字母实义词 ⇒ 不是纯提问。⛔ 疑问词本身已在上面被过滤。
@@ -498,32 +579,52 @@ def hit(skill, text):
         residue = re.sub(r"[?？。，、！!：:；;\s]", "", text)
         residue = re.sub(r"为什么|原因|什么|怎么|如何|吗|呢|吧|啥", "", residue)
         if len(residue) < 2:            # 剥掉疑问词后几乎无内容 ⇒ 纯提问
-            return False, [], hit_words
+            return False, [], hit_words, weak
     # 宽词宾语域闸（同上族·事务词裸奔）：命中全为宽词且宾语是工程施工对象 ⇒ 不归本 Skill
-    veto = _broad_object_veto(hit_words, text, trig)
+    #   v3.3.0 刀2：weak 通道整体按"宽词"送闸（词素表 69 ∩ 手抄宽词表 17 = 7 ⇒ 62 个词素原本绕闸）
+    veto = _broad_object_veto(hit_words, text, trig, weak=weak)
     if veto:
-        return False, hit_words, veto
+        return False, hit_words, veto, weak
     veto2 = _entity_mgmt_veto(hit_words, text, trig)   # v3.1.0 实体管理域闸
     if veto2:
-        return False, hit_words, veto2
+        return False, hit_words, veto2, weak
     excl_hit = [w for w in excl if w and w in text]
     if excl_hit:
-        return False, hit_words, excl_hit
+        return False, hit_words, excl_hit, weak
     if mention:
-        return False, hit_words, m_evidence          # 自名 + 状态问法 ⇒ 谈论
+        return False, hit_words, m_evidence, weak      # 自名 + 状态问法 ⇒ 谈论
     obj_neg = _object_negatives(desc)
     if obj_neg:
         hit_obj = [o for o in obj_neg if o in text]
         if hit_obj:
-            return False, hit_words, hit_obj          # 宾语是代码/文件/数据
-    return True, hit_words, excl_hit
+            return False, hit_words, hit_obj, weak      # 宾语是代码/文件/数据
+    return True, hit_words, excl_hit, weak
 
 
-def route(text):
+def hit(skill, text):
+    """兼容签名（route_audit.py / `--gate-regression` 依赖三元组）：⛔改返回形状=跨件破坏。
+    判据只有一份（hit_detail），此处仅裁掉强度位——⛔不另写一套命中逻辑。"""
+    return hit_detail(skill, text)[:3]
+
+
+def route_detail(text):
+    """注入侧唯一取数口：命中清单带强度，供"强指令 vs 候选提示"分级。"""
     text = _sanitize(text)
     if not text:
         return []
-    return [s for s in SKILLS if hit(s, text)[0] and hit(s, text)[1]]
+    out = []
+    for s in SKILLS:
+        ok, hw, _ev, weak = hit_detail(s, text)
+        if ok and hw:
+            out.append({"skill": s, "words": hw,
+                        "strength": "weak" if weak else "strong"})
+    return out
+
+
+def route(text):
+    """兼容签名：只回技能名列表（feeder/audit 依赖）。真源=route_detail，⛔两份判据。
+    v3.3.0 附带收益：原实现对每个 Skill 调 hit() 两次（120k 次/千余条语料），现一次。"""
+    return [d["skill"] for d in route_detail(text)]
 
 
 # ── 宽词宾语域闸回归自检（`python3 router.py --gate-regression`·改三张表必跑）──────
@@ -540,6 +641,9 @@ _GATE_POS = [
     ("triwich", "分析一下这个方案的风险，靠谱吗", "宽词外还有实义词=不否决"),
     ("triwich", "帮我评估这两份方案的优劣，哪个更靠谱", "实体宾语'两份'在但无管理动作=三条件不齐·必留"),
     ("triwich", "分析一下这本书的思想脉络", "有'这本'无管理动作·必留"),
+    ("awaken-memory-system", "唤醒记忆", "动词组合=契约合法域·短语通道必留"),
+    ("awaken-memory-system", "启动记忆系统", "全命令=短语通道必留"),
+    ("system-logger", "把这次改动记入系统日志", "写入动作=强触发"),
 ]
 _GATE_NEG = [
     # ⛔ 用真机原话当夹具（第一版用转写「认可，任务卡记录进度」⇒ 自测全绿却漏治真病例）
@@ -547,33 +651,109 @@ _GATE_NEG = [
     ("daily-buddy", "记录，在任务卡记录进度之后，就启动童灵继续推进 r4"),
     ("meta-aletheia", "帮我分析一下这两个 git 提交是否还存在，存在就按愿景根治"),
     ("triwich", "《毛泽东书信选集》也有重复的呀，那你检查一下。如果是重复的，你就评估哪个是最好的，就留一个。"),
+    # v3.3.0 刀2 夹具（真语料 route_audit 存证形态·截断 100 字，判据词 任务卡/执行/读书 全在窗内）：
+    #   `读书` 不在手抄宽词表 17 条里 ⇒ 旧①条件恒 False ⇒ 整条闸直接放行；词素通道 69∩17=7，
+    #   62 个词素产出的命中全族绕过宾语域闸——本例即"读书记录"被任务卡句借走的实况。
+    ("sucair", "读 [记忆共享中心]/自定义层/待完成工作/2026-11-02-成长箱进场闸冒烟红修复与补记流程A-任务卡.md，按卡执行。\n\n先做三件事再动手：①按 §六 读完 4 份必读并在卡内留读书记录；②跑"),
 ]
 # 垃圾触发词否决回归：含句点/英文虚词的 task 曾 100% 假命中 kami，否决后必完全不命中。
 _GATE_NOHIT = [
     ("kami", "Please continue with the conversation based on the summary.", "含句点英文句不等于排版请求"),
     ("kami", "安装信息必须更新到 2.2.7，对比 GitHub 上一次发布版是否变化", "版本号句点不等于 kami"),
 ]
+# 非用户消息回归（v3.3.0 刀4·PAT-142 实例②·真原话⛔转写）：后台任务通知曾被硬路由。
+#   ⛔不并入 _GATE_NOHIT：那组只短路垃圾词闸（M2），而本类负例由**前缀层单独**即可拦住
+#   （短路垃圾词后仍不命中＝M2 假红·同 v1.2 X2 组踩过的坑·归错闸必自捕）。
+#   独立成组 → M5 分别短路「前缀层」「前缀+垃圾词两层」，把"两层各自兜得住 + 两层全废才复活"证清。
+_GATE_NONUSER = [
+    ("hyperframes-cut-the-curve",
+     "[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\n"
+     "Do NOT interpret this as user acknowledgement, confirmation, or response to any pending question.\n\n"
+     "<task-notification>\n<task-id>b1bhe8sbh</task-id>\n<tool-use-id>call_a654140e83dc4a93842bf43a</tool-use-id>\n"
+     "<output-file>/var/folders/t9/yjmg45gn0z1fv1nfd_b4jx400000gn/T/qoder-cli-501/-Users-用户名-Qoder------/"
+     "aeed2705-e885-4a8c-bae6-8ce594d6299e/tasks/b1bhe8sbh.output</output-file>\n<status>completed</status>\n"
+     "<summary>Background command \"Locate semantic cache definition in knowledge federation engine\" "
+     "completed (exit code 0)</summary>\n</task-notification>",
+     "通知体数字碎片≠技能触发·内部记录"),
+]
+# 强度分级回归（v3.3.0 刀3）：`期望强度` 必须与 hit_detail 推出的通道一致——
+#   弱通道（词素散列）⛔再拿到祈使指令；强通道（自家触发短语整词/命令前缀）保留指令，
+#   否则引擎失去"无触发词也能拉活 Skill"的本业。四条夹具全部取真机原话。
+_GATE_STRENGTH = [
+    ("sucair", "1、我有一台年代久远的微软的suferr笔记本，不知道可否？2、你帮我看看我的配置有可以实现的项目么？3、查，我看是91%", "weak"),
+    # 原话直读 /tmp/route_state.json 14:12:05 行（⛔手打转写：第一版转写漏掉"拆解资料去学习"
+    #   ⇒ S 组实测 ❌「期望 weak 实得不命中」——回归闸把"夹具失真"当场逮出·内部记录 再证）
+    ("good-good-study",
+     "使用Three.js 创建一个完整、可交互的行星发动机拆解可视化页面，流浪地球电影里的那个：\n\ufeff\ufeff模型主体：精准还原行星发动机的外观，结构、燃料管路等核心部件，细致到一颗螺丝的程度，不懂的考官方资料和网上的拆机视频，拆解资料去学习，\n\ufeff\ufeff\ufeff交互功能：支持点击部件触发拆解动画、自由旋转缩放视角、查看部件详情、模拟点火、模拟发射\n\ufeff\ufeff\ufeff视觉风格：支持深色科技背景和浅色白模背景切换\n\ufeff\ufeff\ufeff技术要求：仅使用 Three.js、HTN\n有发光高亮效果，标注各部件名称和参数，用JavaScript，不依赖外部3D模型文件\n附加功能：包含部件清单面板和操作引导控制面板",
+     "weak"),
+    ("daily-buddy", "帮我写今天的日记，晚上复盘一下", "strong"),
+    ("growth-box", "记到成长箱", "strong"),
+    ("system-logger", "你看一下系统日志", "weak"),
+]
+# 豁免表回归（v1.2·2026-11-09）：裸词素负例归豁免闸，⛔混入 _GATE_NOHIT
+#   （M2 变异只短路垃圾否决，混入=假红·回归闸自捕）。
+_GATE_EXEMPT_NEG = [
+    ("awaken-memory-system", "这个BGM太平了，5秒钟根本就没有任何记忆点。", "裸记忆词素≠契约触发·你真原话2026-11-09"),
+]
 _DIARY_MARKS = _DIARY_DOMAIN       # ⛔ 回归器另写一份日记词表＝两把尺子（同 QCN-20261015-002 病）
 
 
 def _gate_regression():
     ok = True
+    n_ck = 0
 
     def ck(name, cond, detail=""):
-        nonlocal ok
+        nonlocal ok, n_ck
+        n_ck += 1
         print("  %s %s%s" % ("✅" if cond else "❌", name, "" if cond else " ← " + detail))
         ok = ok and bool(cond)
 
-    for skill, t, why in _GATE_POS:
+    # 夹具技能∉当前 BASE 的技能面 ⇒ ⚪ 显形跳过：判"通过"=没跑过却报绿（假绿），
+    #   判"失败"=不该跑的报红（假红）。作者面([记忆共享中心]/技能配置)夹具多，注入面
+    #   (~/.qoder/skills·钩子实跑面)只有已装技能——两组名单天然不同，必须显形。
+    have = set(SKILLS)
+
+    def sfx(rows, tag):
+        keep = [r for r in rows if r[0] in have]
+        miss = sorted({r[0] for r in rows if r[0] not in have})
+        if miss:
+            print("  ⚪ %s 组夹具不在当前技能面（BASE=%s）·跳过：%s"
+                  % (tag, BASE, "/".join(miss)))
+        return keep
+
+    pos, neg = sfx(_GATE_POS, "P"), sfx(_GATE_NEG, "N")
+    nohit, exneg, nonuser = sfx(_GATE_NOHIT, "X"), sfx(_GATE_EXEMPT_NEG, "X2"), sfx(_GATE_NONUSER, "X3")
+    grade = sfx(_GATE_STRENGTH, "S")
+
+    for skill, t, why in pos:
         ck("P %s｜%s" % (skill, why), hit(skill, _sanitize(t))[0], "正例被误杀")
-    for skill, t in _GATE_NEG:
+    for skill, t in neg:
         hit_ok, hw, ev = hit(skill, _sanitize(t))
         ck("N %s 必拦｜%s" % (skill, t[:22]), (not hit_ok) and bool(hw), "未被否决（闸失明）→ %s" % ev)
 
-    for skill, t, why in _GATE_NOHIT:
+    for skill, t, why in nohit:
         hit_ok, hw, ev = hit(skill, _sanitize(t))
         ck("X %s 必不命中｜%s" % (skill, why), (not hit_ok) and (not hw),
            "垃圾触发词否决失效 -> hw=%s ev=%s" % (hw, ev))
+    for skill, t, why in exneg:
+        hit_ok, hw, ev = hit(skill, _sanitize(t))
+        ck("X2 %s 必不命中｜%s" % (skill, why), (not hit_ok) and (not hw),
+           "豁免闸失效 -> hw=%s ev=%s" % (hw, ev))
+    for skill, t, why in nonuser:
+        hit_ok, hw, ev = hit(skill, _sanitize(t))
+        ck("X3 %s 必不命中｜%s" % (skill, why), (not hit_ok) and (not hw),
+           "非用户消息层失效 -> hw=%s ev=%s" % (hw, ev))
+
+    # S 强度分级（v3.3.0 刀3·PAT-142）：期望通道与实际通道必须一致。
+    #   weak 的真义=命中只来自词素散列（`笔记`⊂`笔记本`），此时⛔下发祈使指令；
+    #   strong 保留（自家短语整词/命令前缀），否则引擎失去"无触发词也能拉活 Skill"的本业。
+    #   判据只从 hit_detail 的第 4 位取，⛔在测试里另算一遍通道（两把尺子病 QCN-20261015-002）。
+    for skill, t, want in grade:
+        ok_s, hw_s, _ev, weak_s = hit_detail(skill, _sanitize(t))
+        got = "weak" if weak_s else "strong"
+        ck("S %s｜期望=%s 实得=%s" % (skill, want, got),
+           ok_s and bool(hw_s) and got == want,
+           "期望 %s 实得 命中=%s 强度=%s 词=%s" % (want, ok_s, got, hw_s))
 
     if not os.path.isfile(_CORPUS):
         print("  ⚪ C 真语料回归跳过（语料不存在：%s·⛔静默当过）" % _CORPUS)
@@ -595,18 +775,23 @@ def _gate_regression():
         for t in tasks:
             txt = _sanitize(t)
             for skill in SKILLS:
-                was_ok = hit(skill, txt)[0]
-                hw = hit(skill, txt)[1]
+                was_ok, hw, _ev, weak = hit_detail(skill, txt)   # v3.3.0：取数与判据同源，weak 送进闸
                 if was_ok:
                     continue
-                if hw and (_broad_object_veto(hw, txt, extract_words(get_desc(skill))[0])
-                           or _entity_mgmt_veto(hw, txt, extract_words(get_desc(skill))[0])):
+                trig = extract_words(get_desc(skill))[0]
+                if hw and (_broad_object_veto(hw, txt, trig, weak=weak)
+                           or _entity_mgmt_veto(hw, txt, trig)):
                     vetoed.append((skill, t))
                     if any(m in t for m in _DIARY_MARKS) and skill == "daily-buddy":
                         killed_diary.append(t)
+        # ⚠️ C 组诚实边界（v3.3.0 自查发现·⛔冒充仪器）：④日记域豁免使"文本含日记词"与
+        #   "被本闸否决"几乎互斥——killed_diary 只剩"日记词被 _sanitize 剥掉而原文仍有"这一条缝，
+        #   属**近似恒真断言**（成长箱抗体 doctrine 的「恒真形态」）。真·召回损失的仪器是
+        #   改造前后的**语料双向 diff**（/tmp/base_hits.json × 两版 router.route 逐条对比），
+        #   不是本组；本组只保"改动没有在日记类语料上大面积误杀"这一粗筛信号。
         ck("C 真语料 %d 条·daily-buddy 日记类误杀=0" % len(tasks),
            not killed_diary, "误杀 %d 条：%s" % (len(killed_diary), killed_diary[:2]))
-        print("     （语料内本闸共否决 %d 处·抽样：%s）"
+        print("     （语料内两闸共否决 %d 处·抽样：%s）"
               % (len(vetoed), "; ".join("%s‹%s›" % (s, t[:18]) for s, t in vetoed[:3])))
 
     orig = globals()["_broad_object_veto"]
@@ -614,20 +799,60 @@ def _gate_regression():
     globals()["_broad_object_veto"] = lambda *a, **k: []      # 变异：短路双闸
     globals()["_entity_mgmt_veto"] = lambda *a, **k: []
     try:
-        back = [hit(s, _sanitize(t))[0] for s, t in _GATE_NEG]
+        back = [hit(s, _sanitize(t))[0] for s, t in neg]
     finally:
         globals()["_broad_object_veto"] = orig
         globals()["_entity_mgmt_veto"] = orig2
-    ck("M 变异（短路否决）后负例全部复活 ⇒ 否决真在被算", all(back), str(back))
+    if neg:
+        ck("M 变异（短路否决）后负例全部复活 ⇒ 否决真在被算", all(back), str(back))
     orig_j = globals()["_is_junk_trig"]
     globals()["_is_junk_trig"] = lambda w: False          # 变异：短路垃圾否决
     try:
-        junk_back = [hit(s, _sanitize(t))[0] for s, t, _ in _GATE_NOHIT]
+        junk_back = [hit(s, _sanitize(t))[0] for s, t, _ in nohit]
     finally:
         globals()["_is_junk_trig"] = orig_j
-    ck("M2 变异（短路垃圾否决）后 kami 假命中复活，垃圾否决真在被算",
-       all(junk_back), str(junk_back))
-    print("自检结论：%s" % ("全绿 ✅" if ok else "有红 ❌（改表后未过回归=不得上线）"))
+    if nohit:
+        ck("M2 变异（短路垃圾否决）后 kami 假命中复活，垃圾否决真在被算",
+           all(junk_back), str(junk_back))
+    orig_x = globals()["_SEMANTIC_EXEMPT"]
+    globals()["_SEMANTIC_EXEMPT"] = {p for p in orig_x if p[0] != "awaken-memory-system"}
+    try:
+        exempt_back = [hit(s, _sanitize(t))[0] for s, t, _ in exneg]
+    finally:
+        globals()["_SEMANTIC_EXEMPT"] = orig_x
+    if exneg:
+        ck("M3 变异（摘 awaken 豁免）后裸词素负例复活，豁免真在被算",
+           all(exempt_back), str(exempt_back))
+    orig_w = globals()["_WEAK_CHANNELS"]
+    globals()["_WEAK_CHANNELS"] = set()             # 变异：短路强度分级（全判 strong）
+    try:
+        grade_back = [hit_detail(s, _sanitize(t))[3] for s, t, w in grade if w == "weak"]
+    finally:
+        globals()["_WEAK_CHANNELS"] = orig_w
+    if grade_back:
+        ck("M4 变异（清空弱通道表）后 weak 夹具全退化成 strong，分级真在被算",
+           not any(grade_back), str(grade_back))
+    # M5 非用户消息层（v3.3.0 刀4）：两层防御要分别证"各自兜得住 + 全废才复活"，
+    #   只证一头=不知道另一头是不是摆设（PAT-142 实例②的病例形态正是"通知体→硬指令"）。
+    orig_p = globals()["_NON_USER_PREFIXES"]
+    orig_j2 = globals()["_is_junk_trig"]
+    nu = nonuser
+    try:
+        globals()["_NON_USER_PREFIXES"] = ()                     # 只废前缀层
+        only_junk = [hit(s, _sanitize(t))[0] for s, t, _ in nu]
+        globals()["_is_junk_trig"] = lambda w: False             # 两层全废
+        both_off = [hit(s, _sanitize(t))[0] for s, t, _ in nu]
+    finally:
+        globals()["_NON_USER_PREFIXES"] = orig_p
+        globals()["_is_junk_trig"] = orig_j2
+    if nu:
+        ck("M5a 只废前缀层·垃圾词闸单独兜住（非单点依赖）",
+           not any(only_junk), "复活 %s" % [t for t, a in zip(nu, only_junk) if a])
+        ck("M5b 两层全废后通知复活 ⇒ 两层都真在被算（夹具非恒不命中）",
+           all(a for a in both_off), str(both_off))
+    if n_ck == 0:                        # 防"零断言=全绿"：一条都没跑到就不许报绿
+        ck("回归实际执行的断言数>0", False, "当前面 BASE=%s 无夹具可跑" % BASE)
+    print("自检结论：%s（实跑断言 %d 条）" % ("全绿 ✅" if ok else "有红 ❌（改表后未过回归=不得上线）", n_ck))
     return 0 if ok else 1
 
 

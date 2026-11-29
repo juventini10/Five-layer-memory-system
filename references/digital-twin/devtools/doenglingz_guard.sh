@@ -146,7 +146,7 @@ W1_WATERMARK = os.path.join(os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.ex
 THIS_SRC = "workbuddy"
 W1_PROOF = "童灵上岗"
 # ── W1 兑现判据 v1.121 全件按序（2026-10-06 二次追平·逐字照共脚本 py 件移植·⛔共脚本零改动）──
-_DLZ_SSOT_SPEC = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "数字分身", "童灵·人格规格书.md")
+_DLZ_SSOT_SPEC = os.path.join(os.environ["DG_MC"], "数字分身", "童灵·人格规格书.md")
 def _identity_anchors():
     try:
         for ln in open(_DLZ_SSOT_SPEC, encoding="utf-8"):

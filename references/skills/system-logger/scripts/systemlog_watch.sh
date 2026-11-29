@@ -15,12 +15,9 @@ LOGFILE="$DIR/.watch.log"
 # 串行化提交（根治"守护提交 vs 手动提交"锁域分裂：与 git_commit_safe.sh 共享 .git-commit.lock）
 # 守护与手动提交统一走同一 flock → 同机跨进程真串行 → 消除 .git/objects 并发写争用（EPERM on tmp_obj）
 # 失败放行·不阻塞守护（守护首要职责是归一化/自愈，checkpoint 提交只是固化·不达标则下次事件再试）
-# git_commit_safe 定位（2026-10-23 皮叔令「必须修」：脚本中心阶段3移位后本行曾写死旧路→存在性假→长期走兜底=提交串行降级；
-# 同 append_log_entry._guard_script_path 先例——候选序取首个存在件，旧路保留作回滚兼容）
-GCS=""
-for _cand in "[记忆共享中心]/脚本中心/git_commit_safe.sh" "[记忆共享中心]/脚本中心/git_commit_safe.sh"; do
-  [ -f "$_cand" ] && { GCS="$_cand"; break; }
-done
+# git_commit_safe 定位（2026-11-29 根治·脚本中心阶段3移位后真身位于脚本中心根）：
+# 只认现行唯一真源；旧开发工具路径不再作为运行时候选，避免存在性假与静默降级。
+GCS="[记忆共享中心]/脚本中心/git_commit_safe.sh"
 gcs_commit() {
   local msg="$1" f="$2"
   if [ -x "$GCS" ]; then

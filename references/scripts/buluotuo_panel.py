@@ -29,7 +29,7 @@ import glob
 from datetime import datetime
 
 MC = os.path.expanduser("[记忆共享中心]")
-SYSLOG = os.path.join(MC, "开发工具/logs/runtime")
+SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 DEV = os.path.join(MC, "开发工具")
 GUARD_SPEC = os.path.join(MC, "记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md")
 KANBAN = os.path.join(MC, "记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md")

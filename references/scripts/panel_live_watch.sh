@@ -17,19 +17,27 @@ run_py() { env -u PYTHONHOME -u PYTHONPATH python3 "$@"; }
 #   而安装器 ①生成脚本中心 是**平铺**复制到 <MC>/脚本中心/ 根（子目录层级不交付），
 #   端用户机上这些路径必 FileNotFoundError；作者机上又确实存在子目录布局——单边写死两边必坏一边。
 #   修法＝先解析 MC 根（env 优先），再按「子目录 → 平铺」双候选回落，两边同时成立；⛔不猜、找不到就显形。
-_self_mc() {  # 自定位：本件位于 <MC>/脚本中心/[子目录]/ ⇒ 上溯 1~2 级即 MC（⛔不写死记忆中心名·两端同构）
-  local d="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)" a b
-  for a in "$d/../.." "$d/.."; do
-    b="$(cd "$a" 2>/dev/null && pwd)" || continue
-    [ -d "$b/脚本中心" ] && { printf '%s\n' "$b"; return 0; }
+_self_mc() {  # 按脚本真实路径向上找名为 脚本中心 的目录，取其父目录
+  local d
+  d="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || return 1
+  while [ "$d" != "/" ]; do
+    [ "$(basename "$d")" = "脚本中心" ] && { dirname "$d"; return 0; }
+    d="$(dirname "$d")"
   done
   return 1
 }
 MC_ROOT="${MEMORY_CENTER:-${BULUOTUO_MC:-$(_self_mc || true)}}"
-if [ -z "$MC_ROOT" ]; then
-  echo "[panel_live_watch][FATAL] 未定位记忆共享中心根（env MEMORY_CENTER/BULUOTUO_MC 未设且自定位失败）⇒ 退出，⛔不猜路径" >&2
+if [ -z "$MC_ROOT" ] || [ "${MC_ROOT#/}" = "$MC_ROOT" ]; then
+  echo "[panel_live_watch][FATAL] 记忆共享中心根必须为绝对路径（env MEMORY_CENTER/BULUOTUO_MC 未设且自定位失败）⇒ 退出，⛔不猜路径" >&2
   exit 3
 fi
+LOG="$MC_ROOT/脚本中心/logs/panel_live_watch.log"
+
+if [ "${1:-}" = "--probe" ]; then
+  printf 'MC_ROOT=%s\nLOG=%s\n' "$MC_ROOT" "$LOG"
+  exit 0
+fi
+
 resolve_py() {  # $1=子目录相对路径（作者机布局） $2=文件名（端用户机平铺布局）
   local sub="$1" base="$2" cand
   for cand in "$MC_ROOT/脚本中心/$sub/$base" "$MC_ROOT/脚本中心/$base"; do
@@ -41,6 +49,10 @@ resolve_py() {  # $1=子目录相对路径（作者机布局） $2=文件名（�
   return 1
 }
 PANEL_PY=$(resolve_py "内容创作" "panel_snapshot.py" || true)
+# 2026-11-04 告警出口同治：装机面 ①生成脚本中心 是**平铺**的，告警件落 <MC>/脚本中心/panel_alert.sh，
+#   而调用行原硬编 内容创作/ 子目录 ⇒ 端用户机上"喊不出去"的通道本身第二次静默死（与 2026-10-26 同病）。
+#   修法＝与 PANEL_PY 同走 resolve_py 三档候选（子目录→平铺→find），⛔不再写死层级。
+ALERT_SH=$(resolve_py "内容创作" "panel_alert.sh" || true)
 EVO_PY=$(resolve_py "记忆蒸馏" "evolution_deviation.py" || true)
 # 2026-09-27 童灵根治：渲染后必须补碰撞合并——panel_snapshot 重渲染会整体覆盖 HTML，
 # 冲掉 07:30 链 merge_collision_viz.py 合并的碰撞仪表盘（幂等，重复跑安全）
@@ -48,7 +60,6 @@ MERGE_PY="$MC_ROOT/可视化呈现/scripts/merge_collision_viz.py"
 # 2026-10-26 五环节环P3：认知盲区轴模块同病同治——重渲染覆盖HTML，注入器必须同链补跑（幂等·重复安全）
 MERGE2_PY="$MC_ROOT/可视化呈现/scripts/merge_suspend_axis.py"
 MERGE3_PY="$MC_ROOT/可视化呈现/scripts/merge_twin_axis.py"
-LOG="$MC_ROOT/脚本中心/logs/panel_live_watch.log"
 
 mkdir -p "$(dirname "$LOG")"
 
@@ -59,16 +70,14 @@ WATCH=(
   "$HOME/.workbuddy-ai/settings.json"
   "$HOME/.qoder-cn/settings.json"
   "$HOME/.qoder/settings.json"
-  "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md"
-  "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
-  "[记忆共享中心]/自定义层/待完成工作/okr_quarter.json"
-  # 2026-10-23 根治：面板实读 SYSLOG=开发工具/logs/runtime（panel_snapshot.py:112），
-  # 原监听 脚本中心/logs/runtime 是告警/控制日志目录（12件 vs 133件）→ 指标变了从不触发
-  "[记忆共享中心]/脚本中心/logs/runtime/"
-  "[记忆共享中心]/成长箱/免疫复发记录.md"
-  "[记忆共享中心]/成长箱/experience/规范反哺日志.md"
-  "[记忆共享中心]/变更日志.md"
-  "[记忆共享中心]/脚本中心/logs/"
+  "$MC_ROOT/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md"
+  "$MC_ROOT/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
+  "$MC_ROOT/自定义层/待完成工作/okr_quarter.json"
+  "$MC_ROOT/脚本中心/logs/runtime/"
+  "$MC_ROOT/成长箱/免疫复发记录.md"
+  "$MC_ROOT/成长箱/experience/规范反哺日志.md"
+  "$MC_ROOT/变更日志.md"
+  "$MC_ROOT/脚本中心/logs/"
 )
 
 echo "[panel_live_watch] 启动 $(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG"
@@ -89,7 +98,15 @@ on_change() {
     echo "[panel_live_watch] 重渲染 $(date '+%H:%M:%S') 数据源变更自动刷新" >> "$LOG" || \
     echo "[panel_live_watch] 重渲染失败 $(date '+%H:%M:%S')" >> "$LOG"
     # v0.3（2026-10-07 野根根治轮·QoderCN）：失败必须显形——原只记日志=静默崩 4 小时无人喊
-    python3 -c 'import sys, os; sys.path.insert(0, os.path.expanduser(os.environ.get("MC_ROOT" ,"$MC_ROOT"))); import hook_protocol; hook_protocol.alert("刷新守护", "panel_live_watch 重渲染失败·活面板停摆（详见 脚本中心/logs/panel_live_watch.log 末行）")' >> "$LOG" 2>&1 || true
+    # 2026-11-03 路径同源回扫根治：原内嵌 -c 的单引号使 $MC_ROOT 兜底成字面量→import 必炸→显形通道自身静默死（实测 log 末行 ModuleNotFoundError）；改走 panel_alert.sh 自定位 helper
+    if [ -n "${ALERT_SH:-}" ]; then
+      # 2026-11-04 同治第二处：helper 自己回退到 $HOME/个人AI档案（装机端必不存在），
+      #   而本件已用 env→自定位把 MC_ROOT 解析对了 ⇒ 显式传 MEMORY_CENTER，⛔让告警件二次猜根。
+      MEMORY_CENTER="$MC_ROOT" bash "$ALERT_SH" "刷新守护" "panel_live_watch 重渲染失败·活面板停摆（详见 脚本中心/logs/panel_live_watch.log 末行）" >> "$LOG" 2>&1 || true
+    else
+      # 告警出口自身不可达 → 至少把"没喊出去"这件事写进日志（⛔静默死正是 v0.3 与 11-03 两轮根治的对象）
+      echo "[panel_live_watch][WARN] panel_alert.sh 不可达 ⇒ 本次告警只落日志，未弹提示" >> "$LOG"
+    fi
 }
 
 # 冷启动自愈：守护拉起即重算当日指标并初始渲染，保证"打开网页即最新"

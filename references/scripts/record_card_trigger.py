@@ -13,7 +13,7 @@ v0.2（2026-09-22 童灵 D3 根治）：适配产品 Stop 真实 transcript=`ses
      采纳判定仍走"人工从触发台账挑依据型→引用台账"。
 自反馈污染防护（复用 audit_search_kb.strip_inject 精神）：
      注入块的 Top-3 卡号不得计入触发（否则"注入过"被虚报成"用了"）→ 先 strip_inject 再扫。
-设计纪律（Hook 三纪律）：只记录不拦截(exit0) / 失败默认放行(全 try) / 保守判定(仅 assistant 正文+strip 注入)。
+设计纪律（Hook 三纪律）：只记录不拦截 / 运行失败默认放行(exit0) / 台账路径未解析时显式失败(exit2)，禁止按占位符建目录 / 保守判定(仅 assistant 正文+strip 注入)。
 跨工具中立：公共脚本住 知识联邦引擎/scripts/（顶层·2026-10-12 迁顶层），各端 Stop 钩子接入即生效。
 
 用法：
@@ -88,6 +88,22 @@ except ImportError:
     pass
 
 
+class LedgerPathError(RuntimeError):
+    pass
+
+
+_DIARY_PLACEHOLDER = "[" + "日记仓库" + "]"
+
+
+def _ledger_path():
+    path = os.path.expanduser(os.path.expandvars(str(LEDGER)))
+    if not path:
+        raise LedgerPathError("TRIGGER_LEDGER 为空")
+    if _DIARY_PLACEHOLDER in path:
+        raise LedgerPathError("触发台账路径仍含未解析占位符: %s" % path)
+    return path
+
+
 def detect_host(transcript_path):
     p = str(transcript_path or "")
     for host, frag in HOST_FRAGMENTS:
@@ -119,12 +135,13 @@ def read_assistant_text(path):
     return "\n".join(_tr.assistant_texts(path))
 
 
-def load_keys():
+def load_keys(path=None):
     """读台账已有 (卡号,日期,session) 键集，用于幂等"""
+    path = _ledger_path() if path is None else path
     keys = set()
-    if not os.path.exists(LEDGER):
+    if not os.path.exists(path):
         return keys
-    with open(LEDGER, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             if line.startswith("|") and KEY_RE.search(line):
                 cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -150,13 +167,14 @@ def run(transcript_path, session_hint=""):
                 cnt[_z] += 1
     if not cnt:
         return 0
-    keys = load_keys()
+    ledger = _ledger_path()
+    keys = load_keys(ledger)
     new = [(card, n) for card, n in cnt.items() if (card, date, session) not in keys]
     if not new:
         return 0
     host = detect_host(transcript_path)
-    os.makedirs(os.path.dirname(LEDGER), exist_ok=True)
-    with open(LEDGER, "a", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(ledger), exist_ok=True)
+    with open(ledger, "a", encoding="utf-8") as f:
         if _fcntl is not None:
             _fcntl.flock(f, _fcntl.LOCK_EX)
         elif _msvcrt is not None:                 # Windows 等价锁
@@ -250,6 +268,20 @@ def self_test():
     print("  %s MUT:%s 文本读取位置哑 → 注入/thinking/progress 卡号混入（混入=%s/%s/%s）"
           % ("✅" if _caught else "❌", "OK" if _caught else "FAIL",
              "#S777" in _mtxt, "#S888" in _mtxt, "#S999" in _mtxt))
+    _bad = os.path.join(d, _DIARY_PLACEHOLDER, "触发台账.md")
+    globals()["LEDGER"] = _bad
+    try:
+        try:
+            run(tp, "selftest-badpath")
+        except LedgerPathError:
+            pass
+        else:
+            raise AssertionError("未解析占位符必须抛 LedgerPathError")
+        if os.path.exists(os.path.dirname(_bad)):
+            raise AssertionError("未解析占位符不得创建目录")
+    finally:
+        globals()["LEDGER"] = os.path.join(d, "t.md")
+    print("  ✅ PATH:GUARD 未解析占位符→报错且不建目录")
     print("[PASS] self-test OK\n" + txt)
     return 0 if _caught else 1
 
@@ -283,8 +315,9 @@ def doctor():
     print("  本机无此端:", ", ".join(missing_file) or "(无)")
 
     dist = Counter()
-    if os.path.exists(LEDGER):
-        with open(LEDGER, encoding="utf-8") as f:
+    ledger = _ledger_path()
+    if os.path.exists(ledger):
+        with open(ledger, encoding="utf-8") as f:
             for line in f:
                 if line.startswith("|") and "#S" in line:
                     cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -319,6 +352,9 @@ if __name__ == "__main__":
         tp = payload.get("transcript_path") or payload.get("transcriptPath") or ""
         sid = str(payload.get("session_id") or "")
         sys.exit(run(tp, sid[:16]))
+    except LedgerPathError as e:
+        sys.stderr.write("record_card_trigger path-error: %s\n" % e)
+        sys.exit(2)
     except Exception as e:
         sys.stderr.write("record_card_trigger fail-open: %s\n" % e)
         sys.exit(0)

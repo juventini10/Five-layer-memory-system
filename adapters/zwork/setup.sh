@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup.sh — Zwork 端对账器（平台托管型·对账吸收模式·幂等·fail-loud）·v0.3（2026-10-26＋装载通道三步＋端实体首装交付）
+# setup.sh — Zwork 端对账器（平台托管型·对账吸收模式·幂等·fail-loud）·v0.4（2026-11-03＋AGENTS.md 正门桥 ~/.zwork 三槽首位·兜底桥留任）
 # 端分立铁律：本端=AutoClaw 新客户端（zwork 运行时·🧠）·⛔与 ~/.openclaw-autoclaw（旧客户端·🦞）混同
 # 本端无盘上规则注入面：五系统文件等价物=端自有实体——本脚本只对账，⛔覆盖端实体（条文48 端自持有律）
 # 用法: bash setup.sh [记忆共享中心绝对路径] ；演练: DRY=1 bash setup.sh
@@ -87,9 +87,32 @@ TS="$MC/数字分身/scripts/last_run_doenglingz_slice_watch.ts"
 if [ -f "$TS" ]; then say "  ✅ W2 心跳文件在场（末次: $(cat "$TS" 2>/dev/null)）"; else say "${YELLOW}  🟡 W2 心跳未建（蒸馏调度域·非阻塞）${NC}"; fi
 
 
-say "${CYAN}[4/4] 装载通道（AGENTS.md 桥+技能根+审批·v0.2 起·全部幂等）${NC}"
-# [4a] AGENTS.md 机械桥：~/.pi/agent/AGENTS.md → 端真源（dist 实证 pi-user priority1 每 Run 自动装配）
-PI_DIR="$HOME/.pi/agent"
+say "${CYAN}[4/4] 装载通道（AGENTS.md 正门桥+兜底桥+技能根+审批·v0.2 起·全部幂等）${NC}"
+# [4a-0] AGENTS.md 正门桥（2026-11-03）：~/.zwork/AGENTS.md → 端真源
+# dist 实证（AutoClaw2 main.cjs wMo()）：运行时装配=adn=[.zwork/.zcode/.claude] 三槽首个存在者胜出，
+# ~/.pi/agent 桥仅三槽全空时兜底 ⇒ 正门缺位时被 ~/.zcode/AGENTS.md（ZCode 端真身）或 ~/.claude/CLAUDE.md 顶替注入（跨端污染·11-03 作者机实证）。
+ZWBRIDGE="$HOME/.zwork/AGENTS.md"
+if [ -f "$ZW_DIR/AGENTS.md" ]; then
+  if [ -L "$ZWBRIDGE" ]; then
+    CUR="$(readlink "$ZWBRIDGE")"
+    if [ "$CUR" = "$ZW_DIR/AGENTS.md" ]; then
+      say "  ✅ AGENTS.md 正门桥在位（~/.zwork → 端真源·跳过）"
+    else
+      run ln -sfn "$ZW_DIR/AGENTS.md" "$ZWBRIDGE" && say "  ✅ AGENTS.md 正门桥已改指端真源（原: ${CUR}）" || { say "${RED}  ❌ 正门桥改指失败${NC}"; FAIL=1; }
+    fi
+  elif [ -e "$ZWBRIDGE" ]; then
+    say "${RED}  ❌ $ZWBRIDGE 为普通文件（非桥）——⛔不覆盖用户文件，请人工裁决（正确形态=软链→端真源）${NC}"; FAIL=1
+  else
+    run mkdir -p "$HOME/.zwork"
+    run ln -s "$ZW_DIR/AGENTS.md" "$ZWBRIDGE" && say "  ✅ AGENTS.md 正门桥已建: ~/.zwork/AGENTS.md → 端真源（三槽首位·装配正门）" || { say "${RED}  ❌ 正门桥创建失败${NC}"; FAIL=1; }
+  fi
+else
+  say "${YELLOW}  🟡 端真源 AGENTS.md 缺（[2/4] 已报）——正门桥跳过${NC}"
+fi
+# [4a] AGENTS.md 兜底桥：~/.pi/agent/AGENTS.md → 端真源（三槽全空时兜底·正门=[4a-0]）
+# ⚠️ 2026-11-01 隔离链根治：pi 客户端固定读 ~/.pi/agent ⇒ 该面是**端真机专属面**，
+#    但隔离装（DOENGLINGZ_CONFIG_DIR 已设）不得写真机 ⇒ 加 PI_AGENT_DIR 覆盖口供隔离验证用。
+PI_DIR="${PI_AGENT_DIR:-$HOME/.pi/agent}"
 BRIDGE="$PI_DIR/AGENTS.md"
 if [ -f "$ZW_DIR/AGENTS.md" ]; then
   if [ -L "$BRIDGE" ]; then
@@ -114,7 +137,7 @@ if [ -d "$R1" ] && [ -d "$R2" ]; then
   if [ "$DRY" = "1" ]; then
     say "  ${CYAN}[dry]${NC} python3 合并 settings.json skills += [$R1, $R2]"
   else
-    OUT=$(python3 - "$HOME/.pi/agent/settings.json" "$R1" "$R2" <<'PYSET'
+    OUT=$(python3 - "$PI_DIR/settings.json" "$R1" "$R2" <<'PYSET'
 import json, sys, os, io
 p, r1, r2 = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(os.path.dirname(p), exist_ok=True)

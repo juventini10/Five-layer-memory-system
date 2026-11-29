@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_tree_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_tree_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """
 tsl_tree_hook.py — TSL 树强制产出件（WB 端 Stop 链·v1.4）
@@ -32,7 +32,10 @@ try:
 except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import os, re, sys, json, subprocess
+import tsl_round as _tr
 from datetime import datetime, timedelta
+
+__version__ = "v1.8"  # v1.8（2026-11-29·全端单生产者）：所有端 Stop 只验 round artifact，不再产树；生产统一交给 tsl_emit。
 
 # v1.2（2026-09-30 by ZCode·皮叔令「遗留3项按ZCode端特性做最优适配」）：跨端适配三改——
 #   ① OUT env 化（TSL_TREE_OUT·ZCode 独立树槽 ~/.zcode/tsl_last_tree.md·根除 WB/ZCode 共槽互相覆盖；
@@ -42,7 +45,7 @@ from datetime import datetime, timedelta
 #      无 session_id 的宿主退回全局最新行（向后兼容）
 #   ③ VERIFY try 链：同目录自推导 → 作者侧 → 包部署面（用户侧 devtools 与本件同落点）
 HOME = os.path.expanduser("~")
-STAMPS = os.path.join(HOME, ".cache", "tsl_verify", "stamps.log")
+STAMPS = os.environ.get("TSL_STAMPS") or os.path.join(HOME, ".cache", "tsl_verify", "stamps.log")  # 2026-11-03 补测试缝（对齐 TSL_VERIFY_CACHE 先例·守卫规范 §3.9「自测须可整根重定向缓存根」）：原硬编码致 --self-test 与真盘 ~/.cache 耦合，单跑 8/8 而聚合器跑 7/8（不可复现的自测=没有自测）
 OUT = os.environ.get("TSL_TREE_OUT") or os.path.join(HOME, ".workbuddy", "tsl_last_tree.md")
 VERIFY_CANDIDATES = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "tsl_verify.py"),
@@ -111,24 +114,54 @@ def _get_assistant_text(payload):
     return ""
 
 
-def _assistant_pasted_tree(text, stamp):
-    """v1.4 change①：本回合回复是否已含合法 TSL 树（已 relay）。
-    判据：含 TSL 形态标记 + 至少一个真实 stamp（在 stamps.log 中·非手绘）。
-    优先比对本回合产出的 stamp；回退到「任一 stamp 真实存在于 stamps.log」（=脚本产出）。"""
-    if not text:
+_TREE_MARKERS = ("TSL-stamp", "🧾 TSL 机械核验", "├─ L0", "├─ L7-", "TSL会话评级")  # 2026-11-03 提为常量：pasted 与 why 两函数共用·防各写一份分叉
+
+
+def _stamp_verifiable(stamps):
+    """stamp 是否有机械凭证（脚本产出证据）：stamps.log 命中 或 trees/<stamp>.txt 落盘。
+    判据语义与 v1.4②/v1.5③ 逐字等价（仅抽公共函数，⛔不放宽不收紧）。"""
+    if not stamps:
         return False
-    if not any(_mk in text for _mk in ("TSL-stamp", "🧾 TSL 机械核验", "├─ L0", "├─ L7-", "TSL会话评级")):
-        return False
-    stamps = re.findall(r"TSL-stamp\s+([0-9a-f]{8})", text)
-    if stamp and stamp in stamps:
-        return True
-    if stamps and os.path.isfile(STAMPS):
+    if os.path.isfile(STAMPS):
         try:
             blob = open(STAMPS, encoding="utf-8", errors="replace").read()
             if any(s in blob for s in stamps):
                 return True
         except Exception:
             pass
+    trees_dir = os.path.join(os.path.dirname(STAMPS), "trees")
+    return any(os.path.isfile(os.path.join(trees_dir, s + ".txt")) for s in stamps)
+
+
+def _relay_why(text, stamp):
+    """2026-11-03 观测插桩（真因定位用·⛔不参与判定）：判缺时给出失败分支名。
+    病根：本件历史上只把「树全文」吐给 AI，从不吐「为什么判缺」⇒ AI 只能反推机制
+    （2026-11-03 实测连提 5 假设全被自测否证·见 内部记录）。把推理对象变成读数字段。"""
+    if not text:
+        return "empty-text(payload 无消息键且 transcript 回退为空)"
+    if not any(mk in text for mk in _TREE_MARKERS):
+        return "no-tree-marker"
+    stamps = re.findall(r"TSL-stamp\s+([0-9a-f]{8})", text)
+    if not stamps:
+        return "no-stamp-token"
+    if stamp and stamp in stamps:
+        return ""
+    return "" if _stamp_verifiable(stamps) else "stamp-unverifiable:" + ",".join(stamps[:3])
+
+
+def _assistant_pasted_tree(text, stamp):
+    """v1.4 change①：本回合回复是否已含合法 TSL 树（已 relay）。
+    判据：含 TSL 形态标记 + 至少一个真实 stamp（在 stamps.log 中·非手绘）。
+    优先比对本回合产出的 stamp；回退到「任一 stamp 真实存在于 stamps.log」（=脚本产出）。"""
+    if not text:
+        return False
+    if not any(_mk in text for _mk in _TREE_MARKERS):
+        return False
+    stamps = re.findall(r"TSL-stamp\s+([0-9a-f]{8})", text)
+    if stamp and stamp in stamps:
+        return True
+    if _stamp_verifiable(stamps):
+        return True
     # v1.5 判据③（2026-10-14 你「彻底解决双树」）：AI 自跑树的 stamp 接受 trees/ 落盘文件为机械证据
     # 根因：tsl_verify 被管道消费致 SIGKILL 时 stamps.log 可缺写，但 trees/{stamp}.txt 先写后打印仍可存在；
     #       原判据只认本回合钩子 stamp+stamps.log，同窗自跑树 stamp 必与钩子后跑树不同→死性双树。
@@ -148,13 +181,16 @@ def _fire_state_get():
         return {}
 
 
-def _fire_state_set(sid, since, stamp, status):
+def _fire_state_set(sid, since, stamp, status, diag=None):
     try:
         os.makedirs(os.path.dirname(FIRE_STATE), exist_ok=True)
+        _rec = {"sid": sid, "since": since, "stamp": stamp,
+                "status": status,
+                "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+        if diag:
+            _rec["diag"] = diag   # 2026-11-03 观测面：判缺现场读数（它当时看到了什么）
         with open(FIRE_STATE, "w", encoding="utf-8") as f:
-            json.dump({"sid": sid, "since": since, "stamp": stamp,
-                       "status": status,
-                       "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}, f)
+            json.dump(_rec, f)
     except Exception:
         pass
 
@@ -291,7 +327,112 @@ def last_window():
     return (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
 
 
+def _self_test():
+    """2026-11-03 新增（守卫规范 §3.9·5/§3.0·5）：改守卫必带自测·含 E2E 真跑 main() 子进程。
+    病根自指：本件此前无 --self-test，判缺逻辑退化只能靠你追问发现（§3.9 点名 tsl_closeout_guard
+    「self-test 10/10 而每次 Stop 都崩」同族）。夹具全 env 隔离临时目录，退出即删（幂等自清理）。"""
+    import tempfile, shutil, subprocess, sys as _s
+    tmp = tempfile.mkdtemp(prefix="tslhook_selftest_")
+    ok = fail = skip = 0
+    def ck(name, cond, note=""):
+        nonlocal ok, fail
+        if cond:
+            ok += 1; print("  \u2705 %s %s" % (name, note))
+        else:
+            fail += 1; print("  \U0001f534 %s %s" % (name, note))
+    try:
+        # —— 内部函数 4 例：判缺原因四分支 ——
+        ck("U1 空文本→empty-text", _relay_why("", "deadbeef").startswith("empty-text"))
+        ck("U2 无标记→no-tree-marker", _relay_why("今天没贴树", "deadbeef") == "no-tree-marker")
+        ck("U3 有标记无章→no-stamp-token",
+           _relay_why("\U0001f9fe TSL 机械核验 但没有章", "deadbeef") == "no-stamp-token")
+        ghost = "00000000"
+        if _stamp_verifiable([ghost]):
+            skip += 1; print("  \u23ed U4 幽灵章例跳过（碰撞真存档·不静默）")
+        else:
+            ck("U4 幽灵章→stamp-unverifiable",
+               _relay_why("├─ L0 x\nTSL-stamp " + ghost, "deadbeef").startswith("stamp-unverifiable"))
+        # —— U5 同源锁：pasted 与 why 不得分叉（判据改一侧必被此例逮）——
+        samples = [("", "deadbeef"), ("没树", "deadbeef"), ("├─ L0 无章", "deadbeef"),
+                   ("├─ L0\nTSL-stamp " + ghost, "deadbeef"),
+                   ("├─ L0\nTSL-stamp deadbeef", "deadbeef")]
+        div = [(a, b) for a, b in samples if _assistant_pasted_tree(a, b) != (_relay_why(a, b) == "")]
+        ck("U5 同源锁 pasted\u2261(why空)", not div, "分叉=%s" % div[:2])
+        # —— E2E：真跑 main() 子进程（§3.9 硬条款·只调内部函数=守卫死了也全绿）——
+        env = dict(os.environ)
+        env.update({"TSL_TREE_OUT": os.path.join(tmp, "tree.md"),
+                    "TSL_FIRE_STATE": os.path.join(tmp, "fire.json"),
+                    "TSL_INJECT_STATE": os.path.join(tmp, "inject.json"),
+                    "TSL_HOOK_RAN": os.path.join(tmp, "ran.json"),
+                    "TSL_VERIFY_CACHE": os.path.join(tmp, "cache"),
+                    "TSL_STAMPS": os.path.join(tmp, "cache", "stamps.log")})
+        os.makedirs(env["TSL_VERIFY_CACHE"], exist_ok=True)
+        with open(env["TSL_INJECT_STATE"], "w", encoding="utf-8") as f:
+            f.write(json.dumps({"session_id": "probe-sid", "d_tier": "D3"}) + "\n")
+        me = os.path.abspath(__file__)
+
+        def _mk_transcript(body, tag):
+            fp = os.path.join(tmp, tag + ".jsonl")
+            with open(fp, "w", encoding="utf-8") as f:
+                # 载荷形态按本端真结构构造（message.content[].text·2026-11-03 实测 task-f62.jsonl）
+                #   ——夹具格式错≠被测件坏：首版用 message=字符串 致 assistant_texts 读空，
+                #   E1/E2 双双走「回退为空」分支，测不到 relay 正路（本条即那次自曝的留痕）。
+                f.write(json.dumps({"role": "assistant",
+                                     "message": {"content": [{"type": "text", "text": body}]}},
+                                    ensure_ascii=False) + "\n")
+            return fp
+
+        # E1 无 round artifact → rc0 + alarm true（只验不产）
+        tp = _mk_transcript("这回合我没贴任何树", "notree")
+        r = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "probe-sid", "transcript_path": tp}),
+                           capture_output=True, text=True, timeout=180, env=env, cwd=tmp)
+        ck("E1 无 round→alarm true", r.returncode == 0 and '"alarm": true' in (r.stdout or ""),
+           "rc=%d out=%s" % (r.returncode, (r.stdout or "")[:120]))
+        # E2 旧 Stop 产树模式已退役：此例改为显形跳过，不冒充覆盖
+        skip += 1; print("  \u23ed E2 旧 Stop 产树模式已退役（由 E4 单生产者覆盖）")
+        # E3 why 非恒空（有牙哨兵）
+        ck("E3 why 非恒空（有牙哨兵）", _relay_why("随便一段没有树的文本", "deadbeef") != "")
+        # E4 Qoder CN：Stop 只验不产，错端/错 bundle 不生成新 stamp。
+        qroot = os.path.join(tmp, ".qoder-cn")
+        os.makedirs(qroot)
+        now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(os.path.join(qroot, "ups_aggregator_ledger.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now_s, "session_id": "qcn-sid", "bundle_id": "qcn-b1"}) + "\n")
+        with open(os.path.join(qroot, "doenglingz_inject_state.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"),
+                                "session_id": "qcn-sid", "d_tier": "D3"}) + "\n")
+        qbody = "🧾 TSL 机械核验 v0.11.16\n├─ L0 接入态 ✅做到\n🔏 TSL-stamp deadbeef\n"
+        qart = {"round_id": "qcn-b1", "session_id": "qcn-sid", "bundle_id": "qcn-b1",
+                "since": "2026-11-29 13:00", "stamp": "deadbeef",
+                "stdout_sha256": _tr.sha256_text(qbody), "tree_sha256": "cafebabe",
+                "full_stdout": qbody, "created_at": now_s}
+        qrp = os.path.join(qroot, "tsl_round.json")
+        _tr.atomic_write_json(qrp, qart)
+        qtp = _mk_transcript(_tr.fenced_block(qbody), "qcn-pasted")
+        qenv = dict(env)
+        qenv.update({"DOENGLINGZ_CONFIG_DIR": qroot, "WORKBUDDY_CONFIG_DIR": qroot,
+                     "TSL_CONFIG_ROOT": qroot, "TSL_ROUND_PATH": qrp,
+                     "TSL_INJECT_STATE": os.path.join(qroot, "doenglingz_inject_state.json"),
+                     "TSL_HOOK_RAN": os.path.join(qroot, "tsl_tree_hook_ran.json"),
+                     "TSL_FIRE_STATE": os.path.join(qroot, "tsl_tree_fire_state.json")})
+        qr = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "qcn-sid", "transcript_path": qtp}),
+                            capture_output=True, text=True, timeout=60, env=qenv, cwd=tmp)
+        ck("E4 Qoder CN 只验不产", qr.returncode == 0 and '"verify-only"' in (qr.stdout or "")
+           and json.load(open(qrp, encoding="utf-8"))["stamp"] == "deadbeef")
+        badtp = _mk_transcript("没有 TSL block", "qcn-missing")
+        qr2 = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "qcn-sid", "transcript_path": badtp}),
+                             capture_output=True, text=True, timeout=60, env=qenv, cwd=tmp)
+        ck("E5 Qoder CN 缺树只告警不产新树", qr2.returncode == 0 and '"alarm": true' in (qr2.stdout or "")
+           and json.load(open(qrp, encoding="utf-8"))["stamp"] == "deadbeef")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("[tsl_tree_hook self-test] %d/%d 通过（跳过 %d）" % (ok, ok + fail, skip))
+    return 0 if fail == 0 else 1
+
+
 def main():
+    if "--self-test" in sys.argv:      # 2026-11-03 补：先于 stdin 读（否则自测会阻塞等载荷）
+        sys.exit(_self_test())
     payload = _read_payload()
     sid = _stdin_session_id(payload)
     tier = session_d_tier(sid)
@@ -300,6 +441,29 @@ def main():
         _fire_state_clear()   # v1.4：清残留（防跨回合误触发·非 D3 无树义务）
         print(json.dumps({"tsl_tree": "skip",
                           "reason": "non-D3 (%s): TSL tree only for D3" % (tier or "no-tier")}))
+        return
+    if not sid:
+        print(json.dumps({"tsl_tree": "skip", "reason": "no session_id"}))
+        return
+    # v1.8 全端单生产者：Stop 只读 round artifact 做对账，⛔不再调用 tsl_verify。
+    if _END_ROOT:
+        art = _tr.load_round()
+        latest = _tr.latest_bundle(sid, _END_ROOT)
+        bid = str((latest or art or {}).get("bundle_id", ""))
+        text = _get_assistant_text(payload)
+        tp = payload.get("transcript_path") if isinstance(payload, dict) else ""
+        if tp:
+            text = _tr.round_text_from_transcript(tp) or text
+        ok, why = _tr.validate_reply(text, art, sid, bid)
+        stamp = str((art or {}).get("stamp", ""))
+        _mark_hook_ran(sid, stamp)
+        if ok:
+            print(json.dumps({"tsl_tree": "verify-only", "pasted": True,
+                              "stamp": stamp, "bundle": bid, "alarm": False}))
+        else:
+            print(json.dumps({"tsl_tree": "missing", "pasted": False,
+                              "stamp": stamp, "bundle": bid, "alarm": True,
+                              "reason": why}))
         return
     if not os.path.exists(VERIFY):
         print(json.dumps({"tsl_tree": "skip", "reason": "tsl_verify.py not found"}))
@@ -353,11 +517,16 @@ def main():
         return
 
     # ── 六改点②：未贴→exit 2 + stderr 注入「补贴指令 + 树全文」踢回 ──
-    _fire_state_set(sid, since, stamp, "kicked")
+    _why = _relay_why(text, stamp)
+    _fire_state_set(sid, since, stamp, "kicked", diag={
+        "why": _why, "text_len": len(text or ""), "payload_keys": sorted(payload.keys())[:14]})
     sys.stderr.write(
         "\n【TSL 树缺失·必须补贴·Stop 钩子拦截】本轮为 D3 上岗回合，TSL 核验树已由 Stop 钩子机械产出，"
-        "但你的回复末段未逐行 relay。请在本轮回复末段**原样粘贴**以下 TSL 核验树"
+        "但你的回复末段未逐行 relay。"
+        "判缺原因=%s｜钩子看到的回复长度=%d｜载荷键=%s（本行为观测读数·便于区分「贴了但不可验」与「根本没贴」）\n"
+        "请在本轮回复末段**原样粘贴**以下 TSL 核验树"
         "（⛔省略/改写/压缩＝违反义务⑨·relay保真律），然后方可停止：\n\n"
+        % (_why or "unknown", len(text or ""), ",".join(sorted(payload.keys())[:8]))
         + tree + "\n")
     sys.exit(2)
 

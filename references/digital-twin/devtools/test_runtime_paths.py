@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/test_runtime_paths.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/守卫/test_runtime_paths.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """test_runtime_paths.py —— R1–R12 承重验收
 
@@ -19,13 +19,14 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))          # .../references/scripts
+_TRUE_DIR = HERE if os.path.isfile(os.path.join(HERE, "runtime_paths.py")) else os.path.dirname(HERE)  # 2026-11-03 域搬真源在 脚本中心/ 根
 PKG = os.path.dirname(os.path.dirname(HERE))               # .../布洛陀-全平台安装包
 sys.path.insert(0, HERE)
 sys.path.insert(0, PKG)
 
 # ── 载入被测模块 ─────────────────────────────────────────────
 spec = il.spec_from_file_location("runtime_paths",
-                                  os.path.join(HERE, "runtime_paths.py"))
+                                  os.path.join(_TRUE_DIR, "runtime_paths.py"))
 rp_mod = il.module_from_spec(spec)
 spec.loader.exec_module(rp_mod)
 # B16根治(2026-10-05·台账B16)：本件设计运行面=包内 references/scripts/（PKG上溯两层即包根）；
@@ -69,7 +70,7 @@ print("=== runtime_paths 承重验收 ===\n")
 #      ⇒ 文档随便写端名（那是给人看的），代码里出现就是污染。
 import ast
 
-_src = open(os.path.join(HERE, "runtime_paths.py"), encoding="utf-8").read()
+_src = open(os.path.join(_TRUE_DIR, "runtime_paths.py"), encoding="utf-8").read()
 _tree = ast.parse(_src)
 # 收集所有 docstring 节点（模块/类/函数）→ 从检查集里排除
 _doc_nodes = set()

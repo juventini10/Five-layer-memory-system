@@ -29,7 +29,7 @@ alwaysApply: true
 
 ## 硬路牌
 
-- **知识调用开关**：接**写作/评估/工程/方法/健康**类任务时，✅DO 先跑 `env -u PYTHONHOME -u PYTHONPATH python3 [记忆共享中心]/脚本中心/search_kb.py "任务描述"` 检索沉淀知识，再开始正文——不依赖"记得"。
+- **知识调用开关**：接**写作/评估/工程/方法/健康**类任务时，✅DO 先跑 `env -u PYTHONHOME -u PYTHONPATH bash [记忆共享中心]/脚本中心/kbask "任务描述"` 检索沉淀知识，再开始正文——不依赖"记得"。
 - **童灵上岗开关**：**显式调用童灵**（启动/唤醒/上岗/处理/评估/分析/判断/接手）或**命中童灵域切片触发词**时，✅DO 走本端 Skill `doenglingz-slice-nav` 执行上岗仪式（L3→L4→L5→L7 + 会话级 TSL 验证清单），守护三查走 `doenglingz-guard`——不依赖"记得"（**有 hook 端：W1 上岗注入由 UserPromptSubmit 钩子 `doenglingz_inject_prompt.py` 托底**；常驻层仍留触发定义）。域切片 L2-L5 按需加载、⛔不常驻（防 Lost in the Middle）。触发定义唯一真源=本条+Skill；Skill 只承载"怎么做"（细则）。
 - **立场卡检索**：涉及**评估/决策/裁决/方案优化/愿景对齐/行为判断**时，✅DO 先跑同一条检索取 top-5 **立场卡锚点纳入决策依据**（数据源含立场卡库 `[日记仓库]/2-知识库/09-AI学习库/`；`--drill <路径>` 下钻全卡；纯代码/纯事实查询不触发）——动手前先翻立场库，不凭印象开口。立场卡由「好好学习」沉淀；装好语义增强（bge 模型）后同义问法也能命中（问"为什么总晚睡"能命中写"作息"的卡）。
 - **Python 环境变量污染**：Trae 系工具 shell 注入 PYTHONHOME/PYTHONPATH，会污染所有 Python 脚本启动（报 `No module named 'encodings'`）。调用任何 Python 脚本前加 `env -u PYTHONHOME -u PYTHONPATH` 前缀。

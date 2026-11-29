@@ -3,13 +3,11 @@
 产物：models/bge-large-zh-v1.5-qint8-avx2/onnx/model_qint8_avx2.onnx（+config/tokenizer）。
 依据：sbert.net 官方文档 export_dynamic_quantized_onnx_model（免校准集）·用户授权 2026-09-09。
 生产化（C38·2026-10-17）：支持 --quant-dir 参数化目标目录（semantic_upgrade.py 编排入口），缺省=引擎内传统路径（向后兼容）。"""
-import os, sys, glob
-import sys
+# Win console UTF-8 guard (auto by build chain · V9)
 try:
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
-except Exception:
-    pass  # Windows cp1252 控制台防非ASCII print 崩（F2 根治·2026-10-17）
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
+import os, sys, glob
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 from sentence_transformers import SentenceTransformer

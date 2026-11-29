@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.1
+# version: v1.2
 """
 zcode_config_guard.py — ZCode 专属守卫：配置完整性 + 钩子活性检测（防全端静默脱网）
 ====================================================================================
@@ -18,11 +18,23 @@ zcode_config_guard.py — ZCode 专属守卫：配置完整性 + 钩子活性检
   hook      Stop 钩子模式：跑 check+liveness，丢失/过期→stdout 告警（注入下轮对话）；
             任何异常→exit 0 放行（守卫三纪律·报告制不拦截）
   postedit  PostToolUse 即时闸（matcher Edit|Write）：目标命中守卫家族文件
-            （开发工具/**/*.py|sh·技能配置/**/scripts/*）→ 自动跑聚合器
-            guard_selftest_check.py --strict → 红=exit 2 当场反馈"守卫被改坏"
+            （个人AI档案/{开发工具|脚本中心|数字分身}两层内 .py/.sh · 技能配置/*/scripts/*）
+            → 跑聚合器 脚本中心/守卫/guard_selftest_check.py --only <被编件名> --strict
+            → 红=exit 2 当场反馈"守卫被改坏"；⚪ 无自测约定=放行有痕（§12.4 三分支）
             （把 §3.0·5 纪律②"改守卫必跑聚合器"从文字纪律变物理闸——ZCode 是唯一
-            有 PostToolUse 事件能承载的端）
-  --self-test  六用例（临时 config·不碰真配置）
+            有 PostToolUse 事件能承载的端；--only 单件=60s 宿主预算内的秒级反馈，
+            全量 121s 超时吞反馈案见 §12.4/v1.2 根治注记）
+  --self-test  十二用例（临时 config·不碰真配置·T11/T12 真调聚合器=执行腿终测）
+
+v1.2（2026-11-03 根治轮·皮叔令「彻底根治」）：五处同轮——①根：BASE(=~) 误当档案根，
+  AGGREGATOR/ROUTE_AUDIT 指 ~/开发工具 死路径（复现 rc=1 Popen 崩）→ 新增 ARCHIVE 分根；
+  ②位：聚合器迁移漏改第5形态 → 真位 脚本中心/守卫/；③域：正则漏守卫家族子目录主战场
+  （脚本中心/守卫/** 等，T6 夹具 assert 红=意图源早已尖叫）；④cmd_postedit 兜底兑现
+  「异常→exit 0·绝不阻塞」自宣言（断链/异常显式报警不静默）；⑤夹具补 T9 生产真路径可达
+  直测 + T10 死路径负例——旧夹具只测 env 注入态，生产死根自 2026-08-22 起闸从未真跑；
+  ⑥ postedit 接聚合器 --only 三分支（聚合器 v0.3.6 同轮补做——registry v1.2.216 声称
+  「--only 已落地」系文档虚报，主文件/.bak/发布库镜像全无此件；不补则本闸全量 121s>60s
+  宿主预算，复活即再死于超时吞反馈案）。
 
 设计原则（先例：card_id_guard 三模式 / route_unknown_unknown 失败放行）：
   - 失败默认放行（hook/postedit 异常→exit 0·绝不阻塞对话）
@@ -48,14 +60,27 @@ import time
 from pathlib import Path
 
 BASE = Path(os.path.expanduser("~"))
+ARCHIVE = BASE / "[记忆共享中心]"  # v1.2 根修正：本文件 L46 曾把 BASE(=~) 当档案根用——~/开发工具 物理不存在，
+#   AGGREGATOR/ROUTE_AUDIT 两条腿自目录迁移起恒断链（postedit 实挂但执行腿从未真跑过·复现=Popen FileNotFoundError rc=1）。
+#   ~/.zcode 系路径（CONFIG_DEFAULT/_state_file/哨兵）确属 HOME 根，不动——分根不分家。
 CONFIG_DEFAULT = Path.home() / ".zcode" / "cli" / "config.json"
 
 
 def _config_path():
     """动态读 env——模块级求值会让自测的 ZCODE_CONFIG 覆盖无效（T2 负例实证）。"""
     return Path(os.environ.get("ZCODE_CONFIG", str(CONFIG_DEFAULT)))
-ROUTE_AUDIT_DEFAULT = BASE / "开发工具" / "Skill路由引擎" / "logs" / "route_audit.jsonl"  # v1.1 修路径 bug（原 scripts/·账本真身在 logs/·恒 FileNotFoundError→活性腿静默空转·S1012 隐性坑实例）
-AGGREGATOR = BASE / "开发工具" / "guard_selftest_check.py"
+ROUTE_AUDIT_DEFAULT = ARCHIVE / "脚本中心" / "logs" / "route_audit.jsonl"  # v1.1 修子路径（scripts/→logs/）·v1.2 修根（BASE→ARCHIVE）·v1.3 修域（2026-11-17 归拢遗漏根治：台账 10-07 14:36 起迁居 脚本中心/logs，原「开发工具/Skill路由引擎/logs」是 08-22→10-07 的**历史段冻结副本**——is_file() 仍真⇒T9 假绿，活性腿拿 40 天前的账判活）
+# 同名台账的并存根（迁移史）：新根排前，T9c 用 mtime 表决「谁还在写」，is_file() 只证「谁存在」
+LEDGER_ROOTS = (ARCHIVE / "脚本中心" / "logs",
+                ARCHIVE / "开发工具" / "Skill路由引擎" / "logs",
+                ARCHIVE / "脚本中心" / "Skill路由引擎" / "logs")
+
+
+def newest_ledger(roots=LEDGER_ROOTS, name="route_audit.jsonl"):
+    """同名台账多根并存时取 mtime 最新者——活性判据不能是"文件在"，得是"文件还在长"。"""
+    cand = [(r / name, (r / name).stat().st_mtime) for r in roots if (r / name).is_file()]
+    return max(cand, key=lambda kv: kv[1])[0] if cand else None
+AGGREGATOR = ARCHIVE / "脚本中心" / "守卫" / "guard_selftest_check.py"  # v1.2 位修正：迁移漏改第5形态（script_family_check 已注第4形态同判据：旧位件不存在=聚合器死闸）
 
 
 def _route_audit():
@@ -155,8 +180,12 @@ BASELINE = {
 # postedit 即时闸保护的守卫家族文件范围
 #   v1.1 修存量断链（2026-10-04 全量自测翻出）：T6 夹具含 脚本中心/ 副本而正则漏该分支——
 #   夹具=意图源（守卫家族全覆盖），补 脚本中心 两分支（镜像纳入闸·手工改镜像也触发聚合器回归）
+#   v1.2 域修正（2026-11-03 根治轮）：守卫家族迁居子目录（脚本中心/守卫/**、脚本中心/分身/**、
+#   数字分身/**、开发工具/*/）后旧正则只认 `X/直下`、`X/scripts/` 两形——主战场整体不匹配，
+#   T6 夹具当场 assert 失败在案（自测 rc=1 无人见=执行腿零断言的债）。
+#   新域与聚合器 [A] 发现面对齐：开发工具/脚本中心/数字分身 两层内 .py/.sh + 技能配置/*/scripts/。
 GUARD_FILE_RE = re.compile(
-    r"个人AI档案/((开发工具|脚本中心)/[^/]+\.(py|sh)|(开发工具|脚本中心)/[^/]+/scripts/[^/]+\.(py|sh)|技能配置/[^/]+/scripts/[^/]+\.(py|sh))$"
+    r"个人AI档案/((开发工具|脚本中心|数字分身)/[^/]+\.(py|sh)|(开发工具|脚本中心|数字分身)/[^/]+/[^/]+\.(py|sh)|技能配置/[^/]+/scripts/[^/]+\.(py|sh))$"
 )
 
 
@@ -269,7 +298,10 @@ def cmd_hook():
 
 
 def cmd_postedit():
-    """PostToolUse 即时闸：守卫文件被编辑→自动聚合器回归→红=当场反馈。"""
+    """PostToolUse 即时闸：守卫文件被编辑→自动聚合器回归→红=当场反馈。
+    v1.2：兑现本文件自宣言「postedit 异常→exit 0·绝不阻塞对话」——旧实现 subprocess 裸奔，
+    AGGREGATOR 死路径直接 Popen FileNotFoundError traceback rc=1（异常=阻塞且静默崩，承诺不成立）；
+    现断链/异常显式报警后 return 0（⛔不静默放行——报警进 stdout）。"""
     try:
         if hasattr(sys.stdin, "reconfigure"): sys.stdin.reconfigure(encoding="utf-8", errors="replace")
         payload = json.loads(sys.stdin.read() or "{}")
@@ -279,19 +311,30 @@ def cmd_postedit():
     fpath = ti.get("file_path") or ti.get("filePath") or ti.get("path") or ""
     if not GUARD_FILE_RE.search(str(fpath).replace("\\", "/")):
         return 0  # 非守卫家族文件：放行不跑（省时）
-    r = subprocess.run(
-        [sys.executable, str(AGGREGATOR), "--strict"],
-        capture_output=True, text=True, timeout=300,
-        cwd=str(AGGREGATOR.parent),
-    )
+    if not AGGREGATOR.is_file():
+        print(f"[ZCode守卫闸] 🚨 聚合器路径不可达：{AGGREGATOR}——闸自身断链（非守卫之罪），请核对真位后修复")
+        return 0
+    try:
+        r = subprocess.run(
+            [sys.executable, str(AGGREGATOR), "--only", os.path.basename(str(fpath)), "--strict"],
+            capture_output=True, text=True, timeout=300,
+            cwd=str(AGGREGATOR.parent),
+        )
+    except Exception as e:
+        print(f"[ZCode守卫闸] ⚠️ 聚合器调用异常（{type(e).__name__}: {str(e)[:120]}）——异常→放行不阻塞·断言未跑≠断言通过")
+        return 0
     if r.returncode != 0:
-        print(f"[ZCode守卫闸] 🚨 你刚编辑了守卫文件 {fpath}，聚合器回归红了：")
+        print(f"[ZCode守卫闸] 🚨 你刚编辑了守卫文件 {fpath}，聚合器回归红了（--only {os.path.basename(str(fpath))}）：")
         for line in (r.stdout or "").splitlines():
             if line.startswith("❌") or "红" in line:
                 print("  " + line)
         print("请修复到全绿再收工（守卫编写规范 §3.0·5 纪律②·此闸为其机械化）")
         return 2
-    print(f"[ZCode守卫闸] ✅ {os.path.basename(str(fpath))} 编辑后聚合器全绿")
+    _out = r.stdout or ""
+    if "⚪ 单件未命中" in _out:
+        print(f"[ZCode守卫闸] ⚪ {os.path.basename(str(fpath))} 无在册自测夹具→放行有痕（§12.4 分支③·无自测≠测过了）")
+    else:
+        print(f"[ZCode守卫闸] ✅ {os.path.basename(str(fpath))} 编辑后聚合器回归通过（--only 单件·秒级）")
     return 0
 
 
@@ -351,10 +394,44 @@ def self_test():
         os.utime(sent / "x.heartbeat", (old_t, old_t))
         assert cmd_liveness() == 0, "T8"
         ok += 1; print("✅ T8 停摆嫌疑→advisory 不拦截")
+        # T9 v1.2 生产态真路径可达（执行腿前置断言——旧夹具全走 env 注入态，生产死根从未被 is_file 测到）
+        assert AGGREGATOR.is_file(), f"T9 聚合器不可达: {AGGREGATOR}"
+        assert ROUTE_AUDIT_DEFAULT.is_file(), f"T9b route_audit 不可达: {ROUTE_AUDIT_DEFAULT}"
+        # T9c（2026-11-17 归拢遗漏批次·防假绿复发）：活性腿必须指向「还在长」的那本账——
+        # 旧根历史副本 is_file() 亦真，只测存在=拿 40 天前的账判活（本件 10-07→11-17 实证病形）
+        _newest = newest_ledger()
+        assert _newest == ROUTE_AUDIT_DEFAULT, f"T9c 活性腿指错根: 默认 {ROUTE_AUDIT_DEFAULT} ≠ 最新 {_newest}"
+        ok += 1; print("✅ T9 生产真路径可达（聚合器+活性账本+最新根表决）")
+        # T10 v1.2 负例：聚合器断链→报🚨并放行（兑现「异常→exit 0 不静默不崩」自宣言）
+        _old_ag = globals()["AGGREGATOR"]
+        globals()["AGGREGATOR"] = Path(td) / "no_such_aggregator.py"
+        sin2 = json.dumps({"tool_input": {"file_path": "/Users/x/[记忆共享中心]/脚本中心/card_id_guard.py"}})
+        old = sys.stdin
+        sys.stdin = _io.StringIO(sin2)
+        buf = _io.StringIO()
+        import contextlib
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc10 = cmd_postedit()
+        finally:
+            sys.stdin = old
+            globals()["AGGREGATOR"] = _old_ag
+        assert rc10 == 0 and "路径不可达" in buf.getvalue(), "T10"
+        ok += 1; print("✅ T10 死聚合路径→报警放行不崩（负例）")
+        # T11/T12 v1.2 聚合器 --only 三分支真调用（执行腿终测·此前夹具只测到 regex 为止）
+        _agg = str(AGGREGATOR)
+        r11 = subprocess.run([sys.executable, _agg, "--only", "evidence_guard.py", "--strict"],
+                             capture_output=True, text=True, timeout=120)
+        assert r11.returncode == 0 and ("单件模式" in (r11.stdout or "")), f"T11 rc={r11.returncode} out={(r11.stdout or '')[:120]}"
+        ok += 1; print("✅ T11 --only 单件真跑通过（聚合器执行腿实证）")
+        r12 = subprocess.run([sys.executable, _agg, "--only", "zzz_no_such_guard.py", "--strict"],
+                             capture_output=True, text=True, timeout=120)
+        assert r12.returncode == 0 and "⚪ 单件未命中" in (r12.stdout or ""), f"T12 rc={r12.returncode}"
+        ok += 1; print("✅ T12 --only 0 命中→⚪ 放行有痕（不判红不假绿）")
     for k in ("ZCODE_SENTINEL_DIRS", "ZCODE_GUARD_STATE", "ZCODE_ROUTE_AUDIT"):
         os.environ.pop(k, None)
-    print(f"自测结果: {ok}/8 通过")
-    return 0 if ok == 8 else 1
+    print(f"自测结果: {ok}/12 通过")
+    return 0 if ok == 12 else 1
 
 
 def main():

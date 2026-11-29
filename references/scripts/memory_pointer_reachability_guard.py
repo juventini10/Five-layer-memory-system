@@ -79,7 +79,7 @@ SCAN_DIRS = [
     "开发工具", "发布库", "02-技术研究",
 ]
 # 母本端系统文件（断链的真实发生地）
-MOTHER_FILES = [HOME / ".workbuddy" / n for n in ("SOUL.md", "IDENTITY.md", "USER.md", "MEMORY.md")]
+MOTHER_FILES = [HOME / ".workbuddy" / "user-85eac45f-30b5-450c-b931-5853dc89877c-personal" / n for n in ("SOUL.md", "IDENTITY.md", "USER.md", "MEMORY.md")]
 # 轻量档「常驻指针面」：每轮都会被读到的那几个文件（⛔全库 walk 约 2 分钟·不可进 Stop 链）
 SYSTEM_SCOPE_FILES = [
     VAULT / "脚本中心" / "route_guard_config.json",
@@ -97,6 +97,7 @@ EXCLUDE_PATH_SUBSTR = [
     "发布库/五层记忆系统/存档包",      # 冻结的历史发布包
     "发布库/布洛陀-安装包-备份版",     # 备份版
     "开发工具/logs",
+    "脚本中心/logs",  # 2026-11-03 路径同源回扫：runtime 运行产物新位（与 rule 件同构对称豁免·非放宽）
     "脚本中心/守卫",  # 守卫=仪器非规则文本；其自测夹具含退役旧名负例（T8/T9），自扫会误伤（2026-10-23 Qoder CN 恢复该件时发现）
 ]
 # H4 历史叙述载体
@@ -595,7 +596,7 @@ def self_test():
     # 路径提取（线性·无嵌套量词）
     ck("T4 提取 记忆规则/x.md",
        "用户基本规则-铁律版.md" in refs_in_line("- 铁律版：`[记忆共享中心]/记忆规则/用户基本规则-铁律版.md`"))
-    ck("T5 提取 [记忆共享中心] 形态",
+    ck("T5 提取 ~/个人AI档案 形态",
        "用户基本规则-摘要版.md" in refs_in_line("| `[记忆共享中心]/记忆规则/用户基本规则-摘要版.md` |"))
     ck("T6 无 记忆规则/ 词时不误提",
        refs_in_line("assets/rules-curation/用户基本规则-详解存档.md") == set())

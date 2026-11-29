@@ -20,7 +20,7 @@
 #   label            — launchd任务标签（如 com.buluotuo.my-task）
 #   script_path      — 要执行的脚本绝对路径
 #   interval_seconds — 运行间隔（秒），如 86400=每天, 21600=每6小时
-#   log_path         — （可选）日志文件路径，默认 [日志中心]/<label>.log（守护日志统一落日志中心·2026-10-26 与 zhangyan#2/§4.8 同设计）
+#   log_path         — （可选）日志文件路径，默认 [日志中心]/<label>.log（守护日志统一落 [日志中心]·2026-10-26）
 #
 set -eo pipefail
 

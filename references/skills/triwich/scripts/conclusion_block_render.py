@@ -1,7 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # REG: family=工具|registry=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md§四|board=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md
-"""conclusion_block_render.py — 三明智结论块确定性渲染器（v1.4·2026-10-30·Qoder CN）
+"""conclusion_block_render.py — 三明智结论块确定性渲染器（v1.5·2026-11-02·WorkBuddy）
+
+v1.8（2026-11-17 Qoder Desktop·皮叔令「按符合愿景最优解根治，我只要最终无问题的结果」）：封口可达性锁。
+  病名=sig.path 由调用方自由填写，漏写层级（如只填"批判验证"而非"L1 (批判验证)"）时渲染照常成功，
+  但封口器 SIG_RE（要求 `L[123]`）认不出签名 → record 走「无三明智完成签名（合规放行，不记录）」
+  分支静默不入库 → 该轮结论永远进不了审计链，缺口只在日后 linkcheck 才显形（2026-11-17 键
+  20261117_100640 实测：SEAL:OK「合规放行」+ linkcheck FAIL 同场并存）。
+  修法：渲染前用**消费者自己的判据**验签名行——`from triwich_seal import SIG_RE`（⛔本文件另抄
+  一份正则=两本账，封口器改口径时渲染器必漂）；判据源不可用=Fail-Closed 拒渲，⛔降级成不检查。
+  selftest 新增 T21a（缺层级拒渲·负例）/T21b（合法签名被 SIG_RE 命中·正例），25/25→27/27。
+
+v1.6（2026-11-03 皮叔令「L1/L2/L3 模板必须同步统一修正·彻底根治」）：模板面居中根治——活模板
+  （SKILL.md + references(排除CHANGELOG) + pages + tests）36 行 `:-:`/`:---:` 全换左贴 `:---`；
+  新增 T18 模板面机检锁（selftest 内扫描活面⛔居中标记+负例检出验证），治「v1.5 只修脚本不修模板」
+  的门禁-同步器不对称病；selftest 18/18→19/19。
+
+v1.5（2026-11-02 皮叔令「不能这样居中，很难看」）：对齐行居中 :-: 全部回退左贴 :---
+  （推翻 v1.2 居中令·单源改判以最新令为准）；T11 断言翻转=锁输出去居中标记、必有左贴行。
 
 v1.4（2026-10-30 用户字面授权「修」·内部记录 落地）：未知未知象限接触法锁——列内容条目拒渲、
   传空表只出占位行且不挂档（四象限地图§现形口径「不进档位体系·⛔永不列清单」的机制承接）。
@@ -21,14 +38,29 @@ v1.1（2026-10-29 你令）：标题/象限名剥掉 markdown 粗体包壳 `**`�
   ⛔ 不改任何守卫、不扩闸、不绑 hook。
 
 字段（dict）：level / path_name / evidence_level(灯+级别名) / evidence(≤3) / result
-  / next_you / next_system 必填；cognition / anchors 可选。
+  / next_you / next_system / sig / **cognition（四象限键齐·v1.7 升必填，无货格传 []）** 必填；
+  anchors / landing_steps(L3) / agent_b(L3) 按层必填。
 用法：python3 conclusion_block_render.py --selftest
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import sys, re, json
+import sys, re, json, os, tempfile, builtins
+
+# 封口可达性锁判据源（v1.8·2026-11-17 Qoder Desktop）：签名行能不能被封口，裁判只有封口器一个。
+# 判据从消费者自身导入，⛔本文件另抄一份正则——抄一份=两本账，封口器改口径时渲染器必漂。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from triwich_seal import SIG_RE as _SEAL_SIG_RE
+except Exception as _seal_import_err:  # 判据源读不到=拒渲，⛔降级成"不检查"（静默放行=封口缺口无人知）
+    _SEAL_SIG_RE = None
+    _SEAL_SIG_IMPORT_ERR = str(_seal_import_err)
+
+# T18 模板面扫描范围（v1.6·活面=会被 AI 抄进回复的源；steps/=历史运行记录、CHANGELOG=历史叙述，均排除）
+_T18_BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_T18_REL = ("SKILL.md", "references", "pages", "tests")
+_T18_EXCLUDE = ("references" + os.sep + "CHANGELOG.md",)
 
 LEVELS = ("L1", "L2", "L3")
 LAMPS = ("🔴", "🟡", "🟢")
@@ -83,12 +115,19 @@ def _validate(f):
         ls = f.get("landing_steps")
         if not isinstance(ls, list) or not ls:
             raise ValueError("L3 必填 landing_steps（下一步·落地步骤表·≥1步·⛔压成一句话）")
-    # 未知未知接触法锁（v1.4·四象限地图§现形口径）：⛔列内容条目——自报未知未知=用自报补自报；占位请传 []
+    # cognition 必填四键（v1.7·2026-11-06 你全权授权·L3 隔离重跑轮 Agent B 实测「有货不填照样 rc=0」后升锁）
+    #   病名：可选字段=省略零成本，AI 拿"某层级不强制"的旧印象不填，认知格整区静默消失（内部记录）；
+    #     而自适应区该不该挂本来判的是**内容**（有货格≥2 必挂），不是层级——本锁把"没显式决策过四象限"从不可见变拒渲。
+    #   诚实边界：本锁只证"有没有逐格表过态"，不证"填得对不对"（后者仍靠 T13 未知未知接触法腿 + 人工抽检）。
+    #   跨端影响已采样（2026-11-06）：全包/全仓零脚本调用者，旧调用当场红的担心对脚本面不成立；
+    #     selftest 夹具本批同改（⛔不同改=正例被拒而负例蒙对的假绿退化，先例＝「字段转必填会让旧夹具退化成假绿」）。
     cog = f.get("cognition")
-    if isinstance(cog, dict):
-        uu = cog.get("未知未知")
-        if isinstance(uu, list) and uu:
-            raise ValueError("未知未知象限⛔列内容条目（自报=用自报补自报·四象限地图§现形口径）；要显盲区意识请传空表 [] 出占位行，或归入已知未知")
+    if not isinstance(cog, dict) or not all((q in cog) and isinstance(cog[q], list) for q in QUAD_ORDER):
+        raise ValueError("cognition 必填且四象限键齐（%s·无货格传 []）——缺整字段或缺键=未逐格表态，拒渲（v1.7）" % "/".join(QUAD_ORDER))
+    # 未知未知接触法锁（v1.4·四象限地图§现形口径）：⛔列内容条目——自报未知未知=用自报补自报；占位请传 []
+    uu = cog.get("未知未知")
+    if isinstance(uu, list) and uu:
+        raise ValueError("未知未知象限⛔列内容条目（自报=用自报补自报·四象限地图§现形口径）；要显盲区意识请传空表 [] 出占位行，或归入已知未知")
     return True
 
 
@@ -100,7 +139,7 @@ def _cognition_block(cog):
     filled = [(q, items) for q, items in filled if q != "未知未知"]
     if len(filled) < 2:
         return ""
-    lines = ["认知格", "", "| 象限 | 本轮条目（档位 ｜ 内容 ｜ 指针） |", "|:-:|:-:|"]
+    lines = ["认知格", "", "| 象限 | 本轮条目（档位 ｜ 内容 ｜ 指针） |", "|:---|:---|"]
     for q, items in filled:
         q_cell = q[:2] + "<br>" + q[2:] if len(q) == 4 else q  # 象限名2字×2行对称（用户硬性要求·仅本模块）
         for it in items:
@@ -124,7 +163,7 @@ def render(f):
     if anchors:
         # v4.12.24 向第三层教科书对齐：真两列分栏，⛔垫字假对齐；正文过长=挤掉名字列的元凶，上限教填法
         out.append("| 追溯项 | 内容 |")
-        out.append("|:-:|:-:|")
+        out.append("|:---|:---|")
         for a in anchors:
             _sp = str(a).split("：", 1)
             if len(_sp) != 2 or not _sp[0].strip() or not _sp[1].strip():
@@ -140,14 +179,14 @@ def render(f):
     out.append("【第二层·关键依据】")
     out.append("")
     out.append("| 证据等级 |")
-    out.append("|:-:|")
+    out.append("|:---|")
     for e in f["evidence"]:
         out.append("| %s ｜ %s |" % (str(e["tier"]).strip(), str(e["text"]).strip()))
     out.append("")
     out.append("【第三层·结果+下一步】")
     out.append("")
     out.append("| 项 | 内容 |")
-    out.append("|:-:|:-:|")
+    out.append("|:---|:---|")
     if lvl == "L3":
         out.append("| Agent B验证 | %s |" % str(f["agent_b"]).strip())
     if lvl in ("L2", "L3"):
@@ -158,13 +197,18 @@ def render(f):
     out.append("| 下一步·系统 | %s |" % str(f["next_system"]).strip())
     _sg = f["sig"]
     _sigtxt = "[🧠 三明智 %s %s ｜ %s ｜ %s]" % (_sg["path"].strip(), _sg["verdict"].strip(), _sg["digest"].strip(), _sg["date"].strip())
+    if _SEAL_SIG_RE is None:
+        raise ValueError("封口判据源不可用（导入 triwich_seal.SIG_RE 失败：%s）——拒渲（Fail-Closed）" % _SEAL_SIG_IMPORT_ERR)
+    if not _SEAL_SIG_RE.search(_sigtxt):
+        raise ValueError("sig.path 渲染出的签名行封口器识别不了（须带层级标记，如 'L1 (批判验证)'），实得 %r——"
+                         "封口可达性锁 v1.8：签名不可封=该轮结论块永远进不了审计链" % _sigtxt)
     out.append("| 签名 | %s |" % _sigtxt.replace("|", "｜"))
     if lvl == "L3":
         out.append("")
         out.append("下一步·落地步骤")
         out.append("")
         out.append("| 步骤 | 动作 |")
-        out.append("|:-:|:-:|")
+        out.append("|:---|:---|")
         for _i, _s in enumerate(f["landing_steps"], 1):
             out.append("| %d | %s |" % (_i, str(_s).strip()))
     out.append("")
@@ -175,14 +219,57 @@ def render(f):
     return text
 
 
+def _t18_files():
+    """T18 扫描清单：活模板面全部 .md（steps/ 与 CHANGELOG 排除）。"""
+    hits = []
+    for rel in _T18_REL:
+        root = os.path.join(_T18_BASE, rel)
+        if os.path.isfile(root):
+            hits.append(root)
+        elif os.path.isdir(root):
+            for dp, _dns, fns in os.walk(root):
+                for fn in fns:
+                    if fn.endswith(".md"):
+                        hits.append(os.path.join(dp, fn))
+    return [p for p in hits if not any(x in p for x in _T18_EXCLUDE)]
+
+
+def _t18_scan(paths=None):
+    """扫描指定文件列表（默认=活模板面）：返回居中对齐行（`:-:` 精确token + `:---:` 变体）。
+    判据面=对齐行形态（剥掉 | 空格 - : 后无其他字符）——声明/说明文字提及居中标记无害，
+    防「门禁词自伤」（包内文档引用扫描词字面量=自红·LRN 同族）。
+    paths 参数供 T18 负例喂临时文件——与正例走同一函数，防重言式自证。"""
+    bad = []
+    for p in (paths if paths is not None else _t18_files()):
+        with open(p, encoding="utf-8") as f:
+            for i, ln in enumerate(f, 1):
+                if ":-:" not in ln and ":---:" not in ln:
+                    continue
+                if set(ln.strip()) <= set("|-: "):  # 对齐行形态判定
+                    bad.append("%s:%d" % (os.path.relpath(p, _T18_BASE), i))
+    return bad
+
+
 def _selftest():
+    # 常设用例计数自证（v1.7·2026-11-06 本批实跑自暴：手写 19→23 而真值是 25）——
+    #   病名：末行计数为手维护数字，新增用例忘同步就是"数字会老"第 N 犯（执规-002④/铁律-002）。
+    #   根治=把"声明值≡实跑值"本身当断言：包一层 print 数 OK 行，不等即红并给出真数。
+    _real = [0]
+    _raw_print = builtins.print
+
+    def print(*a, **kw):  # noqa: F811 —— 本函数内接管输出以计数，行为不变（真源走 builtins 防自指）
+        _raw_print(*a, **kw)
+        if a and isinstance(a[-1], str) and " OK" in a[-1]:
+            _real[0] += 1
+    _DECLARED = 27
     good = {
         "level": "L2", "path_name": "分析路径", "evidence_level": "🟢 实证级",
         "evidence": [{"tier": "🟢 实证级", "text": "复现：a"}, {"tier": "🟡 佐证级", "text": "指针：b"}],
         "result": "✅ 通过", "next_you": "等确认", "next_system": "无",
         "sig": {"path": "L2 (分析路径)", "verdict": "✅", "digest": "T件", "date": "2026-10-28"},
         "cognition": {"已知已知": [{"tier": "🟢 实证级", "desc": "x", "pointer": "p"}],
-                       "已知未知": [{"tier": "🟡 佐证级", "desc": "y"}]},
+                       "已知未知": [{"tier": "🟡 佐证级", "desc": "y"}],
+                       "未知已知": [], "未知未知": []},
         "anchors": ["8要素：n"],
     }
     ok = True
@@ -247,19 +334,54 @@ def _selftest():
         ok = False; print("T10 FAIL 输出残留 **：%s" % _bold_left[:3])
     else:
         print("T10 输出无 ** 残留 OK")
-    # T11（2026-10-29 你令·观感居中）：输出对齐行一律居中，⛔左贴标记（长文本怼右缘）
-    if ":---" in _o or ":--|" in _o:
-        ok = False; print("T11 FAIL 输出含左贴对齐行")
+    # T11（v1.5·2026-11-02 皮叔令「居中很难看」翻转断言）：输出对齐行一律左贴 :---，⛔居中标记 :-:
+    _center_rows = [ln for ln in _o.splitlines() if ln.strip() in ("|:-:|", "|:-:|:-:|")]
+    if _center_rows or ":-:" in _o.replace(":---", ""):
+        ok = False; print("T11 FAIL 输出含居中对齐行：%s" % _center_rows[:3])
+    elif ":---" not in _o:
+        ok = False; print("T11 FAIL 输出缺左贴对齐行")
     else:
-        print("T11 表格全部居中列对齐 OK")
-    # T12（4.12.21 批·模板条文≡实现修复）：无认知格数据的合法轮必须可渲（自适应区⛔死锁成必出件）
-    b = dict(good); b.pop("cognition")
+        print("T11 表格全部左贴列对齐 OK")
+    # T12（4.12.21 批·模板条文≡实现修复；v1.7 重定义）：四键齐而值全 [] 的真无货轮必须可渲且整区不挂
+    #   （旧断言=不传 cognition 也能渲，v1.7 起该形态由负例 T19 专拦，本例只测"无货≠死锁"）
+    b = dict(good); b["cognition"] = dict((q, []) for q in QUAD_ORDER)
     try:
         _o2 = render(b)
         assert "认知格" not in _o2, "无货轮却渲染了认知格区"
-        print("T12 无认知格数据正常渲染且整区不挂 OK")
+        print("T12 四键全空真无货轮正常渲染且整区不挂 OK")
     except ValueError as e:
         ok = False; print("T12 FAIL 无货合法轮被拒渲：%s" % e)
+    # T19/T20（v1.7·2026-11-06 升必填双腿·你全权授权）：缺整字段必红 / 缺任一键必红（防只锁键数不锁键名）
+    b = dict(good); b.pop("cognition")
+    try:
+        render(b); ok = False; print("T19 FAIL 缺 cognition 竟渲染成功（有货不填的静默消失未被拦=本锁要治的病）")
+    except ValueError:
+        print("T19 缺 cognition 整字段拒渲 OK（治源核心证明）")
+    b = dict(good); b["cognition"] = dict(good["cognition"]); b["cognition"].pop("未知已知")
+    try:
+        render(b); ok = False; print("T20 FAIL 缺四象限任一键竟渲染成功")
+    except ValueError:
+        print("T20 四键不齐（缺未知已知）拒渲 OK")
+    b = dict(good); b["cognition"] = {"已知已知": "x", "已知未知": [], "未知已知": [], "未知未知": []}
+    try:
+        render(b); ok = False; print("T20b FAIL 象限值非 list（字符串顶账）竟蒙过")
+    except ValueError:
+        print("T20b 象限值非 list 拒渲 OK（表态不能拿字符串充数）")
+    # T21（v1.8·2026-11-17 Qoder Desktop·封口可达性锁）：病名=sig.path 漏填层级 → 签名行封口器
+    #   认不出 → record 走"无签名合规放行"分支静默不入库，封口缺口只在日后 linkcheck 才显形。
+    #   负例拦非法，正例证不误伤且消费者判据真命中（双例同锁，⛔只测一半=假绿）。
+    b = dict(good); b["sig"] = dict(good["sig"]); b["sig"]["path"] = "批判验证"
+    try:
+        render(b); ok = False; print("T21a FAIL 签名缺层级标记竟渲染成功（该轮封口会静默蒸发）")
+    except ValueError:
+        print("T21a sig.path 缺层级标记拒渲 OK（封口可达性锁·负例）")
+    b = dict(good); b["sig"] = dict(good["sig"]); b["sig"]["path"] = "L1 (批判验证)"
+    _o21 = render(b)
+    _l21 = [ln for ln in _o21.splitlines() if ln.startswith("| 签名 |")]
+    if not _l21 or not _SEAL_SIG_RE.search(_l21[0]):
+        ok = False; print("T21b FAIL 合法签名未被封口判据命中（锁正例失效）")
+    else:
+        print("T21b 合法签名被 SIG_RE 命中 OK（判据源=triwich_seal·非本地抄本）")
     # T13（2026-10-30 v1.4·LRN-005 落地）：未知未知列内容=接触法拒渲；键在位传[]=占位行且不挂档
     b = dict(good); b["cognition"] = dict(good["cognition"]); b["cognition"]["未知未知"] = [{"tier": "🔴 推测级", "desc": "自报枚举样"}]
     try:
@@ -325,7 +447,34 @@ def _selftest():
         ok = False; print("T17 FAIL 象限名未2×2对称断行")
     else:
         print("T17 象限名2字×2行对称 OK")
-    print("SELFTEST:%s" % ("OK 18/18" if ok else "FAIL"))
+    # T18（v1.6·2026-11-03 你令彻底根治）：活模板面⛔居中标记——治「v1.5 只修脚本不修模板」不对称病；
+    #   负例验证=临时文件喂 :-: / :---: 各一份，走同一 _t18_scan 断言检出（判据器双向：真包0残留+负例命中）
+    _bad = _t18_scan()
+    if _bad:
+        ok = False; print("T18 FAIL 活模板面居中残留 %d 处：%s" % (len(_bad), _bad[:5]))
+    else:
+        try:
+            _negs = []
+            for _tok in (":-:", ":---:"):
+                _tf = tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False, encoding="utf-8")
+                _tf.write("| a |\n|%s|\n| x |\n" % _tok)
+                _tf.close()
+                _negs.append(_tf.name)
+            _neg_hits = _t18_scan(_negs)
+            for _p in _negs:
+                os.unlink(_p)
+            if len(_neg_hits) == 2:
+                print("T18 活模板面零居中残留+%d 文件在扫+双负例(:-:/:---:)同函数检出 OK" % len(_t18_files()))
+            else:
+                ok = False; print("T18 FAIL 负例未检出（应2份实得%d）：%s" % (len(_neg_hits), _neg_hits))
+        except Exception as e:
+            ok = False; print("T18 FAIL 负例流程异常 %s" % e)
+    # ⚠ 末行计数已由上方 print 包裹腿自证（_DECLARED ≡ 实跑 OK 行数，不等即红）；
+    #   新增/删用例只需改 _DECLARED 一处，不同步会被本机当场逮出。
+    if _real[0] != _DECLARED:
+        _raw_print("SELFTEST:FAIL 常设用例计数漂移——声明 %d，实跑 %d（改用例忘同步末行数，正是本批自暴的病）" % (_DECLARED, _real[0]))
+        return 1
+    print("SELFTEST:%s" % ("OK %d/%d" % (_DECLARED, _real[0]) if ok else "FAIL"))
     return 0 if ok else 1
 
 

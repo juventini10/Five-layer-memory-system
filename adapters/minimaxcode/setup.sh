@@ -7,7 +7,7 @@
 #       ①b MEMORY.md → agents/mavis/memory/MEMORY.md（存在不覆盖）
 #       ② 端上 skills 形态归一（整目录软链 → 普通目录）+ 通用 Skill 逐件软链（→ 记忆中心
 #          技能配置/ = 唯一真源）+ 端专属 Skill 实体落端内（⛔不进真源·其他端不可见）
-#       ③ 插件 hooks.json 注册（3 事件 18 条·Stop 全裹 JSON 适配器·本端唯一写点）
+#       ③ 插件 hooks.json 注册（3 事件 20 条·Stop 8 条裹 JSON 适配器 + Stop 2 条 TSL 直挂·本端唯一写点）
 #       ④ 自验证（五系统文件三处 / Skill / 插件 hooks.json 三事件 / Stop 适配器包裹率）
 # 判据: MiniMax Code = Plugin Hook 端（注册面 = 插件内 hooks.json·非 settings.json）
 #       ⚠️ 本端 hooks.json 由插件 manifest（.minimax-plugin/plugin.json）的 hooks 数组声明装载
@@ -26,7 +26,11 @@ SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 RULE_SRC="$SRC_DIR/rules"
 SKILL_SRC="$SRC_DIR/skills"
 # 本端配置根 = MiniMax Code 的 activeDataDir（默认 ~/.minimax·可由环境覆盖）
-CFG="${MINIMAX_CONFIG_DIR:-${MINIMAX_DATA_DIR:-$HOME/.minimax}}"
+# ⚠️ 2026-11-01 隔离链根治：安装器委派本脚本时**只**传 DOENGLINGZ_CONFIG_DIR（＝本端配置根·
+#    隔离装时被 --cfg-root 覆盖），本脚本原先不认它 ⇒ 回落 $HOME/.minimax ⇒ **隔离装写真机**。
+#    （hermes 同款认 DOENGLINGZ_CONFIG_DIR·本端抄错取值入口＝判据面≠落点面）
+#    取值优先级：DOENGLINGZ_CONFIG_DIR（安装器委派/隔离装）→ MINIMAX_CONFIG_DIR → MINIMAX_DATA_DIR → $HOME/.minimax。
+CFG="${DOENGLINGZ_CONFIG_DIR:-${MINIMAX_CONFIG_DIR:-${MINIMAX_DATA_DIR:-$HOME/.minimax}}}"
 PLUGIN_DIR="$CFG/plugins/bulutuo-guards"
 HOOKS_DIR="$PLUGIN_DIR/hooks"
 HOOKS_JSON="$HOOKS_DIR/hooks.json"
@@ -94,12 +98,15 @@ link_skill_dir() {
     local src="$1" dst="$2"
     if [ -L "$dst" ]; then
         [ "$(readlink "$dst")" = "$src" ] && return 0
-        ln -sfn "$src" "$dst"
+        ln -sfn "$src" "$dst" || return 1
+        return 0
     elif [ -e "$dst" ]; then
         echo -e "  ${Y}SKIP（实体已存在·不覆盖）: $(basename "$dst")${N}"
         return 1
     fi
-    ln -s "$src" "$dst"
+    # ⚠️ 2026-11-01 假绿根治：ln 失败必须回传失败（⛔旧写法无条件 return 0 ⇒ 父目录缺失时
+    #    90 件全失败却计数 90/90·自验证再报 ✅＝双重假绿）。
+    ln -s "$src" "$dst" || return 1
     return 0
 }
 
@@ -174,6 +181,14 @@ if [ -L "$SKILLS_DST" ]; then
         echo -e "  ${R}❌ 归一失败：mv $SKILLS_DST ${_bak} 未成功${N}"
     fi
 fi
+# ⚠️ 2026-11-01 静默失败根治：全新机器上 <CFG>/skills **不存在** ⇒ ln -s 因父目录缺失全失败
+#    （旧写法只在本段归一分支里 mkdir ⇒ 全新机走不到 ⇒ 90 件通用 Skill 一个没装上）。
+#    修法=建目录幂等（dry-run 不建·⛔不许看着像演练实际写盘）。
+if [ -n "$DRY" ]; then
+    echo -e "  ${C}[dry-run] 将确保 skills 目录存在: $SKILLS_DST${N}"
+else
+    mkdir -p "$SKILLS_DST"
+fi
 SK=0; TOT=0
 for skill in "$MC/技能配置"/*; do
     # ⛔ 不过滤非目录项：真源里的 .sh/.txt 运维件在整目录软链形态下端上可见，
@@ -214,7 +229,7 @@ fi
 #     ⚠️ 幂等键=命令里是否已含脚本 basename：命中即跳过（⛔不迁移用户既有命令·不改写他人配置）。
 echo -e "${C}[6/6] 插件 hooks.json 注册 → $HOOKS_JSON${N}"
 if [ -n "$DRY" ]; then
-    echo -e "  ${C}[dry-run] 将写入 3 事件 18 条（UPS 6 + Stop 8 全裹适配器 + SessionStart 4）${N}"
+    echo -e "  ${C}[dry-run] 将写入 3 事件 20 条（UPS 6 + Stop 8 全裹适配器 + Stop 2 TSL 直挂 + SessionStart 4）${N}"
 else
     mkdir -p "$HOOKS_DIR" "$(dirname "$PLUGIN_JSON")"
     # 插件 manifest（宿主按 "hooks" 数组装载挂点·⛔缺此声明＝插件装了不派发）
@@ -278,6 +293,8 @@ def wrapped(sub, args="", extra_env=""):
     return ("%s%s%s %s -- %s%s" % (pre, ENV_BASE, py, q(ADAPTER), q(t), (" " + args) if args else "")).strip()
 DZ = "DOENGLINGZ_CONFIG_DIR=%s" % cfg
 TSLENV = "TSL_INJECT_STATE=%s" % os.path.join(cfg, "doenglingz_inject_state.json")
+# TSL 三根 env 指向端根（与作者机实盘 hooks.json 逐字同口径·2026-11-29）
+TSLENV3 = "DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s TSL_CONFIG_ROOT=%s" % (cfg, cfg, cfg)
 
 ENTRIES = [
     # ── UserPromptSubmit（6 条·直挂·⛔不裹适配器：实测纯文本可投递）──
@@ -296,6 +313,12 @@ ENTRIES = [
     ("Stop", None, wrapped("feedback_detect.py")),
     ("Stop", None, wrapped("rule_three_layer_guard.py", "--deliver")),
     ("Stop", None, wrapped("card_id_guard.py", "", "CARD_GUARD_HOST=minimaxcode")),
+    # ── Stop TSL 两件（2026-11-29 补齐·⛔直挂不裹适配器：脚本自产宿主 Stop JSON 契约）──
+    #   与作者机实盘形态逐字同口径（DOENGLINGZ/WORKBUDDY/TSL 三根 env 指向端根·timeout 60）。
+    #   ⛔ 不裹 minimaxcode_hook_adapter.py：适配器会把 stdout 再包一层 JSON，而 TSL 两件
+    #     自己就输出宿主要的单个 JSON 对象（tsl_tree: written/skip/degrade…）⇒ 再包即破坏契约。
+    ("Stop", None, pycmd("tsl_tree_hook.py", "", TSLENV3), 60),
+    ("Stop", None, pycmd("tsl_closeout_guard.py", "", TSLENV3), 60),
     # ── SessionStart（4 条·⛔不裹适配器：实测零 HOOK_INVALID_OUTPUT）──
     ("SessionStart", None, pycmd("memory_pointer_reachability_guard.py", "--scope system")),
     ("SessionStart", None, pycmd("crossend_guard.py")),
@@ -330,7 +353,9 @@ def already(ev, cmd):
     return False
 
 added = skipped = 0
-for ev, matcher, cmd in ENTRIES:
+for _e in ENTRIES:
+    ev, matcher, cmd = _e[0], _e[1], _e[2]
+    timeout = _e[3] if len(_e) > 3 else 30
     arr = hooks.setdefault(ev, [])
     if already(ev, cmd):
         skipped += 1
@@ -338,7 +363,7 @@ for ev, matcher, cmd in ENTRIES:
     grp = {}
     if matcher:
         grp["matcher"] = matcher
-    grp["hooks"] = [{"type": "command", "command": cmd, "timeout": 30}]
+    grp["hooks"] = [{"type": "command", "command": cmd, "timeout": timeout}]
     arr.append(grp)
     added += 1
 
@@ -386,7 +411,18 @@ ln=[x for x in items if os.path.islink(os.path.join(d,x))]
 print(len(ln), len(items))
 " "$SKILLS_DST" 2>/dev/null)
         _LNK="${_CS%% *}"; _ALL="${_CS##* }"
-        echo -e "  ${G}✅${N} skills 形态＝普通目录（通用软链 ${_LNK}/${_ALL} 件 → 唯一真源）"
+        _LNK="${_LNK:-0}"; _ALL="${_ALL:-0}"
+        # ⚠️ 2026-11-01 假绿根治（判据面＝落点面）：通用软链 0 件 ⇒ 用户看不到任何通用 Skill
+        #    ⇒ 必红（⛔旧写法照报 ✅「通用软链 0/2 件」＝假绿）。三态分账：待办/失败/正常不混装。
+        if [ -n "$DRY" ]; then
+            echo -e "  ${C}[dry-run] 通用 Skill 软链未实跑（不判红·跑完即消）${N}"
+        elif [ "${_LNK}" -eq 0 ] && [ "${TOT}" -gt 0 ]; then
+            echo -e "  ${R}❌${N} 通用 Skill 软链 0 件（真源 ${TOT} 件·落点 0 件）——用户看不到通用 Skill"; MISS=$((MISS+1))
+        elif [ "${_LNK}" -eq 0 ]; then
+            echo -e "  ${Y}⏳待办${N} 通用 Skill 软链 0 件（记忆中心 技能配置/ 本轮无通用件·非端侧缺陷）${N}"
+        else
+            echo -e "  ${G}✅${N} skills 形态＝普通目录（通用软链 ${_LNK}/${TOT} 件 → 唯一真源·共 ${_ALL} 项）${N}"
+        fi
         for _es in 布洛陀-童灵守护 布洛陀-童灵切片导航; do
             if [ -L "$SKILLS_DST/$_es" ]; then
                 echo -e "  ${R}❌${N} 端专属 Skill ${_es} 是软链（应实体落端内·⛔不进真源）"; MISS=$((MISS+1))
@@ -415,7 +451,7 @@ for g in h:
         if 'minimaxcode_hook_adapter.py' in (x.get('command') or ''): wrap+=1
 print(f'{wrap}/{tot}')
 " "$HOOKS_JSON" 2>/dev/null)
-    echo -e "  ${G}✅${N} Stop 事件 JSON 适配器包裹率: ${STOPW}（⛔裸挂会被宿主丢弃）"
+    echo -e "  ${G}✅${N} Stop 事件 JSON 适配器包裹率: ${STOPW}（⛔共享守卫裸挂会被宿主丢弃·TSL 两件自产 JSON 契约故直挂·2026-11-29）"
 else
     [ -f "$HOOKS_JSON" ] && { echo -e "  ${R}❌${N} hooks.json 不可解析"; MISS=$((MISS+1)); }
 fi

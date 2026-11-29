@@ -35,6 +35,10 @@ MiniMax Code Desktop v3.1.3 的 Plugin Hook 契约：stdout 必须是**单个 JS
   python3 minimaxcode_hook_adapter.py -- <原命令…>
   python3 minimaxcode_hook_adapter.py --selftest
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 
 import json
 import os

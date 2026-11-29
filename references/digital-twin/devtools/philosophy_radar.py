@@ -36,7 +36,7 @@ from datetime import datetime
 HOME = os.path.expanduser("~")
 BLUEPRINT = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆蓝图")
 REPO_ROOT = os.path.expanduser("~")            # 记忆蓝图属此 git 仓（实测 rev-parse）
-DEFAULT_OUT = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "开发工具", "logs", "philosophy_radar.jsonl")
+DEFAULT_OUT = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "logs", "philosophy_radar.jsonl")
 DEFAULT_WINDOW_H = 72
 
 # 排除项（活源判据）：备份噪声 + 随包快照——路径子串命中即跳过
