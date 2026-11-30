@@ -1609,8 +1609,24 @@ def _hook_command(subpath):
     p = os.path.join(HOOKS_ROOT, subpath).replace("\\", "/")
     interp = _interp_for(subpath)
     if os.name == "nt":
-        return ('BULUOTUO_RUNTIME_PATHS="%s" MSYS_NO_PATHCONV=1 %s "%s"'
-                % ((os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json")).replace("\\", "/"), interp, p))
+        rp = os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json").replace("\\", "/")
+        ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
+        if ext == "py":
+            code = ("import os,runpy,sys;os.environ['BULUOTUO_RUNTIME_PATHS']=sys.argv[1];"
+                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];sys.argv=[_s];"
+                    "runpy.run_path(_s,run_name='__main__')")
+            return '%s -c "%s" "%s" "%s"' % (interp, code, rp, p)
+        if ext == "sh":
+            twin = os.path.join(HOOKS_ROOT, os.path.basename(subpath)[:-3] + ".ps1")
+            if os.path.isfile(twin):
+                p = twin.replace("\\", "/")
+                ext = "ps1"
+        if ext == "ps1":
+            q = lambda s: "'" + s.replace("'", "''") + "'"
+            return ('powershell -NoProfile -ExecutionPolicy Bypass -Command '
+                    '"$env:BULUOTUO_RUNTIME_PATHS=%s;$env:MSYS_NO_PATHCONV=\'1\';& %s"'
+                    % (q(rp), q(p)))
+        return '%s "%s"' % (interp, p)
     cmd = "%s %s" % (interp, p)
     # 2026-11-29：Qoder CN 的 UserPromptSubmit 只注册聚合器一条。
     # provider 文件仍由 ROSTER/extra_hooks 部署，注册面不再逐件直挂。
@@ -1822,6 +1838,36 @@ def register_hooks(deployed, dry=False):
 
     added = skipped = migrated = 0
     stop_pruned = False
+    stale_pruned = 0
+    if os.name == "nt":
+        for ev, groups in list(hooks.items()):
+            if not isinstance(groups, list):
+                continue
+            kept_groups = []
+            for grp in groups:
+                if not isinstance(grp, dict):
+                    kept_groups.append(grp)
+                    continue
+                hs = grp.get("hooks")
+                if not isinstance(hs, list):
+                    kept_groups.append(grp)
+                    continue
+                kept_hooks = []
+                for h in hs:
+                    cmd = str((h or {}).get("command", "")) if isinstance(h, dict) else ""
+                    norm = cmd.replace("\\", "/").lower()
+                    stale = ("知识联邦引擎" in cmd and "python" in norm
+                             and (".venv" in norm or "venv" in norm))
+                    if stale:
+                        stale_pruned += 1
+                        print("🧹 清理旧版知识引擎 Hook：%s" % cmd[:180])
+                    else:
+                        kept_hooks.append(h)
+                if kept_hooks:
+                    kept_groups.append(dict(grp, hooks=kept_hooks))
+            hooks[ev] = kept_groups
+        if stale_pruned:
+            print("🧹 旧版知识引擎残留 Hook 已清理：%d 条（原 settings 自动备份）" % stale_pruned)
     # Qoder CN：UPS/Stop 单一聚合入口。仅当聚合器确实在部署清单时才收敛；
     # 缺聚合器则保持原样并让 verify 报缺，⛔不能把整事件静默删空。
     if _PLATFORM_ID == "qodercn" and any(
@@ -1883,7 +1929,7 @@ def register_hooks(deployed, dry=False):
             arr.append({"hooks": [hook_rec]})
         added += 1
 
-    if not dry and (added or migrated or stop_pruned):
+    if not dry and (added or migrated or stop_pruned or stale_pruned):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
         with open(SETTINGS, "w", encoding="utf-8") as f:

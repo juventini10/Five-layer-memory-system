@@ -33,7 +33,15 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.33 (GitHub release v2.2.33 · 2026-11-30 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.34 (GitHub release v2.2.34 · 2026-11-30 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.2.34] — 2026-11-30
+
+### 修复 · Windows 旧 Hook 残留与命令解析
+
+- **病根**：部分 Windows 用户的 `settings.json` 残留旧版或手工注册的知识引擎 Hook，直接指向 `知识联邦引擎\.venv\Scripts\python.exe`；新版安装器只迁移已知 Hook，未清理这类未知旧条目。同时 Windows Hook 命令使用 POSIX 的 `环境变量=值 命令` 前缀，`cmd.exe` 与 PowerShell 无法正确解析。
+- **改法**：Windows 重装时自动删除同时包含“知识联邦引擎、venv、python”的旧 Hook，并在写入前备份 `settings.json`；Python Hook 改用 `runpy` 原生启动，PowerShell Hook 改用 `$env:` 赋值，`.sh` 优先转同名 `.ps1`。
+- **验证**：`py_compile` 通过；Windows Python/PowerShell 命令形态正例通过；旧 Hook 清理与自动备份对偶通过；`platform_compat` 0 缺陷；结构冒烟 0 缺陷；隔离 HOME 端到端安装 13/13 通过。
 
 ## [2.2.33] — 2026-11-29
 
