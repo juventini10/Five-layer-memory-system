@@ -4,6 +4,9 @@
 #   宿主按插件装载并派发。⛔ 不是 settings.json / cli/config.json / openclaw.json / 独立 hooks.json。
 # ⚠️ hooks.json 的写点唯一 = 本端 setup.sh（安装器 ③ 跳过，防双写）；安装器 ② 照常部署 hooks 副本
 platform: minimaxcode
+# 核验形态（工单件① 数据化·2026-12-01）：安装器 --verify 走插件目录形态而非 settings.json
+#   原判据是 `_PLATFORM_ID == "minimaxcode"`，端名进判据=新端必须改代码
+hooks_verify_face: minimax_plugin
 config_root: "~/.minimax"
 display_name: "MiniMax Code"
 emoji: "🐰"

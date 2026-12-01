@@ -99,6 +99,7 @@ TEXT_HOSTS_BY_PATH = {
     "/.hermes/": "hermes",
     "/.qoder/": "qoderdesktop",
     "/.gemini/": "antigravity",
+    "/.qwenworkcn/": "qwenwork",  # 2026-11-30 Qwen Work（千问办公）端·载荷 transcript_path 含端根（text 形态·argv 显式声明仍最高优先）
 }
 
 LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl")
@@ -155,14 +156,33 @@ def _qoder_env_keys():
     return sorted(k for k in os.environ if k.startswith("QODER"))
 
 
+# 2026-11-30 Qwen Work 端实证根因修复（串端污染·判据自身错）：
+#   病根＝_fingerprint 扫 payload 的**全部字符串值**（含 prompt 正文）⇒ 提示词里
+#   提到别端根路径（如本轮对话里出现 ~/.qoder/）即被误判成别端 ⇒ 台账 host 串端
+#   （实证：本端 Qwen Work 的留痕被记成 host=qoderdesktop·而本端 transcript_path
+#   实为 ~/.qwenworkcn/...）。**扫正文不是扫路径·信号≠判据**（031 代理信号纪律）。
+#   修法＝⛔只扫**路径类字段**（transcript_path / cwd / workspace_dirs / project 之类），
+#   ⛔不扫 prompt / text / 内容正文字段。路径类字段才承载"我在哪个端"这一事实。
+_FINGERPRINT_PATH_KEYS = (
+    "transcript_path", "cwd", "workspace_dirs", "project_dir", "project_root",
+    "config_root", "session_path", "transcriptPath", "working_dir",
+)
+
+
 def _fingerprint(payload, table):
-    """载荷路径指纹 → 端名。⛔只认payload 里的字符串值，不猜。"""
+    """载荷路径指纹 → 端名。⛔只认**路径类字段**的值，不扫正文（2026-11-30 修串端污染）。"""
     if not isinstance(payload, dict):
         return ""
-    for v in payload.values():
-        if isinstance(v, str):
+    for key in _FINGERPRINT_PATH_KEYS:
+        if key not in payload:
+            continue
+        v = payload.get(key)
+        vals = v if isinstance(v, (list, tuple)) else [v]
+        for item in vals:
+            if not isinstance(item, str):
+                continue
             for frag, host in table.items():
-                if frag in v:
+                if frag in item:
                     return host
     return ""
 
@@ -620,6 +640,17 @@ def self_test():
             f.writelines(kept)
     chk("T19 规则可见性告警识别为同任务续轮", is_hook_alert("[规则可见性·abc] 漏列规则"))
     chk("T20 用户真实方括号输入不误判", not is_hook_alert("[规则可见性] 是我要讨论的概念"))
+    # T21/T22（2026-11-30 Qwen Work 端实证·串端污染负例）：
+    #   病根＝指纹扫 prompt 正文 ⇒ 提示词提到别端根路径即被误判成别端（台账 host 串端）。
+    #   正例：本端路径字段 ⇒ 判本端；负例：正文含别端根路径 ⇒ **不得**判别端。
+    _p_qwk = {"cwd": "~/开发",
+              "transcript_path": "~/.qwenworkcn/projects/-Users-x/s.jsonl",
+              "prompt": "顺便看看 ~/.qoder/settings.json 怎么写的"}
+    chk("T21 路径字段判本端（正文含他端路径不串端）",
+        _text_fingerprint_host(_p_qwk) == "qwenwork")
+    _p_no_path = {"cwd": "~/开发", "prompt": "看 ~/.gemini/config/hooks.json"}
+    chk("T22 无路径字段时正文不参与指纹（不得判他端）",
+        _text_fingerprint_host(_p_no_path) == "")
     print("自测结果：%d 通过 / %d 失败（自测行已从生产台账剔除）" % (ok, fail))
     return 0 if fail == 0 else 1
 

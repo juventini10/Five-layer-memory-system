@@ -102,6 +102,18 @@ END_SPECIFIC_PATHS = {
         "has_hooks": False,  # 插件原生事件通道
         "plugin_direct_read": True,
     },
+    # 2026-11-30 Qwen Work（千问办公·第 22 端）：本端真实形态＝settings.json（官方 12 事件
+    #   command 型·⛔本端无 rules alwaysApply·常驻核落 awareness 注入面 AGENTS.md 标记对 +
+    #   SessionStart 钩子注入）⇒ 取证面照 Trae CN 形态给 hooks_json + inject_state。
+    "qwenwork": {
+        "w1_inject_script": rp("archive_root", "脚本中心", "分身", "doenglingz_inject_prompt.py"),
+        "guard_script": rp("archive_root", "脚本中心", "分身", "doenglingz_guard.py"),
+        "hooks_json": os.path.join(HOME, ".qwenworkcn", "settings.json"),
+        "inject_state": os.path.join(HOME, ".qwenworkcn", "doenglingz_inject_state.json"),
+        "guard_state": os.path.join(HOME, ".qwenworkcn", "doenglingz_guard_state_qwenwork.json"),
+        "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
+        "has_hooks": True,
+    },
     "traework": {  # 2026-10-21：Trae Work 已并入 Trae CN；本端真实形态=hooks.json（非 settings.json）
         "w1_inject_script": rp("archive_root", "脚本中心", "分身", "doenglingz_inject_prompt.py"),
         "guard_script": rp("archive_root", "脚本中心", "doenglingz_guard.py"),

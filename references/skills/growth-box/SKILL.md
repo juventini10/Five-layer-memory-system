@@ -9,12 +9,12 @@ allowed-tools: [Read, Write, Bash, Grep]
 #   ⇒ 启动事件即升 D3。两腿同源：词面腿=W1 触发词（UPS）；事件腿=PreToolUse(matcher=Skill)
 #   ⇒ 两腿只写同一份 inject_state（⛔不另起档位账）。非本端挂载缺失时按 SKILL 条款显形不静默。
 requires_twin_on_duty: true
-dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/live_corpus_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/run.sh, scripts/promote_diff_check.py, scripts/triage_gate.py, scripts/version_parity_check.py]
+dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/live_corpus_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/ironlaw_audit.py, scripts/run.sh, scripts/promote_diff_check.py, scripts/triage_gate.py, scripts/version_parity_check.py]
 author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/growth-box/
 modifiable: true
-version: "4.20.1"
+version: "4.21.0"
 license: MIT
 complies_with: 文件格式规范 v2.0.0
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -520,7 +520,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 |:--|:--|:--|
 | A 错误记录 | 记到成长箱/记入错误/计入成长箱/计入错误/记录错误；Channel C 认错自触发 | A1 → A2 → A2.5 → A3（共 4 步·全序见 flow-A.md） |
 | B 晋升检查 | 成长箱晋升/检查晋升 | B1 → B2 → B3 → B3.5 停滞类型判别 → B4（共 5 步·全序见 flow-B.md） |
-| C 错误蒸馏 | 错误蒸馏/蒸馏错误/成长箱蒸馏/月度蒸馏 | C1 → C2 → C3 → C3.5 → C4 → C5 → C6（共 7 步·全序见 flow-C.md） |
+| C 错误蒸馏 | 错误蒸馏/蒸馏错误/成长箱蒸馏/月度蒸馏 | C1 → C2 → C3 → C3.5 → C4 → C5 → C6（共 7 步·全序见 flow-C.md）＋铁律审计并行轨（ironlaw_audit.py·不计步） |
 | E 经验反哺 | 执行反哺工作/反哺追加/正反哺/反哺、反补 | E0 → E1 → E2 → E3 → E3.5 → E4 → E5 → E6 → E7 → E7-b → E8 → E9 → E9.1 → E9.2（共 14 步·口径见「总步口径」条） |
 
 ## 🧪 修改后自检（机检入口）

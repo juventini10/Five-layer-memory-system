@@ -33,8 +33,21 @@ set -uo pipefail
 # B修源·声明驱动口径v2(2026-10-06·条文47·B修源46支·env三档默认删除+机器名清零)：
 # 根唯一来源=runtime_paths 声明(相对脚本目录解析·解析器已 realpath 下沉=软链/实体入口均可达)；
 # ⛔消费侧默认兜底已删，无声明 hard fail+指引句自带即教育。
-MC="$(python3 "$(dirname "$0")/../../脚本中心/runtime_paths.py" get archive_root 2>/dev/null)" \
-  || { echo "❌ doenglingz_guard: 读不到 runtime_paths 声明·作者机先跑 脚本中心/runtime_paths.py build / 端用户机跑安装器(条文47)" >&2; exit 1; }
+# 2026-12-01 深度脆弱根治（Qwen Work 端实证）：MC 根解析改为**声明优先**——
+#   ① $BULUOTUO_RUNTIME_PATHS（安装器/测试显式指定）② $DOENGLINGZ_CONFIG_DIR/doenglingz/runtime_paths.json
+#   ③ 才回落到「相对脚本目录」——⛔相对路径**依赖落盘深度**（钩子副本落在 <配置根>/hooks/ 时
+#   `$(dirname $0)/../../脚本中心/` 会拼出不存在的路径 ⇒ 本守卫每轮 hard fail 哑火）。
+#   前两档都与落盘位置无关 ⇒ 平铺层/钩子副本层/分身层一律可达。
+MC=""
+for _rp in "${BULUOTUO_RUNTIME_PATHS:-}" "${DOENGLINGZ_CONFIG_DIR:-}/doenglingz/runtime_paths.json"; do
+  [ -n "$_rp" ] && [ -f "$_rp" ] || continue
+  MC="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1],encoding="utf-8")).get("archive_root",""))' "$_rp" 2>/dev/null)"
+  [ -n "$MC" ] && break
+done
+if [ -z "$MC" ]; then
+  MC="$(python3 "$(dirname "$0")/../../脚本中心/runtime_paths.py" get archive_root 2>/dev/null)"
+fi
+[ -n "$MC" ] || { echo "❌ doenglingz_guard: 读不到 runtime_paths 声明·作者机先跑 脚本中心/runtime_paths.py build / 端用户机跑安装器(条文47)" >&2; exit 1; }
 
 # —— 取待检文本 + 载荷键：优先 argv --text，其次 stdin JSON（宽容多键·对齐 ZCode 范本）——
 # TEXT_KEYS：Stop 载荷文本候选键（宽容读取·命中第一个非空字符串即止）。

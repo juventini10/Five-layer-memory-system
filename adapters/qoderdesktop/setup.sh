@@ -117,10 +117,12 @@ print(len([x for x in re.findall(r'\{[^{}]+\}', t) if '记忆共享中心' not i
   # ⛔不写 `|| echo 0`：判据自身崩时把它当"0 个占位符=渲染干净"=假绿仪器同族
   if [ "$pend_rc" -ne 0 ]; then echo -e "${RED}  [X] ${nm} 占位符计数失败（rc=${pend_rc}·判据失效，不当「干净」用）${NC}"; PEND_FAIL=$((PEND_FAIL+1)); return; fi
   if [ "$pend" -gt 0 ] 2>/dev/null; then
-    # ⚠️如实边界（2026-11-13 自逮虚报后改准）：synthesis_assert 判据B 的 SPEC/SYNTHETIC 只认
-    #   平台目录根的 SOUL/USER/IDENTITY/MEMORY（WB 形态），**不覆盖**本端 rules/core-*.md
-    #   ⇒ 本端占位符清零暂无机械追，靠本行显形 + 端 AI 步骤5 手填（缺口已登记 README + 工单件②）
-    echo -e "  ${YELLOW}[待填] ${nm} 含 ${pend} 个答题占位符（{称呼}等·须由端 AI 按问卷答案填入·当前为模板原始形态·⚠️本端落点 rules/core-*.md 不在 synthesis_assert 判据B 覆盖面，清零无机械追，靠本行显形）${NC}"
+    # ✅边界已收口（2026-12-01 工单件②根治·原 2026-11-13 自逮虚报后改准的如实边界）：
+    #   synthesis_assert v1.1 起支持 `--platform <端ID>`，平台侧落点改读
+    #   `adapters/<端>/capability.yaml: system_file_paths`（解析复用安装器 system_file_targets）
+    #   ⇒ 本端 `rules/core-*.md` **已进入判据A/B 覆盖面**，占位符清零有机械追。
+    #   历史：此前三行写的是「不覆盖本端落点」，那是当时的实情，现由工单件②关闭。
+    echo -e "  ${YELLOW}[待填] ${nm} 含 ${pend} 个答题占位符（{称呼}等·须由端 AI 按问卷答案填入·当前为模板原始形态·机械追＝synthesis_assert --platform qoderdesktop 判据B）${NC}"
   fi
   echo -e "  ${GREEN}[OK] ${nm} 渲染落位（实体）${NC}"
 }

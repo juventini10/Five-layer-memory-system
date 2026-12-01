@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""platform_adaptation_check.py v0.10.1 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+"""platform_adaptation_check.py v0.10.2 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+v0.10.2（2026-11-30·Qwen Work 第 22 端·C0013「登记四件齐做」第 4 件「回流」）：
+新增 `--src qwenwork` 机械腿——读 `~/.qwenworkcn/settings.json` 实盘 ＋ `ups_aggregator.py`
+QWENWORK_PROVIDERS 名册反推承载面（⛔不硬编码·防成第二本账）⇒ 真盘 5/13 无漂移；
+矩阵第 18 列「Qwen Work 🐙」同步建齐（表尾加列·21 行列数对齐 19 格）。
 v0.10.1（2026-11-29·Qoder CN）：Stop 收敛为 `stop_hook_aggregator.py` 后，接入率检查补读
   `~/.qoder-cn/stop_hooks_registry.json` 花名册，按真实 provider 承载计分子，避免聚合拓扑假红。
 v0.10.0（2026-11-29·Qoder CN）：UserPromptSubmit 收敛为 `ups_aggregator.py --profile qodercn`；
@@ -197,6 +201,26 @@ ANTIGRAVITY_ITEMS = (
     "antigravity_title_namer.py",
 )
 
+# 2026-11-30 Qwen Work（千问办公）机械校验腿：~/.qwenworkcn/settings.json
+# 本端为「UPS 聚合器单入口 + Stop 直挂 + SessionStart 端专属」三钩子形态：
+#   UserPromptSubmit×1 → ups_aggregator.py --profile qwenwork --hook-protocol=text
+#       （内部并发跑 11 组 provider·承载 4 件共享分母项）
+#   Stop×1            → route_unknown_unknown.py（直挂）
+#   SessionStart×1    → qwenwork_session_start_inject.py（端专属·非共享分母项）
+# ⚠️ 承载件判定⛔不硬编码：从 ups_aggregator.py 的 QWENWORK_PROVIDERS 名册反推
+#    （对齐 qoder_ups_carried 先例·防名册变更后成本端第二本账）。
+# ⚠️ 关键差异（本端 runtime 源码实测·非外推）：本端多钩子 stdout 是**拼接**语义
+#    （o.join("\n")）·与 WorkBuddy 的 envelope 同 key 覆盖语义不同 ⇒ 本端多钩子可共存。
+QWENWORK_SETTINGS = os.path.expanduser("~/.qwenworkcn/settings.json")
+QWENWORK_ITEMS = (
+    # 共享分母 13 项·本端 items 口径与 HOOKS 对齐（⛔端适配器名特判见 qoder_ups_carried）
+    "crossend_guard.py", "route_inject_prompt.py", "route_miss_feeder.py",
+    "kb_inject_prompt.py", "route_unknown_unknown.py", "audit_search_kb.py",
+    "route_audit.py", "route_guard_audit.py", "feedback_detect.py",
+    "rule_three_layer_guard.py", "card_id_guard.py", "rule_fragment_inject.py",
+    "session_title_namer 族",
+)
+
 # 13-Hook 清单（SSOT §二·七 真相源·分母统一为 13·含 crossend_guard·2026-08-26 你拍板 12
 #   → 2026-09-12 起 11：l3_conclusion_guard 全端永久关闭移出清单，仿 reply_format_guard 全局移除先例
 #   → 2026-10-09 起 12：session_title_namer 族转正
@@ -336,7 +360,12 @@ def qoder_ups_carried(command, profile="qoderdesktop"):
     path = os.path.expanduser(m.group(1))
     if not os.path.isfile(path):
         return set()
-    block_name = "QODERCN_PROVIDERS" if profile == "qodercn" else "QODERDESKTOP_PROVIDERS"
+    if profile == "qodercn":
+        block_name = "QODERCN_PROVIDERS"
+    elif profile == "qwenwork":
+        block_name = "QWENWORK_PROVIDERS"
+    else:
+        block_name = "QODERDESKTOP_PROVIDERS"
     try:
         text = open(path, encoding="utf-8", errors="replace").read()
         block = re.search(r"%s\s*=\s*\[(.*?)\n\]" % block_name, text, re.S)
@@ -352,8 +381,108 @@ def qoder_ups_carried(command, profile="qoderdesktop"):
         "route_miss": "route_miss_feeder.py",
         "qoderdesktop_title_namer": "session_title_namer 族",
         "qodercn_title_namer": "session_title_namer 族",
+        # 2026-11-30 Qwen Work 端（第 22 端）：适配器名 qwenwork_title_namer.py 不含
+        #   "session_title_namer" 字面串 ⇒ 字面匹配恒 ❌ ⇒ 面板/核验器假缺（第六例别名特判·
+        #   同 wbai/qoderdesktop/zcode/qodercn/traecode/minimaxcode 先例）。
+        "qwenwork_title_namer": "session_title_namer 族",
     }
+    # 2026-11-30 Qwen Work 端（第 22 端·C0013「登记四件齐做」第 4 件「回流」）：
+    # ⛔本端 title 命名器未挂（text 协议下 sessionTitle 须 JSON 信封才生效）⇒
+    #   映射表⛔不含 title_namer provider——名册里即便有也不承认（不假绿·如实读数）。
     return {hook for provider, hook in mapping.items() if provider in providers}
+
+
+def qwenwork_actual_mounted():
+    """读 Qwen Work 实盘：`~/.qwenworkcn/settings.json`（官方 12 事件 command 型 Hook）。
+
+    真相源=配置文件本身（对齐 traecn/zcode/workbuddy 读配置先例）。本端三钩子形态：
+      UserPromptSubmit → ups_aggregator.py --profile qwenwork（承载 4 件共享分母项）
+      Stop             → route_unknown_unknown.py（直挂）
+      SessionStart     → qwenwork_session_start_inject.py（端专属·非共享分母项）
+    承载件⛔不硬编码：从聚合器命令反推 ups_aggregator.py 路径，读 QWENWORK_PROVIDERS 名册
+    逐 provider 承认（见 qoder_ups_carried(profile="qwenwork")）。读不到 → None（不假绿）。
+    """
+    try:
+        cfg = json.load(open(QWENWORK_SETTINGS, encoding="utf-8"))
+    except Exception:
+        return None
+    strict, unverified, dead = classify_entries(cfg)
+    mounted = match_hooks(strict) | match_hooks(unverified)
+    # 2026-11-30 title_namer 族别名特判（第六例·同 wbai/qoderdesktop/zcode/qodercn/
+    #   traecode/minimaxcode 先例）：本端适配器名 = qwenwork_title_namer.py·不含
+    #   "session_title_namer" 字面串 ⇒ 字面匹配恒 ❌ ⇒ 假缺。
+    #   本端 title_namer 是 **UPS 直挂**（不在 ups_aggregator provider 名册里——
+    #   它写 transcript custom-title·不注入上下文）⇒ 按 settings 顶层命令认。
+    if any("qwenwork_title_namer" in c for _, c in strict) or \
+       any("qwenwork_title_namer" in c for _, c in unverified):
+        mounted.add("session_title_namer 族")
+    _ups_cmd = next((c for _, c in (strict + unverified)
+                     if "ups_aggregator.py" in c and "--profile qwenwork" in c), "")
+    if _ups_cmd:
+        carried = qoder_ups_carried(_ups_cmd, profile="qwenwork")
+        if carried:
+            mounted |= carried
+        else:
+            _w = ("[WARN] qwenwork UPS 聚合承载证据源不可读或名册为空——"
+                  "不 credit 承载件（⛔不假绿）·4 件分母项按未接入计")
+            print(_w); log_line(_w)
+    else:
+        _w = ("[WARN] qwenwork settings.json 未检出 --profile qwenwork 的 UPS 聚合器命令——"
+              "承载件无法取证（⛔不假绿）")
+        print(_w); log_line(_w)
+    return mounted
+
+
+def check_qwenwork(fix=False):
+    """Qwen Work 端 drift 校验（2026-11-30 第 22 端·C0013「登记四件齐做」第 4 件「回流」机械腿）。
+
+    分母=13（共享分母口径·与 HOOKS 清单对齐）：
+      承载面（UPS 聚合器 provider 名册派生）4 件：
+        route_inject_prompt / route_miss_feeder / kb_inject_prompt / rule_fragment_inject
+      直挂 Stop 1 件：route_unknown_unknown
+      未接 8 件：crossend_guard / audit_search_kb / route_audit / route_guard_audit /
+        feedback_detect / rule_three_layer_guard / card_id_guard / session_title_namer 族
+    对账 SSOT §二·七 Qwen Work 列（col 18·表尾·2026-11-30 加列）。
+    rc 恒 0（报告制·漂移只打印+日志·--fix 才动文档）。
+    """
+    mounted = qwenwork_actual_mounted()
+    if mounted is None:
+        return report_source_missing("qwenwork", "~/.qwenworkcn/settings.json",
+                                     QWENWORK_SETTINGS)
+    items = QWENWORK_ITEMS
+    denominator = len(items)
+    yes = sum(1 for n in items if n in mounted)
+    rate = f"{yes}/{denominator}"
+    col = 18  # Qwen Work 列 = 第 18 个平台列（表尾·2026-11-30 加列）
+    doc = documented_rate(col)
+    _df = documented_fraction(col)
+    if _df is not None and _df.split("/")[0] == str(yes) and _df.split("/")[1] != str(denominator):
+        _dm = (f"[DRIFT-DEN] qwenwork 纯分母变更：文档 {_df} vs 计算 {yes}/{denominator}"
+               "（分子一致·分子门禁盲区）")
+        print(_dm); log_line(_dm)
+        if fix:
+            fix_ssot_rate("qwenwork", yes, denominator, col)
+    detail = " | ".join(f"{n}:{'✅' if n in mounted else '❌'}" for n in items)
+    if doc is None:
+        # 假绿防护：文档列解析不出 ≠ 无漂移——显形不静默（守卫规范 §3.5·通用分支同族）
+        msg = f"[WARN] qwenwork 文档列(col{col})解析为空·无法对账——按实盘记录 {rate}（{detail}）"
+        print(msg); log_line(msg)
+        return 0
+    if doc != str(yes):
+        msg = (f"[DRIFT] qwenwork 实测 {rate} ≠ 文档记录 {doc}/{denominator} —— "
+               f"SSOT §二·七 Qwen Work 列与实盘脱节（{detail}）")
+        print(msg); log_line(msg)
+        if fix:
+            fix_ssot_rate("qwenwork", yes, denominator, col)
+            missing = [n for n in items if n not in mounted]
+            if missing:
+                print(f"[SUGGEST] qwenwork 清单内未挂：{', '.join(missing)}"
+                      " —— 确认是停用(改文档注记)还是漏挂(补 settings.json/聚合器 provider)")
+                log_line(f"[SUGGEST] qwenwork 未挂 {missing}")
+    else:
+        _ok = f"[OK] qwenwork 接入率 {rate} 无漂移（{detail}）"
+        print(_ok); log_line(_ok)
+    return 0
 
 
 def documented_rate(col=3):
@@ -1541,7 +1670,19 @@ def _ssot_release(lf):
 def fix_ssot_rate(args_src, yes, denominator, col):
     """--fix 自动同步 SSOT 接入率行的对外入口（加锁包装·2026-11-05）。
     read-modify-write 全程持排它锁；取锁超时→fail-open 跳过（守 Hook 三纪律·不阻断对话收尾）。"""
-    if "~/个人AI档案" in SSOT:  # 2026-11-05 C1(N8)：占位符未展开态(装机前)不写·对齐 log_line 卫生门禁意图（不静默产生包内脏文件）
+    # 2026-11-30 Qwen Work 端实测根治（承 2026-11-29 13e0c6313 的回归）：
+    #   该 commit 把本护栏判据从 "[记忆共享中心]"（=**真·占位符**）改成
+    #   "~/个人AI档案"（=**作者态真源的绝对路径**）⇒ 意图是「消除硬编码作者路径」
+    #   （可移植），但**方法错了**：作者态真源本就长这样 ⇒ 护栏在作者机**恒真**
+    #   ⇒ 全端 `--fix` 机械回写通道自 2026-11-29 起**全死**（实证：11-17 的 qoder-desktop
+    #   12/12→13/13 机械回写发生在该 commit 之前；本轮 --fix 静默 return False）。
+    #   正解＝判据取「路径含**未展开的方括号占位符**」这一形态（与具体端名/绝对路径无关）：
+    #     装机前 `[记忆共享中心]/…` 命中 ⇒ 拦（不静默产生包内脏文件·原意保留）
+    #     作者态 `/Users/<用户名>/[记忆共享中心]/记忆蓝图/…` 不命中 ⇒ 放行（机械回写恢复）
+    #   ⛔ 同时保留「路径存在且可写」的兜底（真·读不到就不写）。
+    if "[" in SSOT and "]" in SSOT:  # 未展开的方括号占位符（装机前形态）
+        return False
+    if not os.path.isfile(SSOT):
         return False
     _lf = _ssot_acquire()
     if _lf is None:
@@ -1938,7 +2079,7 @@ SRC_ALIASES = {"qoderdesktop": "qoder-desktop"}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="workbuddy",
-                    choices=["workbuddy", "hermes", "qoder-desktop", "qoderdesktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork", "antigravity"],
+                    choices=["workbuddy", "hermes", "qoder-desktop", "qoderdesktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork", "antigravity", "qwenwork"],
                     help="平台源：workbuddy=读 ~/.workbuddy/settings.json；hermes=读 config.yaml plugins.enabled；qoder-desktop=读 ~/.qoder/settings.json；qoder-cn=读 ~/.qoder-cn/settings.json；dsh=读插件 index.js 实盘（STOP_GUARDS+pre-step）；zcode=读 ~/.zcode/cli/config.json hooks.events 实盘；autoclaw=读 openclaw.json+patrol 实盘（2026-08-22 第7端）；lobsterai=读 openclaw.json plugins.allow+patrol+state/hooks 实盘（2026-08-22 第8端）；traework=读 route_traework_patrol.sh 实盘（2026-08-22 第9端·Trae Work 无 hooks 平台边界·守卫全挂 patrol 拉模式）；doubaowork=读 route_doubaowork_patrol.sh 实盘+心跳（2026-08-25 第10端·豆包办公无 hooks+无 session_memory·仅2文件级守卫可机械执行·执行证据校验路径不读配置文件）；workbuddyai=读 ~/.workbuddy-ai/settings.json（2026-09-11 第18端·WorkBuddy AI 国际版·与国内版同 schema 同代码双发行版）；traecn=读 ~/.trae-cn/hooks.json 实盘（2026-10-09 第20端·Trae CN 合并版·6事件命令式 Hook·分母11·crossend N/A·Stop 正文类经 traecn_transcript_adapter --run 承载）；zwork=读童灵包安装回执+端实体机械核验（2026-10-25 第19端·平台托管型软约束端·无 hook 注册面=0/12 平台边界·承载 8 件逐项机械判）")
     ap.add_argument("--fix", action="store_true",
                     help="自动修复模式：实测接入率与SSOT文档不一致时自动同步文档（低风险）；settings.json 缺 Hook 仅报告建议（高风险）")
@@ -1982,6 +2123,8 @@ def main():
         return check_zwork(fix=args.fix)
     if args.src == "antigravity":
         return check_antigravity(fix=args.fix)
+    if args.src == "qwenwork":
+        return check_qwenwork(fix=args.fix)
 
     # 平台参数：配置文件 / SSOT 列 / 分母是否含 crossend（Qoder Desktop/CN 专属适用）
     if args.src == "qoder-desktop":

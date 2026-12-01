@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""panel_snapshot.py v1.1.0 — 愿景看板 v4.1（单页分区下钻·三主题可切换）
+"""panel_snapshot.py v1.2.0 — 愿景看板 v4.1（单页分区下钻·三主题可切换）
+v1.2.0（2026-11-30·Qwen Work 第 22 端·登记第 4 件「回流」）：实盘腿补 Qwen Work 端
+（settings.json ＋ ups_aggregator QWENWORK_PROVIDERS 名册反推承载面·与核验器同口径⇒5/13）
+＋校验覆盖 🟢 名单补 qwenwork（面板「❔未登记」假红根治）。
 
 v1.1.0（2026-10-25·皮叔令「三个都可以，点一个切换一个模板」·三主题系统）：
   - 形态升级：单主题 → 三主题共存可切换——theme-a 细线终端（Linear 式·默认）/
@@ -466,6 +469,10 @@ def load_live_rates():
         # 唯一真实挂载面 = Plugin 包 hooks.json（形态与 settings.json 同构：hooks.<Event>.<group>.hooks[]）
         # ⇒ 直接进 PLATFORMS 实盘腿，12 项清单与其他端同口径（title_namer 适配器名含该串）。
         ("MiniMax Code 🐰", os.path.expanduser("~/.minimax/plugins/bulutuo-guards/hooks/hooks.json")),
+        # 2026-11-30：Qwen Work（千问办公·第 22 端）——本端 UPS 四件为 ups_aggregator
+        # --profile qwenwork 聚合承载（顶层无独立挂载）⇒ 走聚合承载识别腿（对齐核验器
+        # qoder_ups_carried(profile="qwenwork") 同口径·⛔不硬编码集合·从名册反推）。
+        ("Qwen Work 🐙", os.path.expanduser("~/.qwenworkcn/settings.json")),
     ]
     # Trae CN 本端清单（2026-10-25）：crossend N/A + rule_fragment/title_namer 计入
     TRAECN_HOOKS12 = [
@@ -506,6 +513,28 @@ def load_live_rates():
             if name == "WorkBuddy" and any("ups_aggregator.py" in c for c in cmds):
                 mounted |= {"route_inject_prompt", "route_miss_feeder",
                             "kb_inject_prompt", "title_namer", "rule_fragment_inject"}
+            # 2026-11-30 Qwen Work 端聚合承载（对齐 platform_adaptation_check 同口径·
+            #   ⛔不硬编码集合：从 ups_aggregator.py 的 QWENWORK_PROVIDERS 名册反推·
+            #   ⛔本端 title_namer 未挂 ⇒ 映射表不含 title_namer·不承认＝如实读数）
+            if name == "Qwen Work 🐙":
+                _ups = next((c for c in cmds
+                             if "ups_aggregator.py" in c and "--profile qwenwork" in c), "")
+                if _ups:
+                    _m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", _ups)
+                    if _m:
+                        _p = os.path.expanduser(_m.group(1))
+                        try:
+                            _txt = open(_p, encoding="utf-8", errors="replace").read()
+                            _b = re.search(r"QWENWORK_PROVIDERS\s*=\s*\[(.*?)\n\]", _txt, re.S)
+                            _pv = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", _b.group(1))) if _b else set()
+                            _map = {"rule_fragment": "rule_fragment_inject",
+                                    "kb_inject": "kb_inject_prompt",
+                                    "route_inject": "route_inject_prompt",
+                                    "route_miss": "route_miss_feeder"}
+                            mounted |= {v for k, v in _map.items() if k in _pv}
+                        except Exception as _e:
+                            print("[WARN] panel Qwen Work UPS 名册不可读（%s: %s）"
+                                  "——不 credit 承载件（⛔不假绿）" % (_p, _e))
             # 2026-11-17 同口径补 Stop 侧：WB Stop 收敛为 stop_hook_aggregator 单出口，
             #   顶层子串匹配读不到承载面 ⇒ 面板把 7 件 Stop 判缺（核验器同病已治·
             #   ⛔不硬编码集合，以同目录 stop_hooks_registry.json 名册为证据；读不到则不 credit 并显形）

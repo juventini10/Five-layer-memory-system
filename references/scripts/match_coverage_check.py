@@ -27,11 +27,35 @@ import os
 import re
 import sys
 
-MC = os.path.expanduser("[记忆共享中心]")
-DEF_RULE = os.path.join(MC, "记忆规则", "用户基本规则-铁律版.md")
-DEF_YAML = os.path.join(MC, "记忆规则", "rule_triggers.yaml")
-DEF_CORPUS = os.path.join(MC, "脚本中心", "记忆蒸馏", "rule_fragment_eval.py")
-DEF_BASE = os.path.join(MC, "记忆规则", "match_coverage_baseline.json")
+MC = os.path.expanduser("~")
+
+def _pick_rule_home():
+    """规则根探测（2026-12-01 根治：写死 `~/记忆规则` 在作者机不存在 ⇒ 每次改规则文件提交都被 fail-closed 假红）。
+
+    病灶同族：把「某一端（WorkBuddy）的家目录布局」当全端通例。判据=按候选实际探测，
+    ⛔不假设 HOME 下面就是规则根；作者机真源在 [记忆共享中心]/记忆规则。
+    """
+    cands = []
+    env = os.environ.get("BULUO_RULE_HOME")
+    if env:
+        cands.append(env)
+    cands += [
+        os.path.join(MC, "[记忆共享中心]", "记忆规则"),   # 作者机真源
+        os.path.join(MC, "记忆规则"),                 # WorkBuddy 端布局
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "记忆规则"),
+    ]
+    for c in cands:
+        if os.path.isfile(os.path.join(c, "用户基本规则-铁律版.md")):
+            return c
+    return cands[0]
+
+RULE_HOME = _pick_rule_home()
+DEF_RULE = os.path.join(RULE_HOME, "用户基本规则-铁律版.md")
+DEF_YAML = os.path.join(RULE_HOME, "rule_triggers.yaml")
+DEF_BASE = os.path.join(RULE_HOME, "match_coverage_baseline.json")
+DEF_CORPUS = os.path.join(os.path.dirname(RULE_HOME), "脚本中心", "记忆蒸馏", "rule_fragment_eval.py")
+if not os.path.isfile(DEF_CORPUS):
+    DEF_CORPUS = os.path.join(MC, "脚本中心", "记忆蒸馏", "rule_fragment_eval.py")
 
 ID_RE = re.compile(r"^### 铁律-(\d{3})", re.M)
 CORPUS_KEY_RE = re.compile(r'^\s{4}"(\d{3})":\s*\{', re.M)

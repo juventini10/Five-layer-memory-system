@@ -8,9 +8,9 @@
 **模块级常量**：
 
 ```python
-AUTOCLAW_PATROL = os.path.expanduser("~/脚本中心/route_autoclaw_patrol.sh")
-DSH_PLUGIN      = os.path.expanduser("~/脚本中心/five-layer-memory/src/index.js")
-SSOT            = os.path.expanduser("~/记忆蓝图/…/04-跨端接入指南.md")
+AUTOCLAW_PATROL = os.path.expanduser("[记忆共享中心]/脚本中心/route_autoclaw_patrol.sh")
+DSH_PLUGIN      = os.path.expanduser("[记忆共享中心]/脚本中心/five-layer-memory/src/index.js")
+SSOT            = os.path.expanduser("[记忆共享中心]/记忆蓝图/…/04-跨端接入指南.md")
 ```
 
 拷进包 ⇒ 这些常量在**任何用户机器上都是错的**，且因为是"看起来正常的绝对路径"，

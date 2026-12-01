@@ -10,6 +10,10 @@ source_hash.py — 三库联邦·源解析与内容哈希（唯一真相住所�
   ailib   → 整文hash
   syslog无小节 → 返回None（追加型文件整文hash与mtime同病·退mtime并建议补小节名）
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import os, re, hashlib
 
 from _paths import diary_dir as _diary_dir, SYSLOG_DIR, AILIB_DIR

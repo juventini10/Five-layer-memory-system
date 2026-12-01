@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.2
+# version: v1.3
+# v1.3（2026-11-30·Qoder Desktop）：qoderdesktop profile 增挂 ttl_expiry（铁律到期提醒接线）；S19 6→7。
 """ups_aggregator.py — UserPromptSubmit 唯一聚合出口（WorkBuddy + Qoder Desktop + Qoder CN profiles）
 
 ## 为什么存在（你三问：「hook 多了是不是该整合」·答案：是）
@@ -60,7 +61,7 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.2"
+VERSION = "v1.4"  # v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
 
 # 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
 CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
@@ -175,6 +176,7 @@ QODERDESKTOP_PROVIDERS = [
     ("route_inject",   "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 20),
     ("route_miss",     "[记忆共享中心]/自定义层/待完成工作/路由家族/scripts/route_miss_feeder.py", 50, 20),
     ("qoderdesktop_title_namer", "[记忆共享中心]/脚本中心/qoderdesktop_title_namer.py", 60, 15),
+    ("ttl_expiry",     "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 70, 15),
 ]
 
 # Qoder CN：档位必须排第一，铁律第二，知识第三；其余 provider 保持原职能。
@@ -192,15 +194,44 @@ QODERCN_PROVIDERS = [
     ("qodercn_title_namer", "[记忆共享中心]/脚本中心/qodercn_title_namer.py", 110, 15),
 ]
 
+# Qwen Work（千问办公）端：2026-11-30 接入。
+# 排序同 Qoder CN：档位（doenglingz）第一、铁律第二、知识第三——注入块越靠前遵守率越高。
+# ⛔ 形态说明：本端 runtime 对多 provider 的 stdout 是**拼接**语义
+#    （qoder-worker-runtime.obf.mjs · mergeWithOrDecision: o.join("\n")），非 WB 的 envelope 同 key 覆盖；
+#    但仍走单出口聚合器——有台账/预算/逐 provider 留痕，且形态构造权归 hook_protocol 单一真源。
+# ⛔ 不挂标题命名器：本端 UPS 只吃裸文本（text 协议），sessionTitle 走 JSON 信封才生效
+#    ⇒ 文本形态下标题不可传（列为已知缺口·非静默）。
+QWENWORK_PROVIDERS = [
+    # 恒驻核（每会话首轮）priority 最前：人格基座须在仪式块之前·且**不每轮重复注入**
+    # （12.7KB 每轮灌上下文＝上下文膨胀且违反单开口律）。
+    # ⚠️ 为什么要有这条兜底：本端宿主 runtime 的 SessionStart 只在 thread-session / ACP 两条路上
+    #    触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险。
+    #    双通道：SessionStart 主路（settings.json hooks.SessionStart）+ 本条 UPS 侧补路，任一生效即在场。
+    ("qwenwork_core",  "[记忆共享中心]/脚本中心/qwenwork_session_start_inject.py", 5, 15),
+    ("doenglingz",     "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 10, 25),
+    ("rule_fragment",  "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 20, 20),
+    ("kb_inject",      "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 45),
+    ("route_inject",   "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 20),
+    ("route_miss",     "[记忆共享中心]/脚本中心/route_miss_feeder.py", 50, 20),
+    ("philosophy_radar", "[记忆共享中心]/脚本中心/philosophy_radar_inject.py", 60, 20),
+    ("position3",      "[记忆共享中心]/脚本中心/position3_notify.py", 70, 15),
+    ("secret_key",     "[记忆共享中心]/脚本中心/secret_key_guard.py", 80, 15),
+    ("ttl_expiry",     "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 90, 15),
+    ("session_tail",   "[记忆共享中心]/脚本中心/session_tail_inject.py", 100, 20),
+]
+
 PROVIDER_PROFILES = {
     "workbuddy": PROVIDERS,
     "qoderdesktop": QODERDESKTOP_PROVIDERS,
     "qodercn": QODERCN_PROVIDERS,
+    "qwenwork": QWENWORK_PROVIDERS,
 }
 
 PROVIDER_ARGS = {
     ("qoderdesktop", "doenglingz"): ["--src", "qoderdesktop"],
     ("qodercn", "doenglingz"): ["--src", "qodercn"],
+    ("qwenwork", "doenglingz"): ["--src", "qwenwork"],
+    ("qwenwork", "qwenwork_core"): ["--mode", "once-per-session"],
 }
 
 PROVIDER_ENV = {
@@ -214,6 +245,9 @@ PROVIDER_ENV = {
     },
     ("qoderdesktop", "kb_inject"): {
         "KB_HOST": "qoder",
+    },
+    ("qoderdesktop", "ttl_expiry"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
     },
     ("qodercn", "doenglingz"): {
         "DOENGLINGZ_CONFIG_DIR": "<CFG>",
@@ -229,13 +263,29 @@ PROVIDER_ENV = {
     ("qodercn", "ttl_expiry"): {
         "WORKBUDDY_CONFIG_DIR": "<CFG>",
     },
+    # ── Qwen Work（千问办公）· 2026-11-30 ──
+    # ⛔ 端隔离铁律：三键同指本端根（~/.qwenworkcn），⛔不设则回落 ~/.workbuddy ⇒ 台账串端。
+    ("qwenwork", "doenglingz"): {
+        "DOENGLINGZ_CONFIG_DIR": "<CFG>",
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+        "DOENGLINGZ_SRC": "qwenwork",
+    },
+    ("qwenwork", "route_inject"): {
+        "BULUOTUO_SKILLS_DIR": "<CFG>/skills",
+    },
+    ("qwenwork", "kb_inject"): {
+        "KB_HOST": "qwenwork",
+    },
+    ("qwenwork", "ttl_expiry"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
 }
 
 # 上下文总预算（字节）——超限按 priority 弃低优先并在台账留痕。
 TOTAL_BUDGET = 24000
 
 # 输出协议单一真源（与全部注入 provider 同源·构造权归一·形态守卫会验这条）
-# 2026-10-08：原式第二项 `expanduser("~/脚本中心")` 恒无效（家目录无该目录）⇒ 保留本件所在
+# 2026-10-08：原式第二项 `expanduser("[记忆共享中心]/脚本中心")` 恒无效（家目录无该目录）⇒ 保留本件所在
 #   目录即足够；补 MC 根下的脚本中心（占位符展开后）作第二候选。
 #   ⚠️ 变量名用 `_sp` 不用 `_p`——后者是 provider 路径展开函数（同名遮蔽=TypeError）。
 for _sp in (os.path.dirname(os.path.abspath(__file__)),
@@ -256,6 +306,11 @@ def _config_root(profile):
         return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
                 or os.environ.get("WORKBUDDY_CONFIG_DIR")
                 or os.path.expanduser("~/.qoder-cn"))
+    if profile == "qwenwork":
+        # Qwen Work（千问办公）· 2026-11-30：端根 = ~/.qwenworkcn（本端 awareness/hooks/skills 皆在此）
+        return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+                or os.environ.get("WORKBUDDY_CONFIG_DIR")
+                or os.path.expanduser("~/.qwenworkcn"))
     return os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
 
 
@@ -611,8 +666,8 @@ def _self_test():
         _p("~/x.py") == os.path.expanduser("~/x.py"))
     chk("S18 provider 路径不含双重前缀 `~/~/`（14:09 污染形态已清）",
         not any("~/~/" in p for _, p, _, _ in PROVIDERS))
-    chk("S19 qoderdesktop profile 恰好 6 个 provider",
-        len(QODERDESKTOP_PROVIDERS) == 6)
+    chk("S19 qoderdesktop profile 恰好 7 个 provider",
+        len(QODERDESKTOP_PROVIDERS) == 7)
     chk("S20 doenglingz 保留 qoderdesktop 源参数",
         PROVIDER_ARGS.get(("qoderdesktop", "doenglingz")) == ["--src", "qoderdesktop"])
     chk("S21 qoderdesktop 专属环境键齐备",

@@ -5,6 +5,9 @@
 #   规则通道 = ~/.gemini/GEMINI.md（无 YAML frontmatter）+ ~/.gemini/config/rules/*.md（必用 trigger:）
 # ⚠️ hooks.json 与 skills.json 的唯一写点 = 本端 setup.sh / setup.ps1（安装器 ③ 跳过，防双写）
 platform: antigravity
+# 核验形态（工单件① 数据化·2026-12-01）：六事件 protojson 端，注册面=<配置根>/config/{hooks,skills}.json
+#   原判据是 `_PLATFORM_ID == "antigravity"`，同样改为声明驱动
+hooks_verify_face: antigravity_config
 config_root: "~/.gemini"
 display_name: "Antigravity"
 emoji: "🪐"

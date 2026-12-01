@@ -15,6 +15,8 @@ set -uo pipefail
 
 PKG="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CFG="${DOENGLINGZ_CONFIG_DIR:-$HOME/.hermes}"
+# 2026-12-01 N18：宿主未安装·未覆盖 三档标志（0=正常；1=宿主 Hermes 源码不在）
+HOST_ABSENT=0
 PLUGDIR="$CFG/plugins"
 DLDIR="$CFG/doenglingz"
 SRC_PLUGINS="$PKG/adapters/hermes/plugins"
@@ -168,10 +170,16 @@ fi
 if [[ $DRY -eq 1 ]]; then
   say "[7/8] [dry] 跳过运行态验证"
 elif [[ -f "$SRC_SCRIPTS/verify_hermes_runtime.py" ]]; then
-  if python3 "$SRC_SCRIPTS/verify_hermes_runtime.py" \
+  # 三档（2026-12-01 N18 改判）：0=三层全过；3=宿主未安装·未覆盖（不判红也不判绿·基数由验证器打印）；其余=红
+  _vrc=0
+  HERMES_HOME="$CFG" python3 "$SRC_SCRIPTS/verify_hermes_runtime.py" \
         --config "$CFG/config.yaml" --plugins-dir "$PLUGDIR" \
-        --expect-from "$SRC_PLUGINS"; then
+        --expect-from "$SRC_PLUGINS" || _vrc=$?
+  if [ "$_vrc" -eq 0 ]; then
     say "[7/8] ✅ 运行态三层全过"
+  elif [ "$_vrc" -eq 3 ]; then
+    HOST_ABSENT=1
+    say "[7/8] ℹ️ 宿主未安装·未覆盖（Hermes 源码不在）→ 插件已落盘·运行态验证腿未执行断言（基数见上）"
   else
     say "[7/8] ❌ 运行态验证未过——⛔ 装了但用不了（详见上方）"; exit 1
   fi
@@ -197,7 +205,11 @@ else
 fi
 
 say ""
-say "✅ Hermes 端部署完成。"
+if [ "${HOST_ABSENT:-0}" -eq 1 ]; then
+  say "✅ Hermes 端部署完成（宿主未安装·未覆盖）：插件/声明/Skill 已落盘；运行态三层验证腿待 Hermes 客户端安装后重跑 setup 补验（幂等）。"
+else
+  say "✅ Hermes 端部署完成。"
+fi
 say "   插件落点：${PLUGDIR/#$HOME/\~}（$n_dep 个新装/更新，其余幂等跳过）"
 say "   声明落点：${DLDIR/#$HOME/\~}/（runtime_paths.json + path_override.py）"
 say "   回滚：cp -a '${BK/#$HOME/\~}/<插件名>/.' '${PLUGDIR/#$HOME/\~}/<插件名>/'（本次备份 $changed 个）"

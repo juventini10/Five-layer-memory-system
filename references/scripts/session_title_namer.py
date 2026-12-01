@@ -307,6 +307,13 @@ def _write_state(session_id: str, data: dict) -> None:
         pass  # 状态文件写失败不影响本轮命名，下一轮重试
 
 
+def _set_transcript_pending(session_id: str, title: str, cwd: str, pending: bool) -> None:
+    state = _read_state(session_id)
+    state.update({"status": "named", "title": title, "cwd": cwd,
+                  "transcript_pending": bool(pending)})
+    _write_state(session_id, state)
+
+
 def spawn_reclaim(session_id: str) -> None:
     """v0.6：spawn 脱离父进程的后台夺回守卫。窗口内已有守卫（reclaim_until
     未过期）则跳过——防止同会话多实例重复轮询。"""
@@ -332,10 +339,7 @@ def spawn_reclaim(session_id: str) -> None:
 
 
 def guard_reclaim(session_id: str) -> None:
-    """v0.6 后台夺回守卫（独立进程运行·不在钩子关键路径上）：
-    每 3s 查 title——被宿主覆盖→用状态文件里的首轮标题改回；
-    连续 3 次稳定为钩子格式→胜利退出；你手动命名→立即停火。
-    任何写失败继续轮询（静默降级），窗口结束自然退出。"""
+    """后台夺回标题，并对延迟落盘的转录持续重试，直到 written/existing。"""
     state = _read_state(session_id)
     title_wanted = state.get("title")
     if not title_wanted:
@@ -347,23 +351,31 @@ def guard_reclaim(session_id: str) -> None:
         try:
             row = get_session(session_id)
             if row is None:
-                return  # 会话没了（删除/异常）→ 退出
+                return
             custom_title, _, db_title = row
+            if state.get("transcript_pending"):
+                tx = sync_transcript_title(session_id, title_wanted, state.get("cwd", ""))
+                if tx in ("written", "existing"):
+                    state["transcript_pending"] = False
+                    _write_state(session_id, state)
+                    log(f"reclaim-transcript-sync sid={session_id} result={tx}")
+                else:
+                    log(f"reclaim-transcript-retry sid={session_id} result={tx}")
             if db_title and HOOK_TITLE_RE.match(db_title):
                 stable += 1
-                if stable >= RECLAIM_STABLE_TICKS:
+                if stable >= RECLAIM_STABLE_TICKS and not state.get("transcript_pending"):
                     log(f"reclaim stable sid={session_id} title={db_title!r}")
                     return
                 continue
             stable = 0
-            # 你手动命名（custom_title 非钩子格式且非空）→ 停火
             if custom_title and not HOOK_TITLE_RE.match(custom_title):
                 log(f"reclaim stop: manual naming detected sid={session_id}")
                 return
             if set_title(session_id, title_wanted):
                 log(f"reclaimed sid={session_id} title={title_wanted!r}")
-                # v0.7：夺回 DB 同时补转录链——否则宿主重建仍会用 ai-title 冲掉
                 tx = sync_transcript_title(session_id, title_wanted, state.get("cwd", ""))
+                _set_transcript_pending(session_id, title_wanted, state.get("cwd", ""), tx == "skip")
+                state = _read_state(session_id)
                 log(f"reclaim-transcript-sync sid={session_id} result={tx}")
         except Exception as e:
             log(f"reclaim error sid={session_id}: {type(e).__name__}: {e}")
@@ -409,18 +421,17 @@ def hook_mode() -> None:
             log(f"skip: manual custom_title sid={session_id}")
             return
 
-        # 守卫判定：title 已是本钩子格式 → 合规，只补漏（custom_title 空则补写留档）
+        # 守卫判定：title 已是本钩子格式 → 合规，只补漏并维护转录 pending
         state = _read_state(session_id)
         if db_title and HOOK_TITLE_RE.match(db_title):
+            title = state.get("title") or db_title
             if not custom_title and state.get("title"):
                 set_custom_title(session_id, state["title"])
-            if not state.get("title"):
-                _write_state(session_id, {"status": "named", "title": db_title, "cwd": cwd})
-            # v0.7：旧会话（v0.6 及以前只写 DB）补转录链——存量根治
-            tx = sync_transcript_title(session_id, db_title, cwd or state.get("cwd", ""))
+            tx = sync_transcript_title(session_id, title, cwd or state.get("cwd", ""))
+            _set_transcript_pending(session_id, title, cwd or state.get("cwd", ""), tx == "skip")
             if tx != "existing":
-                log(f"backfill-transcript sid={session_id} result={tx} title={db_title!r}")
-            return  # 已合规，静默退出
+                log(f"backfill-transcript sid={session_id} result={tx} title={title!r}")
+            return
 
         # 需要写：优先用状态文件里存的首轮标题（生成一次·格式稳定不漂），
         # 无存档才用本条 prompt 生成（fallback：宿主延迟入库等场景）
@@ -429,20 +440,53 @@ def hook_mode() -> None:
         )
         set_custom_title(session_id, title)  # NULL 守卫·覆盖已有=no-op
         ok = set_title(session_id, title)
-        _write_state(session_id, {"status": "named", "title": title, "cwd": cwd})
         if ok:
             log(f"guarded sid={session_id} title={title!r} (state={'reused' if state.get('title') else 'fresh'})")
-            # v0.7：DB 写入成功≠UI 稳定——宿主重建链读转录事件，同步写 custom-title
             tx = sync_transcript_title(session_id, title, cwd)
+            _set_transcript_pending(session_id, title, cwd, tx == "skip")
             log(f"transcript-sync sid={session_id} result={tx} title={title!r}")
-            # v0.6：宿主 AI 起名在本写入之后几秒到达（真机实证）——同步写入
-            # 必被覆盖，spawn 后台守卫在宿主起名完成后夺回。
             spawn_reclaim(session_id)
         else:
             log(f"skip: title update no-op sid={session_id}")
     except Exception as e:  # 钩子永不阻塞主流程
         log(f"error sid={session_id}: {type(e).__name__}: {e}")
     sys.exit(0)
+
+
+def _selftest() -> int:
+    import tempfile
+    global STATE_DIR, RECLAIM_INTERVAL_S, RECLAIM_MAX_TICKS, RECLAIM_STABLE_TICKS
+    global get_session, sync_transcript_title
+    td = tempfile.mkdtemp(prefix="title-namer-st-")
+    old = (STATE_DIR, RECLAIM_INTERVAL_S, RECLAIM_MAX_TICKS, RECLAIM_STABLE_TICKS,
+           get_session, sync_transcript_title)
+    ok = bad = 0
+    try:
+        STATE_DIR = Path(td)
+        RECLAIM_INTERVAL_S = 0
+        RECLAIM_MAX_TICKS = 2
+        RECLAIM_STABLE_TICKS = 1
+        title = make_title("测试", int(datetime.now().timestamp() * 1000))
+        get_session = lambda sid: (None, None, title)
+        _write_state("s1", {"title": title, "cwd": "/tmp", "transcript_pending": True})
+        sync_transcript_title = lambda *a, **k: "written"
+        guard_reclaim("s1")
+        passed = not _read_state("s1").get("transcript_pending")
+        print("  %s T1 转录延迟出现→后台重试并清 pending" % ("✅" if passed else "❌"))
+        ok += int(passed); bad += int(not passed)
+        _write_state("s1", {"title": title, "cwd": "/tmp", "transcript_pending": True})
+        sync_transcript_title = lambda *a, **k: "skip"
+        guard_reclaim("s1")
+        passed = bool(_read_state("s1").get("transcript_pending"))
+        print("  %s T2 转录仍缺→保留 pending 交下一轮重试" % ("✅" if passed else "❌"))
+        ok += int(passed); bad += int(not passed)
+    finally:
+        (STATE_DIR, RECLAIM_INTERVAL_S, RECLAIM_MAX_TICKS, RECLAIM_STABLE_TICKS,
+         get_session, sync_transcript_title) = old
+        import shutil
+        shutil.rmtree(td, ignore_errors=True)
+    print("自测 %d/%d" % (ok, ok + bad))
+    return 0 if bad == 0 else 1
 
 
 def main() -> None:
@@ -454,6 +498,8 @@ def main() -> None:
     except Exception:
         pass
     args = sys.argv[1:]
+    if args and args[0] == "--self-test":
+        raise SystemExit(_selftest())
     if args and args[0] == "--guard-reclaim":
         # v0.6 后台夺回守卫（钩子自动 spawn·独立进程）
         sid = ""

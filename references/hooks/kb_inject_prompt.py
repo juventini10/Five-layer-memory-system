@@ -265,6 +265,9 @@ def main():
             _pp = json.loads(raw)
             if isinstance(_pp, dict):
                 _PAYLOAD = _pp
+                _sid = str(_pp.get("session_id") or "").strip()
+                if _sid:
+                    os.environ["BULUOTUO_SESSION_ID"] = _sid
             if isinstance(_pp, dict) and _pp.get("prompt"):
                 task = _pp["prompt"]
         except Exception:

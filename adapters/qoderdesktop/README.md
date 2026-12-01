@@ -67,11 +67,24 @@ hook 派发探针（PermissionRequest / PermissionDenied）是作者侧取证件
 其余端专属标题适配器、rules 体积告警、Skill 架构规范闸、`handoff_label_guard`、
 `delivery_readback_guard` 已整族入包。包内交付 4 事件 20 条，作者机含两个探针共 6 事件 22 条。
 
-## 已知缺口（判据面·非 hooks）
+## 判据面缺口（2026-12-01 已收口·原记录保留）
 
 `synthesis_assert.py` 判据B（占位符清零）的 `SPEC`/`SYNTHETIC` 按 WorkBuddy 形态列平台目录根的
 `SOUL.md / USER.md / IDENTITY.md / MEMORY.md`，**不含本端 `rules/core-*.md`**
 ⇒ 本端答题占位符（`{称呼}` 等）填没填，**没有跨端机械追**，只有 `setup.sh [待填]` 行显形 + 端 AI 手填。
+
+✅ **收口（工单件②·`synthesis_assert.py` v1.1）**：判据新增 `--platform <端ID>`，落点改由
+`adapters/qoderdesktop/capability.yaml: system_file_paths` 按端解析（复用安装器
+`system_file_targets()`，⛔第二套落点判定）。装机后跑：
+
+```bash
+python3 synthesis_assert.py --memory-center "<记忆共享中心>" \
+    --platform-dir "$HOME/.qoder" --platform qoderdesktop
+```
+
+本端 `rules/core-soul.md / core-identity.md / core-user.md / MEMORY.md /
+rules/execution-guidelines.md` 五件即进判据A（模板段在位）＋判据B（占位符清零）覆盖面；
+`--selftest` 第三向用该真实形态验正例过＋留占位符被抓。
 根治设计（工单件②·待批准后改共享件，⛔不在端 bash 里造第二套判端逻辑）：
 `synthesis_assert` 消费 `capability.yaml` 的 `system_file_paths`（本端已声明 5 键映射）按端解析落点，
 替代硬写 WB 名单——一处改，13 端同受益（实盘口径：`ls -d adapters/*/` = 13 个端目录·2026-11-13）。

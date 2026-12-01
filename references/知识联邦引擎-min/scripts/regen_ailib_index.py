@@ -15,7 +15,12 @@ import sys, os, re, glob, subprocess
 from datetime import datetime
 
 HOME = os.path.expanduser("~")
-AILIB_DIR = os.environ.get("KB_AILIB_ROOT") or os.path.join(HOME, "[日记仓库]", "2-知识库", "09-AI学习库")  # 2026-10-18 Loop硬隔离：沙箱env优先·防作者机直跑写真库  # 2026-10-12 C''波次2(卡内部台账·软链缓冲期逮出的漏改第1处·拆链前清单清零)
+_AILIB_CANDIDATES = [
+    os.path.join(HOME, "[日记仓库]", "2-知识库", "09-AI学习库"),   # 真源（2026-12-01 修：原写 [日记仓库] 占位符未替换→glob 0 张→"无卡片可索引"，S1135 建卡后无法进 INDEX）
+    os.path.join(HOME, "[记忆共享中心]", "知识库", "AI学习库"),                             # 软链/作者机兜底
+]
+AILIB_DIR = (os.environ.get("KB_AILIB_ROOT")
+             or next((d for d in _AILIB_CANDIDATES if os.path.isdir(d)), _AILIB_CANDIDATES[0]))  # 2026-10-18 Loop硬隔离：沙箱env优先·防作者机直跑写真库  # 2026-10-12 C''波次2(卡内部台账·软链缓冲期逮出的漏改第1处·拆链前清单清零)
 INDEX_FILE = os.path.join(AILIB_DIR, "INDEX.md")
 LINT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lint_collision_card.py")
 

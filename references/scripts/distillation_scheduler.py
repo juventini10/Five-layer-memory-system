@@ -173,6 +173,26 @@ def check_overdue(expected_dates: dict, today: date = None) -> list:
     return overdue
 
 
+def check_upcoming(expected_dates: dict, today: date = None) -> list:
+    """今日/近日到期显形（2026-12-01 修·LRN-202611-05）。
+
+    病灶：旧口径只让 🟡/🔴 进待做区，到期当天（days==0）归 🔵即将到期 → 不提醒也不显形，
+    于是「今天正好到期」这件事在账面上不存在。11 月三套蒸馏整月未跑、12-01 当天待做区却显示
+    「✅ 无逾期」= 把到期日藏起来，正是本条要根的根因。
+    修法：可见性分离——逾期仍走 🔴/🟡 入列（发提醒），🔵 只进「⏰ 近日到期」块（**只显形不发提醒**，
+    避免 FU-81 已定案的「到期当天必报假红」回潮）。
+    """
+    if today is None:
+        today = date.today()
+    core = _load_core()
+    upcoming = []
+    for dtype, expected_str in expected_dates.items():
+        level, detail = core.classify(expected_str, today)
+        if level == "🔵即将到期":
+            upcoming.append((dtype, expected_str, detail or ""))
+    return upcoming
+
+
 CAND_FILE = str(Path(rp("archive_root", "未知未知", "待确认候选.md")))
 CAND_BACKLOG_THRESHOLD = 15  # ≈1.5倍单批正常量（10/批），超=消费面停摆信号
 
@@ -197,8 +217,8 @@ def check_candidate_backlog() -> int:
         return 0
 
 
-def generate_todo_section(overdue: list, today_str: str) -> str:
-    """生成待做蒸馏区域的Markdown内容"""
+def generate_todo_section(overdue: list, today_str: str, upcoming: list = None) -> str:
+    """生成待做蒸馏区域的Markdown内容（v1.3 2026-12-01：新增 upcoming 显形块·只显形不提醒）"""
     today = date.today()
     lines = [
         START_MARKER,
@@ -221,6 +241,18 @@ def generate_todo_section(overdue: list, today_str: str) -> str:
             lines.append(
                 f"| {dtype} | {expected_str} | {days_overdue}天 | ⏳待执行 | 童灵说「{trigger}」 |"
             )
+
+    if upcoming:
+        lines.extend([
+            "",
+            "### ⏰ 今日/近日到期（显形·不提醒·到期当天也看得见）",
+            "",
+            "| 蒸馏类型 | 预期日期 | 状态 | 童灵触发方式 |",
+            "|---------|---------|------|-------------|",
+        ])
+        for dtype, expected_str, detail in upcoming:
+            trigger = DISTILLATION_TYPES[dtype]["trigger"]
+            lines.append(f"| {dtype} | {expected_str} | 🟢{detail or '即将到期'} | 童灵说「{trigger}」 |")
 
     lines.extend([
         "",
@@ -395,7 +427,7 @@ def main():
         print(f"  🔴 {dtype}: 预期 {expected}")
 
     # 生成待做区域
-    todo_section = generate_todo_section(overdue, today_str)
+    todo_section = generate_todo_section(overdue, today_str, check_upcoming(expected_dates))
 
     # 更新蒸馏中心
     new_content = update_distillation_center(content, todo_section)
@@ -515,7 +547,7 @@ def refresh_todo_only() -> int:
         expected_dates = parse_latest_expected_dates(content)
         overdue = check_overdue(expected_dates)
         today_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-        todo_section = generate_todo_section(overdue, today_str)
+        todo_section = generate_todo_section(overdue, today_str, check_upcoming(expected_dates))
         new_content = update_distillation_center(content, todo_section)
         # 幂等护栏：内容无变化则不写盘（避免无谓 mtime 抖动触发他端 watcher）
         if new_content == content:

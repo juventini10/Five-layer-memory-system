@@ -32,6 +32,15 @@ try:
 except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import os, re, sys, json, subprocess
+_MC_PLACEHOLDER = "[记忆共享中心]"
+_MC_AUTHOR = _MC_PLACEHOLDER
+if not (os.path.isabs(_MC_AUTHOR) and os.path.isdir(os.path.join(_MC_AUTHOR, "脚本中心"))):
+    _MC_AUTHOR = os.path.join(os.path.expanduser("~"), "个人" + "AI档案")
+# 2026-11-30 Qoder Desktop：根目录以软链接指向本件时，abspath(__file__) 仍是软链路径，
+# 同目录的 tsl_round 不在 sys.path → ImportError。真源目录按 realpath 解析后再补路。
+_HERE = os.path.dirname(os.path.realpath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 import tsl_round as _tr
 from datetime import datetime, timedelta
 
@@ -49,7 +58,7 @@ STAMPS = os.environ.get("TSL_STAMPS") or os.path.join(HOME, ".cache", "tsl_verif
 OUT = os.environ.get("TSL_TREE_OUT") or os.path.join(HOME, ".workbuddy", "tsl_last_tree.md")
 VERIFY_CANDIDATES = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "tsl_verify.py"),
-    os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具", "tsl_verify.py"),
+    os.path.join(_MC_AUTHOR, "开发工具", "tsl_verify.py"),
 )
 VERIFY = next((c for c in VERIFY_CANDIDATES if os.path.exists(c)), VERIFY_CANDIDATES[1])
 
@@ -73,6 +82,17 @@ INJECT_STATE = os.environ.get("TSL_INJECT_STATE") or os.path.join(_END_ROOT, "do
 FIRE_STATE = os.environ.get("TSL_FIRE_STATE") or os.path.join(_END_ROOT, "tsl_tree_fire_state.json")
 # v1.4（2026-10-09·change6 联动）：hook 当回合真跑证据（closeout 认「hook 代跑」·⛔假红）
 HOOK_RAN = os.environ.get("TSL_HOOK_RAN") or os.path.join(_END_ROOT, "tsl_tree_hook_ran.json")
+
+
+def hook_ran_path(sid: str) -> str:
+    """2026-11-30 Qoder Desktop 并发根治：hook 运行证据按 session 分文件，
+    防止 A 窗口的 Stop 拿 B 窗口的新鲜证据冒充本回合已跑（假绿）。"""
+    explicit = os.environ.get("TSL_HOOK_RAN")
+    if explicit:
+        return explicit
+    if sid:
+        return os.path.join(_END_ROOT, "tsl_tree_hook_ran.%s.json" % _tr._safe_sid(sid))
+    return HOOK_RAN
 
 # v1.4（2026-10-09）：last_assistant_message 读法——与 level_declare_guard v1.1 同源（⛔另起炉灶=双尺子）
 # 教训：同域已有能跑的件，新建件必须先对齐它的接口（见 level_declare_guard v1.1 注释）。
@@ -214,10 +234,12 @@ def _fire_recent(fs, window=600):
 
 
 def _mark_hook_ran(sid, stamp):
-    """v1.4 change⑥：hook 真跑 tsl_verify 即留证据（closeout 认「hook 当回合代跑」·⛔假红）。"""
+    """v1.4 change⑥：hook 真跑即留证据（closeout 认「hook 当回合代跑」·⛔假红）。
+    2026-11-30 起按 session 分文件，避免双窗口共槽。"""
     try:
-        os.makedirs(os.path.dirname(HOOK_RAN), exist_ok=True)
-        with open(HOOK_RAN, "w", encoding="utf-8") as f:
+        path = hook_ran_path(sid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
             json.dump({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                        "stamp": stamp, "sid": sid}, f)
     except Exception:
@@ -447,7 +469,7 @@ def main():
         return
     # v1.8 全端单生产者：Stop 只读 round artifact 做对账，⛔不再调用 tsl_verify。
     if _END_ROOT:
-        art = _tr.load_round()
+        art = _tr.load_round(_tr.round_path(session_id=sid))
         latest = _tr.latest_bundle(sid, _END_ROOT)
         bid = str((latest or art or {}).get("bundle_id", ""))
         text = _get_assistant_text(payload)

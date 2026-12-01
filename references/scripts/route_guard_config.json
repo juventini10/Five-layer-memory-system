@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "purpose": "护栏路由唯一真相源（守卫文件清单+敏感操作检测规则）",
+    "semantic_source": "敏感操作清单v0.md",
+    "created": "2026-08-13"
+  },
+  "guard_files": [
+    "[记忆共享中心]/记忆规则/用户基本规则-铁律版.md",
+    "[记忆共享中心]/记忆规则/用户基本规则-摘要版.md",
+    "[记忆共享中心]/记忆规则/用户基本规则-详解存档版.md",
+    "[记忆共享中心]/核心层/CORE.md",
+    "[记忆共享中心]/潜意识层/SHADOW.md",
+    "[记忆共享中心]/变更日志.md"
+  ],
+  "rules": {
+    "R1_delete": "\"(command|cmd)\":\\s*\"[^\"]*(rm\\s+-rf\\b|rm\\s+-r\\b|trash\\s+(empty|清空)|find\\s+[^\"]*-delete\\b)",
+    "R2_core_write": "\"(path|target)\":\\s*\"[^\"]*(用户基本规则-铁律版|用户基本规则-摘要版|用户基本规则-详解存档|CORE\\.md|SHADOW\\.md)",
+    "R3_external": "\"(command|cmd)\":\\s*\"[^\"]*(curl|wget|send|mail|api|http|发邮件|发送邮件|发帖|发布|推文)[^\"]*个人AI档案|\"(command|cmd)\":\\s*\"[^\"]*个人AI档案[^\"]*(curl|wget|send|mail|api|http|发邮件|发送邮件|发帖|发布|推文)"
+  }
+}

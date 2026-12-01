@@ -106,6 +106,12 @@ fi
 LA_HOME="${LOBSTERAI_HOME:-$HOME/Library/Application Support/LobsterAI}"
 STATE="$LA_HOME/openclaw/state"
 CONFIG="$STATE/openclaw.json"
+# ── 2026-12-01 N17 三档终态：宿主未安装 ≠ 端接入失败 ──
+# openclaw.json 由宿主 App 自己生成（本 setup 不写它·见 adapters/autoclaw/setup.sh:60 同族声明）
+# ⇒ 文件不存在 = 这台机器上没有/没启动过 LobsterAI 客户端，应记「宿主未安装·未覆盖」；
+# ⛔ 不与「宿主已装但插件未注册」共用同一个 exit=1（两种终态的用户动作完全不同）。
+HOST_ABSENT=0; [ -f "$CONFIG" ] || HOST_ABSENT=1
+SKIP_HOST=0
 SKILLS_DIR="$LA_HOME/SKILLs"
 PLUGIN_DST="$LA_HOME/third-party-extensions/lobsterai-doenglingz"
 PLUGIN_SRC="$SRC_DIR/plugin/lobsterai-doenglingz"
@@ -188,7 +194,7 @@ if [ ! -f "$TMPL" ]; then echo -e "${R}  [X] 缺模板 $TMPL${N}"; FAIL=$((FAIL+
     echo -e "${G}  [OK] 注入: ${A}（原文件备份 .bak-$(date +%Y%m%d)-guidelines）${N}"; INJ=$((INJ+1))
   done <<< "$WS"
   rm -f "$BODY"
-  [ "$INJ" -gt 0 ] || { echo -e "${R}  [X] 未注入任何 AGENTS.md${N}"; FAIL=$((FAIL+1)); }
+  [ "$INJ" -gt 0 ] || { if [ "$HOST_ABSENT" -eq 1 ]; then echo -e "${Y}  [ℹ] 宿主未安装·未覆盖：AGENTS 工作区未生成——注入腿未执行断言${N}"; SKIP_HOST=$((SKIP_HOST+1)); else echo -e "${R}  [X] 未注入任何 AGENTS.md${N}"; FAIL=$((FAIL+1)); fi; }
 fi
 
 # ─── [4/7] 五系统文件模板落盘（SOUL/IDENTITY/USER/MEMORY）───
@@ -266,7 +272,7 @@ json.dump(cfg,open(os.path.join(d,"config.json"),"w",encoding="utf-8"),ensure_as
 print("CONFIG_OK")
 PYEOF
   # 注册到 openclaw.json（幂等·保留既有 allow/entries/load.paths）
-  [ -f "$CONFIG" ] || { echo -e "${R}  [X] 未找到 openclaw.json: $CONFIG${N}"; FAIL=$((FAIL+1)); }
+  [ -f "$CONFIG" ] || { echo -e "${Y}  [ℹ] 宿主未安装·未覆盖（openclaw.json 不存在）——本注册腿未执行断言${N}"; SKIP_HOST=$((SKIP_HOST+1)); }
   if [ -f "$CONFIG" ]; then
     python3 - "$CONFIG" "$LA_HOME/third-party-extensions" <<'PYEOF'
 import json,sys,os
@@ -279,9 +285,11 @@ if "lobsterai-doenglingz" not in al: al.append("lobsterai-doenglingz"); print("A
 ld=pl.setdefault("load",{}); paths=ld.setdefault("paths",[])
 if dload not in paths: paths.append(dload); print("LOADPATH_ADDED")
 en=pl.setdefault("entries",{})
-if "lobsterai-doenglingz" not in en:
-    _poka_merge_entry "$CONFIG" "lobsterai-doenglingz"
-else: print("ENTRY_PRESENT")
+cur=en.get("lobsterai-doenglingz")
+if not isinstance(cur,dict): cur={}
+cur.setdefault("enabled",True)
+cur.setdefault("hooks",{}).setdefault("allowConversationAccess",True)
+en["lobsterai-doenglingz"]=cur
 json.dump(d,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
 PYEOF
     rc=$?
@@ -322,14 +330,17 @@ if pid not in al: al.append(pid); print("ALLOW_ADDED")
 ld=pl.setdefault("load",{}); paths=ld.setdefault("paths",[])
 if dload not in paths: paths.append(dload); print("LOADPATH_ADDED")
 en=pl.setdefault("entries",{})
-_poka_merge_entry "$CONFIG" "$pid"
-else: print("ENTRY_PRESENT")
+cur=en.get(pid)
+if not isinstance(cur,dict): cur={}
+cur.setdefault("enabled",True)
+cur.setdefault("hooks",{}).setdefault("allowConversationAccess",True)
+en[pid]=cur
 json.dump(d,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
 PYEOF
     rc=$?
     if [ $rc -ne 0 ]; then echo -e "${R}  [X] openclaw.json 注册失败（route-inject）——请手动加入 plugins.allow/entries${N}"; FAIL=$((FAIL+1));
     else grep -q "lobsterai-route-inject" "$CONFIG" && echo -e "${G}  [OK] 插件已注册（幂等·现有配置完整保留）${N}" || { echo -e "${R}  [X] 注册验证失败（route-inject）${N}"; FAIL=$((FAIL+1)); }; fi
-  else echo -e "${R}  [X] 未找到 openclaw.json: $CONFIG${N}"; FAIL=$((FAIL+1)); fi
+  else echo -e "${Y}  [ℹ] 宿主未安装·未覆盖（openclaw.json 不存在）——本注册腿未执行断言${N}"; SKIP_HOST=$((SKIP_HOST+1)); fi
 fi
 
 # ─── [5c/6] 脚本体系运行面插件（事件类映射·config 驱动）落位 + 注册 ───
@@ -362,14 +373,17 @@ if pid not in al: al.append(pid); print("ALLOW_ADDED")
 ld=pl.setdefault("load",{}); paths=ld.setdefault("paths",[])
 if dload not in paths: paths.append(dload); print("LOADPATH_ADDED")
 en=pl.setdefault("entries",{})
-_poka_merge_entry "$CONFIG" "$pid"
-else: print("ENTRY_PRESENT")
+cur=en.get(pid)
+if not isinstance(cur,dict): cur={}
+cur.setdefault("enabled",True)
+cur.setdefault("hooks",{}).setdefault("allowConversationAccess",True)
+en[pid]=cur
 json.dump(d,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=2)
 PYEOF
     rc=$?
     if [ $rc -ne 0 ]; then echo -e "${R}  [X] openclaw.json 注册失败（buluotuo-hooks）${N}"; FAIL=$((FAIL+1));
     else grep -q "lobsterai-buluotuo-hooks" "$CONFIG" && echo -e "${G}  [OK] 插件已注册（幂等）${N}" || { echo -e "${R}  [X] 注册验证失败（buluotuo-hooks）${N}"; FAIL=$((FAIL+1)); }; fi
-  else echo -e "${R}  [X] 未找到 openclaw.json${N}"; FAIL=$((FAIL+1)); fi
+  else echo -e "${Y}  [ℹ] 宿主未安装·未覆盖（openclaw.json 不存在）——本注册腿未执行断言${N}"; SKIP_HOST=$((SKIP_HOST+1)); fi
 fi
 
 # ─── [5d/6] 知识库注入插件（脱敏·config 驱动）落位 + 注册 ───
@@ -397,11 +411,16 @@ al=pl.setdefault("allow",[])
 if pid not in al: al.append(pid)
 ll=pl.setdefault("load",{}); paths=ll.setdefault("paths",[])
 if dload not in paths: paths.append(dload)
-_poka_merge_entry "$CONFIG" "$pid"
+en=pl.setdefault("entries",{})
+cur=en.get(pid)
+if not isinstance(cur,dict): cur={}
+cur.setdefault("enabled",True)
+cur.setdefault("hooks",{}).setdefault("allowConversationAccess",True)
+en[pid]=cur
 json.dump(d,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=2); print("KB_REG_OK")
 PYEOF
     grep -q "lobsterai-kb-inject" "$CONFIG" && echo -e "${G}  [OK] 插件已注册（幂等）${N}" || { echo -e "${R}  [X] 注册验证失败（kb-inject）${N}"; FAIL=$((FAIL+1)); }
-  else echo -e "${R}  [X] 未找到 openclaw.json${N}"; FAIL=$((FAIL+1)); fi
+  else echo -e "${Y}  [ℹ] 宿主未安装·未覆盖（openclaw.json 不存在）——本注册腿未执行断言${N}"; SKIP_HOST=$((SKIP_HOST+1)); fi
 fi
 
 # ─── [7/7] 自验证 ───
@@ -416,6 +435,10 @@ echo -e "  AGENTS 标记: ${MK:-未找到} | 五系统文件: $SFT 件 | skills:
 # 三上限来源：OpenClaw 官方 docs/concepts/agent-workspace.md（⛔ 本数字仅 LobsterAI 端成立）
 #   bootstrapMaxChars 20000/文件 · bootstrapTotalMaxChars 60000/总量 · USER.md 独立 4000
 echo -e "${C}  ── 本端字符预算闸（LobsterAI 专属·OpenClaw 三上限）──${N}"
+if [ "$HOST_ABSENT" -eq 1 ]; then
+  echo -e "${Y}    [ℹ] 宿主未安装·未覆盖：workspace 未生成——预算闸未执行（应核 4 文件·本腿零断言）${N}"
+  SKIP_HOST=$((SKIP_HOST+1))
+else
 echo "$WS" | while IFS= read -r w; do
   [ -n "$w" ] || continue
   python3 - "$w" <<'PYEOF'
@@ -440,7 +463,14 @@ sys.exit(1 if bad else 0)
 PYEOF
   [ $? -eq 0 ] && echo -e "${G}    ⇒ 预算闸通过${N}" || echo -e "${Y}    ⇒ 预算闸有超限（见上·⛔ 参照 rules/*.md 的 char_budget）${N}"
 done
-if [ -n "$MK" ] && [ "$FAIL" -eq 0 ]; then
+fi
+if [ "$FAIL" -eq 0 ] && { [ -n "$MK" ] || [ "$HOST_ABSENT" -eq 1 ]; }; then
+  if [ "$HOST_ABSENT" -eq 1 ]; then
+    echo -e "${G}=== [OK] LobsterAI 端适配完成（宿主未安装·未覆盖） ===${N}"
+    echo -e "    已落盘：四插件目录 + 规则模板 + skills 软链。未执行断言的腿（基数）：AGENTS.md 注入 1 · 插件注册 4 · 五系统文件 4 · 预算闸 4 → 本次记未覆盖 ${SKIP_HOST} 项。"
+    echo -e "    ⏭️ 装好 LobsterAI 并启动一次后重跑本 setup，即完成 openclaw.json 注册（幂等·保留既有配置）。"
+    exit 0
+  fi
   echo -e "${G}=== [OK] LobsterAI 适配完成！新开会话即生效（AGENTS.md 头部段恒定注入） ===${N}"
   echo -e "    数字分身（童灵）：运行时已就位。人格内核需你**自己造**——照「数字分身/onboarding/」模板："
   echo -e "    答题（HEXACO 100 + 33 题）→ 填模板 → 跑 k2-slice-generator 生成切片。"

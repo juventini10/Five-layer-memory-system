@@ -20,7 +20,7 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import argparse, contextlib, hashlib, io, os, re, shutil, sys, tempfile
+import argparse, contextlib, datetime, hashlib, io, json, os, re, shutil, sys, tempfile
 import importlib.util
 
 def _detect_pkg_root():
@@ -72,7 +72,13 @@ def main():
         os.makedirs(os.path.join(mc, "记忆规则"))
         # fill 上下文与安装器同 mc（占位符展开一致·否则等价判定假红，夹具自身先中条文53的坑）
         filled = IS._fill_text(open(TL, encoding="utf-8").read(), mc)
-        PLAIN = "\n".join(l for l in filled.splitlines()
+        # 历史形态＝早一次装机写下的正文：TTL 已按那次的安装日解析成绝对日期，与本次
+        # 安装解析出的日期天然错位。⛔拿「安装日+N」占位当旧文件（那不是任何用户机上
+        # 存在过的形态），N1 会退化成"字节相同"的弱测（2026-12-01 V2.2.35 夹具 P8 实测）。
+        _legacy = (IS._ttl_base_resolve(
+                       filled, base=datetime.date.today() - datetime.timedelta(days=30))[0]
+                   if hasattr(IS, "_ttl_base_resolve") else filled)
+        PLAIN = "\n".join(l for l in _legacy.splitlines()
                           if not l.strip().startswith("<!-- BULUOTUO:"))
         dst = os.path.join(mc, "记忆规则/用户基本规则-铁律版.md")
 
@@ -85,6 +91,21 @@ def main():
         seg = [o for o in out if o[0].endswith("铁律版.md")][0]
         ck("N1 plain旧文件→PRECHECK_SKIP且不写盘",
            seg[1] == "PRECHECK_SKIP" and _md5(dst) == b1 and "全等价" in seg[2], seg[2][:48])
+
+        # 负例N1b：裸拷旧文件（占位符未本地化，TTL 仍是「安装日+N」）→ 必判全等价，
+        #   ⛔不得报「号位冲突/上游新增」把每机时钟差当内容分歧甩给用户裁决
+        #   （2026-12-01 V2.2.35 夹具 P8 实测：等价比较含 TTL 日期行 → 43 条假冲突）。
+        RAW = "\n".join(l for l in filled.splitlines()
+                        if not l.strip().startswith("<!-- BULUOTUO:"))
+        open(dst, "w", encoding="utf-8").write(RAW)
+        b1b = _md5(dst)
+        buf1b = io.StringIO()
+        with contextlib.redirect_stdout(buf1b):
+            out1b = IS.install_rule_files(mc)
+        seg1b = [o for o in out1b if o[0].endswith("铁律版.md")][0]
+        ck("N1b 裸拷TTL占位→全等价非假冲突且不写盘",
+           seg1b[1] == "PRECHECK_SKIP" and "全等价" in seg1b[2] and _md5(dst) == b1b,
+           seg1b[2][:48])
 
         # 负例N2：号位错开+同号异文（外部用户定制形态）→ 必拦且冲突行显形
         cu = re.sub(r"(### 铁律-013[^\n]*\n)", r"\g<1>【定制：脱敏红线】\n", PLAIN)
@@ -121,12 +142,94 @@ def main():
             out = IS.install_rule_files(mc)
         seg = [o for o in out if o[0].endswith("铁律版.md")][0]
         ck("P2 有段复装→常规状态", seg[1] in ("UNCHANGED", "UPDATED"), seg[1])
+
+        # Q-11：旧 SHADOW 无 frontmatter → 只补七键，正文逐字保留
+        shadow_dir = os.path.join(mc, "潜意识层")
+        os.makedirs(shadow_dir, exist_ok=True)
+        shadow = os.path.join(shadow_dir, "SHADOW.md")
+        shadow_body = "# SHADOW\n\n用户正文·不得改写\n"
+        open(shadow, "w", encoding="utf-8").write(shadow_body)
+        with contextlib.redirect_stdout(io.StringIO()):
+            n_shadow = IS.ensure_shadow_frontmatter(mc)
+        shadow_new = open(shadow, encoding="utf-8").read()
+        ck("Q11a SHADOW 补七键", n_shadow == 1 and IS.shadow_frontmatter_ok(mc))
+        ck("Q11b SHADOW 正文逐字保留", shadow_new.endswith(shadow_body))
+        h_shadow = _md5(shadow)
+        with contextlib.redirect_stdout(io.StringIO()):
+            n_shadow2 = IS.ensure_shadow_frontmatter(mc)
+        ck("Q11c SHADOW 迁移幂等", n_shadow2 == 0 and _md5(shadow) == h_shadow)
+
+        # Q-12：只替换明确包版本，模板/内容 v1.x 版本不动
+        cfg = os.path.join(tmp, "cfg")
+        os.makedirs(cfg)
+        core = os.path.join(mc, "核心层", "CORE.md")
+        snap = os.path.join(mc, "情境层", "动态状态快照.md")
+        ident = os.path.join(cfg, "IDENTITY.md")
+        os.makedirs(os.path.dirname(core), exist_ok=True)
+        os.makedirs(os.path.dirname(snap), exist_ok=True)
+        open(core, "w", encoding="utf-8").write("> 布洛陀2.2.9 | 内容版本 v1.0\n")
+        open(snap, "w", encoding="utf-8").write("> 包版本：2.2.9 | 模板版本：v1.1\n")
+        open(ident, "w", encoding="utf-8").write("> 版本：v1.0 | 布洛陀安装包 v2.2.9\n")
+        pkgver = IS._package_version()
+        with contextlib.redirect_stdout(io.StringIO()):
+            n_ver = IS.migrate_system_file_versions(mc, cfg, {})
+        core_new = open(core, encoding="utf-8").read()
+        snap_new = open(snap, encoding="utf-8").read()
+        ident_new = open(ident, encoding="utf-8").read()
+        ck("Q12a 三文件包版本迁移", n_ver == 3 and ("布洛陀" + pkgver) in core_new
+           and ("包版本：" + pkgver) in snap_new and ("v" + pkgver) in ident_new)
+        ck("Q12b 内容/模板版本不动", "内容版本 v1.0" in core_new
+           and "模板版本：v1.1" in snap_new and "版本：v1.0" in ident_new)
+        h_core = _md5(core)
+        with contextlib.redirect_stdout(io.StringIO()):
+            n_ver2 = IS.migrate_system_file_versions(mc, cfg, {})
+        ck("Q12c 版本迁移幂等", n_ver2 == 0 and _md5(core) == h_core)
+
+        # Q-09：Qoder CN 旧 provider 直挂收敛，但用户自造 Hook 必须保留
+        qsettings = os.path.join(cfg, "settings.json")
+        json.dump({"hooks": {
+            "UserPromptSubmit": [{"hooks": [
+                {"type": "command", "command": "python3 /old/rule_fragment_inject.py"},
+                {"type": "command", "command": "python3 /old/user_ups.py"}]}],
+            "Stop": [{"hooks": [
+                {"type": "command", "command": "python3 /old/route_guard_audit.py"},
+                {"type": "command", "command": "python3 /old/user_stop.py"}]}],
+        }}, open(qsettings, "w", encoding="utf-8"), ensure_ascii=False)
+        _saved_globals = (IS._PLATFORM_ID, IS.HOOKS_ROOT, IS.SETTINGS, IS._CFG_ROOT_ABS,
+                          getattr(IS, "MC_PATH", ""))
+        IS._PLATFORM_ID = "qodercn"
+        IS.HOOKS_ROOT = os.path.join(cfg, "hooks")
+        IS.SETTINGS = qsettings
+        IS._CFG_ROOT_ABS = cfg
+        IS.MC_PATH = mc
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                IS.register_hooks([
+                    ("UserPromptSubmit", "ups_aggregator.py", "references/scripts", "ups_aggregator.py"),
+                    ("Stop", "stop_hook_aggregator.py", "references/scripts", "stop_hook_aggregator.py"),
+                ], dry=False)
+        finally:
+            (IS._PLATFORM_ID, IS.HOOKS_ROOT, IS.SETTINGS, IS._CFG_ROOT_ABS, IS.MC_PATH) = _saved_globals
+        qdata = json.load(open(qsettings, encoding="utf-8"))
+        def _qcmds(ev):
+            return [h.get("command", "") for g in qdata.get("hooks", {}).get(ev, [])
+                    for h in g.get("hooks", [])]
+        qups, qstop = _qcmds("UserPromptSubmit"), _qcmds("Stop")
+        ck("Q09a UPS 单聚合且旧 provider 清除",
+           sum("ups_aggregator.py" in c for c in qups) == 1
+           and not any("rule_fragment_inject.py" in c for c in qups))
+        ck("Q09b Stop 单聚合且旧 provider 清除",
+           sum("stop_hook_aggregator.py" in c for c in qstop) == 1
+           and not any("route_guard_audit.py" in c for c in qstop))
+        ck("Q09c 用户自造 Hook 保留",
+           any("user_ups.py" in c for c in qups) and any("user_stop.py" in c for c in qstop))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
     fails = [r for r in results if not r[1]]
     for name, ok, extra in results:
         print("%s %s%s" % ("✅" if ok else "❌", name, (" | " + str(extra)) if extra else ""))
+    print("被测包根：%s" % pkg)
     print("RESULT: %d/%d 通过" % (len(results) - len(fails), len(results)))
     return 1 if fails else 0
 

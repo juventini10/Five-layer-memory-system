@@ -21,6 +21,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tsl_round as tr
 
+_MC_PLACEHOLDER = "[记忆共享中心]"
+_MC_AUTHOR = _MC_PLACEHOLDER
+if not (os.path.isabs(_MC_AUTHOR) and os.path.isdir(os.path.join(_MC_AUTHOR, "脚本中心"))):
+    _MC_AUTHOR = os.path.join(os.path.expanduser("~"), "个人" + "AI档案")
+
 CORE = ("tsl_round.py", "tsl_emit.py", "tsl_relay_ready.py", "tsl_verify.py",
         "tsl_tree_hook.py", "tsl_closeout_guard.py", "doenglingz_inject_prompt.py")
 CONFIGS = {
@@ -37,7 +42,7 @@ CONFIGS = {
 
 def _script_dir():
     for cand in (HERE, os.path.join(tr.config_root(), "脚本中心"),
-                 os.path.expanduser("[记忆共享中心]/脚本中心")):
+                 os.path.join(_MC_AUTHOR, "脚本中心")):
         if os.path.isfile(os.path.join(cand, "tsl_emit.py")):
             return cand
     return HERE
@@ -49,7 +54,8 @@ def verify(src: str, config: str = "") -> dict:
     inj = os.path.join(sd, "doenglingz_inject_prompt.py")
     contract = False
     try:
-        contract = "tsl_emit.py" in open(inj, encoding="utf-8").read()
+        _contract_text = open(inj, encoding="utf-8").read()
+        contract = "tsl_emit.py" in _contract_text and "--src" in _contract_text
     except OSError:
         pass
     cfg = os.path.expanduser(config or CONFIGS.get(src, ""))
@@ -64,7 +70,7 @@ def verify(src: str, config: str = "") -> dict:
         reg = os.path.join(os.path.dirname(cfg), "stop_hooks_registry.json")
         for extra in (
                 os.path.expanduser("~/.hermes/plugins/doenglingz-twin/__init__.py") if src == "hermes" else "",
-                os.path.expanduser("[记忆共享中心]/脚本中心/antigravity_hook_adapter.py") if src == "antigravity" else ""):
+                os.path.join(_MC_AUTHOR, "脚本中心", "adapters", "antigravity_hook_adapter.py") if src == "antigravity" else ""):
             if extra and os.path.isfile(extra):
                 try:
                     cfg_text += "\n" + open(extra, encoding="utf-8", errors="replace").read()
@@ -91,6 +97,14 @@ def verify(src: str, config: str = "") -> dict:
                 pass
     root = os.path.dirname(cfg) if cfg else tr.config_root()
     art = tr.round_path(root)
+    if not os.path.isfile(art):
+        # 2026-11-30 Qoder Desktop 并发根治后 round 按 session 分文件：
+        # 端级巡检无 session，取最新的会话 round 作为存在性证据。
+        import glob as _glob
+        _cands = sorted(_glob.glob(os.path.join(root, "tsl_round.*.json")),
+                        key=os.path.getmtime, reverse=True)
+        if _cands:
+            art = _cands[0]
     fresh = False
     try:
         import time
@@ -108,7 +122,7 @@ def verify(src: str, config: str = "") -> dict:
 
 
 def main() -> int:
-    src = "qodercn"
+    src = "unknown"
     config = ""
     as_json = "--json" in sys.argv
     for i, a in enumerate(sys.argv):

@@ -10,7 +10,7 @@
 
 | 形态 | 生产侧写法 | 实际解析 | 病灶 |
 |:--|:--|:--|:--|
-| A 丢记忆根前缀 | `expanduser("~/脚本中心/logs/runtime")` | `/Users/x/脚本中心/…` | 家根幽灵目录 |
+| A 丢记忆根前缀 | `expanduser("[记忆共享中心]/脚本中心/logs/runtime")` | `/Users/x/脚本中心/…` | 家根幽灵目录 |
 | B 占位符填进 join | `join(expanduser("~"), expanduser("~"), "开发工具", …)` | `/Users/x/开发工具/…` | 同上（grep 抓不到） |
 
 两者都被 `os.makedirs(..., exist_ok=True)` **静默建目录**，于是台账分批落到家根，
@@ -714,7 +714,7 @@ def self_test():
     SETTINGS_CANDIDATES = []
     globals()["_FC_DISABLED"] = True   # v1.10.0：自测走纯直扫，⛔不碰真机 filecache
     ok = 0
-    FIXT = "~/脚本中心/_absent_x"   # v1.10.0夹具腐烂修复：裸字面量（原被 expanduser 提前展开=判据④夹具永不可能红·T6假阴）
+    FIXT = "[记忆共享中心]/脚本中心/_absent_x"   # v1.10.0夹具腐烂修复：裸字面量（原被 expanduser 提前展开=判据④夹具永不可能红·T6假阴）
     results = []
     try:
         def write(rel, text):
@@ -727,12 +727,12 @@ def self_test():
         n1 = len([h for h in scan_tree() if h["file"].endswith("good/a.py")])
         results.append(("T1 正例·合法落点零命中", n1 == 0, "命中%d" % n1))
 
-        write("bad_a.py", 'LEDGER = os.path.expanduser("~/脚本中心/logs/runtime/x.jsonl")\n')
+        write("bad_a.py", 'LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/x.jsonl")\n')
         n2 = len([h for h in scan_tree() if h["file"].endswith("bad_a.py")])
         results.append(("T2 负例·丢前缀字面量必红", n2 >= 1, "命中%d" % n2))
 
         write("bad_b.py", 'OUT_DIR = os.path.join(os.path.expanduser("~"), '
-                          'os.path.expanduser("~"), "脚本中心", "logs", "runtime")\n')
+                          'os.path.expanduser("[记忆共享中心]"), "脚本中心", "logs", "runtime")\n')
         n3 = len([h for h in scan_tree() if h["file"].endswith("bad_b.py")
                   and h["form"].startswith("落点解析到家根")])
         results.append(("T3 负例·双expanduser到家根必红", n3 >= 1, "命中%d" % n3))
@@ -861,7 +861,7 @@ def self_test():
             _cold = [h for h in scan_tree() if h["file"].startswith(center)]
             _hot = [h for h in scan_tree() if h["file"].startswith(center)]
             _r21a = _cold == _hot
-            write("bad_fc.py", 'LEDGER = os.path.expanduser("~/脚本中心/logs/runtime/x.jsonl")\n')
+            write("bad_fc.py", 'LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/x.jsonl")\n')
             _r21b = len([h for h in scan_tree() if h["file"].endswith("bad_fc.py")]) >= 1
         finally:
             globals()["_FC_DISABLED"], globals()["CACHE2"] = _keep_dis21, _keep_c221

@@ -51,7 +51,7 @@ import re
 import sys
 import tempfile
 
-BASE = os.path.expanduser("[记忆共享中心]")
+BASE = os.path.expanduser("~")
 TWIN = os.path.join(BASE, "数字分身")
 SLICES = os.path.join(TWIN, "K2切片蒸馏/slices")
 GENERATOR = os.path.join(TWIN, "K2切片蒸馏/k2_slice_generator.py")

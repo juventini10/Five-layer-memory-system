@@ -167,3 +167,49 @@ twin_surface:
     - {what: 岗位3触达, hook: position3_notify.py}
   gaps: []
     # 2026-11-29：产树/回执已由 tsl_emit + tsl_round + tsl_relay_ready 入包，旧“包内无产树件”gap 撤销。
+
+# ── 端专属注册 env/args（工单件① 数据化·2026-12-01·Qoder Desktop）──────────────
+#   原住 install_scripts.py:_hook_command() 的 4 处 `if _PLATFORM_ID == "qodercn"` 特判迁入此处：
+#   新端接入只写本段数据，⛔改安装器代码（端中立=capability.yaml 是唯一数据源）。
+#   等价判据=开发工具/buluotuo-release-sync/hook_command_equiv.py 基线（13 端×posix/nt×1198 条
+#   命令串改动前后逐字节一致），⛔靠人读代码判"应该没变"。
+#   占位符由安装器展开：{cfg_root} 本端配置根 / {mc} 记忆中心 / {pkg} 包根 / {platform} 端名。
+#   env_prefix: env 保留历史字节形态（`env K=V cmd`），⛔为整齐删它——那是改用户装机命令串。
+#   ⚠️ N13：本段目前只在 POSIX 侧消费；Windows 侧安装时当场点名报缺，不静默丢。
+aggregated_hook_entries:
+  # 单一聚合入口（工单件① 数据化·2026-12-01）：原住 install_scripts.py 的 qodercn 特判。
+  #   registry 非空 = 该事件走 provider 名册（Stop 形态，含 timeout 与名册文件名声明）。
+  - {event: UserPromptSubmit, aggregator: ups_aggregator.py}
+  - {event: Stop, aggregator: stop_hook_aggregator.py, registry: stop_hooks_registry.json, timeout: 90}
+hook_command_wiring:
+  ups_aggregator.py:
+    env_prefix: env
+    env:
+      MEMORY_CENTER: "{mc}"
+      DOENGLINGZ_CONFIG_DIR: "{cfg_root}"
+      WORKBUDDY_CONFIG_DIR: "{cfg_root}"
+    args: ["UserPromptSubmit", "--profile", "qodercn", "--hook-protocol=json"]
+  stop_hook_aggregator.py:
+    env_prefix: env
+    env:
+      MEMORY_CENTER: "{mc}"
+      DOENGLINGZ_CONFIG_DIR: "{cfg_root}"
+      WORKBUDDY_CONFIG_DIR: "{cfg_root}"
+    args: ["--registry", "{cfg_root}/stop_hooks_registry.json",
+           "--ledger", "{cfg_root}/stop_hook_ledger.jsonl",
+           "--state", "{cfg_root}/stop_hook_state.json"]
+  tsl_tree_hook.py:
+    env:
+      DOENGLINGZ_CONFIG_DIR: "{cfg_root}"
+      WORKBUDDY_CONFIG_DIR: "{cfg_root}"
+      TSL_CONFIG_ROOT: "{cfg_root}"
+  tsl_closeout_guard.py:
+    env:
+      DOENGLINGZ_CONFIG_DIR: "{cfg_root}"
+      WORKBUDDY_CONFIG_DIR: "{cfg_root}"
+      TSL_CONFIG_ROOT: "{cfg_root}"
+  doenglingz_level_declare_guard.py:
+    env:
+      DOENGLINGZ_CONFIG_DIR: "{cfg_root}"
+      WORKBUDDY_CONFIG_DIR: "{cfg_root}"
+      DOENGLINGZ_LEVEL_SRC: "{mc}/记忆蓝图/04_系统文件设计/数字分身设计哲学/08-会话级L7验证清单.md"

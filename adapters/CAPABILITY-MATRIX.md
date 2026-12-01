@@ -23,19 +23,19 @@
 
 ## 一、能力矩阵（`capabilities` 段 × 各端）
 
-| 能力 | Antigravity | AutoClaw | 豆包办公 | Hermes | LobsterAI | MiniMax Code | Qoder CN | Qoder Desktop | qwen | teleagent | Trae CN | WorkBuddy | ZCode | Zwork（AutoClaw 新客户端） |
+| 能力 | Antigravity | AutoClaw | 豆包办公 | Hermes | LobsterAI | MiniMax Code | Qoder CN | Qoder Desktop | Qwen Work | teleagent | Trae CN | WorkBuddy | ZCode | Zwork（AutoClaw 新客户端） |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| hooks 事件驱动 | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ❌ | ❌ |
-| 非标准钩子机制 | ✅ | ✅ | ❌ | —<br>无声明 | ✅ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ✅ | ❌ |
-| settings.json 注册 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ❌ | ✅ | ❌ | ❌ |
-| rules/ 常驻文件注入 | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ❌ | ❌ |
-| AGENTS.md 导航 | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ❌ | ✅ | ✅ | ❌ |
-| 自定义指令 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ✅ | ✅ |
-| 钩子返回值注入 | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ✅ | ❌ |
-| 系统提示分段注入 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ✅ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 |
-| 记忆支点（session 检索等） | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ❌ | ✅ |
-| Skill 软链 | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | —<br>无声明 | ✅ | ✅ | ✅ | ❌ |
-| 定时巡逻 | ❌ | ✅ | ✅ | ❌ | —<br>无声明 | ❌ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ❌ |
+| hooks 事件驱动 | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ❌ | ❌ |
+| 非标准钩子机制 | ✅ | ✅ | ❌ | —<br>无声明 | ✅ | —<br>无声明 | —<br>无声明 | —<br>无声明 | ❌ | —<br>无声明 | —<br>无声明 | —<br>无声明 | ✅ | ❌ |
+| settings.json 注册 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | —<br>无声明 | ❌ | ✅ | ❌ | ❌ |
+| rules/ 常驻文件注入 | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ❌ | ❌ |
+| AGENTS.md 导航 | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | ❌ | ✅ | ✅ | ❌ |
+| 自定义指令 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ✅ | ✅ |
+| 钩子返回值注入 | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ✅ | ❌ |
+| 系统提示分段注入 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ✅ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ❌ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 |
+| 记忆支点（session 检索等） | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ❌ | ✅ |
+| Skill 软链 | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | —<br>无声明 | ✅ | ✅ | ✅ | ❌ |
+| 定时巡逻 | ❌ | ✅ | ✅ | ❌ | —<br>无声明 | ❌ | —<br>无声明 | —<br>无声明 | ✅ | —<br>无声明 | —<br>无声明 | —<br>无声明 | —<br>无声明 | ❌ |
 
 ## 二、端清单与声明状态
 
@@ -49,7 +49,7 @@
 | MiniMax Code | ✅ | 9 | 9 | `~/.minimax` |
 | Qoder CN | ✅ | 9 | 8 | `~/.qoder-cn` |
 | Qoder Desktop | ✅ | 9 | 9 | `~/.qoder` |
-| qwen | 🔴 **无**（未适配/未测） | 0 | 0 | `—` |
+| Qwen Work | ✅ | 12 | 12 | `~/.qwenworkcn` |
 | teleagent | 🔴 **无**（未适配/未测） | 0 | 0 | `—` |
 | Trae CN | ✅ | 8 | 9 | `~/.trae-cn` |
 | WorkBuddy | ✅ | 9 | 8 | `~/.workbuddy` |
@@ -68,7 +68,7 @@
 | MiniMax Code | agents_full_inject, custom_directive, hook_stdout_inject, hooks_event | awareness, skill_symlink | launchd_patrol, rules_inject, settings_json |
 | Qoder CN | custom_directive, rules_inject | agents_full_inject, awareness, hook_stdout_inject, hooks_event, settings_json, skill_symlink | — |
 | Qoder Desktop | custom_directive, hook_stdout_inject, hooks_event, rules_inject, settings_json | agents_full_inject, awareness, skill_symlink | plugins_delivered |
-| qwen | — | — | — |
+| Qwen Work | custom_directive, hook_stdout_inject, hooks_event, rules_inject, settings_json | agents_full_inject, awareness, launchd_patrol, skill_symlink | hooks_alternative, plugins_delivered, system_prompt_section |
 | teleagent | — | — | — |
 | Trae CN | custom_directive, rules_inject | agents_full_inject, awareness, hook_stdout_inject, hooks_event, settings_json, skill_symlink | launchd_patrol |
 | WorkBuddy | custom_directive, rules_inject | agents_full_inject, awareness, hook_stdout_inject, hooks_event, settings_json, skill_symlink | — |

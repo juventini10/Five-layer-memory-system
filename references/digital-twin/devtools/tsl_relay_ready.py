@@ -9,10 +9,6 @@ v0.3（2026-11-29·Qoder CN）：
 - 支持 --session/--bundle，拒绝错会话、错 round。
 - 保留 WB/Desktop 旧载体与 --code-block 兼容。
 """
-# Win console UTF-8 guard (auto by build chain · V9)
-try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
-except Exception: pass
 import argparse
 import os
 import re
@@ -146,13 +142,20 @@ def main():
     if "--selftest" in sys.argv:
         return _selftest()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tree", default=TREE)
+    ap.add_argument("--tree", default="")
     ap.add_argument("--session", default="")
     ap.add_argument("--bundle", default="")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--code-block", action="store_true")
     ap.add_argument("--emit-block", action="store_true")
     a = ap.parse_args()
+    if not a.tree:
+        root = tr.config_root()
+        if os.path.basename(os.path.normpath(root)) == ".qoder-cn":
+            # 2026-11-30 并发根治：round 按 session 分文件，有 session 时优先读本会话。
+            a.tree = tr.round_path(root, a.session) if a.session else TREE
+        else:
+            a.tree = TREE
     body, stamp, err = read_tree(a.tree)
     if err:
         print(err); return 1

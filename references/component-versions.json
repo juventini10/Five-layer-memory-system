@@ -1,14 +1,14 @@
 {
- "package_version": "2.2.34",
+ "package_version": "2.2.35",
  "as_of": "2026-11-30",
  "components": {
-  "system_rules": "v8.59",
+  "system_rules": "v8.62",
   "skills": {
    "awaken-memory-system": "8.5.5",
    "clock-loop": "4.23.3",
    "daily-buddy": "3.56.1",
    "good-good-study": "1.2.19",
-   "growth-box": "4.20.1",
+   "growth-box": "4.21.0",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
    "sucair": "4.20.1",
@@ -16,7 +16,7 @@
    "triwich": "4.12.38"
   },
   "script_system": {
-   "files": 320,
+   "files": 326,
    "version": "1.0.0"
   },
   "digital_twin": {
@@ -50,13 +50,13 @@
   "lobsterai": true,
   "zwork": true,
   "antigravity": true,
-  "qoderdesktop": true
+  "qoderdesktop": true,
+  "qwen": true
  },
  "planned_platforms": [
-  "qwen",
   "teleagent"
  ],
- "_note": "platform_support 以 adapters/<端>/capability.yaml 实盘集合为准：12 个适配器全部 true，表示适配层已进包，不表示端到端推荐等级；qwen/teleagent 无 capability.yaml，仅列 planned_platforms。新增端必须同步本文件、INSTALL 平台表、README。",
+ "_note": "platform_support 以 adapters/<端>/capability.yaml 实盘集合为准：13 个适配器全部 true，表示适配层已进包，不表示端到端推荐等级；teleagent 无 capability.yaml，仅列 planned_platforms。新增端必须同步本文件、INSTALL 平台表、README。",
  "platform_support_notes": {
   "as_of": "2026-11-27",
   "why": "状态表的诚实标注与 INSTALL.md 同步（⛔ 不在此处发明新口径）",
@@ -126,13 +126,19 @@
     "manual": false,
     "note": "2026-11-13 入包；2026-11-29 对齐 UPS 单入口+17 Stop，包内 4 事件 20 条；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
    },
-   "antigravity": {
-    "status": "完整",
-    "get": "GEMINI.md+六件规则+原生hooks.json/skills.json+4组统一适配器",
-    "manual": false,
-    "note": "2026-11-27 入包；Google Antigravity App/IDE/CLI，规则使用 trigger:，禁止 alwaysApply。"
-   }
-  },
+    "antigravity": {
+     "status": "完整",
+     "get": "GEMINI.md+六件规则+原生hooks.json/skills.json+4组统一适配器",
+     "manual": false,
+     "note": "2026-11-27 入包；Google Antigravity App/IDE/CLI，规则使用 trigger:，禁止 alwaysApply。"
+    },
+    "qwen": {
+     "status": "完整",
+     "get": "四件常驻系统文件（SOUL/AGENTS/USER/MEMORY）+3事件钩子（14条）+10个Skill+联邦知识引擎+数字分身套件",
+     "manual": false,
+     "note": "2026-12-01 一等端入包；Qwen Work（千问办公）桌面 App；注册面 ~/.qwenworkcn/settings.json（3事件14命令·由端 setup 单点写·hooks_registration=setup）；注入面 awareness/main/ 固定四个文件名（⛔非目录全件常驻）；⛔stdout→模型仅 SessionStart/UserPromptSubmit 两事件（Stop 只落盘）；Windows setup.ps1 未交付。"
+    }
+   },
   "excluded": [
    "qwen",
    "teleagent"

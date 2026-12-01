@@ -94,10 +94,10 @@ def mount(cfg_path: str, names, dry=False):
         os.makedirs(os.path.dirname(cfg_path) or ".", exist_ok=True)
         if dry:
             print("  [dry] 将新建最小配置骨架：%s" % cfg_path)
-            src = "plugins:\n  enabled: []\n"
+            src = "plugins:\n  enabled:\n"
         else:
             with open(cfg_path, "w", encoding="utf-8") as f:
-                f.write("plugins:\n  enabled: []\n")
+                f.write("plugins:\n  enabled:\n")
             print("  ℹ️ 端配置不存在，已建最小骨架（仅 plugins.enabled 空块）：%s" % cfg_path)
             src = open(cfg_path, encoding="utf-8").read()
         lines = src.split("\n")
@@ -137,6 +137,8 @@ def _write_enabled(cfg_path, lines, idx, items, indent, missing, dry, have=None,
     if dry:
         print("[dry] 将追加：%s" % ", ".join(missing))
         return 0
+    # 旧冷启动骨架可能写成 enabled: []；追列表项前先还原为空块键，避免非法 YAML。
+    lines[idx] = re.sub(r"(\benabled\s*:\s*)\[\]", r"\1", lines[idx], count=1)
     # 插到块末（enabled 最后一个条目之后）
     insert_at = items[-1][0] + 1 if items else idx + 1
     new = lines[:insert_at] + ["%s- %s" % (indent, n) for n in missing] \

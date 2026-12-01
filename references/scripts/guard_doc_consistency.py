@@ -87,7 +87,7 @@ def _archive_root():
             return _p
     except Exception:
         pass
-    return os.path.expanduser("[记忆共享中心]")
+    return os.path.expanduser("~")
 
 DEFAULT_DOCS = [
     os.path.join(_archive_root(), "记忆蓝图", "04_系统文件设计",
@@ -120,11 +120,17 @@ HOST_CONFIGS = {
     "zcode": os.path.join(HOME, ".zcode", "cli", "config.json"),
     "autoclaw": os.path.join(HOME, ".openclaw-autoclaw", "openclaw.json"),
     "lobsterai": os.path.join(HOME, "Library", "Application Support", "LobsterAI", "openclaw", "state", "openclaw.json"),
-    "dsh": os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具", "five-layer-memory", "src", "index.js"),
+    "dsh": os.path.join(os.path.expanduser("~"), "开发工具", "five-layer-memory", "src", "index.js"),
     "hermes": os.path.join(HOME, ".hermes", "config.yaml"),
     "antigravity": os.path.join(HOME, ".gemini", "config", "hooks.json"),
     # v0.9 补：Trae CN 官方 hook 配置（traecn_pretool_guard 实挂位·hooks.json 实测）
     "trae-cn": os.path.join(HOME, ".trae-cn", "hooks.json"),
+    # 2026-11-30 补：Qwen Work（千问办公）官方 hook 配置
+    # （settings.json 官方 12 事件 command 型·本端 Stop×1 route_unknown_unknown +
+    #   UserPromptSubmit×1 ups_aggregator --profile qwenwork + SessionStart×1
+    #   qwenwork_session_start_inject·⛔不加则本端实挂不在跨宿主聚合扫描面 ⇒
+    #   本端守卫实挂状态读不到＝反向防线「实挂但未登记」对本端结构性失效＝假绿同族）
+    "qwenwork": os.path.join(HOME, ".qwenworkcn", "settings.json"),
 }
 
 

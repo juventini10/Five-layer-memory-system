@@ -20,8 +20,12 @@ try:
 except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import sys,os,json
+_MC_PLACEHOLDER = "[记忆共享中心]"
+_MC_AUTHOR = _MC_PLACEHOLDER
+if not (os.path.isabs(_MC_AUTHOR) and os.path.isdir(os.path.join(_MC_AUTHOR, "脚本中心"))):
+    _MC_AUTHOR = os.path.join(os.path.expanduser("~"), "个人" + "AI档案")
 for _p in (os.path.dirname(os.path.abspath(__file__)),  # 同目录自推导（用户侧=脚本中心·transcript_reader 同部署面·2026-09-30 by ZCode）
-           os.path.expanduser("[记忆共享中心]/脚本中心"), _SCROOT):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
+           os.path.join(_MC_AUTHOR, "脚本中心"), _SCROOT):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 import transcript_reader as _tr  # 跨端解析·单一真源（2026-09-23 童灵根治）
@@ -178,21 +182,22 @@ def _stamp_fresh(stamp, window=FRESH_WINDOW_SEC):
     return False
 
 
-def _hook_ran_evidence():
-    """v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：tree_hook 当回合是否真跑过 tsl_verify。
-    tree_hook 跑通即写 tsl_tree_hook_ran.json（ts 新鲜＝本回合产物）。
-    ⛔ 不把「hook 代跑·AI 被踹回前未自跑」判成红（假红违三纪律3保守判定）。
-    注：证据落独立文件而非 stamps.log——stamps.log 格式归 tsl_verify 所有，跨写
-    src=tree_hook 行会破坏 tsl_verify 自有解析（更糟的复发），故用隔离证据通道。"""
+def _hook_ran_evidence(sid=""):
+    """v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：tree_hook 当回合是否真跑过。
+    2026-11-30 Qoder Desktop 并发根治：证据按 session 分文件并校验 sid，
+    防止 A 窗口拿 B 窗口的新鲜证据冒充本回合已跑（假绿）。"""
     import datetime as _dt
     try:
-        from tsl_tree_hook import HOOK_RAN as _HR
+        from tsl_tree_hook import hook_ran_path as _hrp
+        _HR = _hrp(sid)
     except Exception:
         _HR = os.path.join(os.path.expanduser("~"), ".workbuddy", "tsl_tree_hook_ran.json")
     if not os.path.isfile(_HR):
         return False
     try:
         d = json.load(open(_HR, encoding="utf-8"))
+        if sid and str(d.get("sid", "")) != str(sid):
+            return False
         _ts = _dt.datetime.strptime(d.get("ts", ""), "%Y-%m-%d %H:%M:%S")
         return (_dt.datetime.now() - _ts).total_seconds() <= FRESH_WINDOW_SEC
     except Exception:
@@ -415,7 +420,7 @@ def main():
     qcn_round_valid = False
     qcn_artifact = None
     cache_dir = CACHE
-    _rp = _tround.round_path()
+    _rp = _tround.round_path(session_id=sid)
     _round_fresh = False
     try:
         import time as _time
@@ -426,7 +431,7 @@ def main():
         cache_dir = _tround.cache_root()
         # 全端统一：只取最后真实 user 后的回复，且只认当前 session/bundle 的唯一 fenced block。
         text = _tround.round_text_from_transcript(tp) or text
-        qcn_artifact = _tround.load_round()
+        qcn_artifact = _tround.load_round(_rp)
         latest = _tround.latest_bundle(sid, _tround.config_root())
         bid = str((latest or qcn_artifact or {}).get("bundle_id", ""))
         _ok, _why = _tround.validate_reply(text, qcn_artifact, sid, bid)
@@ -484,7 +489,7 @@ def main():
     # v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：closeout 判据联动——认「tree_hook 当回合真跑」
     #   tree_hook 跑通即写 tsl_tree_hook_ran.json（_hook_ran_evidence 验 ts 新鲜）。
     #   ⛔ 把「hook 代跑·AI 被踹回前未自跑」判成红（假红违三纪律3保守判定）。
-    if not ran and _hook_ran_evidence():
+    if not ran and _hook_ran_evidence(sid):
         ran=True
     if not ran:
         _v("输出了TSL清单但tsl_verify未跑（last_run缺失或不可解析）")

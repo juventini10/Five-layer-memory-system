@@ -78,7 +78,13 @@ RULES = {}
 
 def load_rules():
     """从 route_guard_config.json 加载规则；失败=留痕+空规则（Hook 纪律：失败放行，但降级必须留痕）"""
-    cfg = os.path.expanduser("[记忆共享中心]/脚本中心/route_guard_config.json")
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _candidates = (
+        os.path.join(_here, "route_guard_config.json"),
+        os.path.expanduser("[记忆共享中心]/脚本中心/route_guard_config.json"),
+        os.path.expanduser("[记忆共享中心]/脚本中心/route_guard_config.json"),
+    )
+    cfg = next((p for p in _candidates if os.path.isfile(p)), _candidates[-1])
     try:
         with open(cfg, encoding="utf-8") as f:
             data = json.load(f)
@@ -90,8 +96,36 @@ def load_rules():
         _alert_config_missing(cfg, e)
         return {}
 
+def _config_alert_recent(cfg):
+    """同一配置 24h 内已告警则静默，避免每轮 Hook 重复刷噪音。"""
+    try:
+        import datetime as _dt
+        if not os.path.isfile(EVENT_LOG):
+            return False
+        with open(EVENT_LOG, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            tail = f.read().decode("utf-8", "replace")
+        now = _dt.datetime.now()
+        for line in tail.splitlines():
+            try:
+                row = json.loads(line)
+                ts = _dt.datetime.strptime(str(row.get("ts", ""))[:16], "%Y-%m-%d %H:%M")
+            except Exception:
+                continue
+            if (row.get("action") == "guard_config_missing" and row.get("file") == cfg
+                    and now - ts < _dt.timedelta(hours=24)):
+                return True
+    except Exception:
+        return False
+    return False
+
+
 def _alert_config_missing(cfg, err):
-    """配置缺失/损坏：写入 alert 事件留痕（降级留痕原则），不静默"""
+    """配置缺失/损坏：首次留痕并告警，24h 内重复静默。"""
+    if _config_alert_recent(cfg):
+        return
     try:
         import datetime as _dt
         os.makedirs(os.path.dirname(EVENT_LOG), exist_ok=True)
@@ -323,6 +357,15 @@ def self_test():
             # 2026-10-14 R1' 融合留的诊断位：账本 0 条常因"规则配置缺失→不检测"，⛔掩盖成真红
             hint = "（0 条常因 route_guard_config.json 缺失→整条不检测·属 fail-open 非脚本崩）" if n == 0 else ""
             print(f"{name}: ❌ (期望 {want}·实际 {n}{hint})"); ok = False
+    # 配置缺失告警 24h 去重：首轮留痕，后续静默
+    EVENT_LOG = tempfile.mktemp(suffix=".jsonl")
+    _alert_config_missing("/missing/route_guard_config.json", "fixture")
+    _alert_config_missing("/missing/route_guard_config.json", "fixture")
+    n_alert = sum(1 for _ in open(EVENT_LOG, encoding="utf-8") if _.strip()) if os.path.exists(EVENT_LOG) else 0
+    if n_alert == 1:
+        print("配置缺失告警去重: ✅ (24h 内 1 条)")
+    else:
+        print(f"配置缺失告警去重: ❌ (期望 1，实际 {n_alert})"); ok = False
     # 坏输入
     import subprocess
     p = subprocess.run([sys.executable, __file__], input="not json", capture_output=True, text=True)
