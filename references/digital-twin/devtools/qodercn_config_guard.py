@@ -703,13 +703,16 @@ def _delivery_mode(cmd):
     return any(m in cmd for m in DELIVERY_CMD_MARKS)
 
 
-def _direct_exec_missing_x(live_cmds):
+def _direct_exec_missing_x(live_cmds, posix=None):
     """v0.27（2026-10-20）：直执 hook 文件执行位的静态探测。
     案源：doenglingz_inject_prompt.py / skill_onduty_tier_promote.py 丢 x 位，
     产品按命令直执 → exit=126 连崩 21 轮 Stop 不断报，而 check 全程报 OK——
     静态面（check）不查可执行性，动态面（liveness）只崩了才知道，属"先崩才知道"盲区。
     判定范围：仅命令首词即绝对路径文件的才查；python3/bash 前缀调用天然不需 x 位，
-    ⛔不进判据（防过检假红）。失败方向：缺文件与丢 x 位同报红（fail-closed）。"""
+    ⛔不进判据（防过检假红）。失败方向：缺文件与丢 x 位同报红（fail-closed）。
+    Windows 无 POSIX x-bit 语义，只查存在性；posix 参数供跨平台自测注入。"""
+    if posix is None:
+        posix = os.name != "nt"
     out, seen = [], set()
     for evt, c in live_cmds:
         parts = c.split()
@@ -730,7 +733,7 @@ def _direct_exec_missing_x(live_cmds):
             seen.add(t)
             if not os.path.exists(bare):
                 out.append("%s: 直执文件缺失 %s" % (evt, bare))
-            elif not os.access(bare, os.X_OK):
+            elif posix and not os.access(bare, os.X_OK):
                 out.append("%s: 直执缺执行位 %s（必崩exit=126）" % (evt, bare))
     return out
 
@@ -2996,7 +2999,7 @@ def self_test():
         _a2, _ = _dedup_crash_alerts([_mkhard("2026-09-06T10:00:00")])
         case("37h 持久化往返：首跑具名报·同事件二跑静默", len(_a1) == 1 and _a2 == [])
 
-        # 38 v0.27 直执 hook 执行位判据（2026-10-20 真崩 21 轮 check 全绿案反哺）
+        # 38 直执 hook 执行位判据：POSIX 查 x-bit，Windows 只查存在性
         _s38 = os.path.join(root, "settings38.json")
         _hx = os.path.join(root, "h_ok.py"); _hn = os.path.join(root, "h_noexec.py")
         for _p in (_hx, _hn): open(_p, "w", encoding="utf-8").write("#!/usr/bin/env python3\n")
@@ -3010,18 +3013,29 @@ def self_test():
         _m38, _d38, _e38, _n38 = check()
         _live38 = any("h_noexec.py" in s and "执行位" in s for s in _d38)
         _overtest = any("h_ok.py" in s for s in _d38) or any("SessionStart" in s and "h_noexec" in s for s in _d38)
-        case("38 直执无x位报红·有x静默·python3前缀不判（判据不过宽双向）", _live38 and not _overtest)
-        os.chmod(_hn, 0o755)
-        _, _d38b, _, _ = check()
-        case("38b 修复回归：补x位后该项消失（报警可关）", not any("h_noexec" in s for s in _d38b))
-        os.chmod(_hn, 0o644)
-        _prev38 = globals()['_direct_exec_missing_x']
-        globals()['_direct_exec_missing_x'] = lambda lc: []
-        _, _d38c, _, _ = check()
-        globals()['_direct_exec_missing_x'] = _prev38
-        _live38_on_stub = any("h_noexec.py" in s and "执行位" in s for s in _d38c)
-        case("38e 变异位：判据置假→38必翻红（分辨条件自证）", _live38 and not _live38_on_stub)
-        os.environ["QCN_SETTINGS"] = _old38
+        if os.name == "nt":
+            case("38 Windows无POSIX x位语义→不假红", not _live38 and not _overtest)
+        else:
+            case("38 直执无x位报红·有x静默·python3前缀不判", _live38 and not _overtest)
+            os.chmod(_hn, 0o755)
+            _, _d38b, _, _ = check()
+            case("38b 修复回归：补x位后该项消失", not any("h_noexec" in s for s in _d38b))
+            os.chmod(_hn, 0o644)
+            _prev38 = globals()['_direct_exec_missing_x']
+            globals()['_direct_exec_missing_x'] = lambda lc: []
+            _, _d38c, _, _ = check()
+            globals()['_direct_exec_missing_x'] = _prev38
+            _live38_on_stub = any("h_noexec.py" in s and "执行位" in s for s in _d38c)
+            case("38e 变异位：判据置假→38必翻红", _live38 and not _live38_on_stub)
+        from unittest.mock import patch as _patch38
+        with _patch38.object(os, "access", return_value=False):
+            _posix_err = _direct_exec_missing_x([("Stop", _hn)], posix=True)
+            _win_err = _direct_exec_missing_x([("Stop", _hn)], posix=False)
+        case("38w 平台分支：POSIX报x位·Windows只查存在", bool(_posix_err) and not _win_err)
+        if _old38 is None:
+            os.environ.pop("QCN_SETTINGS", None)
+        else:
+            os.environ["QCN_SETTINGS"] = _old38
 
         # ── 39 v0.27 风暴翻转+断言归因（2026-10-20 键20261020_193701 修正五条·M-B1/M-B2·38号已占用故取39）──
         def _storm_case(lines):

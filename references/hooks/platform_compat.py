@@ -10,6 +10,7 @@
 退出码：0=通过  1=有缺陷  2=参数错误
 """
 import ast
+import fnmatch
 import os
 import re
 import sys
@@ -23,6 +24,38 @@ try:
     _sys.stderr.reconfigure(encoding="utf-8")
 except Exception:
     pass
+
+
+def _walk(root, pattern="*"):
+    """`Path.rglob()` 的并发安全替身（D5 根治·2026-12-01·Qoder Desktop）。
+
+    病灶：rglob 是惰性生成器——`generate_release.py --check` 的并行门禁在遍历途中清
+    `__pycache__` 时，它会下降进已消失的目录抛 FileNotFoundError；单跑永不复现，
+    红起来被读成"包有缺陷"，实际是检查器自己踩空（11-17 卡 D5）。
+
+    本替身自写栈遍历：目录 scandir 失败或条目 stat 抛 OSError 一律跳过（该件此刻已不在包内），
+    返回**已物化的文件列表**。与 rglob 的等价性：调用点全部先 `is_file()` 过滤或按后缀/文件名
+    匹配，无目录依赖（`is_dir()` 只出现在 iterdir 站点），故"只回文件"不改变判定语义。
+    判定逻辑一律留在各检查函数内——本函数只管"看得见什么"，不管"算不算缺陷"。
+    """
+    root = Path(root)
+    out, stack = [], [root]
+    while stack:
+        d = stack.pop()
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            continue
+        for e in entries:
+            try:
+                isdir = e.is_dir(follow_symlinks=False)
+            except OSError:
+                continue
+            if isdir:
+                stack.append(Path(e.path))
+            elif fnmatch.fnmatch(e.name, pattern):
+                out.append(Path(e.path))
+    return out
 
 
 DEFAULT_PKG = Path.home() / "记忆共享中心/发布库/五层记忆系统/布洛陀-安装包"
@@ -54,7 +87,7 @@ def check_paired_scripts(pkg: Path) -> list:
 def check_encoding_and_lineendings(pkg: Path) -> list:
     """检测编码问题：BOM、.sh 文件的 \\r\\n 换行。"""
     issues = []
-    for f in pkg.rglob("*"):
+    for f in _walk(pkg):
         if not f.is_file():
             continue
         if "__pycache__" in f.parts or ".git" in f.parts:
@@ -91,7 +124,7 @@ def check_encoding_and_lineendings(pkg: Path) -> list:
 def check_shebang(pkg: Path) -> list:
     """检查脚本 shebang 行。"""
     issues = []
-    for f in pkg.rglob("*"):
+    for f in _walk(pkg):
         if not f.is_file():
             continue
         if "__pycache__" in f.parts or ".git" in f.parts:
@@ -131,7 +164,7 @@ def check_backslash_paths(pkg: Path) -> list:
         return issues
 
     # 只检测 .md 和 .py（最可能混入路径的）
-    for f in refs.rglob("*"):
+    for f in _walk(refs):
         if not f.is_file():
             continue
         if f.suffix.lower() not in (".md", ".py"):
@@ -189,7 +222,7 @@ def check_unix_path_assumption(pkg: Path) -> list:
     decl_re = _LP_DECL_RE
     tmp_re = _LP_TMP_RE
 
-    for f in pkg.rglob("*.md"):
+    for f in _walk(pkg, "*.md"):
         rel = str(f.relative_to(pkg))
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
@@ -343,7 +376,7 @@ def check_publisher_tool_leak(pkg: Path) -> list:
     触发改造：第三次同类复发时，或下次重构 platform_compat 时一并上（需同步重校豁免：clock-loop 自身文档有大量合法 `/开发工具/` 引用，不豁免会自伤）。来源：2026-07-31 mirror-sync 误报复盘时的第一性原理讨论。
     """
     issues = []
-    for f in pkg.rglob("*.md"):
+    for f in _walk(pkg, "*.md"):
         rel = str(f.relative_to(pkg))
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
@@ -386,7 +419,7 @@ def check_author_path_undeclared(pkg: Path) -> list:
     """
     markers = _DEGRADE_MARKERS + ["未随包分发", "未随本安装包分发", "作者侧", "发布者侧", "私有引擎"]
     issues = []
-    for f in pkg.rglob("*.md"):
+    for f in _walk(pkg, "*.md"):
         rel = str(f.relative_to(pkg))
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
@@ -482,7 +515,7 @@ def check_unix_only_imports(pkg: Path) -> list:
          也无 sys.platform/os.name 条件导入信号→FAIL。
     """
     issues = []
-    for f in pkg.rglob("*.py"):
+    for f in _walk(pkg, "*.py"):
         if not f.is_file():
             continue
         if "__pycache__" in f.parts or ".git" in f.parts or f.name.endswith(".bak"):
@@ -659,7 +692,7 @@ def check_hardcoded_center_name(pkg: Path) -> list:
     ps1_re = re.compile(r'Join-Path\s+\$env:USERPROFILE\s+"[^"]+"')
     center_hint = ("记忆共享中心", "共享中心", "记忆中心", "布洛陀", "记忆共享")
     generic_hint = ("候选", "探测", "自动查找", "目录名可自定义", "for cand", "foreach ($cand")
-    for f in list(pkg.rglob("*.sh")) + list(pkg.rglob("*.ps1")):
+    for f in _walk(pkg, "*.sh") + _walk(pkg, "*.ps1"):
         rel = str(f.relative_to(pkg))
         if "__pycache__" in f.parts or ".git" in f.parts:
             continue
@@ -714,7 +747,7 @@ def check_script_center_reachability(pkg: Path) -> list:
     hooks_dir = pkg / "references" / "hooks"
     rx = re.compile(r"脚本中心/([A-Za-z0-9_\-\u4e00-\u9fff][A-Za-z0-9_\-./\u4e00-\u9fff]*)")
     issues = []
-    for f in pkg.rglob("*.md"):
+    for f in _walk(pkg, "*.md"):
         rel = str(f.relative_to(pkg))
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
@@ -833,7 +866,7 @@ def check_script_pairing_derived(pkg: Path) -> list:
     except Exception as e:
         return ["豁免册解析失败（不静默吞）：%s" % e]
     ex = {r.get("file"): r for r in data.get("exemptions", []) if r.get("file")}
-    ps_stems = {p.stem for p in pkg.rglob("*.ps1") if "__pycache__" not in str(p)}
+    ps_stems = {p.stem for p in _walk(pkg, "*.ps1") if "__pycache__" not in str(p)}
     # 批次9 §4-3 判据演化（63 条 TEST 实证·2026-10-11）：原 blob 含"件自身同名副本"
     # 与"注释提及"，导致任何非 mac_only 豁免必被 cross-check 假红（件名天然印在件内用法行）
     # ⇒ 结构性悖论：真缺口判据把"不适用"逼成"必须补.ps1"。演化后 cross-check 只看
@@ -846,7 +879,7 @@ def check_script_pairing_derived(pkg: Path) -> list:
     # 把文档提及当运行路径会把尺子撑宽成"人人都像缺口"（实测 71→63，8 件仅文档面）。
     corpus = []          # (件, 文本) 对·执行形引用逐个排自串
     for pat in ("*.py", "*.sh", "*.ps1", "*.yaml", "*.yml", "*.json"):
-        for f in pkg.rglob(pat):
+        for f in _walk(pkg, pat):
             if "__pycache__" in str(f) or f.name == "platform-exemptions.json":
                 continue
             try:
@@ -855,7 +888,7 @@ def check_script_pairing_derived(pkg: Path) -> list:
                 pass
     blob_all = "\n".join(t_ for _, t_ in corpus)
     issues = []
-    for p in sorted(pkg.rglob("*.sh")):
+    for p in sorted(_walk(pkg, "*.sh")):
         if "__pycache__" in str(p):
             continue
         rel = str(p.relative_to(pkg))
@@ -891,7 +924,7 @@ def check_stdin_encoding(pkg: Path) -> list:
     判据：凡读 stdin 的件必须有 stdin 侧 UTF-8 处理（reconfigure 或 buffer），缺即 FAIL。
     """
     issues = []
-    for p in sorted(pkg.rglob("*.py")):
+    for p in sorted(_walk(pkg, "*.py")):
         if "__pycache__" in str(p):
             continue
         try:
@@ -923,7 +956,7 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
     dbl = re.compile(r"~/[A-Za-z]:[/\\]")
     ph = "~/个人AI档案"
     n_ph = 0
-    for p in sorted(pkg.rglob("*")):
+    for p in sorted(_walk(pkg)):
         if not p.is_file() or "__pycache__" in str(p):
             continue
         if p.suffix not in (".py", ".sh", ".ps1", ".plist", ".json", ".yaml", ".yml", ".md"):
@@ -963,9 +996,9 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
 
 def gen_exemptions(pkg: Path) -> int:
     """豁免册候选生成（扫描派生·理由/依据留空由人填；空壳会被 L1 判红）。"""
-    ps = {p.stem for p in pkg.rglob("*.ps1") if "__pycache__" not in str(p)}
+    ps = {p.stem for p in _walk(pkg, "*.ps1") if "__pycache__" not in str(p)}
     cands = [{"file": str(p.relative_to(pkg)), "scope": "", "reason": "", "basis": ""}
-             for p in sorted(pkg.rglob("*.sh"))
+             for p in sorted(_walk(pkg, "*.sh"))
              if "__pycache__" not in str(p) and p.stem not in ps and p.stem.replace("_", "-") not in ps]
     out = pkg / "references" / "platform-exemptions.json"
     out.write_text(json.dumps(
@@ -979,7 +1012,7 @@ def update_placeholder_baseline(pkg: Path) -> int:
     """棘轮基线唯一写点（人工 CLI 调用·检查器自身绝不写自己的基线）。"""
     ph = "~/个人AI档案"
     n = 0
-    for p in pkg.rglob("*"):
+    for p in _walk(pkg):
         if p.is_file() and "__pycache__" not in str(p) and p.suffix in (
                 ".py", ".sh", ".ps1", ".plist", ".md", ".json", ".yaml", ".yml"):
             n += p.read_text(encoding="utf-8", errors="ignore").count("~/" + ph)
@@ -1437,7 +1470,7 @@ def check_venv_platform_form(pkg: Path) -> list:
     fixtures/tests 目录排除，文件名含 test/check 的生产件仍扫描。
     """
     issues = []
-    for f in pkg.rglob("*.py"):
+    for f in _walk(pkg, "*.py"):
         if not f.is_file() or "__pycache__" in f.parts or ".git" in f.parts or f.name.endswith(".bak"):
             continue
         if _venv_is_fixture_path(f, pkg):
@@ -1486,7 +1519,7 @@ def check_launchd_arg_form(pkg: Path) -> list:
     元素字面 = -lc 或 -c 且后续元素含空格且无 ;/|/$ 多命令信号 ⇒ FAIL（单命令整串形态；多命令串在 bash -c 内合法·slice-watch 案；⛔launchd 直 exec 位无 bash 包裹时同形态必死）。
     """
     issues = []
-    for f in list(pkg.rglob("*.plist")) + list(pkg.rglob("*.plist.template")):
+    for f in _walk(pkg, "*.plist") + _walk(pkg, "*.plist.template"):
         if not f.is_file() or ".git" in f.parts:
             continue
         try:
@@ -1517,7 +1550,7 @@ def check_twin_semantic_parity(pkg: Path) -> list:
     """
     issues = []
     noise_sh = re.compile(r"grep -vE|WHITELIST|whitelist|白名单", re.I)
-    for ps1 in pkg.rglob("*.ps1"):
+    for ps1 in _walk(pkg, "*.ps1"):
         if not ps1.is_file() or ".git" in ps1.parts:
             continue
         shp = Path(str(ps1).rsplit(".", 1)[0] + ".sh")
@@ -1580,7 +1613,7 @@ def check_empty_or_stub_scripts(pkg: Path) -> list:
       · *-install-task.ps1 全族除尺寸外必须含功能锚（schtasks/Register-ScheduledTask…）
     """
     issues = []
-    for f in pkg.rglob("*"):
+    for f in _walk(pkg):
         if not f.is_file():
             continue
         if "__pycache__" in f.parts or ".git" in f.parts or f.name.endswith(".bak"):

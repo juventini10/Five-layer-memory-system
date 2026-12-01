@@ -59,6 +59,17 @@ def _host():
     return (os.environ.get("KB_HOST") or "?").strip() or "?"
 
 
+def _session_key():
+    """稳定会话键：宿主 session_id 优先，IPC UUID 兜底；双空返回空串。"""
+    for key in ("CODEBUDDY_SESSION_ID", "BULUOTUO_SESSION_ID", "TSL_ROUND_SESSION",
+                "SESSION_ID", "CONVERSATION_ID", "ANTIGRAVITY_CONVERSATION_ID"):
+        value = (os.environ.get(key) or "").strip()
+        if value:
+            return value
+    seg = os.path.basename(os.environ.get("SANDBOX_CENTER_IPC_ADDRESS", "").split(".sock")[0]).split("-")
+    return seg[-2] if len(seg) >= 2 and len(seg[-2]) >= 16 else ""
+
+
 def _serialize_hit(item):
     """统一快通道/本地冷跑的 scores 元素 → dict。元素形态:
     - 本地冷跑: (s, p, d, matched)  d 含 src/title/summary
@@ -97,6 +108,7 @@ def append_trail(task, scores, buckets, source="inject", nat=None):
             #   tsl_verify L7-3 据此分「本回合/他方」，治「台账有行≠本回合实跑」假绿。缺省空串=老行兼容。
             "conv": os.environ.get("CODEBUDDY_CONVERSATION_MESSAGE_ID", ""),
             "sbx": (_sbx_seg[-2] if len(_sbx_seg) >= 2 and len(_sbx_seg[-2]) >= 16 else ""),
+            "session": _session_key(),
             "hits": [h for h in (_serialize_hit(x) for x in scores[:10]) if h],
             **({"nat_rank": nat} if nat else {}),  # A4 2026-10-17 强插卡自然名次(缺省=无插位,老行格式兼容)
         }

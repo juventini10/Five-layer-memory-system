@@ -22,9 +22,24 @@
 
 用法：
     python3 synthesis_assert.py --memory-center "<MC>" [--platform-dir "~/.workbuddy"] \
-        [--pkg "<包根>"] [--strict-style] [--json]
+        [--platform "<端ID>"] [--pkg "<包根>"] [--strict-style] [--json]
 
 退出码：0=全过；1=有 FAIL（明细打印）；2=前置错误。
+
+version: v1.1（2026-12-01 清债轮·工单件②根治）
+  ① 新增 `--platform <端ID>`：平台侧落点改由 `adapters/<端>/capability.yaml` 的
+     `system_file_paths` 按端解析，解析函数**复用安装器的 `system_file_targets()`**
+     （#C0062 同一份判定只许一处实现；取不到 install_scripts.py 即 fail-loud，⛔静默退回通用 SPEC）。
+     旧 SPEC 把平台侧写死成 WorkBuddy 扁平形态 ⇒ 本端 `rules/core-*.md`、千问
+     `awareness/main/*`（且 IDENTITY→AGENTS.md）、Trae CN `user_rules/*` 这些真落点
+     **从来不在判据B（占位符清零）覆盖面内**＝装机端看着全绿、实际没验（CHANGELOG 2026-11-13 ⑥
+     与 adapters/qoderdesktop/setup.sh:120、README:72 长期挂着的如实边界，本轮收口）。
+  ② 判据A 的模板基准改为按**声明的落点文件名**搜索（适配器 rules/ → templates/ → references/templates/），
+     ⛔按端名硬编码；端承载模板自带占位符的文件自动进判据B（直拷类 mc 件不受影响，防假红）。
+  ③ 修 `_norm` 嵌套括号与 `{}` 顺序缺陷：模板 `## 红线（{…}）` 合成后变 `（（示例值））`
+     会被判成缺段＝假红；改为先清 `{}` 再反复剥括号直至稳定。
+  ④ `--selftest` 加第三向（按端）：用本端真实形态（文件只落 `rules/core-*.md`）验正例过
+     ＋端承载模板留占位符必被抓；双向腿不变（⛔只加正例=恒绿仪器）。
 """
 
 import argparse
@@ -65,6 +80,71 @@ def _read(p):
         return None
 
 
+# ─── 工单件②（2026-12-01 根治）·按端解析落点 ───────────────────────────
+# 病灶（CHANGELOG 2026-11-13 ⑥ 自记·adapters/qoderdesktop/setup.sh:120 与 README:72 长期挂着
+#   「本端落点 rules/core-*.md 不在 synthesis_assert 判据B 覆盖面」这条如实边界）：
+#   SPEC 把平台侧四件写死成「<配置根>/SOUL.md」这种 WorkBuddy 扁平形态。本端 2026-11-06 起
+#   端专属实体化落 `rules/core-*.md`、千问落 `awareness/main/*` 且 IDENTITY 映射到 AGENTS.md
+#   ⇒ 装机端文件在盘上，判据却查的是另一个路径：**看着全绿、实际没验**（假绿，非漏配）。
+# 根治原则：落点判定的唯一实现住在安装器 `system_file_targets()`（端中立·四形态·无载体/字段级/
+#   平台托管都在它那里），本件**复用不重写**（#C0062 同一份判定只许一处实现）。
+
+def _installer_mod():
+    import importlib.util
+    p = os.path.join(HERE, "install_scripts.py")
+    if not os.path.isfile(p):
+        raise SystemExit("!! 缺 install_scripts.py——落点判定的唯一实现所在，"
+                         "⛔本件静默退回硬编码 SPEC 冒充『按端解析』")
+    spec = importlib.util.spec_from_file_location("_blt_installer", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _tpl_candidates(pkg, refs, platform, name, target):
+    """模板基准搜索序（按**声明的落点文件名**找承载模板，⛔按端名硬编码）：
+    适配器 rules/ → 适配器 templates/ → references/templates/<落点文件名> → references/templates/<系统文件名>。
+    找不到返回 None＝该件无模板基准（判据A/B 跳过，与 CORE.md 同处理）。
+    """
+    base = os.path.basename(target)
+    for cand in (os.path.join(pkg, "adapters", platform, "rules", base),
+                 os.path.join(pkg, "adapters", platform, "templates", base),
+                 os.path.join(refs, "templates", base),
+                 os.path.join(refs, "templates", name)):
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def build_spec(pkg, refs, platform, cfg_root, mc, base=None):
+    """生成判据面：平台侧落点来自 capability 声明，记忆中心侧沿用通用 SPEC。
+
+    返回 (spec, note)——note 必打屏，让"没按端解析"这件事**可见**，
+    ⛔让未声明/未传端静默等于"已经验过了"。
+    """
+    spec_list = list(base if base is not None else SPEC)
+    if not platform:
+        return spec_list, "未传 --platform：平台侧按通用形态判定，端专属落点不在判据B 覆盖面"
+    cap_path = os.path.join(pkg, "adapters", platform, "capability.yaml")
+    if not os.path.isfile(cap_path):
+        return spec_list, "adapters/%s/capability.yaml 不存在：沿用通用 SPEC（端名拼错或该端未入包）" % platform
+    ins = _installer_mod()
+    cap = ins.load_capability(cap_path, mc) or {}
+    if not cap.get("system_file_paths"):
+        return spec_list, "该端未声明 system_file_paths：回落配置根（与安装器同口径·向后兼容）"
+    targets = ins.system_file_targets(cfg_root, cap)
+    out = [e for e in spec_list if e[1] != "platform"]
+    shown = []
+    for name in ins.SYS_FILE_NAMES:
+        t = targets.get(name)
+        if not isinstance(t, str):
+            continue          # None=无载体／dict=字段级或平台托管→走端设置通道（安装器同口径）
+        rel = os.path.relpath(t, cfg_root) if str(t).startswith(cfg_root + os.sep) else os.path.basename(t)
+        out.append((name, "platform", _tpl_candidates(pkg, refs, platform, name, t), [rel]))
+        shown.append("%s→%s" % (name, rel))
+    return out, "按端解析 %s：%s" % (platform, "、".join(shown) or "无文件型落点")
+
+
 # 合成类文件（模板 + 注入 → 占位符必须清零）。
 # 「直拷类」（铁律版/详解存档/记忆蓝图等）不做占位符判据——它们不进注入流程，
 # 文中 `{流程A/B/C/E}` 之类是**用法示例**，不是待填占位符（首版判据在此误报 3 项）。
@@ -78,10 +158,19 @@ def _norm(s):
 
     为什么：成品会演进（模板「工具列表」→ 本机「多工具体系」；模板段名自带
     `{YYYY-MM-DD}`）。精确匹配必然误报——**判据要抓"段还在不在"，不是"标题一字不差"**。
+
+    2026-12-01 修两处顺序/嵌套缺陷（按端解析腿实跑逮到）：模板 `## 红线（{从 Q29/Q33 …}）`
+    合成后变 `## 红线（（示例值））`，旧写法①先剥括号再剥 `{}`（占位符在括号内时先被括号挡住）
+    ②`re.sub` 一次只剥最内层，嵌套括号留下 `红线（）` ≠ `红线` ⇒ **判据A 假红**。
+    改：先清 `{}`，再反复剥括号补充直至稳定（⛔改段名仍必红——负例腿在自验证里钉着）。
     """
     s = s.strip().lstrip("#").strip()
-    s = re.sub(r"[（(][^（()）]*[)）]", "", s)
     s = re.sub(r"\{[^{}]*\}", "", s)
+    for _ in range(4):
+        t = re.sub(r"[（(][^（()）]*[)）]", "", s)
+        if t == s:
+            break
+        s = t
     s = _EMOJI.sub("", s)
     s = re.sub(r"[\s:：、,，·\-—|]+", "", s)
     return s
@@ -164,6 +253,39 @@ def _selftest(pkg):
     open(user, "w", encoding="utf-8").write(t)                    # 留占位符 → 应报残留
     rc_bad = _run()
 
+    # 第三向（工单件②·2026-12-01）：按端解析落点。本端真实形态＝文件**只**落在
+    #   `rules/core-*.md`（配置根没有扁平 SOUL.md）。旧通用 SPEC 在这种形态下必报
+    #   「D 平台目录 不在预期落点」＝判据验的从来不是装机端真落的那几件；
+    #   修后须①正例全过 ②端承载模板里留占位符必须被抓（这条覆盖面过去不存在＝静默放行）。
+    rc_qd_ok = rc_qd_bad = None
+    qd = os.path.join(pkg, "adapters", "qoderdesktop")
+    if os.path.isdir(os.path.join(qd, "rules")):
+        pd2 = os.path.join(tmp, "pd_qd")
+        os.makedirs(os.path.join(pd2, "rules"), exist_ok=True)
+        for sub, names in (("rules", ("core-soul.md", "core-identity.md", "core-user.md",
+                                     "execution-guidelines.md")),
+                           ("templates", ("MEMORY.md", "AGENTS.md"))):
+            for b in names:
+                srcf = os.path.join(qd, sub, b)
+                if not os.path.isfile(srcf):
+                    continue
+                t = BRACE.sub("（示例值）", open(srcf, encoding="utf-8", errors="replace").read())
+                dst = os.path.join(pd2, "rules", b) if sub == "rules" else os.path.join(pd2, b)
+                open(dst, "w", encoding="utf-8").write(t)
+
+        def _run_qd():
+            return subprocess.run([sys.executable, os.path.abspath(__file__),
+                                   "--memory-center", mc, "--platform-dir", pd2,
+                                   "--platform", "qoderdesktop", "--pkg", pkg],
+                                  capture_output=True).returncode
+
+        rc_qd_ok = _run_qd()
+        soulq = os.path.join(pd2, "rules", "core-soul.md")
+        if os.path.isfile(soulq):
+            open(soulq, "w", encoding="utf-8").write(
+                open(soulq, encoding="utf-8").read().replace("（示例值）", "{称呼}", 1))
+        rc_qd_bad = _run_qd()
+
     print("=== synthesis_assert 自验证（双向） ===")
     if rc_ok == 0 and rc_bad != 0:
         print("  ✅ 正例过 + 缺陷被抓（判据有效，非摆设）")
@@ -171,6 +293,13 @@ def _selftest(pkg):
     else:
         print("  ❌ 正例 rc=%d（应 0） / 注入缺陷 rc=%d（应非 0）" % (rc_ok, rc_bad))
         result = 1
+    if rc_qd_ok is not None:
+        if rc_qd_ok == 0 and rc_qd_bad != 0:
+            print("  ✅ 按端解析腿（qoderdesktop `rules/core-*.md`）正例过＋端承载模板留占位符被抓")
+        else:
+            print("  ❌ 按端解析腿：正例 rc=%d（应 0）／留占位符 rc=%d（应非 0）"
+                  % (rc_qd_ok, rc_qd_bad))
+            result = 1
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)
     return result
@@ -277,12 +406,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--memory-center", help="记忆共享中心（--selftest 时可省）")
     ap.add_argument("--platform-dir", default=os.path.expanduser("~/.workbuddy"))
+    ap.add_argument("--platform", default="",
+                    help="端ID（工单件②·传本端 id 后落点按 adapters/<端>/capability.yaml 的 "
+                         "system_file_paths 解析；不传＝按通用形态判定并在屏上声明覆盖面）")
     ap.add_argument("--pkg", default=HERE, help="发布包根（判据基准=其 references/templates/）")
     ap.add_argument("--strict-style", action="store_true", help="加跑 step5 §5f 风格合规（合成时点用）")
     ap.add_argument("--selftest", action="store_true", help="自验证：用模板造模拟产物跑判据")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--sysfile-choices", action="store_true",
-                    help="②代码腿：三选闸选择 vs 盘上状态对账（.install/sysfile-choices.md·step5附页）")
+    ap.add_argument("--sysfile-choices", action="store_true",                    help="②代码腿：三选闸选择 vs 盘上状态对账（.install/sysfile-choices.md·step5附页）")
     a = ap.parse_args()
 
     if a.selftest:
@@ -317,7 +448,11 @@ def main():
     fails, checks = [], 0
     texts = {}
 
-    for name, kind, tpl_rel, cands in SPEC:
+    pkg_root = os.path.abspath(os.path.expanduser(a.pkg))
+    spec, note = build_spec(pkg_root, refs, a.platform, pd, mc)
+    print("  落点判据面：%s" % note)
+
+    for name, kind, tpl_rel, cands in spec:
         base = mc if kind == "mc" else pd
         found = None
         for c in cands:
@@ -333,7 +468,9 @@ def main():
         texts[name] = _read(found)
 
         # A 模板段在位（归一化模糊匹配）/ B 占位符清零（仅合成类文件）
-        tpl = _read(os.path.join(refs, tpl_rel)) if tpl_rel else None
+        #   模板基准允许绝对路径（工单件②：端承载模板住在 adapters/<端>/rules|templates/ 下）
+        tpl = _read(tpl_rel if os.path.isabs(tpl_rel)
+                    else os.path.join(refs, tpl_rel)) if tpl_rel else None
         if tpl is None:
             continue          # 无模板基准（如 CORE.md 由答题生成）→ 跳过结构判据
         body = texts[name] or ""
@@ -342,7 +479,10 @@ def main():
         miss = sorted(k for k in tpl_keys if k not in body_keys)
         if miss:
             fails.append("A %s 缺模板段 %d 个：%s" % (name, len(miss), "、".join(miss[:4])))
-        if name in SYNTHETIC:
+        # 合成类判定：通用 SPEC 沿用名单；按端解析出的平台侧文件以「承载模板自带占位符」为据。
+        #   ⛔不把直拷类（铁律版/详解存档等 mc 件）卷进来——模板里的 `{流程A/B/C/E}` 是用法示例，
+        #   一律判清零＝必假红（首版在此误报 3 项，见 SYNTHETIC 定义处注释）。
+        if name in SYNTHETIC or (kind == "platform" and tpl and BRACE.search(tpl)):
             checks += 1
             # G2-2 走查缺陷修（条文19 同型·修判据不修产物）：模板页脚「版本：」行里的
             # `{...}` 是**关于占位符的声明**非待填占位符——照模板合成必假红。声明行豁免出 B 基准。
@@ -381,7 +521,7 @@ def main():
             for f in fails:
                 print("     - %s" % f)
         else:
-            print("  ✅ 全过（%d 组判据 / %d 件产物）" % (checks, len(SPEC)))
+            print("  ✅ 全过（%d 组判据 / %d 件产物）" % (checks, len(spec)))
     return 1 if fails else 0
 
 

@@ -44,7 +44,7 @@ import sys
 HOME = os.path.expanduser("~")
 CFG = os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.join(HOME, ".hermes")
 PLUGDIR = os.path.join(CFG, "plugins")
-AGENT_SRC = os.path.join(CFG, "hermes-agent")
+AGENT_SRC = os.environ.get("HERMES_AGENT_ROOT") or os.path.join(CFG, "hermes-agent")
 CONFIG_YAML = os.path.join(CFG, "config.yaml")
 PKG = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
 
@@ -105,11 +105,15 @@ def _candidate_pythons() -> list:
     ⚠️ 写死 `installs/1ad7ba54.../` 的哈希目录 = 下次升级即失效 ⛔ 必须 glob。
     """
     cands = [sys.executable, "python3", "/usr/bin/python3"]
-    for pat in ("installs/*/environments/*/venv/bin/python3",
-                "tools/python-*/bin/python3"):
-        for p in sorted(glob.glob(os.path.join(CFG, pat)), reverse=True):
-            if os.access(p, os.X_OK) and p not in cands:
-                cands.append(p)
+    roots = [CFG]
+    if os.environ.get("HERMES_AGENT_ROOT"):
+        roots.append(os.path.dirname(AGENT_SRC))
+    for root in dict.fromkeys(roots):
+        for pat in ("installs/*/environments/*/venv/bin/python3*",
+                    "tools/python-*/bin/python3*"):
+            for p in sorted(glob.glob(os.path.join(root, pat)), reverse=True):
+                if os.access(p, os.X_OK) and p not in cands:
+                    cands.append(p)
     return cands
 
 
@@ -215,6 +219,21 @@ def main() -> int:
                     l1_bad.append("未挂载：%s" % n)
     except Exception as e:
         l1_bad = ["L1 解析失败：%s: %s" % (type(e).__name__, e)]
+
+    # ── 宿主未安装·未覆盖（2026-12-01 N18 改判·本端 setup 第7步消费三档码）──
+    # 实证（隔离 HOME 全新机）：无 <CFG>/hermes-agent ⇒ probe 恒「找不到源码」⇒ L2 18/18 判红
+    #   + 事件面 __probe_measured_nothing__。那不是本包交付失败，是**这台机器没装 Hermes 客户端**
+    #   （宿主面不存在）。两种终态的用户动作不同：装宿主 vs 报障。
+    # 三档语义：0=三层全过；3=宿主未安装·未覆盖（不判红也不判绿·必须报基数）；其余非零=验证不过（红）。
+    if not os.path.isdir(AGENT_SRC):
+        if a.json:
+            print(json.dumps({"ok": None, "host_absent": True, "n": len(names),
+                              "err": "找不到 Hermes 源码：%s" % AGENT_SRC}, ensure_ascii=False))
+        else:
+            print("ℹ️ 宿主未安装·未覆盖：未找到 Hermes 源码（%s）" % AGENT_SRC)
+            print("ℹ️ 未覆盖基数：应核 %d 个插件·宿主面 0 个·本腿未执行任何断言（⛔ 不判红也不判绿）"
+                  % len(names))
+        return 3
 
     # ── L2/L3 加载 + 派发（走 Hermes 自己的 API）────────────────
     probe = {"ok": False, "plugins": {}, "err": ""}

@@ -62,15 +62,15 @@ import datetime
 
 HOME = os.path.expanduser("~")
 SKILL_ROOT = os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置")
-README = os.path.join(os.path.expanduser("[记忆共享中心]"), "README.md")
+README = os.path.join(os.path.expanduser("~"), "README.md")
 AMBER = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆琥珀", "技能升级备份")
 SYNC_BACKUP = os.path.join(AMBER, "sync-backups")
-CHANGELOG = os.path.join(os.path.expanduser("[记忆共享中心]"), "变更日志.md")
+CHANGELOG = os.path.join(os.path.expanduser("~"), "变更日志.md")
 # v1.3.0 新增：同步真相源 = mirror-manifest.json（安装包清单），README §4.1 是派生投影
 # 守备链（皮叔 2026-08-08 定案 + 2026-08-09 第一性原理深化）：
 #   硬一致性：§4.1 ↔ manifest 双向报漂移（README 是 manifest 的投影，必须一致）
 #   软提示：技能配置未分类 Skill → 提示登记/标个人专用（不进漂移报告）
-MANIFEST = os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具", "buluotuo-release-sync", "mirror-manifest.json")
+MANIFEST = os.path.join(os.path.expanduser("~"), "开发工具", "buluotuo-release-sync", "mirror-manifest.json")
 
 # 核心文件清单: (README §二 锚点关键字 -> 文件路径)
 # 锚点关键字用于唯一定位 README 表格行；路径用于提取权威版本

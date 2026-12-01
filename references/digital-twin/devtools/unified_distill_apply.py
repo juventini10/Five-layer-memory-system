@@ -114,10 +114,16 @@ def main():
     # 方向隔离校验（工作流§四-1）
     if args.direction == "童灵→童灵" and args.target == "L2" and "系统日志" not in args.source:
         print("⚠️ 方向隔离警告：童灵→童灵方向的L2认知风格更新，源文件应为系统日志[童灵思考]")
-    if args.direction == "你→童灵" and args.target != "L2":
+    stance_to_l3 = args.source.strip().startswith("stance/") and args.target == "L3"
+    if args.direction == "你→童灵" and args.target != "L2" and not stance_to_l3:
         # v1.1.0 收紧：原判据 `target not in [L2,L3,L6]` 与 choices 恒等=永不触发的死判据，
         # 方向隔离这条散文纪律从未进机械层。现按工作流§四-1 收紧为"你→童灵只可 L2"。
         print("⚠️ 方向隔离警告：你→童灵方向只能分流到L2认知风格/铁律，不得写 L3/L6")
+    elif stance_to_l3:
+        # 2026-12-01 修：workflow §步骤3 分流表明写「stance → L3 行为规则切片·方向 你→童灵」，
+        # 旧判据一刀切拦 L3 ⇒ 条文互相打脸（实证：12-01 stance 回写被误警）。
+        # 例外边界=仅 source 以 stance/ 开头的立场层条目，其余 你→童灵 仍只可 L2。
+        print("ℹ️ 方向隔离例外：stance 源 → L3（依 workflow §步骤3 分流表）")
 
     print()
 

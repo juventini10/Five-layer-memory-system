@@ -110,7 +110,9 @@ say "    user_skills: $US"
 #    「MC 尚未成型」是**装机中途态**不是失败——判据源＝qodercn/setup.sh 同款范式。
 #    此前本端只认「有 核心层/CORE.md」⇒ **首次装机（MC 目录树还没建）必被硬拒**
 #    ⇒ 端接入面装不上（2026-11-01 沙箱全新安装实跑 exit=1 实锤·非沙箱假象）。
+BLT_EMPTY_MC=0
 if [ "${BLT_INSTALL_CHAIN:-}" = "1" ] && { [ ! -d "$MC" ] || [ ! -d "$MC/核心层" ]; }; then
+  BLT_EMPTY_MC=1
   echo -e "${YELLOW}[⏳] 记忆中心尚未成型: ${MC:-<未创建>}（装机链内·稍后创建目录树与核心文件·本行≠失败）${NC}"
 elif [ ! -d "$MC" ] || [ ! -f "$MC/核心层/CORE.md" ]; then
   echo -e "${RED}[X] 记忆中心不存在或非布洛陀指纹: ${MC:-<未找到>}${NC}"
@@ -129,10 +131,14 @@ fp_file() {
 #    doubaowork exit=1 实锤）。修法=硬指纹只认安装器真装件；作者态件降为 ⏳待办（不判红）。
 if [ -f "$MC/核心层/CORE.md" ]; then echo -e "  [OK] L1核心层（作者态资产·本机在位）"; else echo -e "  [⏳] L1核心层（作者态资产·新用户机无·不判红）"; fi
 fp_file "记忆规则/用户基本规则-铁律版.md" "行为规则" "铁律"
-if [ "$FP_FAIL" -gt 0 ]; then
+if [ "$FP_FAIL" -gt 0 ] && [ "$BLT_EMPTY_MC" -eq 0 ]; then
   echo -e "${RED}[X] $MC 不是完整的布洛陀五层记忆系统（$FP_FAIL 项指纹缺失）${NC}"; exit 1
 fi
-echo -e "${GREEN}[1/8] 记忆中心指纹通过: $MC${NC}"
+if [ "$BLT_EMPTY_MC" -eq 1 ]; then
+  echo -e "${YELLOW}[1/8] 记忆中心指纹：装机链中途态放行（指纹件由公共资产腿稍后落齐·⛔ 本行≠已装完·终验由 verify.sh 承接）${NC}"
+else
+  echo -e "${GREEN}[1/8] 记忆中心指纹通过: $MC${NC}"
+fi
 
 # ── [2/8] 五系统文件模板落盘（已存在不覆盖·占位符替换）──────────────────────
 echo -e "${YELLOW}[2/8] 五系统文件模板落盘（SOUL/IDENTITY/USER/MEMORY/customPrompt）...${NC}"

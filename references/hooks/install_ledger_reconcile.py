@@ -65,6 +65,47 @@ import shutil
 import sys
 import time
 
+_RESOLVE = None
+
+
+def _load_shared_resolver():
+    """装载 manifest 路径方言的唯一真源（manifest_registrar.resolve_entry_path）。
+
+    病根（2026-12-01·#C0325「⛔写读两套口径」同族复发）：本件自写 `os.path.join(base, rel)`
+    单根解析，而 scripts_manifest 混用两种相对根（342 条以 `~` 为根、7 条以 `个人AI档案` 为根）
+    ⇒ 那 7 条被本件判 src_missing——守卫9c 常年报的 `src_missing=7` 就是它，不是脚本真丢。
+    """
+    global _RESOLVE
+    if _RESOLVE is None:
+        import importlib.util
+        _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manifest_registrar.py")
+        _spec = importlib.util.spec_from_file_location("mr_for_ledger", _p)
+        try:
+            _m = importlib.util.module_from_spec(_spec)
+            _spec.loader.exec_module(_m)
+            _RESOLVE = _m.resolve_entry_path
+        except Exception as _e:
+            print("  ⚠️ [路径方言] 共享解析器装载失败（%s）·本轮回退单根拼接·src_missing 读数不可信"
+                  % type(_e).__name__)
+            _RESOLVE = False
+    return _RESOLVE or None
+
+
+def _src_of(rel, base):
+    """相对路径解析：先按调用方给定 base（夹具/temp 根），再回共享方言解析器，两者都缺才回原值。"""
+    if rel.startswith("/"):
+        return rel
+    cand = os.path.join(base, rel)
+    if os.path.exists(cand):
+        return cand
+    r = _load_shared_resolver()
+    if r:
+        got = r(rel)
+        if got:
+            return got
+    return cand
+
+
 def sha8(p):
     try:
         with open(p, "rb") as f:
@@ -93,7 +134,7 @@ def reconcile(manifest_path, ledger_path, base, dst_root):
             rp = e["path"]
             if "待完成工作" in rp:      # 草稿工作区非运行面/派生面·分叉=在途常态，豁免（2026-10-07 实测4组假警报根因）
                 continue
-            sp = rp if rp.startswith("/") else os.path.join(base, rp)
+            sp = _src_of(rp, base)
             if os.path.exists(sp):
                 try:
                     shas.add(sha8(sp))
@@ -111,7 +152,7 @@ def reconcile(manifest_path, ledger_path, base, dst_root):
             continue
         if "待完成工作" in rel:      # 草稿面不作 src 判定（与预扫豁免同源·2026-10-07 二修）
             continue
-        src = os.path.join(base, rel) if not rel.startswith("/") else rel
+        src = _src_of(rel, base)
         dst = os.path.join(dst_root, name)
         if not os.path.exists(src):
             counts["src_missing"] += 1

@@ -23,6 +23,10 @@
     - append 时 fcntl.flock 排它锁（Windows 无 fcntl → no-op，如实降级）
     - QODER_DESKTOP_HOME 环境变量可指向临时根，供隔离测试（默认 ~/.qoder）
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import json
 import os
 import re

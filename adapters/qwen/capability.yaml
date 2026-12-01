@@ -1,0 +1,179 @@
+# Qwen Work 能力矩阵（2026-12-01 入包·千问办公桌面 App 端）
+# 端形态：settings.json hooks 端（注册面 = ~/.qwenworkcn/settings.json 的 hooks 键）
+#
+# 🔴 为什么本端 registration 交端 setup.sh（hooks_registration: setup）——
+#   本端实挂命令体**带 env + 参数**（`DOENGLINGZ_CONFIG_DIR` / `WORKBUDDY_CONFIG_DIR` /
+#   `--src qwenwork` / `--profile qwenwork` / `--hook-protocol=text`），而安装器标准分支的
+#   命令构造器 `_hook_command()` 只拼「解释器 + 路径」，参数面唯一能带的是 env。
+#   实测 `doenglingz_guard.py` / `tsl_closeout_guard.py` / `tsl_tree_hook.py` / `route_audit.py`
+#   的 `_SRC` 缺省回落他端 ⇒ 走标准分支装机 = 分身台账/W1 水位线端归属落他端
+#   = 2026-09-09 用户定红线「签名串端」同型。
+#   正解在共享件补 `DOENGLINGZ_SRC` 支路（已登记工单件①续条），⛔不在端 bash 里造第二套
+#   判端逻辑；过渡期由端 setup 单点写注册面（安装器 ③ 跳过 ⇒ 仍单一写点·⛔双写）。
+#
+# ⚠️ 本文件四值不抄 Qoder Desktop / WorkBuddy（T0 铁律5「同族端文档不得互当判据」）：
+#   注入面形态（awareness 固定四文件名，⛔非 rules/ 目录 glob）/ hooks 事件面 /
+#   stdout→模型白名单（仅 SessionStart + UserPromptSubmit）/ config_root / emoji·display_name
+#   —— 逐条本端实测，见实践文件 §二·§四。
+#   实践文件：记忆蓝图/04_系统文件设计/安装包设计哲学/附录A参考实践-Qwen Work端适配记录.md
+platform: qwen
+config_root: "~/.qwenworkcn"
+display_name: "Qwen Work"
+emoji: "🐙"
+hooks_registration: "setup"      # ③ 由端 setup.sh 单点写 settings.json（安装器跳过·防双写）
+hooks_register_face: "<CFG>/settings.json"   # verify.sh §1.6 逐件三查的**注册面文件**（2026-11-13 新 schema 键·
+                            #   <CFG>=本端 config_root 展开态）。
+                            #   ✅ 本端为 **UPS 单入口 + Stop 逐件直挂**：作者机 settings.json 实挂
+                            #   3 事件 / 14 命令（Stop×10 · UserPromptSubmit×2 · SessionStart×2）。
+                            #   ⛔不由 `settings_json: true` 推断此面——aggregator 型端（本端、WorkBuddy）
+                            #   同键但 Stop/UserPromptSubmit 由聚合器代发，直读逐件名 = 新假红源。
+setup_dispatch: "setup"          # 显式声明委派端 setup.sh（⛔不写 manual＝不静默不委派）
+guard_baseline_seed: "py"        # 装机期按 deploy 全量推导写 hook_baseline.json（期望集⛔实挂回声）
+capabilities:
+  rules_inject: true        # 🔴 本端语义 =「`~/.qwenworkcn/awareness/main/` 下**固定四个文件名**
+                            #   （SOUL.md / AGENTS.md / MEMORY.md / USER.md）常驻注入」，
+                            #   ⛔**不是** Qoder Desktop 的「rules/ 目录内全件常驻」——
+                            #   本端宿主按**固定名**加载 awareness 四件，⛔未取证宿主是否 glob 同目录其他 .md
+                            #   ⇒ adapter 只写这四个固定名，⛔不依赖 glob 语义。
+                            #   实证：本会话 bootstrap 上下文逐字来自该目录四文件。
+  agents_full_inject: true  # awareness/main/AGENTS.md 全文注入（宿主固定名加载·实测在场）
+  hooks_event: true         # 作者机注册面 3 事件 / 14 命令；派发面实测 UPS 11 provider 缺件 0
+                            #   （新会话首轮产出 19,786 B·含恒驻核 12,703 B；同会话次轮 5,614 B）
+                            #   ⇒ ⛔三层口径混用：声明面(宿主 schema 8 事件)≠注册面(settings.json 14 命令)≠派发面(实测)
+  hooks_alternative: false   # ⛔本端是**标准 settings.json 形态**（注册面 = ~/.qwenworkcn/settings.json 的 hooks 键），
+                            #   ⛔不是非标准钩子端（对照：Antigravity 的 config/hooks.json camelCase protojson）
+  system_prompt_section: false  # ⛔本端**无「系统提示分段注入」机制**——宿主按固定名整体加载 awareness 四件
+                            #   （Project Context），⛔非分段注入形态
+  hook_stdout_inject: true  # **裸文本 stdout 进模型上下文**——宿主白名单源码实证：
+                            #   RAo = new Set(["SessionStart","UserPromptSubmit"])；
+                            #   stdout 不以 "{" / '"' 开头 → {decision:"allow", stdoutContent:raw} ⇒ 无需 JSON 信封。
+                            #   ⛔仅这两个事件；⛔Stop 的 stdout **不进模型**（只落盘/告警）。
+                            #   ⚠️多钩子 stdout = **拼接**语义（o.join("\n")）⇒ 不覆盖、可共存
+                            #   （与 WorkBuddy 的 envelope 同 key 覆盖不同 ⇒ ⛔不可外推他端行为）。
+  settings_json: true       # ~/.qwenworkcn/settings.json 的 hooks 键 = 本端注册面
+  awareness: true           # 端原生记忆支点：~/.qwenworkcn/awareness/main/
+                            #   （含 .index.sqlite / .memory_meta.json / .hash-state.json＝宿主 memory 系统自管索引）
+                            #   ⚠️本包只写四个 md 承载件，⛔不写宿主索引与元数据
+  skill_symlink: true       # ~/.qwenworkcn/skills/ 实测＝软链指向 技能配置/（部分 Skill 为端侧实体目录）
+                            #   ⇒ 走 restore-my-skills.sh 软链通道；⛔实体文件优先·setup 不覆盖用户自建实体
+  custom_directive: true    # ⛔本端**无独立「自定义指令」UI 面**（IDENTITY 角色并入 AGENTS.md）
+                            #   ⇒ 执行准则承载件 = awareness/main/AGENTS.md（与 IDENTITY 同件·三合一形态）
+  plugins_delivered: false  # 本端无端插件目录机制·本包从不装它（⛔不由 hook 能力反推）
+  launchd_patrol: true      # 本端 launchd 日检两任务在位且 active（实测 2026-12-01）：
+                            #   com.buluotuo.qwenwork.format-sync-check（格式同步日检）
+                            #   com.buluotuo.qwenwork.ups-integration-check（UPS 接入六腿日检）
+                            #   ⛔端专属巡检只查本端面；切片守望由共享 doenglingz_slice_watch.py 纳管
+  install_entry: "setup.sh"
+relink_skills: true       # 支持 setup.sh --relink-skills 复链巡检
+
+memory_root: "MEMORY.md"    # awareness/main/MEMORY.md（经验积累器·非导航仪；导航仪=AGENTS.md）
+
+# ─── 缺失语义（install_receipt.py 唯一输入·按键声明·⛔不做跨端模板）────────
+#   required=缺了端用户用不了本体 / optional=少一块功能属正常态 / n_a=本端形态不涉及
+missing_semantics:
+  rules_inject: required
+  agents_full_inject: optional
+  hooks_event: required     # 本端有标准 settings.json 事件面·缺=守卫链全哑=本体空壳
+  hook_stdout_inject: required
+  settings_json: required
+  awareness: optional
+  skill_symlink: optional
+  custom_directive: required
+  plugins_delivered: n_a
+  hooks_alternative: n_a    # 本端标准 settings.json 形态·不涉及非标准钩子机制
+  system_prompt_section: n_a  # 本端无系统提示分段注入形态
+  launchd_patrol: optional  # 端专属日检两任务·缺=失守望·但不影响本体可用
+
+# ─── 条文32 · 五系统文件端自适配（2026-12-01 本端实测落点）───
+#   本端形态：五件落 **awareness/main/**（宿主按固定名加载），⛔不是 rules/ 目录。
+#   IDENTITY 与「自定义指令」**并入 AGENTS.md**（本端无独立文件位·三合一，同 minimaxcode 形态）。
+system_file_paths:
+  SOUL.md: "awareness/main/SOUL.md"
+  IDENTITY.md: "awareness/main/AGENTS.md"
+  USER.md: "awareness/main/USER.md"
+  MEMORY.md: "awareness/main/MEMORY.md"
+  自定义指令: "awareness/main/AGENTS.md"
+
+# ─── 条文33 · 端交付面映射（2026-12-01 实盘：作者机 3 事件 14 命令）───
+#   口径：delivered = 装完即得（包内有源·由本端 setup.sh 按实挂形态写入）
+#         gaps      = 作者机实挂但刻意不入包的取证件（advisory·如实可见⛔不判 FAIL）
+#   🔴 env/args 两键＝**装机写入的唯一数据源**（setup.sh 逐行消费·⛔不在 bash 里另抄一份 ENTRIES）
+#      `<CFG>` 由 setup.sh 替换成本端配置根绝对路径。
+#      UserPromptSubmit 只认 UPS 单入口；11 个 provider 由 ups_aggregator.py 内部编排，
+#      ⛔不得再把 provider 逐件直挂回 settings.json（会重现双注入）。
+hooks_surface:
+  ups:
+    entry: ups_aggregator.py
+    remove_providers:
+      - rule_fragment_inject.py
+      - doenglingz_inject_prompt.py
+      - kb_inject_prompt.py
+      - route_inject_prompt.py
+      - route_miss_feeder.py
+      - qwenwork_session_start_inject.py
+      - philosophy_radar_inject.py
+      - position3_notify.py
+      - secret_key_guard.py
+      - ttl_expiry_guard.py
+      - session_tail_inject.py
+  delivered:
+    # —— UserPromptSubmit（2·UPS 单入口 + 标题命名器）——
+    - {script: ups_aggregator.py, event: UserPromptSubmit, src: references/scripts, args: "--profile qwenwork --hook-protocol=text", note: "11 provider 内部编排·⛔不得逐件直挂"}
+    - {script: qwenwork_title_namer.py, event: UserPromptSubmit, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "UserPromptSubmit", note: "标题命名器·直写 transcript custom-title 记录"}
+    # —— SessionStart（2）——
+    - {script: qwenwork_session_start_inject.py, event: SessionStart, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", note: "恒驻核主路·⛔bare 路由不一定触发→UPS 侧每会话首轮兜底"}
+    - {script: crossend_guard.py, event: SessionStart, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
+    # —— Stop（10·与作者机逐件同构）——
+    - {script: route_unknown_unknown.py, event: Stop, src: references/hooks}
+    - {script: audit_search_kb.py, event: Stop, src: references/scripts}
+    - {script: route_audit.py, event: Stop, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--src qwenwork"}
+    - {script: route_guard_audit.py, event: Stop, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--src qwenwork"}
+    - {script: feedback_detect.py, event: Stop, src: references/scripts}
+    - {script: rule_three_layer_guard.py, event: Stop, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--deliver", note: "铁律硬墙·Stop 挂载用法（⛔本件 argparse 无 --src·加了即 argparse 硬拒·守卫哑火）"}
+    - {script: card_id_guard.py, event: Stop, src: references/scripts}
+    - {script: doenglingz_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--check --src qwenwork", note: "⛔用 .py 形态不用 .sh：.sh 用 $(dirname $0)/../../脚本中心/ 相对定位 MC 根 ⇒ 落 <配置根>/hooks/（深度1）会拼出不存在的路径⇒守卫 hard fail 哑火；.py 走 env 定位·无深度脆弱·且 --src 决定端台账/W1 水位线分键（缺 --src 会回落 qodercn＝签名串端）"}
+    - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
+    - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
+  gaps:
+    - {script: tsl_echo_hook.py, event: UserPromptSubmit, note: "TSL 清单注入层·作者机未挂载（按 gap 显形·⛔不谎称已支持）"}
+    - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, note: "PreToolUse 岗位触达·作者机未挂载（按 gap 显形）"}
+
+# ─── 端专属钩子登记（安装器 ② 部署副本 + ③ 由本端 setup.sh 注册·两处同源）───
+#   仅列 ROSTER 全集之外的本端实挂件（ROSTER 已覆盖件不重复声明）
+#   格式：[event, loc, srcdir, main, deps]
+extra_hooks:
+  - ["UserPromptSubmit", ".", "references/scripts", "ups_aggregator.py", []]
+  - ["UserPromptSubmit", ".", "references/scripts", "qwenwork_title_namer.py", ["session_title_utils.py"]]
+  - ["SessionStart", ".", "references/scripts", "qwenwork_session_start_inject.py", []]
+  - ["Stop", ".", "references/digital-twin/devtools", "doenglingz_guard.py", []]
+
+# ─── 数字分身功能面映射（可选组件·"可选≠缺声明"）───
+twin_surface:
+  injection:
+    - {what: K2 core_slice + L6 恒驻核, carrier: "awareness/main/AGENTS.md 标记对区（由 doenglingz_slice_watch.py 的 deploy_marked 单向部署·⛔包内不带静态分身核·⛔禁手抄）"}
+    - {what: 恒驻核钩子注入（兜底通道）, carrier: "qwenwork_session_start_inject.py（SessionStart 主路 + UPS 每会话首轮补路·⛔不每轮重复注入）"}
+    - {what: 域切片 L2-L5 按需装载, carrier: "Skill doenglingz-slice-nav"}
+    - {what: W1 上岗注入, hook: ups_aggregator.py provider=doenglingz（UserPromptSubmit 单入口·--profile qwenwork）"}
+  guards:
+    - {what: 守护三查（8要素/试金石/切片新鲜度）, hook: doenglingz_guard.sh（Stop）}
+    - {what: 铁律三层守卫, hook: rule_three_layer_guard.py（Stop·--src qwenwork）}
+    - {what: 岗位触达, hook: "⛔作者机未挂载（gap）"}
+  tsl:
+    - {what: TSL 清单注入, hook: tsl_echo_hook.py, note: "⛔本端实盘未挂载·按 gap 显形·不谎称已支持"}
+    - {what: TSL 收口, hook: tsl_closeout_guard.py, note: "Stop 逐件直挂·包内已交付"}
+    - {what: TSL 产树, hook: tsl_tree_hook.py, note: "Stop 逐件直挂·只验不产·包内已交付"}
+  gaps:
+    - "tsl_echo_hook.py 本端仍未挂载；D3 上岗树由 tsl_verify 单生产，Stop 只验不产"
+
+# ─── 钩子路由（SSOT 指向·不复制矩阵内容·防双本账漂移）───
+hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"
+hooks_validator: "install_scripts.py --verify --platform qwen"
+
+post_install_message: |
+  ✅ Qwen Work 安装完成。
+  · 端件落位：awareness/main/ 四件（SOUL / AGENTS / MEMORY / USER）+ K2 恒驻核标记对区；
+    skills/ 软链指向记忆中心；钩子副本由安装器部署，**注册面 = ~/.qwenworkcn/settings.json 的 hooks 键，由端 setup.sh 单点写入**。
+  · ⚠️ 本端注入面 = awareness/main/ 的**固定四个文件名**（⛔不是 rules/ 目录全件常驻）⇒ 新增常驻件前先确认宿主是否按名加载。
+  · ⚠️ 本端 stdout→模型仅 **SessionStart / UserPromptSubmit** 两事件 ⇒ Stop 钩子的输出只落盘不进上下文。
+  · ⚠️ 若提示钩子未生效：重启 Qwen Work 后生效（settings.json hooks 按会话装载）。
+  · 校验命令：python3 install_scripts.py --verify --platform qwen "<记忆共享中心>"

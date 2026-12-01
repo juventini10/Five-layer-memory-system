@@ -152,3 +152,8 @@ twin_surface:
     - {what: 运行期裁决台账, hook: twin_verdict_ledger.py}
   gaps:
     - {what: K2 造芯管线/答题链, note: 走 INSTALL §数字分身完整版单装（三阶段）}
+
+# ─── 宿主缺位语义（N17·2026-12-01）────────────────────────────────
+# 宿主 App 未安装/未启动（openclaw.json 由宿主生成·本包不写）⇒ setup 记「宿主未安装·未覆盖」rc=0 并报基数；
+# 宿主已装而包内插件未注册 ⇒ 仍判「端接入失败」rc=1（⛔ 第二档不是免死金牌）。
+host_absent_semantics: "uncovered"

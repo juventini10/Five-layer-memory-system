@@ -98,6 +98,12 @@ MARKED_HOMES = [
     #   LobsterAI 官方定位分家（2026-10-06）后恒驻核实体在 SOUL.md（标记对已焊入·WB端施工），
     #   USER.md 只剩导航节无标记对——注册改指 SOUL.md（判据随对象演化），USER.md 由该端自维不入机器管辖。
     os.path.expanduser("~/Library/Application Support/LobsterAI/openclaw/state/workspace-main/SOUL.md"),
+    # 2026-11-30 纳端（Qwen Work 🐙·第 22 端·本端接入）：恒驻核落 awareness 注入面
+    #   `~/.qwenworkcn/awareness/main/AGENTS.md`（本端**无 rules alwaysApply 机制**·
+    #   宿主按名注入 AGENTS.md/MEMORY.md·⛔新建 core.md 宿主不读）。
+    #   格式 B 标记对（core 开始/结束 + L6 开始/结束）由本端施工写入（见接入记录）·
+    #   纳入自动部署后与 doenglingz-core 同源·⛔禁手抄。
+    os.path.expanduser("~/.qwenworkcn/awareness/main/AGENTS.md"),
     # 2026-10-02 纳端（Zwork 🧠·第 19 端·by Zwork）：恒驻核=[记忆共享中心]/AutoClaw/AGENTS.md 童灵节
     # 标记对 2026-10-02 补齐（core 开始/结束 + L6 开始/结束·格式 B 同构 ZCode AGENTS.md）。
     # 端分立：与 ~/.openclaw-autoclaw（AutoClaw 第 14 端）互不共用——本行属 Zwork 端自登。

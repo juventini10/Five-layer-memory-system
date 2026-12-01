@@ -605,13 +605,15 @@ Read 旧文件 → 提取用户数据 → Read 新模板 → 注入合并 → Wr
 **全新用户**（走5a-5f）：
 1. 33题答案是否全部处理？缺任一道 → 回到步骤4补答
 2. 所有目标文件（5d清单 + 5d-8清单）是否已存在？缺任一个 → 补写
-3. **机械断言（强制·2026-09-21 新增）**——跑：
+3. **机械断言（强制·2026-09-21 新增·2026-12-01 工单件②起按端传参）**——跑：
    ```bash
-   python3 synthesis_assert.py --memory-center "<记忆共享中心>" --strict-style
+   python3 synthesis_assert.py --memory-center "<记忆共享中心>" --platform-dir "<本端配置根>" \
+       --platform "<本次实际在装的端ID>" --strict-style
    ```
-   判据（基准=包内 `references/templates/`，⛔不凭印象）：①各产物结构段在位 ②合成类文件**占位符清零** ③落点在位（4 系统文件→平台目录，其余→记忆中心）④风格合规（SOUL 品格式）。
+   判据（基准=包内 `references/templates/` 与 `adapters/<端>/` 承载模板，⛔不凭印象）：①各产物结构段在位 ②合成类文件**占位符清零** ③落点在位——**平台侧落点由 `adapters/<端>/capability.yaml: system_file_paths` 按端解析**（本端 `rules/core-*.md`、千问 `awareness/main/*`、Trae CN `user_rules/*` 等各按各的声明，解析复用安装器 `system_file_targets()`），其余→记忆中心 ④风格合规（SOUL 品格式）。
+   - ⛔**不传 `--platform` 就装机判定**：平台侧退回 WorkBuddy 扁平形态，端专属落件（如本端 `rules/core-soul.md`）**不在判据B 覆盖面**＝看着全绿、实际没验；屏上 `落点判据面：…` 行会显式声明这一点，⛔把这行当噪音跳过
    - 输出 `✅ 全过` 才可写检查点；报 `FAIL` → 按明细修正后重跑
-   - 自检门禁本身是否有效：`python3 synthesis_assert.py --selftest`
+   - 自检门禁本身是否有效：`python3 synthesis_assert.py --selftest`（三向：通用正例／注入缺陷被抓／按端真实形态 `rules/core-*.md` 正例＋留占位符被抓）
    > 🔑 **为什么必须机械化**：原第 3 条「风格合规检查（5f）」是一张**给 AI 看的表格**，AI 自己执行=**自己给自己判卷**。本步是 7 步里唯一"靠 AI 现场发挥"的环节，必须有独立判据兜底。
 3.5 **三选闸对账（②改造·2026-10-13 新增）**——跑：
    ```bash

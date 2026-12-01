@@ -18,8 +18,9 @@
         整包即发货面，"随包"的语义＝在包里，不锁死目录；锁死目录会把"换了个位置放"误判成"没做"（假红），
         而假红逼出来的动作是**改文案绕闸**——比漏报更坏。窄口径留待 C20/D9 的落点清单去管（那是另一判据）。
   豁免：`todo-landing-whitelist.json` 逐条登记（登记处唯一），每条须带
-        ①被登记语句的内容指纹（sha8·语句被改写⇒登记自动失效，防"改文案骗过闸"）
-        ②target（该待办指向的件）③reason（为什么合法：运行时产物/作者侧件/他端承接件…）
+        ①path（相对包根的 md 路径）＋target＋语句内容指纹 fp；行号只用于展示
+        ②reason（为什么合法：运行时产物/作者侧件/他端承接件…）
+        语句移动但内容未变 ⇒ 稳定键仍命中；语句改写 ⇒ fp 变并显形失效
         ⛔ 不把正则改窄来凑绿——收窄判据=把真坑埋回盲区（先例：personal-path-whitelist 合账史）
 
 ## 扫描面=承诺面，⛔不含记录面（v1.1·2026-10-15 实测数据后所定·有判据不是图省事）
@@ -70,7 +71,8 @@ job_probation_ledger.json／reply_format_guard.py），**全部落在 CHANGELOG.
   1 = 存在无实物且未登记的待办，或存在被改写的豁免登记
   2 = 用法/路径/豁免清单解析错误（fail-closed，⛔不返回"看起来没问题"）
 
-version: v1.2（2026-10-25 Trae CN 入包轮：补缺陷④「`·` 不是切段边界」——见 name_candidates docstring；
+version: v1.3（2026-12-01 清债轮·工单件⑤根治：新增**段级记录面** `RECORD_SECTIONS`——「变更记录／变更文件清单／改动详情／操作记录／变更史／修订记录」小节内的自陈句按已发生记录处理，⛔再逐条判成未落地承诺；子小节继承父段；同形句落在段外仍报红。实测包面：跳过行 198→223（+25 行归位记录面），执法 ok 80→45／豁免 24→9，红集仍 0＝执法面未缩水；自检 18/18 含 T15/T16/T15b 正负例与变异自证。
+  旧版 v1.2（2026-10-25 Trae CN 入包轮：补缺陷④「`·` 不是切段边界」——见 name_candidates docstring；
   纯名字解析修，TODO_VOCAB/EXTS/判定强度零改动。v1.1=2026-10-15·C32 收口轮：扫描面二分＋文件名抽取三处实测缺陷修＋12 条自检含 2 处变异自证；v1.0=同日初版）
 """
 import argparse
@@ -94,10 +96,16 @@ EXTS = ("json", "html", "py", "sh", "js")            # 长名优先（缺陷①�
 NAME_CH = re.compile(r"[0-9A-Za-z_./\-一-鿿·]")   # ⛔不含 `+`：实测包内 0 个文件名带加号，
 #   而 prose「…管道+load_claim_index.py」里的 `+` 会把中文前缀黏进文件名⇒假红（v1.1 第二处实测缺陷）
 CJK = re.compile(r"[一-鿿]")
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")   # 段级记录面用（工单件⑤·2026-12-01）
 SCAN_EXT = (".md",)
 SKIP_DIR = ("__pycache__", ".git", "记忆琥珀")
 # 记录面＝账本／冻结样本／单测夹具（判据理由见 docstring「扫描面=承诺面」段）
 RECORD_SURFACES = ("CHANGELOG.md", "/golden_samples/", "/scripts/fixtures/", "/记忆琥珀/")
+# 段级记录面（工单件⑤根治·2026-12-01）：本端台账把变更史写在「变更记录」等**小节**下，
+#   那些行记录的是已发生事实，不是对未来的承诺。旧版只按**路径**认记录面，于是段内的
+#   "待补／下一步／计划"被逐条判成未落地承诺（附录A §八 行5 实证：HEAD 导出复跑 87/62/25 红·rc=1）。
+#   继承规则：子小节随父小节（`### v1.2` 住在「变更记录」下仍算记录面）。
+RECORD_SECTIONS = ("变更记录", "变更文件清单", "改动详情", "操作记录", "变更史", "修订记录")
 WHITELIST = "todo-landing-whitelist.json"
 
 
@@ -179,14 +187,28 @@ def scan(mds, pkg_root):
             lines = open(p, encoding="utf-8", errors="replace").read().split("\n")
         except OSError:
             continue
+        hstack = {}                      # 标题层级 -> 是否记录面段（段级继承父段）
         for n, line in enumerate(lines, 1):
+            hm = _HEADING_RE.match(line.strip())
+            if hm:
+                lv = len(hm.group(1))
+                own = any(k in hm.group(2) for k in RECORD_SECTIONS)
+                inherit = any(hstack.get(l) for l in range(1, lv))
+                for l in [k for k in hstack if k >= lv]:
+                    hstack.pop(l)
+                hstack[lv] = own or inherit
+            in_record = any(hstack.values())
             if not any(v in line for v in TODO_VOCAB):
+                continue
+            if in_record:                # 段级记录面＝跳过执法，但计入跳过读数
+                skip_lines += 1
                 continue
             for run in extract_names(line):
                 cands = name_candidates(run)
                 if WHITELIST in run:
                     continue
                 hit = {"where": "%s:%d" % (rel, n),
+                       "path": rel,
                        "stmt": line.strip()[:200],
                        "fp": sha8(line.strip()),
                        "run": run}
@@ -217,7 +239,10 @@ def load_whitelist(pkg_root):
         if not it.get("reason"):
             die("豁免条目缺 reason：%r（%s）" % (it, path),
                 "每条登记必须写清为什么合法（运行时产物／作者侧件／他端承接件）——无理由的豁免＝无人能审的空子。")
-        idx[(it.get("where"), it.get("fp"))] = it
+        where = it.get("where", "")
+        path_only = it.get("path") or re.sub(r":\d+$", "", where)
+        idx[("legacy", where, it.get("fp"))] = it
+        idx[("stable", path_only, it.get("target"), it.get("fp"))] = it
     return idx, path
 
 
@@ -237,10 +262,13 @@ def evaluate(hits, bases, wl):
         if exists:
             ok.append(h)
             continue
-        if (h["where"], h["fp"]) in wl:
+        if (("legacy", h["where"], h["fp"]) in wl
+                or ("stable", h["path"], target, h["fp"]) in wl):
             reg.append(h)
             continue
-        if any(k[0] == h["where"] for k in wl):
+        if any((k[0] == "legacy" and k[1] == h["where"])
+               or (k[0] == "stable" and k[1] == h["path"] and k[2] == target)
+               for k in wl):
             stale.append(h)          # 登记过这句话，但话被改了 ⇒ 登记自动失效，需重登
         else:
             bad.append(h)
@@ -363,6 +391,39 @@ def selftest(pkg_root):
               open(os.path.join(d, WHITELIST), "w", encoding="utf-8"), ensure_ascii=False)
     rc2, _out2 = _try_load(d)
     results.append(("T12 豁免条目缺 reason ⇒ 硬失败 rc=2（登记处不许留空子·⛔读不到就算过）", rc2 == 2))
+    # T13/T14：稳定键不受插行影响，但语句改写必须失效
+    open(inst, "w", encoding="utf-8").write("# moved\n" + txt)
+    json.dump({"items": [{"path": "INSTALL.md", "where": "INSTALL.md:4",
+                          "fp": sha8(target_line.strip()), "target": "brand_new_tool.py",
+                          "reason": "运行时产物（用户机生成）"}]},
+              open(os.path.join(d, WHITELIST), "w", encoding="utf-8"), ensure_ascii=False)
+    (_o7, reg7, _s7, bad7), _x7, _y7, _h7, _m7, _w7 = run()
+    results.append(("T13 语句插行后稳定键仍命中（行号不再决定豁免）",
+                    any(r["target"] == "brand_new_tool.py" for r in reg7)
+                    and not any(b["target"] == "brand_new_tool.py" for b in bad7)))
+    open(inst, "w", encoding="utf-8").write(("# moved\n" + txt).replace(
+        "过闸后：写入 `brand_new_tool.py`（自动计分）→ 随包",
+        "过闸后：写入 `brand_new_tool.py`（稳定键改写）→ 随包"))
+    (_o8, _r8, stale8, bad8), _x8, _y8, _h8, _m8, _w8 = run()
+    results.append(("T14 稳定键语句改写后自动失效（不静默放行）",
+                    any(s["target"] == "brand_new_tool.py" for s in stale8)
+                    or any(b["target"] == "brand_new_tool.py" for b in bad8)))
+    # T15/T16/T15b 段级记录面（工单件⑤根治·2026-12-01）：正例＋负例＋变异自证
+    open(os.path.join(d, "ledger_shape.md"), "w", encoding="utf-8").write(
+        "# 台账\n\n## 变更记录\n### v9.9（2026-12-01）\n"
+        "- 待补写：`section_inside.py`（本行住记录段内）\n\n"
+        "## 后续安排\n- 待补写：`section_outside.py`（本行住承诺面）\n")
+    (_o9, _r9, _s9, bad9), sk9l, sk9f, _h9, _m9, _w9 = run()
+    results.append(("T15 「变更记录」段内假待办 ⇒ 跳过（段级记录面被识别，含子小节继承）",
+                    not any(b["target"] == "section_inside.py" for b in bad9)))
+    results.append(("T16 同形句住在「后续安排」段 ⇒ 仍报红（⛔整文件豁免＝执法面缩水）",
+                    any(b["target"] == "section_outside.py" for b in bad9)))
+    orig_secs = globals()["RECORD_SECTIONS"]
+    globals()["RECORD_SECTIONS"] = ()
+    (_o9b, _r9b, _s9b, bad9b), _x9, _y9, _h9b, _m9b, _w9b = run()
+    globals()["RECORD_SECTIONS"] = orig_secs
+    results.append(("T15b 变异（段记录面清空）⇒ section_inside.py 必转红（证跳过确由该判据产生）",
+                    any(b["target"] == "section_inside.py" for b in bad9b)))
     allok = True
     for name, cond in results:
         print("  %s %s" % ("✅" if cond else "❌", name))
@@ -377,7 +438,7 @@ def main():
     ap.add_argument("--pkg-root", default=here)
     ap.add_argument("--report", action="store_true",
                     help="干跑：只列命中，不改判（铁律-020 要求先看命中范围）")
-    ap.add_argument("--selftest", action="store_true", help="变异自检（10 条）")
+    ap.add_argument("--selftest", action="store_true", help="变异自检（18 条·含记录面/段级/稳定键三族变异自证）")
     ap.add_argument("--quiet", action="store_true",
                     help="只出一行结论（verify.sh §3.1d 接线用·逐条明细省略）")
     a = ap.parse_args()

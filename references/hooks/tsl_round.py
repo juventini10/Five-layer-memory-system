@@ -11,10 +11,6 @@
 4. 提供自测夹具，⛔不接触真实台账。
 """
 from __future__ import annotations
-# Win console UTF-8 guard (auto by build chain · V9)
-try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
-except Exception: pass
 
 import datetime as _dt
 import hashlib
@@ -42,12 +38,34 @@ def config_root() -> str:
     return os.path.join(home, ".workbuddy")
 
 
-def round_path(root: str | None = None) -> str:
-    return os.environ.get("TSL_ROUND_PATH") or os.path.join(root or config_root(), ARTIFACT_NAME)
+def _safe_sid(session_id: str) -> str:
+    s = re.sub(r"[^0-9A-Za-z._-]", "_", str(session_id or ""))[:80]
+    return s or "unknown"
+
+
+def round_path(root: str | None = None, session_id: str = "") -> str:
+    # 2026-11-30 Qoder Desktop 并发根治：同端双窗口共用一个 tsl_round.json 时，
+    # A 窗口的 Stop 会读到 B 窗口的 round，按 session 校验必红。按 session 分文件，
+    # 无 session 的旧调用仍落 legacy 路径（向后兼容）。
+    explicit = os.environ.get("TSL_ROUND_PATH")
+    if explicit:
+        return explicit
+    base = root or config_root()
+    if session_id:
+        return os.path.join(base, "tsl_round.%s.json" % _safe_sid(session_id))
+    return os.path.join(base, ARTIFACT_NAME)
+
+
+def load_round_for(session_id: str, root: str | None = None) -> dict | None:
+    return load_round(round_path(root, session_id))
 
 
 def cache_root(root: str | None = None) -> str:
-    return os.environ.get("TSL_VERIFY_CACHE") or os.path.join(root or config_root(), "tsl_verify")
+    # 2026-11-30 Qoder Desktop 双本账根治：stamps/trees 统一落全局 ~/.cache/tsl_verify。
+    # 旧实现按端根拼 <root>/tsl_verify，而 Stop 侧默认读 ~/.cache → emit 产出的 stamp
+    # 在另一本账里，钩子判 stamp-unverifiable 后每轮重产树。root 参数保留兼容老调用方。
+    return os.environ.get("TSL_VERIFY_CACHE") or os.path.join(
+        os.path.expanduser("~"), ".cache", "tsl_verify")
 
 
 def sha256_text(text: str) -> str:
@@ -206,6 +224,9 @@ def _selftest() -> int:
             f.write(json.dumps({"role": "assistant", "content": fenced_block(body)}) + "\n")
         rt = round_text_from_transcript(tp)
         ck("T10 只取最后 user 后回复", "旧回复" not in rt and "deadbeef" in rt)
+        p1, p2 = round_path(root, "s1"), round_path(root, "s2")
+        ck("T11 双会话 round 分文件", p1 != p2 and p1.endswith("tsl_round.s1.json") and p2.endswith("tsl_round.s2.json"))
+        ck("T12 无 session 仍落 legacy", round_path(root).endswith(ARTIFACT_NAME))
     finally:
         import shutil
         shutil.rmtree(td, ignore_errors=True)

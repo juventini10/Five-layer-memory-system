@@ -11,6 +11,10 @@ _paths.py — 卡引擎·路径单一真源（端用户版·双部署位置兼�
 用户自定义覆盖：[引擎目录]/config.json（如 {"diary_dir": "/path/to/日记"}）
 ⛔DO NOT 在任何脚本里硬编码家目录结构——一律 import 本模块
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import os, json, sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))

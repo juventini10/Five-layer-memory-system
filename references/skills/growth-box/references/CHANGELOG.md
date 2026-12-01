@@ -1,3 +1,10 @@
+### v4.21.0 — 2026-11-30（铁律审计并行轨·ironlaw_audit.py v1.0·Qoder Desktop）
+
+- **新增**：`scripts/ironlaw_audit.py` v1.0，只读产出铁律到期清单（到期=该条全部 TTL 戳最早日期；执行位=条文点名脚本/守卫/消费者；近90天日志命中=learnings+系统日志引用次数，引用≠违反）。`--due --days 30 --scan-logs` / `--check` / `--selftest`（4/4）。
+- **流程接线**：`references/flow-C.md` v1.11→v1.12 新增「并行轨：铁律到期审计」——四问三值，保留/并入/退役；刷戳、并入、退役仍须你终审；不计入 C1-C6 步数、不进 C4 枚举（防 D7 镜像爆炸）。
+- **版本**：SKILL.md 4.20.1→4.21.0；frontmatter dependencies 25→26（登记 scripts/ironlaw_audit.py）。
+- **实证**：`--selftest` 4/4；`--due --days 7` 实跑列出 003/007/009/020/021/022；`--check` rc=0。
+
 ### v4.20.1 — 2026-11-29（机检入口快路径＋C6 去重执行＋抗体极性根治）
 
 - **顶层帮助**：`scripts/run.sh` v1.6→v1.7，新增 `--help` 快路径，避免脚本家族体检误跑全闸并超时。

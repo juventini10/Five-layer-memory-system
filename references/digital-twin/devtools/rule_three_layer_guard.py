@@ -98,7 +98,14 @@ CURATION_NAMES = {
 }
 
 _CFG_ROOT = os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.join(HOME, ".workbuddy")
-MEMORY_PATH = os.path.join(_CFG_ROOT, "MEMORY.md")
+# 2026-12-01 端槽位归位（Qwen Work 端实证）：d4_static 的 **WB 槽位必须只判 WB**——
+#   原写法 WB 槽位用 _CFG_ROOT（= env 别名 WORKBUDDY_CONFIG_DIR 或 ~/.workbuddy）⇒ 任何把
+#   WORKBUDDY_CONFIG_DIR 指向自己配置根的端（Qoder CN / Qoder Desktop / Qwen Work…）都会
+#   **劫持 WB 槽位** ⇒ 报「WB端 调度层文件缺失」＝跨端假红（通用槽位判成了本端面）。
+#   正解＝与其余 6 端槽位同构：WB 槽位用**硬编码 WB 根**；env 别名仅留给端中立消费侧。
+#   ⛔WB 机自身零变更（env 未设时 _WB_ROOT == _CFG_ROOT）。
+_WB_ROOT = os.path.join(HOME, ".workbuddy")
+MEMORY_PATH = os.path.join(_WB_ROOT, "MEMORY.md")
 # 豆包办公端 MEMORY（2026-09-11 P2 扩展：豆包端无钩子·静态常驻可跑同样适用·双端同巡）
 DOUBAO_MEMORY_PATH = os.path.join(os.path.expanduser("[记忆共享中心]"), "豆包办公系统文件", "MEMORY.md")  # v2.1.5 剥段回修（真文件7460B在·10-08 ls实证）
 # ZCode 端注入通道（2026-09-12 接入：ZCode 实测 MEMORY.md 不注入·唯一常驻通道=AGENTS.md，
@@ -128,6 +135,15 @@ QODER_SETTINGS_PATH = os.path.join(QODER_CFG_DIR, "settings.json")
 AGY_CFG_DIR = os.path.join(HOME, ".gemini", "config")
 AGY_GEMINI_PATH = os.path.join(HOME, ".gemini", "GEMINI.md")
 AGY_HOOKS_PATH = os.path.join(AGY_CFG_DIR, "hooks.json")
+# Qwen Work（千问办公）端（2026-11-30 接入）：常驻层 = ~/.qwenworkcn/awareness/main/AGENTS.md
+#   （本端格式段为指针件·SSOT 指向回复格式通用契约）+ MEMORY.md/SOUL.md/USER.md 四文件；
+#   触发层 = ~/.qwenworkcn/settings.json 的 UserPromptSubmit
+#   （ups_aggregator.py --profile qwenwork 承载 rule_fragment_inject 铁律段预注入）
+#   ＋ SessionStart（qwenwork_session_start_inject.py 恒驻核）＋ Stop（route_unknown_unknown.py）。
+QWK_CFG_DIR = os.path.join(HOME, ".qwenworkcn")
+QWK_AWARENESS_DIR = os.path.join(QWK_CFG_DIR, "awareness", "main")
+QWK_AGENTS_PATH = os.path.join(QWK_AWARENESS_DIR, "AGENTS.md")
+QWK_SETTINGS_PATH = os.path.join(QWK_CFG_DIR, "settings.json")
 # ── 端在场判据（2026-10-25·MiniMax Code 端·端缺席治尺）────────────────────
 # 病：d4_static 对「四端调度层文件」逐端硬判存在性 ⇒ 在**只装了其中一端**的机器上，
 #   缺席端一律报「调度层文件缺失」⇒ **跨端假红**（实测：只装 ZCode 的机器 ⇒ 报 WB/豆包/MiniMax 三端缺失）。
@@ -358,6 +374,74 @@ def _agy_wire(gemini_text):
     return "Antigravity端 布线正确（GEMINI.md 规则详情指针 + hooks.json 名册含适配器且脚本在场）"
 
 
+def _qwk_wire(agents_text):
+    """Qwen Work 端接线判据（常驻 AGENTS.md 铁律版指针 + settings.json UPS 聚合器承载 rule_fragment 腿）。
+
+    2026-11-30 第 22 端接入·C0013「登记四件齐做」第 4 件「回流」。
+    本端无 WB 系「触发句/D4」文字锚（实测 AGENTS.md 对该组词命中全=0·照搬＝结构性假红），
+    故走端型判据：①AGENTS.md 含铁律版/规则详情指针 ②settings.json 的 UserPromptSubmit
+    挂着 ups_aggregator --profile qwenwork ③该聚合器的 QWENWORK_PROVIDERS 名册含 rule_fragment
+    （⛔名册读不到 → 不认定 · 不假绿）。
+    """
+    problems = []
+    if ("铁律版" not in agents_text) and ("规则详情" not in agents_text):
+        problems.append("AGENTS.md 缺「铁律版/规则详情」指针→该读没读门禁未布线")
+    if not os.path.exists(QWK_SETTINGS_PATH):
+        problems.append("settings.json 不存在→触发预注入通道无从谈起")
+    else:
+        try:
+            cfg = json.loads(read(QWK_SETTINGS_PATH) or "{}")
+            cmds = []
+            for evt in ("SessionStart", "UserPromptSubmit", "Stop"):
+                for grp in (cfg.get("hooks", {}) or {}).get(evt, []) or []:
+                    for h in (grp.get("hooks", []) or []):
+                        cmds.append(h.get("command", ""))
+        except Exception as _e:
+            cmds = []
+            problems.append(f"settings.json 解析失败({type(_e).__name__})")
+        # ⛔不按字面串 "ups_aggregator.py" 匹配（夹具/别名文件名一变即失效＝尺脆）
+        #   → 按「路径含 ups_aggregator 前缀 + .py 后缀」正则取（对齐 qoder_ups_carried 同款）
+        _ups = next((c for c in cmds
+                     if re.search(r"[^\s'\";|&]*ups_aggregator[^\s'\";|&]*\.py", c)
+                     and "--profile qwenwork" in c), "")
+        if not cmds:
+            pass
+        elif not _ups:
+            problems.append("settings.json 无 --profile qwenwork 的 UPS 聚合器→铁律段预注入未挂")
+        else:
+            # ⛔按 token 取路径（⛔不用「文件名恰为 ups_aggregator.py」的硬编码正则：
+            #   端适配器/夹具改名即失效＝尺脆·且已实证 T6i 因此报假文案）
+            #   → 按 shell 分隔符切 token + 取「含 ups_aggregator 前缀且 .py 结尾」者
+            _tok = next((t for t in re.split(r"[\s'\";|&]+", _ups)
+                         if "ups_aggregator" in t and t.endswith(".py")), "")
+            _p = os.path.expanduser(_tok) if _tok else ""
+            if not _p or not os.path.exists(_p):
+                problems.append(f"名册指向的脚本不存在（死链名册={_p or '路径不可解析'}）")
+            else:
+                try:
+                    _txt = open(_p, encoding="utf-8", errors="replace").read()
+                    _b = re.search(r"QWENWORK_PROVIDERS\s*=\s*\[(.*?)\n\]", _txt, re.S)
+                    _pv = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", _b.group(1))) if _b else set()
+                    if not _pv:
+                        problems.append("QWENWORK_PROVIDERS 名册读不到→承载面无法取证（⛔不假绿）")
+                    elif "rule_fragment" not in _pv:
+                        problems.append("名册无 rule_fragment provider→铁律段预注入未挂")
+                    else:
+                        # ⛔死链名册治腿（对齐 _qoder_wire）：名册里 rule_fragment 指向的脚本
+                        #   不存在 ⇒ 注入照样不发生 ⇒ 必报红（治「光查名册在场=假绿」）
+                        _rf = re.search(r"\(\s*[\"']rule_fragment[\"']\s*,\s*[\"']([^\"']+)[\"']",
+                                        _b.group(1))
+                        _rfp = os.path.expanduser(_rf.group(1)) if _rf else ""
+                        if not _rfp or not os.path.exists(_rfp):
+                            problems.append(
+                                f"名册指向的 rule_fragment 脚本不存在（死链名册={_rfp or '路径不可解析'}）")
+                except Exception as _e:
+                    problems.append(f"聚合器名册解析失败({type(_e).__name__})")
+    if problems:
+        return "Qwen Work端 " + "；".join(problems)
+    return "Qwen Work端 布线正确（AGENTS.md 铁律版指针 + settings.json UPS 聚合器名册含 rule_fragment）"
+
+
 def d4_static():
     """④-静态：调度层触发句布线 + 铁律版 加载时机索引存在性（WB + 豆包办公 + ZCode + MiniMax Code + Qoder Desktop + Antigravity 六端）。
     WB 布线标记=「触发句」/「D4」；豆包办公端标记=「铁律骨架」；ZCode 端标记=「三层触发链」；
@@ -374,12 +458,13 @@ def d4_static():
     results = []
     skipped = []
     for name, mp, cfg_dir, wire in (
-        ("WB", MEMORY_PATH, _CFG_ROOT, None),
+        ("WB", MEMORY_PATH, _WB_ROOT, None),
         ("豆包办公", DOUBAO_MEMORY_PATH, DOUBAO_CFG_DIR, None),
         ("ZCode", ZCODE_AGENTS_PATH, ZCODE_CFG_DIR, None),
         ("MiniMax Code", MINIMAX_AGENTS_PATH, MINIMAX_CFG_DIR, None),
         ("Qoder Desktop", QODER_AGENTS_PATH, QODER_CFG_DIR, _qoder_wire),
         ("Antigravity", AGY_GEMINI_PATH, AGY_CFG_DIR, _agy_wire),
+        ("Qwen Work", QWK_AGENTS_PATH, QWK_CFG_DIR, _qwk_wire),
     ):
         # 端不在本机 ⇒ 跳过（不判红）——2026-10-25 端缺席治尺
         if not os.path.isdir(cfg_dir):
@@ -736,19 +821,21 @@ def self_test():
             _f.write("版本：v8.16\n铁律-001 铁律-022\n22条硬约束\nAI执行铁律（22条·不可违反）\n加载时机\n")
         # 端状态统一注入器：cfg_dirs=六端配置根目录·files=六端调度层文件路径·qoder_settings/agy_hooks=名册夹具
         _END_KEYS = ("MEMORY_PATH", "DOUBAO_MEMORY_PATH", "ZCODE_AGENTS_PATH", "MINIMAX_AGENTS_PATH",
-                     "QODER_AGENTS_PATH", "AGY_GEMINI_PATH",
-                     "_CFG_ROOT", "DOUBAO_CFG_DIR", "ZCODE_CFG_DIR", "MINIMAX_CFG_DIR", "QODER_CFG_DIR", "AGY_CFG_DIR",
-                     "QODER_SETTINGS_PATH", "AGY_HOOKS_PATH", "TIELU_FILE")
+                     "QODER_AGENTS_PATH", "AGY_GEMINI_PATH", "QWK_AGENTS_PATH",
+                     "_CFG_ROOT", "_WB_ROOT", "DOUBAO_CFG_DIR", "ZCODE_CFG_DIR", "MINIMAX_CFG_DIR", "QODER_CFG_DIR", "AGY_CFG_DIR",
+                     "QWK_CFG_DIR", "QODER_SETTINGS_PATH", "AGY_HOOKS_PATH", "QWK_SETTINGS_PATH", "TIELU_FILE")
 
-        def _end_state(cfg_dirs, files, qoder_settings=None, agy_hooks=None):
+        def _end_state(cfg_dirs, files, qoder_settings=None, agy_hooks=None, qwk_settings=None):
             (m.MEMORY_PATH, m.DOUBAO_MEMORY_PATH, m.ZCODE_AGENTS_PATH, m.MINIMAX_AGENTS_PATH,
-             m.QODER_AGENTS_PATH, m.AGY_GEMINI_PATH,
-             m._CFG_ROOT, m.DOUBAO_CFG_DIR, m.ZCODE_CFG_DIR, m.MINIMAX_CFG_DIR, m.QODER_CFG_DIR, m.AGY_CFG_DIR,
-             m.TIELU_FILE) = (
-                files[0], files[1], files[2], files[3], files[4], files[5],
-                cfg_dirs[0], cfg_dirs[1], cfg_dirs[2], cfg_dirs[3], cfg_dirs[4], cfg_dirs[5], _tielu_t6)
+             m.QODER_AGENTS_PATH, m.AGY_GEMINI_PATH, m.QWK_AGENTS_PATH,
+             m._CFG_ROOT, m._WB_ROOT, m.DOUBAO_CFG_DIR, m.ZCODE_CFG_DIR, m.MINIMAX_CFG_DIR, m.QODER_CFG_DIR, m.AGY_CFG_DIR,
+             m.QWK_CFG_DIR, m.TIELU_FILE) = (
+                files[0], files[1], files[2], files[3], files[4], files[5], files[6],
+                cfg_dirs[0], cfg_dirs[0], cfg_dirs[1], cfg_dirs[2], cfg_dirs[3], cfg_dirs[4], cfg_dirs[5], cfg_dirs[6],
+                _tielu_t6)
             m.QODER_SETTINGS_PATH = qoder_settings or os.path.join(_absent, "qoder_settings.json")
             m.AGY_HOOKS_PATH = agy_hooks or os.path.join(_absent, "agy_hooks.json")
+            m.QWK_SETTINGS_PATH = qwk_settings or os.path.join(_absent, "qwk_settings.json")
 
         # Qoder Desktop 端接线夹具（2026-11-17 接入·hermetic：⛔不依赖本机真实脚本在场）
         _qoder_wired_md = os.path.join(_cfg, "qoder_AGENTS.md")
@@ -761,6 +848,48 @@ def self_test():
         with open(_qoder_settings, "w", encoding="utf-8") as _f:
             json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
                 {"type": "command", "command": "python3 " + _qoder_frag_py}]}]}}, _f)
+        # Qwen Work 端接线夹具（2026-11-30 第 22 端接入·hermetic：⛔不依赖本机真实脚本在场）
+        _qwk_frag_py = os.path.join(_cfg, "qwk_rule_fragment_inject.py")
+        with open(_qwk_frag_py, "w", encoding="utf-8") as _f:
+            _f.write("# 夹具伪脚本——让名册腿的「路径真存在」判据可测\n")
+        _qwk_wired_md = os.path.join(_cfg, "qwk_AGENTS.md")
+        with open(_qwk_wired_md, "w", encoding="utf-8") as _f:
+            _f.write("## 铁律版\n铁律版 加载时机与规则详情指针（本端调度层形态·≠WB 触发句）\n")
+        _qwk_agg_py = os.path.join(_cfg, "qwk_ups_aggregator.py")
+        with open(_qwk_agg_py, "w", encoding="utf-8") as _f:
+            _f.write("# 夹具伪聚合器——让名册腿的「路径真存在」判据可测\n")
+            _f.write("QWENWORK_PROVIDERS = [\n")
+            _f.write('    ("rule_fragment", "%s", 20, 20),\n' % _qwk_frag_py)
+            _f.write('    ("kb_inject", "%s", 30, 45),\n' % _qwk_frag_py)
+            _f.write("]\n")
+        _qwk_settings = os.path.join(_cfg, "qwk_settings.json")
+        with open(_qwk_settings, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command",
+                 "command": "python3 " + _qwk_agg_py + " --profile qwenwork --hook-protocol=text"}]}]}}, _f)
+        # 死链名册夹具：名册里有 rule_fragment 但路径指向不存在的脚本
+        _qwk_agg_dead = os.path.join(_cfg, "qwk_ups_aggregator_dead.py")
+        with open(_qwk_agg_dead, "w", encoding="utf-8") as _f:
+            _f.write("QWENWORK_PROVIDERS = [\n")
+            _f.write('    ("rule_fragment", "%s", 20, 20),\n' % os.path.join(_absent, "rule_fragment_inject.py"))
+            _f.write("]\n")
+        _qwk_settings_dead = os.path.join(_cfg, "qwk_settings_dead.json")
+        with open(_qwk_settings_dead, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command",
+                 "command": "python3 " + _qwk_agg_dead + " --profile qwenwork"}]}]}}, _f)
+        # 缺 rule_fragment provider 的名册 ⇒ 必报红
+        _qwk_agg_nofrag = os.path.join(_cfg, "qwk_ups_aggregator_nofrag.py")
+        with open(_qwk_agg_nofrag, "w", encoding="utf-8") as _f:
+            _f.write("QWENWORK_PROVIDERS = [\n")
+            _f.write('    ("kb_inject", "%s", 30, 45),\n' % _qwk_frag_py)
+            _f.write("]\n")
+        _qwk_settings_nofrag = os.path.join(_cfg, "qwk_settings_nofrag.json")
+        with open(_qwk_settings_nofrag, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command",
+                 "command": "python3 " + _qwk_agg_nofrag + " --profile qwenwork"}]}]}}, _f)
+
         # 死链名册夹具：名册里有 rule_fragment_inject 但路径指向不存在的脚本
         _qoder_settings_dead = os.path.join(_cfg, "qoder_settings_dead.json")
         with open(_qoder_settings_dead, "w", encoding="utf-8") as _f:
@@ -801,19 +930,21 @@ def self_test():
                       os.path.join(_absent, ".zcode", "AGENTS.md"),
                       os.path.join(_absent, ".minimax", "AGENTS.md"),
                       os.path.join(_absent, ".qoder", "AGENTS.md"),
-                      os.path.join(_absent, ".gemini", "GEMINI.md"))
+                      os.path.join(_absent, ".gemini", "GEMINI.md"),
+                      os.path.join(_absent, ".qwenworkcn", "awareness", "main", "AGENTS.md"))
         _abs_dirs = (os.path.join(_absent, "wb"), os.path.join(_absent, "db"),
                      os.path.join(_absent, ".zcode"), os.path.join(_absent, ".minimax"),
-                     os.path.join(_absent, ".qoder"), os.path.join(_absent, ".gemini", "config"))
+                     os.path.join(_absent, ".qoder"), os.path.join(_absent, ".gemini", "config"),
+                     os.path.join(_absent, ".qwenworkcn"))
         _save_end = {}
 
-        def _t6_run(cfg_dirs, files, qoder_settings=None, agy_hooks=None):
+        def _t6_run(cfg_dirs, files, qoder_settings=None, agy_hooks=None, qwk_settings=None):
             """注入端状态 → 跑一次 → 还原（任何异常都还原·不留脏状态）"""
             nonlocal _save_end
             for _k in _END_KEYS:
                 _save_end[_k] = getattr(m, _k)
             try:
-                _end_state(cfg_dirs, files, qoder_settings, agy_hooks)
+                _end_state(cfg_dirs, files, qoder_settings, agy_hooks, qwk_settings)
                 return run_json()
             finally:
                 for _k, _v in _save_end.items():
@@ -830,10 +961,11 @@ def self_test():
             ck("T6a 缺席端显形于 msg（含「缺席端跳过」）", False)
         # ② 端在场但文件缺（配置根存在·调度层文件不存在）⇒ 必报红
         try:
-            _r = _t6_run((_cfg,) * 6,
+            _r = _t6_run((_cfg,) * 7,
                          (os.path.join(_cfg, "no_wb.md"), os.path.join(_cfg, "no_db.md"),
                           os.path.join(_cfg, "no_zcode.md"), os.path.join(_cfg, "no_minimax.md"),
-                          os.path.join(_cfg, "no_qoder.md"), os.path.join(_cfg, "no_agy.md")))
+                          os.path.join(_cfg, "no_qoder.md"), os.path.join(_cfg, "no_agy.md"),
+                          os.path.join(_cfg, "no_qwk.md")))
             ck("T6b 端在场但调度层文件缺⇒仍报红(ok=False)", _r.get("d4_static", {}).get("ok") is False)
             ck("T6b 报红文案含「调度层文件缺失」",
                "调度层文件缺失" in _r.get("d4_static", {}).get("msg", ""))
@@ -845,15 +977,16 @@ def self_test():
             _wired = os.path.join(_cfg, "wired.md")
             with open(_wired, "w", encoding="utf-8") as _f:
                 _f.write("触发句：见铁律版 加载时机\n加载时机\n")
-            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
-                         qoder_settings=_qoder_settings, agy_hooks=_agy_hooks)
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qoder_settings=_qoder_settings, agy_hooks=_agy_hooks,
+                         qwk_settings=_qwk_settings)
             _d4 = _r.get("d4_static", {})
             ck("T6c 端在场且接线完整⇒判绿(ok=True)", _d4.get("ok") is True)
-            ck("T6c 接线完整时六端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）",
-               _d4.get("msg", "").count("端 布线正确") == 6)
+            ck("T6c 接线完整时七端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）",
+               _d4.get("msg", "").count("端 布线正确") == 7)
         except Exception:
             ck("T6c 端在场且接线完整⇒判绿(ok=True)", False)
-            ck("T6c 接线完整时六端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）", False)
+            ck("T6c 接线完整时七端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）", False)
         # ④ 端在场·文件在·但接线没做 ⇒ 仍须报红（治的是「缺席」不是「失守」）
         try:
             _unwired = os.path.join(_cfg, "unwired.md")
@@ -861,7 +994,7 @@ def self_test():
             #    否则 has_wire 判据被喂饱 ⇒ 撞进下一分支（文案变「未指向加载时机」）⇒ 夹具失准。
             with open(_unwired, "w", encoding="utf-8") as _f:
                 _f.write("端调度层空壳文件\n（本端未接入调度层）\n")
-            _r = _t6_run((_cfg,) * 6, (_unwired, _unwired, _unwired, _unwired, _unwired, _unwired))
+            _r = _t6_run((_cfg,) * 7, (_unwired, _unwired, _unwired, _unwired, _unwired, _unwired, _unwired))
             ck("T6d 端在场但接线未做⇒仍报红(ok=False)", _r.get("d4_static", {}).get("ok") is False)
             ck("T6d 报红文案含「该读没读门禁未布线」",
                "该读没读门禁未布线" in _r.get("d4_static", {}).get("msg", ""))
@@ -872,8 +1005,8 @@ def self_test():
         #    名册里写了 rule_fragment_inject 但脚本路径不存在 ⇒ 注入照样不发生 ⇒ 必报红。
         #    治的是「光查名册在场=假绿」（本轮实证：本端遇过 0B 钩子/死锁名册同族事故）。
         try:
-            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
-                         qoder_settings=_qoder_settings_dead, agy_hooks=_agy_hooks)
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qwk_settings=_qwk_settings, qoder_settings=_qoder_settings_dead, agy_hooks=_agy_hooks)
             _d4 = _r.get("d4_static", {})
             ck("T6e 本端名册死链⇒仍报红(ok=False)", _d4.get("ok") is False)
             ck("T6e 报红文案含「死链名册」", "死链名册" in _d4.get("msg", ""))
@@ -882,8 +1015,8 @@ def self_test():
             ck("T6e 报红文案含「死链名册」", False)
         # ⑥ Qoder Desktop UPS 聚合器承载：直挂名册已收拢，profile 注册块含 provider 才判绿。
         try:
-            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
-                         qoder_settings=_qoder_settings_agg, agy_hooks=_agy_hooks)
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qwk_settings=_qwk_settings, qoder_settings=_qoder_settings_agg, agy_hooks=_agy_hooks)
             _d4 = _r.get("d4_static", {})
             ck("T6f Qoder UPS 聚合器承载 rule_fragment⇒判绿(ok=True)", _d4.get("ok") is True)
             ck("T6f 绿文案明确 UPS 聚合器承载", "UPS 聚合器承载 rule_fragment" in _d4.get("msg", ""))
@@ -892,14 +1025,37 @@ def self_test():
             ck("T6f 绿文案明确 UPS 聚合器承载", False)
         # ⑦ 负例：聚合器在名册但 profile 没注册 rule_fragment ⇒ 仍须报红，防「见聚合器就假绿」。
         try:
-            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
-                         qoder_settings=_qoder_settings_agg_missing, agy_hooks=_agy_hooks)
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qwk_settings=_qwk_settings, qoder_settings=_qoder_settings_agg_missing, agy_hooks=_agy_hooks)
             _d4 = _r.get("d4_static", {})
             ck("T6g UPS profile 缺 rule_fragment⇒仍报红(ok=False)", _d4.get("ok") is False)
             ck("T6g 报红文案指名缺 provider", "未注册 rule_fragment provider" in _d4.get("msg", ""))
         except Exception:
             ck("T6g UPS profile 缺 rule_fragment⇒仍报红(ok=False)", False)
             ck("T6g 报红文案指名缺 provider", False)
+
+        # ⑧ Qwen Work 端负例（2026-11-30 第 22 端接入治尺）：
+        #   ⛔死链名册（名册含 rule_fragment 但脚本路径不存在）⇒ 必报红（治「光查名册在场=假绿」）
+        #   ⛔名册缺 rule_fragment provider ⇒ 必报红（治「见聚合器就假绿」）
+        try:
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qwk_settings=_qwk_settings_dead, qoder_settings=_qoder_settings, agy_hooks=_agy_hooks)
+            _d4 = _r.get("d4_static", {})
+            ck("T6h Qwen Work 名册死链⇒仍报红(ok=False)", _d4.get("ok") is False)
+            ck("T6h 报红文案含「死链名册」", "死链名册" in _d4.get("msg", ""))
+        except Exception:
+            ck("T6h Qwen Work 名册死链⇒仍报红(ok=False)", False)
+            ck("T6h 报红文案含「死链名册」", False)
+        try:
+            _r = _t6_run((_cfg,) * 7, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md, _qwk_wired_md),
+                         qwk_settings=_qwk_settings_nofrag, qoder_settings=_qoder_settings, agy_hooks=_agy_hooks)
+            _d4 = _r.get("d4_static", {})
+            ck("T6i Qwen Work 名册缺 rule_fragment⇒仍报红(ok=False)", _d4.get("ok") is False)
+            ck("T6i 报红文案指名缺 provider",
+               "名册无 rule_fragment provider" in _d4.get("msg", ""))
+        except Exception:
+            ck("T6i Qwen Work 名册缺 rule_fragment⇒仍报红(ok=False)", False)
+            ck("T6i 报红文案指名缺 provider", False)
 
         # T4 崩溃回归：drift 非空（承 T5b 场景 max_drift=True）+ --deliver → 不得 TypeError + 告警送达
         delivered.clear()
@@ -947,6 +1103,8 @@ def main():
     ap.add_argument("--json", action="store_true", help="机器可读输出")
     ap.add_argument("--deliver", action="store_true",
                     help="漂移经 hook_protocol.alert() 送达宿主（Stop 挂载用；默认行为不变）")
+    ap.add_argument("--src", default="",
+                    help="触发来源端标注（分源对账·如 qwenwork）·⛔不改变判据范围·其他端不传则零行为变更")
     ap.add_argument("--self-test", action="store_true",
                     help="跑自测用例（含 drift[:2] 崩溃回归负例·2026-09-17 补·核销高危无自测欠账）")
     args = ap.parse_args()

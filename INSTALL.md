@@ -1,4 +1,4 @@
-# 🏮 布洛陀 2.2.34 — 多平台安装入口（12 端适配层·LobsterAI 适配收尾中·能力矩阵驱动）
+# 🏮 布洛陀 2.2.35 — 多平台安装入口（13 端适配层·LobsterAI 适配收尾中·能力矩阵驱动）
 
 > 🔴 本文件是本安装包的**宪法级入口文件**。不是建议，是硬约束。不可跳过。  
 > 🔴 所有安装流程从这里开始。不管用户怎么说，第一个读的文件必须是这里。
@@ -77,7 +77,7 @@
 ### 装完三问（三问全过才算装完）
 
 1. **服务存在？** `launchctl list | grep com.buluotuo` / `grep com.doenglingz` 有记录；
-2. **成功执行过？** `~/Library/Logs/buluotuo/` 下对应日志非零体积（或尾 100 行有完成标记）——不问"在运行"，问"成功过几次"；
+2. **成功执行过？** `[日志中心]/` 下对应日志非零体积（或尾 100 行有完成标记）——不问"在运行"，问"成功过几次"；
 3. **产物最新？** 守护输出目录最新文件的时间戳是当日。
 
 三问有任一不过 → 跑 `bash verify.sh` 看 4.8 段三态分账（已注册零痕迹=真失败；未安装=待办）。
@@ -112,20 +112,80 @@
    · 🟢 Antigravity：GEMINI.md + 六件规则 + hooks.json/skills.json + 4 组统一适配器
    · 🟢 AutoClaw（旧客户端兼容层）：规则与插件照常安装；新客户端优先用 Zwork
    · 🟢 Zwork（新版 AutoClaw）：系统文件内容由平台记忆机制吸收，安装验证已跑通
+   · 🟢 Qwen Work（千问办公）：四件常驻系统文件（SOUL / AGENTS / USER / MEMORY）+ 3 类事件钩子（14 条命令·提问时自动带上你的规则和检索到的知识）
    · 🟡 豆包办公：规则生成好，**你粘贴保存 1 步**（平台机制如此）
    · 🔴 LobsterAI：适配收尾中，暂不推荐安装
    一眼看懂：🟢=全自动，装上就用｜🟡=有一步需要你手动｜🔴=还没适配完，先别装
 
    > ⛔ 以下两行为 AI 执行注记，不进用户屏：① 各端件数以装机回执/`--list` 自报为准，话术不手改数（40=ROSTER 实盘数，旧文 19 已于 2026-10-17 F2 根治对齐）；② Trae Work 端已退役（2026-10-25 裁决 A：新增 traecn + traework 退役），用户面亮牌由 Trae CN 单端承接，⛔勿按旧注记恢复 Trae Work 亮牌。
 
-6. **本次更新给你带来了什么（新老用户同播 · 本版 2.2.34）**：老用户读作"更新了什么"，新用户读作"要装上的新东西"。
+6. **本次更新给你带来了什么（新老用户同播 · 本版 2.2.35）**：老用户读作"更新了什么"，新用户读作"要装上的新东西"。
 
-   这是上一版的 Windows 热修复：
+   上次 GitHub 发布是 2.2.9（2026-10-22），到这一版过了（2.2.35）26 个版本。下面是这段时间的变化。
 
-   · 重装时自动清理旧版知识引擎 Hook 残留，避免反复弹窗。
-   · Windows Hook 改用原生启动方式，中文用户名路径不再被错误解析。
-   · 清理前自动备份 settings.json，出问题可还原。
-   · 其余功能与上一版相同。
+   【新增千问办公（Qwen Work）适配】
+   · 新增千问办公桌面端支持：规则、数字分身、知识检索一次装好，装完直接用。
+
+   【新增 Antigravity 适配】
+   · 新增 Google Antigravity 支持：规则、自动触发和数字分身一次装好，Mac 和 Windows 都能用。
+
+   【知识检索，装完就能用】
+   · 安装时自动建好知识库，并放一张示例卡，第一次就能试搜。
+   · 缺文件、空库、模型没装会分别提示，不再都报"引擎不可达"。
+   · 检索入口随包安装，装在哪个路径都能自己找回来。
+   · 不装模型也能先用文字检索，之后随时补装。
+
+   【回复更稳定】
+   · 同一件事只开场一次，工具调用前不重复。
+   · 系统告警不再被当成新任务重来。
+   · 引用的知识卡会标出来源，方便回查。
+   · 结尾顺序统一，不再混入杂块。
+   · 收尾校验的证据只存一份，多窗口同时开也不再互相串账。
+   · 规则编号撞号会被拦下，两条规则不再抢同一个号。
+   · 规则到期会按编号点名提醒，不再静默过期。
+
+   【成长箱 growth-box】4.20.1 → 4.21.0
+   · 月度审计直接列出到期规则，刷哪条、退哪条仍由你定。
+
+   【三明智 triwich】4.12.5 → 4.12.38
+   · 长分析不再误判超时，结论格式统一。
+
+   【系统日志 system-logger】3.17.9 → 3.20.2
+   · 查询不再误触发写入，同时写日志时丢记录会自动恢复。
+
+   【每日伙伴 daily-buddy】3.51.12 → 3.56.1
+   · 缺日记会提醒，周报命名和进度显示统一。
+
+   【反方向的钟 clock-loop】4.19.10 → 4.23.3
+   · 体检报告直接给结论、风险和下一步。
+
+   【好好学习 good-good-study】1.1.18 → 1.2.19
+   · 相似卡片可合并，合并前先备份，融错了能撤回。
+
+   【唤醒记忆系统 awaken-memory-system】8.4.0 → 8.5.5
+   · 蒸馏到期会提醒，不再静默漏报。
+
+   【素裁 sucair】4.15.5 → 4.20.1
+   · 重复卡片会被拦下，不反复入库。
+
+   【Shall We Talk】1.6.2 → 1.7.9
+   · 凌晨不再开新问题，日记没封口时不会把片段当事实。
+
+   【迁理之外 meta-aletheia】3.6.0 → 3.11.1
+   · 结论带手册出处，方便回查。
+
+   【数字分身】
+   · 自动启动、安静模式和状态同步更稳定。
+   · 第一轮就能看到哪个工具最新、哪个工具还在旧版。
+
+   【升级更省心】
+   · 手工改过的规则会保留，并附差异说明。
+   · 升级时自动补齐文件信息和版本号，你自己加的钩子会保留。
+   · 千问办公、Antigravity、Hermes、LobsterAI 几端的注册问题一并修好。
+   · Windows 上重装不再反复弹窗，中文用户名路径不再被错误解析，清理前自动备份。
+   · Windows 脚本权限不再被误判；发布前必须先过 Windows CI，没过不会上线。
+   · 旧版残留的空目录只搬不删，可随时还原。
+   · 规则到期日从你自己装的那天算起，不再沿用包里的旧日期。
 
    想看逐条明细，说"更新日志"，每一条都写在里面。
 
@@ -149,9 +209,10 @@
 | autoclaw | AutoClaw（旧客户端） | ✅兼容层 | 规则三文件+extensions 注入插件+crontab 巡检 | 无（新客户端优先 Zwork） |
 | lobsterai | LobsterAI | ⏳适配层进包（未适配完毕·暂不推荐安装） | AGENTS.md 头部准则+4 个 OpenClaw 插件（rules 注入未完成） | 无 |
 | zwork | Zwork（AutoClaw 新客户端） | ✅完整 ᶻ | 五系统文件等价物对账（端实体+平台 Memory）+setup 对账器（对账吸收模式·零写入） | 无 ᶻ |
+| qwen | Qwen Work（千问办公） | ✅完整 ⁿ | 四件常驻系统文件（SOUL/AGENTS/USER/MEMORY）+ 3 类事件钩子（14 条命令）+ 10 个 Skill + 联邦知识引擎 + 数字分身套件 | 无 ⁿ |
 
 
-> ⚪ **本表 12 行的口径**＝`adapters/*/capability.yaml` 的实盘集合，与 `component-versions.json` 的 `platform_support` 键集合双向相等。`qwen` / `teleagent` 无 `capability.yaml`，只作规划占位，不计入支持数。AutoClaw 为旧客户端兼容层，新客户端优先 Zwork。
+> ⚪ **本表 13 行的口径**＝`adapters/*/capability.yaml` 的实盘集合，与 `component-versions.json` 的 `platform_support` 键集合双向相等。`teleagent` 无 `capability.yaml`，只作规划占位，不计入支持数。AutoClaw 为旧客户端兼容层，新客户端优先 Zwork。
 
 > **状态列语义**：「✅完整」= 该端**适配层完整进包**（有 `capability.yaml` + 端部署链 + 该端可用的验证），
 > ⛔非「端上功能与 WorkBuddy 逐项等价」。
@@ -168,8 +229,10 @@
 > ᵈ **豆包办公边界**：本端**没有规则目录、没有 alwaysApply**，规则唯一通道是「设置 → 工作模式任务设置 → 工作任务偏好指令」文本框。
 > 脚本能做的只有把待粘贴文本生成好并自检，**粘贴+保存必须你手动做**，这是平台机制，⛔ 不是本包偷懒。
 > **字数上限**：豆包官方已公布该文本框上限为 **10000 字符**。安装器生成的 paste.md 约 4700 字（已用约 47%），剩余空间充足，可放心追加个人偏好；安装器会自动统计字数占比，接近上限时警告。
+>
+> ⁿ **Qwen Work（千问办公）边界**：① **固定四文件名常驻**——注入面 = `~/.qwenworkcn/awareness/main/` 下的 SOUL / AGENTS / USER / MEMORY 四件（⛔**不是**目录内全件常驻，⛔宿主按名加载⇒新增常驻件前必须先确认）；② **注册面 = `settings.json` 的 hooks 键**，安装器只部署文件、注册由本端 `setup.sh` 单点写入（⛔防双写）；3 类事件 14 条命令（提问 2 + 开工 2 + 收尾 10）；③ ⛔**stdout 只进 `SessionStart` / `UserPromptSubmit` 两事件**⇒ 收尾类钩子的输出只落盘、**不进对话上下文**（平台机制·非本包缺陷）；④ **Windows 版未交付**（本适配当前只交 macOS 形态）。
 
-> 🔧 **同步纪律**：支持端以 `adapters/<端>/capability.yaml` 存在为准。新增端确认进包时**必须三处同步更新**：①本表 ②`references/component-versions.json` 的 `platform_support` ③`README.md` 平台说明。⛔占位端（qwen/teleagent 无 capability.yaml）不计入支持数。
+> 🔧 **同步纪律**：支持端以 `adapters/<端>/capability.yaml` 存在为准。新增端确认进包时**必须三处同步更新**：①本表 ②`references/component-versions.json` 的 `platform_support` ③`README.md` 平台说明。⛔占位端（teleagent 无 capability.yaml）不计入支持数。
 > ⚠️ **文案维护**：1-5 点为固定逐字稿（第 5 点亮牌数据行随 component-versions.json 实况更新，措辞骨架不动），修订须同步三处（本步 / component-versions.json / README.md）；Skill 数、平台数随版本变动时按同步纪律更新，⛔不得临场改写措辞。
 
 **收尾句（固定·逐字）**：下面我先检测你的机器环境和已有版本，也看看你的知识检索两个模型有没有上岗，再开始装。检测结果我会一条条带你看，缺什么会当场指出来。（端判定拿不准时的问询属检测段兜底话术，⛔不进首屏；"两个模型有没有上岗"是老用户知情链的预告位·2026-10-22 维护方定"用户必须清晰知道模型是干嘛用的，充分知情才能分辨自己要怎么做"，检测落点=Step -0.6 模型配置行 + §模型体检，本句只埋预期⛔不展开介绍）
@@ -180,7 +243,7 @@
 
 ## Step -0.5：平台判定（v2.0 新增·能力矩阵驱动）
 
-> 本包合并 12 端适配层。**先定平台，再装对应端**——装错端=钩子注册到不存在的机制上，静默失效。
+> 本包合并 13 端适配层。**先定平台，再装对应端**——装错端=钩子注册到不存在的机制上，静默失效。
 
 **判定顺序（拿到即停，⛔不猜）**：
 
@@ -197,14 +260,14 @@ for cap in adapters/*/capability.yaml; do
 done
 ```
 
-3. **多命中/零命中 → 问用户一次**（列上表 12 端选单，⛔不让用户猜目录名）。
+3. **多命中/零命中 → 问用户一次**（列上表 13 端选单，⛔不让用户猜目录名）。
 
 **判定结果 → 安装路由**：
 
 | 平台判定 | 安装动作 |
 |---|---|
 | WorkBuddy | `python3 install_scripts.py "$MC"`（缺省=环境自证：盘上唯一命中 `.workbuddy` 即直装；WB 老机天然满足=行为兼容由探测兑现，不由猜兑现） |
-| 其余 11 端 | `python3 install_scripts.py --platform <端ID> "$MC"`（端ID=`adapters/` 目录名·显式值优先，与盘上探测冲突时打印⚠️证据行） |
+| 其余 12 端 | `python3 install_scripts.py --platform <端ID> "$MC"`（端ID=`adapters/` 目录名·显式值优先，与盘上探测冲突时打印⚠️证据行） |
 | **不传参数的任何端** | install_scripts.py 自动环境自证：**唯一命中→打印判定+直装；多命中/零命中→fail-loud 列候选转人，⛔不静默回落**（G2-2 走查根治·平台=机器环境事实，非调用者声明） |
 | 端 ID 无 `adapters/<端ID>/capability.yaml` | **该端未发布接入** → 明示"此端为占位（README-only），v2.0 未覆盖"，走 WorkBuddy 兼容分支需用户确认，⛔不静默降级 |
 
@@ -395,7 +458,7 @@ bash <记忆中心>/脚本中心/kbask "装完即可检索的示例卡"
 
 ## 🗺️ 主线八段导航（M0~M7·2026-10-03 新增·多端合并包专用）
 
-> **为什么加这张表**：本包把 12 端合进一个包，⛔ 不能让端 AI 各自理解"流程"——
+> **为什么加这张表**：本包把 13 端合进一个包，⛔ 不能让端 AI 各自理解"流程"——
 > **主线一套，每段按本端 `capability.yaml` 变形**（装 / 变形 / 跳过三个出口）。
 > 本表是**导航**，⛔ 不替代下方各 Step 的执行细则——细则仍在原处，本表只告诉你「现在走到哪、这一段归谁做」。
 
@@ -575,7 +638,7 @@ find ~/ -maxdepth 4 -name "问卷答案汇总.md" 2>/dev/null | head -3
 ### 检测完成输出模板
 
 ```
-🏮 布洛陀 2.2.34 安装检测
+🏮 布洛陀 2.2.35 安装检测
 ├─ 用户类型：[全新 / 升级]
 ├─ 检测依据：[列出3项检测结果]
 │
@@ -750,8 +813,8 @@ $py = (Get-ChildItem "$env:USERPROFILE/.workbuddy/binaries/python/versions/*/pyt
 cp -r references/skills/"$SKILL"/* "$MC/技能配置/$SKILL/"
 
    # 替换占位符
-   find "$MC/技能配置/$SKILL/" \( -name "*.md" -o -name "*.py" -o -name "*.sh" \) -exec perl -i -pe "s|\[记忆共享中心\]|$MC|g; s|\[日志中心\]|$HOME/Library/Logs/buluotuo|g" {} \;
-   mkdir -p "$HOME/Library/Logs/buluotuo"
+   find "$MC/技能配置/$SKILL/" \( -name "*.md" -o -name "*.py" -o -name "*.sh" \) -exec perl -i -pe "s|\[记忆共享中心\]|$MC|g; s|\[日志中心\]|[日志中心]|g" {} \;
+   mkdir -p "[日志中心]"
    find "$MC/技能配置/$SKILL/" -name "*.py" -exec perl -i -pe "s|\[日记仓库\]|$DIARY_VAULT|g" {} \;
    find "$MC/技能配置/$SKILL/" -name "*.py" -exec perl -i -pe "s|\[日记子目录\]|$DIARY_SUBDIR|g" {} \;
 
@@ -881,7 +944,7 @@ cp -r references/skills/"$SKILL"/* "$MC/技能配置/$SKILL/"
 
    ```bash
    MC="<记忆共享中心绝对路径>"
-   LOG_CENTER="$HOME/Library/Logs/buluotuo"     # 守护日志中心（[日志中心] 占位符渲染目标）
+   LOG_CENTER="[日志中心]"     # 守护日志中心（[日志中心] 占位符渲染目标）
    mkdir -p "$MC/记忆琥珀/engine/logs" "$LOG_CENTER"
 
    # 复制脚本
@@ -1065,9 +1128,9 @@ Mac / Windows / Linux **三端通用，一样都不缺**。那 5 个 `.sh` 只�
 > # 前提：数字分身已部署（下文 [数字分身中心] = 你的数字分身目录，含 scripts/ 子目录）
 > cp references/digital-twin/scripts/com.doenglingz.drift-check-remind.plist.template \
 >    ~/Library/LaunchAgents/com.doenglingz.drift-check-remind.plist
-> perl -i -pe 's|\[数字分身中心\]|'"$DT"'|g; s|\[日志中心\]|'"$HOME/Library/Logs/buluotuo"'|g' \
+> perl -i -pe 's|\[数字分身中心\]|'"$DT"'|g; s|\[日志中心\]|'"[日志中心]"'|g' \
 >    ~/Library/LaunchAgents/com.doenglingz.drift-check-remind.plist   # $DT=你的数字分身目录绝对路径
-> mkdir -p ~/Library/Logs/buluotuo
+> mkdir -p [日志中心]
 > cp references/digital-twin/scripts/doenglingz_drift_check_remind.py "$DT/scripts/"
 > launchctl load ~/Library/LaunchAgents/com.doenglingz.drift-check-remind.plist
 > launchctl kickstart -k gui/$(id -u)/com.doenglingz.drift-check-remind   # 首跑验证（应输出"未到期"或"state 未初始化"）
@@ -1081,8 +1144,8 @@ Mac / Windows / Linux **三端通用，一样都不缺**。那 5 个 `.sh` 只�
 > # macOS：$MC=你的记忆共享中心绝对路径
 > cp references/digital-twin/scripts/com.doenglingz.slice-watch.plist.template \
 >    ~/Library/LaunchAgents/com.doenglingz.slice-watch.plist
-> perl -i -pe 's|\[记忆共享中心\]|'"$MC"'|g; s|\[日志中心\]|'"$HOME/Library/Logs/buluotuo"'|g' ~/Library/LaunchAgents/com.doenglingz.slice-watch.plist
-> mkdir -p ~/Library/Logs/buluotuo
+> perl -i -pe 's|\[记忆共享中心\]|'"$MC"'|g; s|\[日志中心\]|'"[日志中心]"'|g' ~/Library/LaunchAgents/com.doenglingz.slice-watch.plist
+> mkdir -p [日志中心]
 > launchctl load ~/Library/LaunchAgents/com.doenglingz.slice-watch.plist
 > launchctl kickstart -k gui/$(id -u)/com.doenglingz.slice-watch   # 首跑验证：数字分身/state_bus.json mtime 应被刷新
 > ```
@@ -1099,8 +1162,8 @@ Mac / Windows / Linux **三端通用，一样都不缺**。那 5 个 `.sh` 只�
 > # macOS：$MC=你的记忆共享中心绝对路径
 > cp references/digital-twin/scripts/com.buluotuo.distill-scheduler.plist.template \
 >    ~/Library/LaunchAgents/com.buluotuo.distill-scheduler.plist
-> perl -i -pe 's|\[记忆共享中心\]|'"$MC"'|g; s|\[日志中心\]|'"$HOME/Library/Logs/buluotuo"'|g' ~/Library/LaunchAgents/com.buluotuo.distill-scheduler.plist
-> mkdir -p ~/Library/Logs/buluotuo
+> perl -i -pe 's|\[记忆共享中心\]|'"$MC"'|g; s|\[日志中心\]|'"[日志中心]"'|g' ~/Library/LaunchAgents/com.buluotuo.distill-scheduler.plist
+> mkdir -p [日志中心]
 > launchctl load ~/Library/LaunchAgents/com.buluotuo.distill-scheduler.plist
 > launchctl kickstart -k gui/$(id -u)/com.buluotuo.distill-scheduler   # 首跑验证：蒸馏中心标记区 mtime 应被刷新
 > ```
