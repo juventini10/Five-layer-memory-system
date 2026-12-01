@@ -68,7 +68,8 @@
 
 ### 说明
 
-- 本条为包源更新；LAST-PUBLISHED 仍为 2.2.34，未推送/未发版前不得称已发布。
+- **已发布（2026-12-02）**：LAST-PUBLISHED 由 2.2.34 推进为 **2.2.35**；GitHub 公仓 `juventini10/Five-layer-memory-system` main 推进至 `24fc160`，打 annotated tag **v2.2.35**，Release 资产 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件 · 10,788,611 B · sha256 `227b483f52b55fe4693c14964a0a358cd3f15c90b7202353e7a5abfd5a7d6a10`）与对应 `.sha256`；远端下载回验字节级一致。
+- **分发口径变更（自 v2.2.35 起）**：公仓按裁剪态发布（1563 文件），161 件作者侧开发工具与评测样品（triwich evals、devtools 副本、golden_samples、CI 编排等）不再进公仓，与安装包分发口径对齐；`.gitignore` / `.gitattributes` / `.package-lock` 等 5 件 git 管理件保留。
 - 包内脚本与规则已由 mirror-sync 定向同步并反向校验通过（0 差异）。
 - **Qwen Work 端新增验证读数（2026-12-01·本端跑批）**：隔离干净机全量安装 **EXIT=0**（脚本中心清单 911·落盘 348 · 数字分身 53 件 · 47 钩子落盘 · 端二次委派 rc=0·首次未完成判定撤销 · 安装回执 `verdict=ok`·能力 12 项 required 缺 0 · 组件缺 0 · 降级 0）；全包 `install_scripts.py --verify --platform qwen` **EXIT=0**（发布面内容级门禁 18 项通过 · 版本 2.2.35 无差量 · 本端交付面 **14/14** 钩子已落盘并注册·端SSOT 口径）；交付面三腿闭合差集 = **0**（端声明 4 个端侧能力脚本全在 ROSTER）；本端链在 mirror manifest 在册 **11/11**。
 - **验证**：前轮 12/12 官方 capability 端完成 macOS 隔离安装、二跑、verify；TSL 27/27 加变异、tsl_emit 8/8、Qoder CN 102/0、升级回归 15/15；最终 staging 生成器 E2E、Loop、平台兼容、内容与结构门禁通过。完整 12 端矩阵与真实 Windows CI 尚未在最终 staging 上重跑，发布前必须补证。
@@ -77,7 +78,8 @@
 
 - **同步进包 15 件**：`twin_distill_watch.py`（日记源占位符 `[日记仓库]`→真源路径·指纹基线重建）、`unified_distill_apply.py`（`stance` 源→L3 为方向隔离合法例外，其余「你→童灵」仍只可 L2）、`distillation_scheduler.py`（「今日/近日到期」显形块，与逾期提醒面分离）、`ironlaw_audit.py`（空号/已合并占位条不参与到期判定）、`regen_ailib_index.py`（默认根由占位符改候选路径探测，真源优先软链兜底）、铁律三层（v8.60→v8.62·新增执规-010「绿灯分母外部声明」（v8.61 晋升时误占 009，撞既有执规-009 已改号）＋`rule_id_uniqueness_guard.py` 编号唯一性机检＋003/020/021/022 到期复审刷戳 2027-03-01＋自检清单第 6 项口径校正＋详解存档版 8 处过期戳刷戳），`growth-box` 4.21.0（`ironlaw_audit.py` v1.0 入包·dependencies 25→26）。hooks/scripts/digital-twin/devtools 三副本与源逐字一致（`filecmp` 全过），`py_compile` 0 失败。
 - **不随包分发**：`成长箱/learnings/LEARNINGS.md`、`AI学习库/立场卡#S1135`、各类蒸馏报告与月报属作者端实例数据，非模板，不回填包。
-- **本条为包源更新；LAST-PUBLISHED 仍为 2.2.34，未推送/未发版前不得称已发布。候选 zip（`_release/Buluotuo-AllPlatform-V2.2.35-candidate-20261130_202912.zip`）为 11-30 快照，相对本次包源更新已过期，需在发版 Loop 中重出并重算 sha256。**
+- **候选 zip 处置**：11-30 两枚 candidate（`Buluotuo-AllPlatform-V2.2.35-candidate-20261130_192719.zip` / `_202912.zip`，1710 件、含 161 件分发排除件）已作废，移入 `_release/_superseded/` 并附 `作废说明.md`；正式交付以 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件）为准。
+- **本版装机实测**：13 端端到端矩阵 13/13 绿（teleagent 为规划占位，未计入）；zip 解压在隔离 HOME + 空 MC 首装 rc=0（豆包办公 N19 修复后 mc 742 件 · `.doubaowork-config` 9 件 · 12 Skill 到位）。
 
 ## [2.2.34] — 2026-11-30
 
