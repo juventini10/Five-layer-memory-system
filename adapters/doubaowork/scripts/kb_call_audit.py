@@ -22,6 +22,10 @@
 
 退出码：0=健康 / 1=报警 / 2=脚本自身异常
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import json
 import os
 import re
@@ -29,7 +33,7 @@ import subprocess
 import sys
 import datetime
 
-ROOT = os.environ.get("BULUOTU_MC") or os.path.expanduser("~/个人AI档案")  # 可移植：端装机置 BULUOTU_MC
+ROOT = os.environ.get("BULUOTU_MC") or os.path.expanduser("[记忆共享中心]")  # 可移植：端装机置 BULUOTU_MC
 ENGINE = next((p for p in (os.path.join(ROOT, "脚本中心", "知识联邦引擎"),
                           os.path.join(ROOT, "知识联邦引擎")) if os.path.isdir(p)),
              os.path.join(ROOT, "脚本中心", "知识联邦引擎"))  # 端用户机引擎落 <MC>/知识联邦引擎

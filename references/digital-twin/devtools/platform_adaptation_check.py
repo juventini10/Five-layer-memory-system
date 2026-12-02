@@ -268,10 +268,12 @@ SRC_EXCLUDED = {
 
 
 def log_line(msg):
-    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 ~/个人AI档案 占位符未展开，
+    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 [记忆共享中心] 占位符未展开，
     #   原地落盘会在包内造出 [记忆共享中心]/脚本中心/logs/*.log ⇒ 卫生门禁自指污染（verify 报红）。
     #   判据=占位符未展开即不写日志；用户机经安装器替换成真实 MC 路径后才落盘。
-    if "~/个人AI档案" in LOG:
+    # 2026-12-02 修判据写反（v2.2.36）：旧码只拦作者机绝对路径，占位符态反而照写 ⇒
+    #   CI 每次跑都在包内造 platform_adaptation_check.log（V15/T2/T10/T15 四连红）。
+    if ("[记忆共享中心]" in LOG) or ("~/个人AI档案" in LOG) or ("~/个人AI档案" in LOG):
         return
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)

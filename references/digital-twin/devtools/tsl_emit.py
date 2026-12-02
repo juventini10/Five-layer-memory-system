@@ -9,6 +9,10 @@
 AI 不再自行挑选 stamp、tee stdout 或手工拼代码框。
 """
 from __future__ import annotations
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 
 import argparse
 import datetime as _dt
