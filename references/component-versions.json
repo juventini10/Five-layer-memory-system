@@ -1,147 +1,147 @@
 {
- "package_version": "2.2.35",
- "as_of": "2026-11-30",
- "components": {
-  "system_rules": "v8.62",
-  "skills": {
-   "awaken-memory-system": "8.5.5",
-   "clock-loop": "4.23.3",
-   "daily-buddy": "3.56.1",
-   "good-good-study": "1.2.19",
-   "growth-box": "4.21.0",
-   "meta-aletheia": "3.11.1",
-   "shall-we-talk": "1.7.9",
-   "sucair": "4.20.1",
-   "system-logger": "3.20.2",
-   "triwich": "4.12.38"
-  },
-  "script_system": {
-   "files": 326,
-   "version": "1.0.0"
-  },
-  "digital_twin": {
-   "as_of": "2026-10-08",
-   "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
-   "files": {
-    "devtools": 276,
-    "scripts": 16,
-    "gates": 5,
-    "k2-slice-generator": 3,
-    "hexaco": 7,
-    "guards": 4,
-    "onboarding": 4
-   },
-   "hooks_by_platform": {
-    "settings_json_ends": "UPS doenglingz_inject_prompt + Stop twin_verdict_ledger + Stop twin_changelog_guard（install_scripts 注册）",
-    "zcode": "UPS inject_prompt+position3_notify / Stop guard_zcode+level_declare+tsl_closeout（adapters/zcode/setup.sh 注册·2026-09-30 by ZCode）"
-   },
-   "note": "数字分身安装走 INSTALL §数字分身完整版单装（三阶段）；component-versions 此前 digital_twin=null 系版本对账未纳管，本条为首个登记态"
-  }
- },
- "platform_support": {
-  "workbuddy": true,
-  "qodercn": true,
-  "traecn": true,
-  "minimaxcode": true,
-  "zcode": true,
-  "doubaowork": true,
-  "autoclaw": true,
-  "hermes": true,
-  "lobsterai": true,
-  "zwork": true,
-  "antigravity": true,
-  "qoderdesktop": true,
-  "qwen": true
- },
- "planned_platforms": [
-  "teleagent"
- ],
- "_note": "platform_support 以 adapters/<端>/capability.yaml 实盘集合为准：13 个适配器全部 true，表示适配层已进包，不表示端到端推荐等级；teleagent 无 capability.yaml，仅列 planned_platforms。新增端必须同步本文件、INSTALL 平台表、README。",
- "platform_support_notes": {
-  "as_of": "2026-11-27",
-  "why": "状态表的诚实标注与 INSTALL.md 同步（⛔ 不在此处发明新口径）",
-  "ends": {
-   "workbuddy": {
-    "status": "完整",
-    "get": "规则三文件+40钩子·自动注入",
-    "manual": false,
-    "note": "hooks_event=true ⇒ install_scripts 即完整部署链①②③·⛔不需 setup.sh"
-   },
-   "qodercn": {
-    "status": "完整",
-    "get": "规则三文件+5事件钩子·UPS 单一聚合入口+宿主收讫对账",
-    "manual": false,
-    "note": "2026-11-29：UserPromptSubmit 收敛为 ups_aggregator --profile qodercn，11 provider 内部执行；Stop ups_receipt_guard 对账 bundle_id。"
-   },
-   "traecn": {
-    "status": "完整",
-    "get": "五系统文件+6 类事件钩子（25 功能件·6 探针）",
-    "manual": false,
-    "note": "标准 hook 端（注册面 ~/.trae-cn/hooks.json·6 事件 31 条命令）；2026-10-25 裁决 A「新增 traecn + traework 退役」入包，判据=verify.sh --platform traecn + platform_adaptation_check --src traecn 双绿"
-   },
-   "minimaxcode": {
-    "status": "完整",
-    "get": "五系统文件三合一（AGENTS.md + user.md + MEMORY.md）+3 事件钩子（17 条命令·Stop 走 JSON 契约适配器）",
-    "manual": false,
-    "note": "Plugin Hook 端（注册面 ~/.minimax/plugins/bulutuo-guards/hooks/hooks.json·由插件 manifest .minimax-plugin/plugin.json 的 hooks 数组声明装载·包内第 6 种注册面形态）；3 事件 17 条命令（UPS 6 + Stop 8 + SessionStart 3）·Stop 的 8 条必裹 JSON 契约适配器（宿主要求 stdout 为单个 JSON 对象·裸挂共享守卫会被判 HOOK_INVALID_OUTPUT 丢弃＝挂载在而产出不到＝假绿）；五系统文件单文件三合一（SOUL+IDENTITY+自定义指令同处 AGENTS.md·平台 MUST 拼接块）；Skill 走实体复制通道（⛔非软链）；⚠️ 长期记忆通道只对内置默认会话开放（选自定义 agent 会话拿不到长期记忆与用户画像·平台机制非本包缺陷）；分身域 5 件本端未实挂（宿主事件面无对应挂点证据）⇒ 已登记 twin_surface.gaps·⛔ 不谎称已支持。2026-10-25 MiniMax Code 端入包轮（判据=verify.sh --platform minimaxcode 32 项全过 rc=0 + install_scripts --verify 17/17 rc=0 + platform_adaptation_check --src minimaxcode 12/12 无漂移 + pkg_cleanliness PASS 四绿）"
-   },
-   "zcode": {
-    "status": "完整",
-    "get": "规则三文件+7事件钩子+2项数据清理",
-    "manual": false
-   },
-   "doubaowork": {
-    "status": "进包ᵈ",
-    "get": "待粘贴文本",
-    "manual": true,
-    "note": "⚠️ 本端无规则目录·无 alwaysApply·唯一通道=设置里的文本框 ⇒ 粘贴+保存必须用户手动（2026-10-02 补 adapters/doubaowork/setup.sh）"
-   },
-   "autoclaw": {
-    "status": "兼容层（旧客户端）",
-    "get": "规则三文件+extensions注入插件+crontab巡检",
-    "manual": false,
-    "note": "旧 AutoClaw 客户端适配层仍在包内，可与 Zwork 并存；新客户端优先使用 Zwork。"
-   },
-   "hermes": {
-    "status": "完整",
-    "get": "规则三文件+18个插件（人格注入/路由/守卫/台账）",
-    "manual": false,
-    "note": "2026-10-11 你令去标注「未适配完毕」：已适配。依据=实盘三层全过（L1/L2/L3 各 18/18·装漏检测 18 个全在·rc=0）+ 沙箱干净装机 rc=0（脚本中心 283·分身套件 44·规则三层 3/3·插件落盘挂载 18/18）+ 声明层 5 处错配已根治（v1.3.130）+ 隔离链 6 断点已修（v1.3.129）。插件数 16→18 实盘订正（此前 capability delivered 漏登 transform-gate/verify-gate）。L2 加载层为宿主进程行为·沙箱验不了·真机验过。（原 2026-10-07「未适配完毕」标注与 2026-10-02 实装记录见 git 历史）"
-   },
-   "lobsterai": {
-    "status": "适配层进包（未适配完毕·暂不推荐）",
-    "get": "AGENTS.md 头部准则 + 4 个 OpenClaw 插件（rules 注入未完成）",
-    "manual": false,
-    "note": "2026-10-07 起明确标注未适配完毕；capability rules_inject=false，暂不推荐用户安装。platform_support=true 仅表示适配层在包内，不代表端到端完整可用。"
-   },
-   "zwork": {
-    "status": "完整（平台托管型·对账吸收）",
-    "get": "五系统文件等价物对账（端实体+平台 Memory）+setup 对账器（只读·零写入）",
-    "manual": false,
-    "note": "平台托管型第四型（06 规范 §2.7.2.1）：无 hooks/插件/cron/settings.json/rules 注入目录，唯一机制级注入位=平台 Memory Run 级注入；端分立：adapters/autoclaw=旧客户端⛔不混同。2026-10-08 zwork D3 接入轮·Qoder CN 代补（原提交声称已改 cv·实盘 diff 无此文件）"
-   },
-   "qoderdesktop": {
-    "status": "完整",
-    "get": "五系统文件+rules/常驻+AGENTS/MEMORY+settings.json 4事件20条（作者机含2探针共6/22）",
-    "manual": false,
-    "note": "2026-11-13 入包；2026-11-29 对齐 UPS 单入口+17 Stop，包内 4 事件 20 条；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
-   },
-    "antigravity": {
-     "status": "完整",
-     "get": "GEMINI.md+六件规则+原生hooks.json/skills.json+4组统一适配器",
-     "manual": false,
-     "note": "2026-11-27 入包；Google Antigravity App/IDE/CLI，规则使用 trigger:，禁止 alwaysApply。"
+  "package_version": "2.2.36",
+  "as_of": "2026-12-02",
+  "components": {
+    "system_rules": "v8.62",
+    "skills": {
+      "awaken-memory-system": "8.5.5",
+      "clock-loop": "4.23.3",
+      "daily-buddy": "3.56.1",
+      "good-good-study": "1.2.19",
+      "growth-box": "4.21.0",
+      "meta-aletheia": "3.11.1",
+      "shall-we-talk": "1.7.9",
+      "sucair": "4.20.1",
+      "system-logger": "3.20.2",
+      "triwich": "4.12.38"
     },
-    "qwen": {
-     "status": "完整",
-     "get": "四件常驻系统文件（SOUL/AGENTS/USER/MEMORY）+3事件钩子（14条）+10个Skill+联邦知识引擎+数字分身套件",
-     "manual": false,
-     "note": "2026-12-01 一等端入包；Qwen Work（千问办公）桌面 App；注册面 ~/.qwenworkcn/settings.json（3事件14命令·由端 setup 单点写·hooks_registration=setup）；注入面 awareness/main/ 固定四个文件名（⛔非目录全件常驻）；⛔stdout→模型仅 SessionStart/UserPromptSubmit 两事件（Stop 只落盘）；Windows setup.ps1 未交付。"
+    "script_system": {
+      "files": 296,
+      "version": "1.0.0"
+    },
+    "digital_twin": {
+      "as_of": "2026-10-08",
+      "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
+      "files": {
+        "devtools": 247,
+        "scripts": 16,
+        "gates": 5,
+        "k2-slice-generator": 3,
+        "hexaco": 7,
+        "guards": 4,
+        "onboarding": 4
+      },
+      "hooks_by_platform": {
+        "settings_json_ends": "UPS doenglingz_inject_prompt + Stop twin_verdict_ledger + Stop twin_changelog_guard（install_scripts 注册）",
+        "zcode": "UPS inject_prompt+position3_notify / Stop guard_zcode+level_declare+tsl_closeout（adapters/zcode/setup.sh 注册·2026-09-30 by ZCode）"
+      },
+      "note": "数字分身安装走 INSTALL §数字分身完整版单装（三阶段）；component-versions 此前 digital_twin=null 系版本对账未纳管，本条为首个登记态"
     }
-   },
-  "excluded": [
-   "qwen",
-   "teleagent"
-  ]
- }
+  },
+  "platform_support": {
+    "workbuddy": true,
+    "qodercn": true,
+    "traecn": true,
+    "minimaxcode": true,
+    "zcode": true,
+    "doubaowork": true,
+    "autoclaw": true,
+    "hermes": true,
+    "lobsterai": true,
+    "zwork": true,
+    "antigravity": true,
+    "qoderdesktop": true,
+    "qwen": true
+  },
+  "planned_platforms": [
+    "teleagent"
+  ],
+  "_note": "platform_support 以 adapters/<端>/capability.yaml 实盘集合为准：13 个适配器全部 true，表示适配层已进包，不表示端到端推荐等级；teleagent 无 capability.yaml，仅列 planned_platforms。新增端必须同步本文件、INSTALL 平台表、README。",
+  "platform_support_notes": {
+    "as_of": "2026-11-27",
+    "why": "状态表的诚实标注与 INSTALL.md 同步（⛔ 不在此处发明新口径）",
+    "ends": {
+      "workbuddy": {
+        "status": "完整",
+        "get": "规则三文件+40钩子·自动注入",
+        "manual": false,
+        "note": "hooks_event=true ⇒ install_scripts 即完整部署链①②③·⛔不需 setup.sh"
+      },
+      "qodercn": {
+        "status": "完整",
+        "get": "规则三文件+5事件钩子·UPS 单一聚合入口+宿主收讫对账",
+        "manual": false,
+        "note": "2026-11-29：UserPromptSubmit 收敛为 ups_aggregator --profile qodercn，11 provider 内部执行；Stop ups_receipt_guard 对账 bundle_id。"
+      },
+      "traecn": {
+        "status": "完整",
+        "get": "五系统文件+6 类事件钩子（25 功能件·6 探针）",
+        "manual": false,
+        "note": "标准 hook 端（注册面 ~/.trae-cn/hooks.json·6 事件 31 条命令）；2026-10-25 裁决 A「新增 traecn + traework 退役」入包，判据=verify.sh --platform traecn + platform_adaptation_check --src traecn 双绿"
+      },
+      "minimaxcode": {
+        "status": "完整",
+        "get": "五系统文件三合一（AGENTS.md + user.md + MEMORY.md）+3 事件钩子（17 条命令·Stop 走 JSON 契约适配器）",
+        "manual": false,
+        "note": "Plugin Hook 端（注册面 ~/.minimax/plugins/bulutuo-guards/hooks/hooks.json·由插件 manifest .minimax-plugin/plugin.json 的 hooks 数组声明装载·包内第 6 种注册面形态）；3 事件 17 条命令（UPS 6 + Stop 8 + SessionStart 3）·Stop 的 8 条必裹 JSON 契约适配器（宿主要求 stdout 为单个 JSON 对象·裸挂共享守卫会被判 HOOK_INVALID_OUTPUT 丢弃＝挂载在而产出不到＝假绿）；五系统文件单文件三合一（SOUL+IDENTITY+自定义指令同处 AGENTS.md·平台 MUST 拼接块）；Skill 走实体复制通道（⛔非软链）；⚠️ 长期记忆通道只对内置默认会话开放（选自定义 agent 会话拿不到长期记忆与用户画像·平台机制非本包缺陷）；分身域 5 件本端未实挂（宿主事件面无对应挂点证据）⇒ 已登记 twin_surface.gaps·⛔ 不谎称已支持。2026-10-25 MiniMax Code 端入包轮（判据=verify.sh --platform minimaxcode 32 项全过 rc=0 + install_scripts --verify 17/17 rc=0 + platform_adaptation_check --src minimaxcode 12/12 无漂移 + pkg_cleanliness PASS 四绿）"
+      },
+      "zcode": {
+        "status": "完整",
+        "get": "规则三文件+7事件钩子+2项数据清理",
+        "manual": false
+      },
+      "doubaowork": {
+        "status": "进包ᵈ",
+        "get": "待粘贴文本",
+        "manual": true,
+        "note": "⚠️ 本端无规则目录·无 alwaysApply·唯一通道=设置里的文本框 ⇒ 粘贴+保存必须用户手动（2026-10-02 补 adapters/doubaowork/setup.sh）"
+      },
+      "autoclaw": {
+        "status": "兼容层（旧客户端）",
+        "get": "规则三文件+extensions注入插件+crontab巡检",
+        "manual": false,
+        "note": "旧 AutoClaw 客户端适配层仍在包内，可与 Zwork 并存；新客户端优先使用 Zwork。"
+      },
+      "hermes": {
+        "status": "完整",
+        "get": "规则三文件+18个插件（人格注入/路由/守卫/台账）",
+        "manual": false,
+        "note": "2026-10-11 你令去标注「未适配完毕」：已适配。依据=实盘三层全过（L1/L2/L3 各 18/18·装漏检测 18 个全在·rc=0）+ 沙箱干净装机 rc=0（脚本中心 283·分身套件 44·规则三层 3/3·插件落盘挂载 18/18）+ 声明层 5 处错配已根治（v1.3.130）+ 隔离链 6 断点已修（v1.3.129）。插件数 16→18 实盘订正（此前 capability delivered 漏登 transform-gate/verify-gate）。L2 加载层为宿主进程行为·沙箱验不了·真机验过。（原 2026-10-07「未适配完毕」标注与 2026-10-02 实装记录见 git 历史）"
+      },
+      "lobsterai": {
+        "status": "适配层进包（未适配完毕·暂不推荐）",
+        "get": "AGENTS.md 头部准则 + 4 个 OpenClaw 插件（rules 注入未完成）",
+        "manual": false,
+        "note": "2026-10-07 起明确标注未适配完毕；capability rules_inject=false，暂不推荐用户安装。platform_support=true 仅表示适配层在包内，不代表端到端完整可用。"
+      },
+      "zwork": {
+        "status": "完整（平台托管型·对账吸收）",
+        "get": "五系统文件等价物对账（端实体+平台 Memory）+setup 对账器（只读·零写入）",
+        "manual": false,
+        "note": "平台托管型第四型（06 规范 §2.7.2.1）：无 hooks/插件/cron/settings.json/rules 注入目录，唯一机制级注入位=平台 Memory Run 级注入；端分立：adapters/autoclaw=旧客户端⛔不混同。2026-10-08 zwork D3 接入轮·Qoder CN 代补（原提交声称已改 cv·实盘 diff 无此文件）"
+      },
+      "qoderdesktop": {
+        "status": "完整",
+        "get": "五系统文件+rules/常驻+AGENTS/MEMORY+settings.json 4事件20条（作者机含2探针共6/22）",
+        "manual": false,
+        "note": "2026-11-13 入包；2026-11-29 对齐 UPS 单入口+17 Stop，包内 4 事件 20 条；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
+      },
+      "antigravity": {
+        "status": "完整",
+        "get": "GEMINI.md+六件规则+原生hooks.json/skills.json+4组统一适配器",
+        "manual": false,
+        "note": "2026-11-27 入包；Google Antigravity App/IDE/CLI，规则使用 trigger:，禁止 alwaysApply。"
+      },
+      "qwen": {
+        "status": "完整",
+        "get": "四件常驻系统文件（SOUL/AGENTS/USER/MEMORY）+3事件钩子（14条）+10个Skill+联邦知识引擎+数字分身套件",
+        "manual": false,
+        "note": "2026-12-01 一等端入包；Qwen Work（千问办公）桌面 App；注册面 ~/.qwenworkcn/settings.json（3事件14命令·由端 setup 单点写·hooks_registration=setup）；注入面 awareness/main/ 固定四个文件名（⛔非目录全件常驻）；⛔stdout→模型仅 SessionStart/UserPromptSubmit 两事件（Stop 只落盘）；Windows setup.ps1 未交付。"
+      }
+    },
+    "excluded": [
+      "qwen",
+      "teleagent"
+    ]
+  }
 }

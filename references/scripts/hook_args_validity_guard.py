@@ -35,6 +35,10 @@
   hook_args_validity_guard.py --self-test    # 自测（负例夹具：造非法参数 ⇒ 必须报红）
   hook_args_validity_guard.py --json
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import argparse
 import json
 import os

@@ -9,6 +9,10 @@ v0.3（2026-11-29·Qoder CN）：
 - 支持 --session/--bundle，拒绝错会话、错 round。
 - 保留 WB/Desktop 旧载体与 --code-block 兼容。
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import argparse
 import os
 import re

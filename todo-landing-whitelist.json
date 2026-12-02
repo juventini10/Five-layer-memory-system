@@ -161,6 +161,20 @@
       "fp": "e110ddf8",
       "target": "reconcile_manifest.py",
       "reason": "作者侧设计哲学模板中的历史版本/示例叙述，非包内前景承诺；目标件属作者侧工具、端运行时配置或历史物件，不应随包。"
+    },
+    {
+      "where": "references/skills/triwich/pages/p-mechanism.md:29",
+      "fp": "d51f45cf",
+      "target": "test_triwich_seal_adversarial.py",
+      "reason": "作者侧测试件（triwich evals）按分发裁剪不进包；该承诺句保留在技能页，用户侧以裁剪态为准（2026-12-02 补登）",
+      "path": "references/skills/triwich/pages/p-mechanism.md"
+    },
+    {
+      "where": "references/skills/triwich/pages/p-mechanism.md:29",
+      "fp": "d51f45cf",
+      "target": "test_triwich_decision_room.py",
+      "reason": "作者侧测试件（triwich evals）按分发裁剪不进包；该承诺句保留在技能页，用户侧以裁剪态为准（2026-12-02 补登）",
+      "path": "references/skills/triwich/pages/p-mechanism.md"
     }
   ]
 }

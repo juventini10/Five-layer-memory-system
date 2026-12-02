@@ -20,6 +20,10 @@ doubaowork_tsl_verify.py — 豆包办公端童灵TSL（会话级L7验证清单�
 
 输出：标准化TSL树 + 🔏stamp + stamps.log签发账本
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 
 import os
 import sys
@@ -34,7 +38,7 @@ SCRIPT_NAME = "doubaowork_tsl_verify"
 
 # ── 路径配置（安装时由setup.sh替换为真实路径，模板用占位符）──
 HOME = os.path.expanduser("~")
-MC_BASE = os.environ.get("BULUOTU_MC", os.path.join(HOME, "个人AI档案"))
+MC_BASE = os.environ.get("BULUOTU_MC", os.path.expanduser("[记忆共享中心]"))
 # 2026-11-28 路径归一：真身在 个人AI档案/豆包办公系统文件/USER.md，旧 ~/.doubaowork-config 仅作回退
 USER_MD = next((c for c in (os.path.join(MC_BASE, "豆包办公系统文件", "USER.md"),
                             os.path.join(HOME, ".doubaowork-config", "USER.md")) if os.path.isfile(c)),
@@ -43,7 +47,7 @@ SLICES_DIR = os.path.join(MC_BASE, "数字分身", "K2切片蒸馏", "slices")
 SPEC_MD = os.path.join(MC_BASE, "数字分身", "童灵·人格规格书.md")
 SLICE_MANIFEST = os.path.join(SLICES_DIR, "manifest.json")
 GROWTH_BOX = os.path.join(MC_BASE, "成长箱")
-AI_LIB = os.path.join(HOME, "Local_Obsidian_Vault", "2-知识库", "09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步·立场卡已迁入vault
+AI_LIB = os.path.join(HOME, "[日记仓库]", "2-知识库", "09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步·立场卡已迁入vault
 SYSLOG_DIR = os.path.join(MC_BASE, "工作日志", "系统日志")
 STAMPS_LOG = os.path.join(HOME, ".cache", "tsl_verify", "stamps.log")
 

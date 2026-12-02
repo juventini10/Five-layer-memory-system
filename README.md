@@ -1,4 +1,4 @@
-# 五层记忆系统 · 布洛陀 2.2.35 多平台版
+# 五层记忆系统 · 布洛陀 2.2.36 多平台版
 
 > **33道题，让你手上的 AI 工具真正理解你。**
 > 适配 **13 端**（包内 13 个 `capability.yaml`；TeleAgent 为规划占位，不计入支持数）——WorkBuddy / Qoder CN / Qoder Desktop / Trae CN / MiniMax Code / ZCode / 豆包办公 / Hermes / Antigravity / AutoClaw（旧客户端兼容层）/ LobsterAI（收尾中·暂不推荐）/ Zwork（AutoClaw 新客户端）/ 千问办公（Qwen Work）。
