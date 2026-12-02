@@ -59,6 +59,16 @@ _buluotuo_mc() {
 }
 MC="${_MC_ARG:-${MEMORY_CENTER:-$(_buluotuo_mc)}}"
 
+# ── sed 替换值转义（2026-12-02）：MC 含 \ & | 时裸填会替换坏（| 断表达式·& 表整段匹配）──
+_sed_repl() {
+  local v="$1"
+  v="${v//\\/\\\\}"
+  v="${v//&/\\&}"
+  v="${v//|/\\|}"
+  printf '%s' "$v"
+}
+SED_MC="$(_sed_repl "$MC")"
+
 # ── 豆包 user_skills 目录定位（多 profile 检测·默认 Default）──
 _doubao_user_skills() {
   local base="$HOME/Library/Application Support/DoubaoWork"
@@ -158,7 +168,7 @@ for t in SOUL.md IDENTITY.md USER.md MEMORY.md customPrompt.md; do
     echo -e "  ${YELLOW}[keep] ${t} 已存在，未覆盖（如需更新请手动比对 templates/${t}）${NC}"
   else
     # 占位符双形态：[记忆共享中心]（install_scripts.PLACEHOLDER 单一真源）+ {记忆共享中心}（zcode 系模板形态）
-    sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$src" > "$dst.tmp" && mv "$dst.tmp" "$dst"
+    sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$src" > "$dst.tmp" && mv "$dst.tmp" "$dst"
     echo -e "  ${GREEN}[OK] 装 $t${NC}"
   fi
 done
@@ -174,11 +184,33 @@ if [ ! -f "$PASTE_TPL" ]; then
   echo -e "${RED}[X] 包内 paste 模板缺失: $PASTE_TPL${NC}"; exit 2
 fi
 if [ "$DRY" = "1" ]; then
-  say "  [dry] 将写出 ${DST}（从 templates/paste.md·占位符替换）+ ${DST}.readme"
+  say "  [dry] 将写出 ${DST}（paste 模板 + §10-13 从 customPrompt 派生 + 占位符替换）+ ${DST}.readme"
   bytes=0
 else
   run mkdir -p "$OUT"
-  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$PASTE_TPL" > "${DST}.tmp" && mv "${DST}.tmp" "$DST"
+  # A. §10-13 派生（单一真源=templates/customPrompt.md·防两处手改漂移·2026-12-02）
+  DERIVE_SRC="$AD/templates/customPrompt.md"
+  DERIVE_BLK="${DST}.block.tmp"
+  DERIVE_TMP="${DST}.derive.tmp"
+  if [ ! -f "$DERIVE_SRC" ]; then
+    echo -e "${RED}[X] 派生源缺失: $DERIVE_SRC${NC}"; exit 2
+  fi
+  awk '/^## 10\./{f=1} f && /EOF-v3\./{f=0} f' "$DERIVE_SRC" \
+    | sed -e 's/^### /#### /' -e 's/^## /### /' > "$DERIVE_BLK"
+  _blk_lines=$(wc -l < "$DERIVE_BLK" | tr -d ' ')
+  if [ "${_blk_lines:-0}" -lt 40 ]; then
+    echo -e "${RED}[X] 派生块异常（仅 ${_blk_lines:-0} 行·源 $DERIVE_SRC）——⛔ 拒绝写残件${NC}"; rm -f "$DERIVE_BLK"; exit 2
+  fi
+  awk -v blk="$DERIVE_BLK" '
+    FNR==NR { b = b $0 "\n"; next }
+    /DERIVE:10-13 START/ { print; printf "%s", b; skip=1; next }
+    /DERIVE:10-13 END/ { skip=0; print; next }
+    !skip { print }
+  ' "$DERIVE_BLK" "$PASTE_TPL" > "$DERIVE_TMP"
+  rm -f "$DERIVE_BLK"
+  # B. 占位符替换（派生块里的花括号同批换掉）
+  sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$DERIVE_TMP" > "$DST"
+  rm -f "$DERIVE_TMP"
   # 说明文件：给人看的，⛔ 不用粘
   cat > "${DST}.readme" <<EOF
 # 豆包办公端 · 粘贴说明（**这个文件不用粘**）
@@ -194,7 +226,7 @@ else
 ## ⚠️ 关于字数上限
 
 豆包官方已公布该文本框上限为 10000 字符。
-本文件生成的待粘贴文本约 \$(wc -m < "$DST" | tr -d ' ') 字，剩余空间充足，可放心追加个人偏好。
+本文件生成的待粘贴文本约 \$(wc -m < "$DST" | tr -d ' ') 字，上限 10000 字。余量以安装器末尾提示为准；接近上限时先精简再追加。
 如果以后内容增加接近上限，安装器会自动警告。
 
 ## 怎么确认真的生效了
@@ -250,7 +282,7 @@ for s in "布洛陀-豆包办公规则" "doenglingz-slice-nav-doubao"; do
       if [ -d "$s1_dst" ]; then
         # 占位符三形态：[记忆共享中心] + {记忆共享中心} + <记忆共享中心>（端专属Skill用尖括号形态）
         find "$s1_dst" -name "*.md" -type f | while read -r f; do
-          sed -e "s|\[记忆共享中心\]|${MC}|g" -e "s|{记忆共享中心}|${MC}|g" -e "s|<记忆共享中心>|${MC}|g" "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+          sed -e "s|\[记忆共享中心\]|${SED_MC}|g" -e "s|{记忆共享中心}|${SED_MC}|g" -e "s|<记忆共享中心>|${SED_MC}|g" "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
         done
         echo -e "  ${GREEN}[OK] ${s}（端专属·直部署S1·占位符已替换）${NC}"
       fi
@@ -283,7 +315,7 @@ for s in "${GEN_SKILLS[@]}"; do
       run cp -r "$src" "$mc_dst"
       if [ -d "$mc_dst" ]; then
         find "$mc_dst" -name "*.md" -type f | while read -r f; do
-          sed -e "s|\[记忆共享中心\]|${MC}|g" -e "s|{记忆共享中心}|${MC}|g" -e "s|<记忆共享中心>|${MC}|g" "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+          sed -e "s|\[记忆共享中心\]|${SED_MC}|g" -e "s|{记忆共享中心}|${SED_MC}|g" -e "s|<记忆共享中心>|${SED_MC}|g" "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
         done
         echo -e "  ${GREEN}[OK] ${s}（通用Skill已部署到MC/技能配置/·占位符已替换）${NC}"
       fi
@@ -483,7 +515,7 @@ elif [ -e "$PATROL_DST" ]; then
   echo -e "  ${YELLOW}[keep] 巡逻脚本已存在，未覆盖（尊重作者态真身·如需更新手动比对）${NC}"
 else
   run mkdir -p "$PATROL_DST_DIR"
-  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$PATROL_SRC" > "$PATROL_DST"
+  sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$PATROL_SRC" > "$PATROL_DST"
   run chmod +x "$PATROL_DST"
   echo -e "${GREEN}  [OK] 巡逻脚本已落盘（占位符已替换）${NC}"
 fi
@@ -501,7 +533,7 @@ elif [ -n "${DOENGLINGZ_CONFIG_DIR:-}" ]; then
   echo -e "  ${YELLOW}[skip] 隔离装（DOENGLINGZ_CONFIG_DIR 已设）——launchd plist 面跳过·不写真机 LaunchAgents${NC}"
 else
   run mkdir -p "$(dirname "$PLIST")"
-  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$PLIST_TMPL" > "$PLIST"
+  sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$PLIST_TMPL" > "$PLIST"
   echo -e "${GREEN}  [OK] plist 已落位（占位符已替换）${NC}"
 fi
 
@@ -535,7 +567,7 @@ elif [ -e "$RECON_DST" ]; then
   echo -e "  ${YELLOW}[keep] 对账脚本已存在，未覆盖${NC}"
 else
   run mkdir -p "$PATROL_DST_DIR"
-  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$RECON_SRC" > "$RECON_DST"
+  sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$RECON_SRC" > "$RECON_DST"
   run chmod +x "$RECON_DST"
   echo -e "${GREEN}  [OK] 对账脚本已落盘${NC}"
 fi
@@ -550,7 +582,7 @@ elif [ -n "${DOENGLINGZ_CONFIG_DIR:-}" ]; then
   echo -e "  ${YELLOW}[skip] 隔离装（DOENGLINGZ_CONFIG_DIR 已设）——对账 plist 面跳过${NC}"
 else
   run mkdir -p "$(dirname "$RECON_PLIST")"
-  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$RECON_TMPL" > "$RECON_PLIST"
+  sed -e "s|\[记忆共享中心\]|$SED_MC|g" -e "s|{记忆共享中心}|$SED_MC|g" "$RECON_TMPL" > "$RECON_PLIST"
   echo -e "${GREEN}  [OK] 对账 plist 已落位${NC}"
 fi
 

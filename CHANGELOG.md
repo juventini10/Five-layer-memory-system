@@ -39,6 +39,7 @@
 
 ### 修复
 
+- **豆包办公安装链收口（偏好指令注入断链配套·2026-12-02·并入 2.2.36·版本号不再进位）**：①`adapters/doubaowork/setup.sh` 全量 18 处 sed 替换值加转义（记忆中心路径含 `\`、`&`、`|` 时不再替换坏；沙箱用 `/tmp/a&b|c 记忆中心` 实测逐字正确）；②端用户进框件由 `templates/paste.md` 生成，其 §10-13 改为安装时从 `templates/customPrompt.md` 派生注入（单一真源，杜绝摘要版与全文手工双维护漂移），派生块不足 40 行即 exit 2 拒写残件；③`paste.md` 加末尾哨兵 `⟦EOF-PASTE-v3.9-20261202⟧`，端用户可自证粘贴完整；④沙箱实跑进框件 8,540 字符（85.4%，余量 1,460），花括号/方括号残留 0，脱敏五查（作者称谓/个人档案路径/本机用户名/日记库路径/私人表格数值）全 0；⑤`templates/customPrompt.md` 正文未动，哨兵仍 v3.8-tpl。
 - **Windows 真机 harness 五类红收口**（v2.2.35 的 CI 实证：13 个 job 中 12 个绿，win-full 唯一红）：
   - **V9 控制台编码守卫缺位 12 件**：mirror-sync 的两条短路（字节恒等、mtime+size）使 UTF-8 控制台守卫注入永不触发，源≡包时守卫永远补不上。`_file_identical` 加 V9 前置判据（待注入件不算恒等）。另 2 件 `adapters/doubaowork` 脚本此前从未入 manifest，补登（991→993 条）。
   - **T12 组件账实不符**（`digital_twin.files.devtools` 登记 276 实盘 247、`script_system.files` 登记 326 实盘 296）：分发裁剪把件移走后，件数登记仍是完整态数字。新增 `recount_component_accounts.py` 并接入 `generate_release.py` 裁剪后重算，件数按目标树实盘算（派生量，不回写母本）。
@@ -51,7 +52,7 @@
 
 ### 发布档案（2026-12-02）
 
-- **已发布（2026-12-02）**：LAST-PUBLISHED 由 2.2.34 推进为 **2.2.35**；GitHub 公仓 `juventini10/Five-layer-memory-system` main 推进至 `24fc160`，打 annotated tag **v2.2.35**，Release 资产 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件 · 10,788,611 B · sha256 `227b483f52b55fe4693c14964a0a358cd3f15c90b7202353e7a5abfd5a7d6a10`）与对应 `.sha256`；远端下载回验字节级一致。
+- **已发布（2026-12-02）**：LAST-PUBLISHED 由 2.2.34 推进为 **2.2.35**；GitHub 公仓 `Five-layer-memory-system` main 推进至 `24fc160`，打 annotated tag **v2.2.35**，Release 资产 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件 · 10,788,611 B · sha256 `227b483f52b55fe4693c14964a0a358cd3f15c90b7202353e7a5abfd5a7d6a10`）与对应 `.sha256`；远端下载回验字节级一致。
 - **分发口径变更（自 v2.2.35 起）**：公仓按裁剪态发布（1563 文件），161 件作者侧开发工具与评测样品（triwich evals、devtools 副本、golden_samples、CI 编排等）不再进公仓，与安装包分发口径对齐；`.gitignore` / `.gitattributes` / `.package-lock` 等 5 件 git 管理件保留。
 - **候选 zip 处置**：11-30 两枚 candidate（`Buluotuo-AllPlatform-V2.2.35-candidate-20261130_192719.zip` / `_202912.zip`，1710 件、含 161 件分发排除件）已作废，移入 `_release/_superseded/` 并附 `作废说明.md`；正式交付以 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件）为准。
 - **本版装机实测**：13 端端到端矩阵 13/13 绿（teleagent 为规划占位，未计入）；zip 解压在隔离 HOME + 空 MC 首装 rc=0（豆包办公 N19 修复后 mc 742 件 · `.doubaowork-config` 9 件 · 12 Skill 到位）。
