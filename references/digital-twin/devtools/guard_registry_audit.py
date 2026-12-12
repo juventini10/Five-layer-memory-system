@@ -87,7 +87,7 @@ try:
 except ImportError:
     MANIFEST = os.path.join(DEV, "scripts_manifest.json")       # 定位器缺失 ⇒ 原式兜底
 REGISTRY = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/守卫编写规范.md")
+    "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md")
 SETTLE_MINUTES = 10   # 与 manifest_registrar 的成熟期闸门同口径
 
 # v1.2.0：Q2 dangling 的解析根（manifest 的 `path` 有三种在册形态——

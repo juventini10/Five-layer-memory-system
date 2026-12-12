@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-# Win console UTF-8 guard (auto by build chain · V9)
-try:
-    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
-except Exception: pass
 # TRUTH_OF: 脚本中心/install_ledger_reconcile.py   # 真源声明·派生面须软链指向本件
 # -*- coding: utf-8 -*-
 """install_ledger_reconcile.py v1.0.5 — install_ledger 台账对账器（幂等缓存自动追平·分叉隔离·自诊断腿）
@@ -57,6 +53,10 @@ ledger≠sha(src) 且 dst 缺→pending；dst 在且严格等于 src→auto（�
 退出码：0 正常（含"有漂移"——对账器是报告者不是门禁·拦不拦由调用方定）| 1 内部错误
 设计约束：纯 stdlib·原子写(tmp+os.replace)·append-only 台账语义不适用（缓存整体重算是设计内动作· installer 同姿势）。
 """
+# Win console UTF-8 guard (auto by build chain · V9)
+try:
+    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception: pass
 import argparse
 import hashlib
 import json

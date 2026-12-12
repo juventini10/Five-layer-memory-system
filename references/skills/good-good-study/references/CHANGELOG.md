@@ -1,13 +1,3 @@
----
-normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
-version: "1.2.19"
----
-#### 附记（2026-11-29·版本漂移收口）
-
-- **背景**：v1.2.18 / v1.2.19 两版（2026-11-16）改的是 `references/collision-consumption.md`（§六 step5 复审出口 / §10.2-4 判定分流 / §10.4 执行权边界两行），SKILL.md 正文零改动；版本号寄居于 SKILL.md frontmatter ⇒ **CHANGELOG 顶条已到 1.2.19 而 frontmatter 仍停 1.2.17**，全库账实漂移（版本真值守卫当时只判「本体内容变不抬版本」，覆盖不到「只改 references 附件」的形态）。
-- **改法**：①frontmatter 补抬至 **1.2.19**（对齐既有 CHANGELOG 顶条，不新造版本号——1.2.18/1.2.19 是既成事实）；②`version_truth_guard.sh` 增 R5 判据（CHANGELOG 顶条版本 > frontmatter 版本 ⇒ 报红），并把 duplist 的条目正则从 `^- v…` 扩到 `^#{2,4} v…` 形态（原正则只认顶格 `- v` 形态，Skill 的 `### v` 形态完全未覆盖）；③全库实扫 84 份 SKILL.md，仅本件一例，未误伤存量。
-- **验证**：frontmatter 1.2.19 ≡ CHANGELOG 顶条 1.2.19 ≡ 包面版本账 1.2.19 三面一致；`version_truth_guard` 复跑 OK；R5 负例夹具（造 CHANGELOG 顶条高于 frontmatter 必红）。
-
 ### v1.2.19 — 2026-11-16（你扩权令落地：2维边界模糊非红线类归童灵自决）
 
 - **来源**：你原话「不涉及红线和价值观的，我充分授权童灵解决」（2026-11-16·对 V-028/029 两件升级的裁定+白名单扩容二合一）。

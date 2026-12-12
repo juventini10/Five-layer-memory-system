@@ -36,7 +36,7 @@ import re
 import sys
 
 IRON = os.path.expanduser("[记忆共享中心]/记忆规则/用户基本规则-铁律版.md")
-REG = os.path.expanduser("[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/守卫编写规范.md")
+REG = os.path.expanduser("[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md")
 __version__ = "v1.0.0"
 
 # ══════════ 核证表（人工逐条回读注册表后写入·⛔未列=UNVERIFIED）══════════

@@ -104,7 +104,7 @@ def check_encoding_and_lineendings(pkg: Path) -> list:
         except (PermissionError, OSError):
             continue
 
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
 
         # BOM 检测（.sh/.py 不应有 BOM；.ps1 带 BOM 是 PowerShell 推荐做法）
         #   多 BOM 检测（2026-10-18 Loop轮·Agent B⑪根治）：win-verify.ps1 头部双 BOM 实证
@@ -141,7 +141,7 @@ def check_shebang(pkg: Path) -> list:
         except (UnicodeDecodeError, PermissionError):
             continue
 
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
 
         if suffix == ".sh":
             if not first_line.startswith("#!"):
@@ -205,6 +205,82 @@ _LP_TMP_RE = re.compile(r"/tmp/[A-Za-z0-9_\-{]")  # 具体路径才算，/tmp/* 
 _LP_CONTENT_SKIP_KEYS = ("违规", "⛔DO NOT", "禁止", "固化", "变更说明")
 _LP_TABLE_ROW_PREFIX = "|"
 
+# ── 检查⑩ 增判据常量（2026-12-12 WB端反馈#12 元问题根治·guards阶段）──
+# 病根：`startswith(pre + "/")` 这类前缀判据把分隔符硬拼成正斜杠——Windows 下
+#   realpath/relpath/relative_to 全出反斜杠 ⇒ 判据恒假 ⇒ 守卫/检查静默失效族
+#   （skill_write_gate_guard L242 实证：写入门卫自装机起从未拦截）。
+#   检查⑩ 原 /tmp/ 判据抓不到它（拼接分隔符≠硬编码绝对路径·静态看是普通字符串）。
+# 豁免（显形原则）：
+#   a) 行含 os.sep / normcase( / normpath( ——判据已是正确形或已归一；
+#   b) 自测夹具函数体（self_test/selftest/test_*/fixture 命名·合成数据非运行面；
+#      由 _SWP_FIXTURE_SKIP 开关·变异可证承重）；
+#   c) _SWP_DECLARED 声明豁免表（逐条带理由·键=文件名+行内片段·改行须重新登记防静默漂移）。
+_SWP_RE_CONCAT = re.compile(r"\+\s*[\"']/[\"']")
+_SWP_RE_CALL = re.compile(r"(startswith|endswith)\s*\(")
+_SWP_EXEMPT_KEYWORDS = ("os.sep", "normcase", "normpath")  # 不带括号：修后判据行的豁免以行尾注释声明归一（如「normpath（上行）」）·词级命中即可
+_SWP_FIXTURE_SKIP = True
+_SWP_DECLARED = (
+    # (文件名, 行内片段, 理由)——片段必须唯一锚定该判据行
+    ("plugin_path_rewrite.py", "t.startswith(pref + ",
+     "合法例外：key_for(tail) 两侧均为 AST 字符串常量（源码字面路径解析·非 fs 路径），分隔符拼接与平台无关"),
+)
+
+
+def _swp_hit(line: str) -> bool:
+    """行内是否存在 startswith/endswith(... + 分隔符字面) 形态（两段式：调用名 + 拼接分隔符）。"""
+    m = _SWP_RE_CALL.search(line)
+    if not m:
+        return False
+    return bool(_SWP_RE_CONCAT.search(line[m.start():]))
+
+
+def _swp_scan(pkg: Path) -> list:
+    """检查⑩ 增判据：.py 运行代码里的前缀判据硬拼分隔符（豁免 a/b/c 见常量注）。"""
+    issues = []
+    for f in _walk(pkg, "*.py"):
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, PermissionError, OSError):
+            continue
+        skips = set()
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            tree = None
+        if tree is not None:
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    nm = node.name.lower()
+                    if ("self_test" in nm or "selftest" in nm
+                            or nm.startswith("test_") or "fixture" in nm):
+                        skips.update(range(node.lineno,
+                                           (node.end_lineno or node.lineno) + 1))
+            # docstring 行区间 = 文档面非运行面（⛔检查器不咬文档引述的旧形态字样）
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Module, ast.FunctionDef,
+                                     ast.AsyncFunctionDef, ast.ClassDef)):
+                    body = getattr(node, "body", [])
+                    if body and isinstance(body[0], ast.Expr) \
+                            and isinstance(body[0].value, ast.Constant) \
+                            and isinstance(body[0].value.value, str):
+                        skips.update(range(body[0].lineno,
+                                           (body[0].end_lineno or body[0].lineno) + 1))
+        for i, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if _SWP_FIXTURE_SKIP and i in skips:
+                continue
+            if not _swp_hit(line):
+                continue
+            if any(k in line for k in _SWP_EXEMPT_KEYWORDS):
+                continue
+            if any(snip in line for fn, snip, _r in _SWP_DECLARED if fn == f.name):
+                continue
+            issues.append("前缀判据硬拼分隔符(检查⑩增判据): %s:%d" % (rel, i))
+    return issues
+
 
 def check_unix_path_assumption(pkg: Path) -> list:
     """检查⑩（1.6）：.md 运行时指令中硬编码 /tmp/ 具体路径且无平台声明。
@@ -223,7 +299,7 @@ def check_unix_path_assumption(pkg: Path) -> list:
     tmp_re = _LP_TMP_RE
 
     for f in _walk(pkg, "*.md"):
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
         try:
@@ -256,6 +332,9 @@ def check_unix_path_assumption(pkg: Path) -> list:
             if has_decl:
                 continue
             issues.append(f"单平台路径假设(/tmp/无平台声明): {rel}:{i+1}")
+
+    # 检查⑩ 增判据（2026-12-12）：.py 运行代码前缀判据硬拼分隔符（反馈#12 元问题）
+    issues += _swp_scan(pkg)
     return issues
 
 
@@ -296,6 +375,37 @@ _LP_ST_MUTANTS = (
 )
 
 
+def _SWP_ST_FILES(qt, sl):
+    """检查⑩ 增判据夹具（.py·chr 拼装防自污染：本件源码不得含连续「+ 分隔符字面」形态）。"""
+    return {
+        # 负例：旧形态必须开火
+        "swp_N1_neg.py": "def f(ap, pre):\n    if ap == pre or ap.startswith(pre + " + qt + sl + qt + "):\n        return 1\n",
+        # 正例·豁免a：os.sep 正确形
+        "swp_P_sep.py": "def f(ap, pre):\n    if ap.startswith(pre + os.sep):\n        return 1\n",
+        # 正例·豁免a：归一形态（normpath 关键词在判据行·镜像 memory_pointer 修后形态）
+        "swp_P_norm.py": "def f(ap, pre):\n    p = os.path.normcase(os.path.normpath(ap))\n    if p.startswith(pre + " + qt + sl + qt + "):  # rel 已 normpath 归一（上行）\n        return 1\n",
+        # 正例·豁免c：声明豁免（文件名与真实件同名→登记表按 basename 命中）
+        "plugin_path_rewrite.py": "def key_for(tail, pref):\n    if t.startswith(pref + " + qt + sl + qt + "):\n        return 1\n",
+        # 正例·豁免b：自测夹具函数体
+        "swp_P_fixture.py": "def self_test():\n    assert x.startswith(y + " + qt + sl + qt + ")\n",
+    }
+
+
+def _SWP_ST_MUTANTS():
+    """检查⑩ 增判据变异表：每条豁免/判据各配「抽掉即必翻」的反证（变异可杀·防假绿）。"""
+    return (
+        ("_SWP_EXEMPT_KEYWORDS", (),
+         ("swp_P_norm.py",), "归一豁免被抽掉（正例误伤=判据过严可见）"),
+        ("_SWP_FIXTURE_SKIP", False,
+         ("swp_P_fixture.py",), "夹具跳过被抽掉（夹具被当运行面=污染可见）"),
+        ("_SWP_DECLARED", (),
+         ("plugin_path_rewrite.py",), "声明豁免被抽掉（合法例外未显形登记=红可见）"),
+    )
+    # ⛔致盲型变异（如废掉 _SWP_RE_CONCAT 正则）不进上表：它让负例翻绿而非正例转红，
+    #   与本表「转红可证」语义不合——其杀灭职责由基线断言「负例必红 swp_N1_neg」承担
+    #   （正则被废 ⇒ 该断言必失败 ⇒ selftest RED）。
+
+
 def _selftest() -> int:
     """检查⑩ 判据自证（双向夹具·2026-11-12 补·由 three_way_gate ⑤包内行为腿每次发布随跑）。
 
@@ -327,7 +437,17 @@ def _selftest() -> int:
                 not (set(_LP_ST_POSITIVES) & base),
                 "误伤名单: %s" % sorted(set(_LP_ST_POSITIVES) & base))
 
-        for name, value, must_flip, why in _LP_ST_MUTANTS:
+        _qt, _sl = chr(34), chr(47)
+        for name, text in _SWP_ST_FILES(_qt, _sl).items():
+            (d / name).write_text(text, encoding="utf-8")
+        base = _reds()  # swp 夹具已落盘·重算基线（⛔旧 base 不含 .py 腿结果）
+        _assert("负例必红 swp_N1_neg（增判据·旧形态必抓）", "swp_N1_neg.py" in base,
+                "前缀判据增判据不开火=静默失效族无人守")
+        _swp_pos = ("swp_P_sep.py", "swp_P_norm.py", "plugin_path_rewrite.py", "swp_P_fixture.py")
+        _assert("正例必绿 增判据 4 类豁免形态", not (set(_swp_pos) & base),
+                "增判据误伤名单: %s" % sorted(set(_swp_pos) & base))
+
+        for name, value, must_flip, why in _LP_ST_MUTANTS + _SWP_ST_MUTANTS():
             original = globals()[name]
             try:
                 globals()[name] = value
@@ -343,8 +463,8 @@ def _selftest() -> int:
     if fails:
         print("SELF-TEST RED: 检查⑩ 判据自证 %d 项未过（负例必红/正例必绿/变异必红）" % len(fails))
         return 1
-    print("SELF-TEST GREEN: 检查⑩ 负例1 + 正例%d + 变异%d 全过"
-          % (len(_LP_ST_POSITIVES), len(_LP_ST_MUTANTS)))
+    print("SELF-TEST GREEN: 检查⑩ 负例1+增判据负例1 + 正例%d+增判据正例4 + 变异%d+增判据变异%d 全过"
+          % (len(_LP_ST_POSITIVES), len(_LP_ST_MUTANTS), len(_SWP_ST_MUTANTS())))
     return 0
 
 
@@ -377,7 +497,7 @@ def check_publisher_tool_leak(pkg: Path) -> list:
     """
     issues = []
     for f in _walk(pkg, "*.md"):
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
         if not (rel.startswith("references/skills/") or rel == "INSTALL.md" or rel.startswith("references/steps/")):
@@ -420,7 +540,7 @@ def check_author_path_undeclared(pkg: Path) -> list:
     markers = _DEGRADE_MARKERS + ["未随包分发", "未随本安装包分发", "作者侧", "发布者侧", "私有引擎"]
     issues = []
     for f in _walk(pkg, "*.md"):
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
         in_scope = (rel.startswith("references/skills/") or rel == "INSTALL.md"
@@ -449,6 +569,7 @@ def check_author_path_undeclared(pkg: Path) -> list:
 # ── P1 反哺检查（2026-08-11）──
 # Unix-only 模块：仅 POSIX 系统存在，Windows 上 import 即 ImportError 崩脚本
 UNIX_ONLY_MODULES = ("fcntl", "grp", "resource", "termios", "tty", "pwd", "posix")
+_UNIX_NAME_RE = re.compile(r'\b(?:' + "|".join(UNIX_ONLY_MODULES) + r')\b')
 
 
 def _is_in_try_block(tree: ast.AST, target: ast.AST) -> bool:
@@ -525,6 +646,12 @@ def check_unix_only_imports(pkg: Path) -> list:
         except FileNotFoundError:
             continue  # 文件在遍历/读取之间消失：显式跳过，不让竞态崩溃整轮检查
         except (UnicodeDecodeError, PermissionError):
+            continue
+        # 2026-12-06 批B 性能根治（1728 文件包实测本检查 45.65s=全量门禁最大单点）：
+        #   UNIX_ONLY_MODULES 仅 7 个裸名——文本内不含任何模块名 ⇒ 必无对应 Import 节点
+        #   （AST 复核判据的等价前置，⛔非放宽：命中候选仍全部过 AST + 祖先链守卫）。
+        #   动态 __import__("fcntl") 形态旧判据本就不查（只认 Import/ImportFrom 节点），不受影响。
+        if not _UNIX_NAME_RE.search(src):
             continue
         try:
             tree = ast.parse(src, filename=str(f))
@@ -652,7 +779,7 @@ def check_windows_bare_python(pkg: Path) -> list:
             continue
         # 去除 blockquote 前缀(> )，使引用块内的围栏也能被解析
         text = re.sub(r"(?m)^>\s?", "", raw)
-        rel = str(path.relative_to(pkg))
+        rel = str(path.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         for m in fence_re.finditer(text):
             lang = m.group(1).lower()
             body = m.group(2)
@@ -693,7 +820,7 @@ def check_hardcoded_center_name(pkg: Path) -> list:
     center_hint = ("记忆共享中心", "共享中心", "记忆中心", "布洛陀", "记忆共享")
     generic_hint = ("候选", "探测", "自动查找", "目录名可自定义", "for cand", "foreach ($cand")
     for f in _walk(pkg, "*.sh") + _walk(pkg, "*.ps1"):
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if "__pycache__" in f.parts or ".git" in f.parts:
             continue
         try:
@@ -748,7 +875,7 @@ def check_script_center_reachability(pkg: Path) -> list:
     rx = re.compile(r"脚本中心/([A-Za-z0-9_\-\u4e00-\u9fff][A-Za-z0-9_\-./\u4e00-\u9fff]*)")
     issues = []
     for f in _walk(pkg, "*.md"):
-        rel = str(f.relative_to(pkg))
+        rel = str(f.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if "CHANGELOG" in f.name or "__pycache__" in f.parts:
             continue
         in_scope = (rel.startswith("references/skills/") or rel == "INSTALL.md"
@@ -886,22 +1013,25 @@ def check_script_pairing_derived(pkg: Path) -> list:
                 corpus.append((f, f.read_text(encoding="utf-8", errors="ignore")))
             except Exception:
                 pass
-    blob_all = "\n".join(t_ for _, t_ in corpus)
     issues = []
     for p in sorted(_walk(pkg, "*.sh")):
         if "__pycache__" in str(p):
             continue
-        rel = str(p.relative_to(pkg))
+        rel = str(p.relative_to(pkg)).replace("\\", "/")  # v?·2026-12-12 跨端归一（Windows relative_to 反斜杠→POSIX 斜杠·与字面量判据同形）
         if p.stem in ps_stems or p.stem.replace("_", "-") in ps_stems:
             continue
         rec = ex.get(rel.replace(os.sep, "/"))  # 批次9纠偏P1: Win下rel是反斜杠, 豁免册键恒正斜杠→归一才能命中(Mac os.sep=/无副作用·回归安全)
         # 执行形引用（排除同名副本自串·判据见上批次9注）
+        # 2026-12-06 批B 性能根治（311s=全量门禁最大热点）：旧实现对每个 .sh 在**全包文本**上跑
+        #   正则 ⇒ O(sh 数 × 包文本量)≈3GB 扫描。等价前置：先按文件名字面子串筛候选件
+        #   （C 级 str in），候选件再做正则复核——正则命中必含文件名字面，判据零放宽。
         import re as _re9
         _exec_rx = _re9.compile(r"(bash\s+\S*/" + _re9.escape(p.name) + r"|sh\s+\S*/" + _re9.escape(p.name)
                                 + r"|(?<![.\w/-])\./" + _re9.escape(p.name) + r")")
-        exec_refs = [f for f, tt in corpus if f.name != p.name and _exec_rx.search(tt)]
+        _cand = [(f, tt) for f, tt in corpus if f.name != p.name and p.name in tt]
+        exec_refs = [f for f, tt in _cand if _exec_rx.search(tt)]
         onpath_strict = len(exec_refs) > 0
-        onpath_loose = p.name in blob_all
+        onpath_loose = bool(_cand)
         if not rec:
             issues.append("无 .ps1 对应且未登记豁免：%s%s" % (rel, "（在可执行引用面上=真缺口）" if onpath_loose else "（仅文档提及）"))
         elif not (rec.get("reason") or "").strip() or not (rec.get("basis") or "").strip():
@@ -1477,14 +1607,22 @@ def check_venv_platform_form(pkg: Path) -> list:
             continue
         try:
             src = f.read_text(encoding="utf-8")
-            tree = ast.parse(src, filename=str(f))
         except FileNotFoundError:
             issues.append("L4扫描竞态: %s 读取时消失" % f.relative_to(pkg))
             continue
         except OSError as exc:
             issues.append("L4扫描竞态: %s 读取失败（%s）" % (f.relative_to(pkg), exc))
             continue
-        except (UnicodeDecodeError, PermissionError, SyntaxError):
+        except (UnicodeDecodeError, PermissionError):
+            continue
+        # 2026-12-06 批B 性能根治（57s→秒级·等价前置）：判据只关心 join("bin",…,"python/pip")
+        #   形态——文本不同时含 "join" 与 "bin" 的文件必无该调用（单双引号形态均含这两段子串），
+        #   ⛔非放宽：候选件仍全套 AST + 平台派生豁免判定。
+        if not ("join" in src and "bin" in src):
+            continue
+        try:
+            tree = ast.parse(src, filename=str(f))
+        except SyntaxError:
             continue
         parents = {}
         for parent in ast.walk(tree):
@@ -1645,6 +1783,8 @@ def check_empty_or_stub_scripts(pkg: Path) -> list:
 
 
 def main():
+    import time as _time
+    _t_start = _time.time()
     if "--self-test" in sys.argv:
         rc = _selftest()
         rc_venv = _selftest_venv_platform_form()
@@ -1665,6 +1805,31 @@ def main():
 
     print(f"🔍 跨平台兼容性检查 · {pkg.name}")
     print()
+
+    # 2026-12-06 安装前置门禁瘦身（v2.2.37·端机反馈批A 出包实测）：
+    #   全量 21 项在 1700+ 文件包上 8-10 分钟，而安装前置只需两项判据
+    #   （install_scripts._surface_gate_preflight docstring 的设计意图：
+    #    检查⑭空/近空件 + P1导入守卫）。全量检查仍归发布链（generate/守卫）跑；
+    #   本模式只跑这两项，⛔不改任何判据实现、⛔不降判据强度。
+    if "--preflight-only" in sys.argv:
+        _pre = [
+            ("Unix-only导入守卫(P1)", check_unix_only_imports(pkg)),
+            ("空/近空脚本件(检查⑭)", check_empty_or_stub_scripts(pkg)),
+        ]
+        _bad = 0
+        for _name, _issues in _pre:
+            if _issues:
+                _bad += len(_issues)
+                print(f"  ❌ {_name}: {len(_issues)}项")
+                for _iss in _issues[:10]:
+                    print(f"     {_iss}")
+            else:
+                print(f"  ✅ {_name}: 通过")
+        if _bad:
+            print(f"❌ 安装前置内容门禁未通过：{_bad} 项缺陷")
+            sys.exit(1)
+        print("✅ 安装前置内容门禁通过（preflight-only·2 项）⏱ %.1fs" % (_time.time() - _t_start))
+        sys.exit(0)
 
     all_issues = []
     checks = [
@@ -1714,11 +1879,12 @@ def main():
         for _e in _LAST_EXEMPT:
             print(f"     {_e}")
     print()
+    _elapsed = _time.time() - _t_start
     if all_issues:
-        print(f"❌ 跨平台检查未通过：{len(all_issues)} 项缺陷")
+        print(f"❌ 跨平台检查未通过：{len(all_issues)} 项缺陷 ⏱ {_elapsed:.1f}s")
         sys.exit(1)
     else:
-        print("✅ 跨平台兼容性检查通过：0 缺陷")
+        print("✅ 跨平台兼容性检查通过：0 缺陷 ⏱ %.1fs（基线读数·供耗时剖面监控·§十三）" % _elapsed)
         sys.exit(0)
 
 

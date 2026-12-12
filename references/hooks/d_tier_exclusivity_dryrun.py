@@ -247,7 +247,7 @@ def drift_checks():
     # 存量红实锤：脚本中心从未有此件（FileNotFoundError=漂移对账恒红）
     if not os.path.isfile(spec):
         spec = os.path.expanduser(
-            "[记忆共享中心]/脚本中心/06-跨端适配规范.md")
+            "[记忆共享中心]/记忆蓝图/04_系统文件设计/数字分身设计哲学/06-跨端适配规范.md")
     try:
         rows = re.findall(r"^\| (D[123]) ", open(spec, encoding="utf-8").read(), re.M)
         same = sorted(set(rows)) == sorted(tiers)

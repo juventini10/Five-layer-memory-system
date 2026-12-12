@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # TRUTH_OF: 脚本中心/记忆蒸馏/shadow_append.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
-"""shadow_append.py v1.0.0 — SHADOW.md 合法写入口（解锁→段内插入→回锁·append-only 语义保护）
+"""shadow_append.py v1.1.0 — SHADOW.md 合法写入口（解锁→段内插入→回锁·append-only 语义保护）
 
 根因（与 changelog_append v1.0.0 同源）：SHADOW.md 曾被 0444 无主锁锁定，且全系统
 没有任何脚本负责解锁写入它——AI 手工 Write/Edit 必 permission denied，导致潜意识层
@@ -31,6 +31,7 @@ import sys
 
 DEFAULT_TARGET = os.path.expanduser("[记忆共享中心]/潜意识层/SHADOW.md")
 ANCHOR_PREFIX = "## 📋 日报联动"
+ANCHOR_SECTION_TITLE = "## 📋 日报联动⚠️记录"
 LOCK_MODE = 0o444
 UNLOCK_MODE = 0o644
 
@@ -92,7 +93,9 @@ def main():
 
     target = a.target
     if not os.path.exists(target):
-        fail(3, "[拒写] 目标不存在: {}".format(target))
+        fail(3, "[拒写] 目标不存在: {}\n"
+                "修法：安装器 bootstrap_runtime_state 会在缺件时建 SHADOW 空骨架；"
+                "存量机请重跑 install_scripts.py <记忆中心>，或手工建文件后重试。".format(target))
 
     # ② 读取 + 定位锚点段首行
     try:
@@ -106,8 +109,15 @@ def main():
         if ln.startswith(ANCHOR_PREFIX):
             insert_idx = i + 1  # 锚点段首行之后插入（保持倒序·最新在上）
             break
+    anchor_created = False
     if insert_idx is None:
-        fail(3, "[拒写] 未找到锚点段 '{}'——文件结构异常".format(ANCHOR_PREFIX))
+        # 缺锚点自愈（V2.2.38·端机 G-01 根治）：装机态 SHADOW.md 由 step7 从答题数据生成、
+        # 不走包内模板，锚点段不保证存在。拒写会让 daily-buddy 机械睡眠闸静默停摆，
+        # 且只在调用当下报错、不调用看不见。append-only 语义不变：只在文末追加锚点段，
+        # ⛔不改既有任一字节（历史不可篡改仍是第一性约束）。
+        src_lines = src_lines + ["", ANCHOR_SECTION_TITLE, ""]
+        insert_idx = len(src_lines) - 1
+        anchor_created = True
 
     new_lines = src_lines[:insert_idx] + block_lines + src_lines[insert_idx:]
     new_content = "\n".join(new_lines)
@@ -148,6 +158,8 @@ def main():
     if first_line not in final or ANCHOR_PREFIX not in final:
         fail(3, "[严重] 内容校验失败——插入可能丢失。从备份 {} 还原".format(backup))
     print("INSERTED 1 entry -> {}".format(target))
+    if anchor_created:
+        print("ANCHOR-CREATED '{}'（原文件无此段·已文末追加·既有条目零改动）".format(ANCHOR_SECTION_TITLE))
     print("TIME {}".format(datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
     print("HEAD {}".format(first_line))
     print("LOCK 444 ok")

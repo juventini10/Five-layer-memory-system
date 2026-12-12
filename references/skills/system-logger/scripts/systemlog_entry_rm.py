@@ -90,13 +90,14 @@ def main():
             del lines[s0:e0]
             if seal:
                 os.makedirs(CACHE, exist_ok=True)
-                # v3.19.6 口径统一：VOID 路径与 append_log_entry 自检同推导——
-                # SYSLOG_SEAL_VOID 显式覆盖 > 台账所在目录（SYSLOG_SEAL_LEDGER）> 默认缓存目录。
-                # 旧实现单认 SYSLOG_SEAL_VOID，与 append 自检"从台账目录推导"两套口径，覆盖台账
-                # 场景 VOID 认账失效（自签回验假红回归）。
+                # v3.19.7（2026-12-04·皮叔令「清缓存就丢 VOID 记录这个缺口补上」）：VOID 默认落点
+                #   从缓存目录改为**被操作日志文件所在目录**（工作日志目录）。
+                #   病源＝旧推导锚在 seal_ledger.log 的目录（默认 ~/.cache/systemlogger），
+                #   清缓存即丢 VOID 记录 ⇒ 自签回验认不到 VOID ⇒ 被删条目重新假红。
+                #   修法＝VOID 跟日志文件走（logfile 目录），两腿同源不依赖缓存存活。
+                #   SYSLOG_SEAL_VOID 显式覆盖仍优先。
                 voidp = (os.environ.get("SYSLOG_SEAL_VOID")
-                         or os.path.join(os.path.dirname(os.environ.get("SYSLOG_SEAL_LEDGER") or os.path.join(CACHE, "seal_ledger.log")),
-                                         "seal_void.log"))
+                         or os.path.join(os.path.dirname(os.path.abspath(logfile)), "seal_void.log"))
                 with open(voidp, "a", encoding="utf-8") as vf:
                     vf.write("%s\t%s\t%s\t%s\t%s\n" % (seal, time.strftime("%Y-%m-%dT%H:%M"), a.reason,
                                                         os.path.basename(logfile), os.path.dirname(os.path.abspath(logfile))))

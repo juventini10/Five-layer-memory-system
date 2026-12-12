@@ -40,6 +40,7 @@ except Exception: pass
 
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import json
+import tempfile
 import os
 import re
 import subprocess
@@ -430,7 +431,8 @@ def check(cwd):
                 "detail": "本轮键文件=%s（%s）· seal.log 末条=%s"
                           % (name, time.strftime("%H:%M:%S", time.localtime(mt)), seal_when),
                 "fix": 'python3 <triwich>/scripts/triwich_seal.py record --tool <端名> '
-                       "--text-file /tmp/triwich_block_<ts>.txt --followup \"…\" --predict \"…\" --window \"…\" --depth L<N>",
+                       "--text-file %s --followup \"…\" --predict \"…\" --window \"…\" --depth L<N>"
+                       % os.path.join(tempfile.gettempdir(), "triwich_block_<ts>.txt"),  # v0.x·2026-12-12 /tmp 归一（提示指向系统临时目录·跨端正确）
             })
         break
 

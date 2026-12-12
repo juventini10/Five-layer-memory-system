@@ -55,6 +55,8 @@ runtime_path_keys:
   - {key: blueprint,      required: false, desc: "记忆蓝图（设计哲学）·作者侧重·用户侧可缺"}
   - {key: skills,         required: true,  desc: "技能配置真源（软链源）"}
   - {key: kb_engine,      required: false, desc: "知识联邦引擎脚本面"}
+  - {key: kb_root,       required: false, desc: "知识库根（vault 探测/默认 MC/知识库·2026-12-06 声明补登）"}
+  - {key: diary_root,    required: false, desc: "日记根（vault 探测/默认 MC/日记·2026-12-06 声明补登）"}
   - {key: knowledge,      required: false, desc: "知识库（卡池）"}
   - {key: k2_slices,      required: false, desc: "K2 切片蒸馏目录"}
   - {key: twin_slices,    required: false, desc: "分身人格切片（插件读它注人格）"}

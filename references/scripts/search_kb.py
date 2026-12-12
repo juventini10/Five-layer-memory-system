@@ -3,7 +3,7 @@
 # TRUTH_OF: 脚本中心/search_kb.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """
-search_kb.py v0.3.29（2026-11-04）呈现收紧＋「」包裹：card_line 分隔符 · 去两侧空格＋锚点整段「」包裹（⚙ 工具行同规则·皮叔令「「」加上·更显眼」）；纯渲染层⛔动 title/text/id·缓存与 schema 不涉（仍 10）；test_display_contract 断言同步收紧形态 27/27；回滚点=记忆琥珀/哲学回写-20261104/
+search_kb.py v0.3.30（2026-12-02）个人资料判断层入索：新增周期索引卡检索源（PERIOD_INDEX_DIR→知识库/周期索引卡·布局回落 2-知识库/11-周期索引卡；type 白名单 period-card；SRC_MAP 加 PERIOD、_CARD_SOURCES 加周期索引卡）；背景=月报/周报/蒸馏周期件只落人读面，检索面七源皆判断型卡，个人资料无载体（实测搜「决策命中率」Top10 零命中月报）；判据承 v0.3.25 非卡族出索（流水不索、判断建卡入索）；缓存 schema 10→11 强制重建；回滚点=记忆琥珀/长期记忆链路-20261202/pre/）（search_kb.py v0.3.29（2026-11-04）呈现收紧＋「」包裹：card_line 分隔符 · 去两侧空格＋锚点整段「」包裹（⚙ 工具行同规则·皮叔令「「」加上·更显眼」）；纯渲染层⛔动 title/text/id·缓存与 schema 不涉（仍 10）；test_display_contract 断言同步收紧形态 27/27；回滚点=记忆琥珀/哲学回写-20261104/
 search_kb.py v0.3.28（2026-11-03）run 路径修复：coding 声明移第 2 行（原第 3 行=PEP263 无效位被忽略⇒python3.9 直跑伪报 Non-UTF-8·cookie/split 双夹具实证·零逻辑改动·承接 v0.3.27）
 search_kb.py v0.3.27 — 知识沉淀自动检索（v0.3.27·2026-11-02 缓存根隔离口（任务卡「压测夹具污染生产缓存」·你令按卡面施工）：新增 _doc_cache_path() 使用处求值＋KB_CACHE_DIR 覆盖缓存根，parts 与 .rebuild.lock 随 dirname 派生，一个口把「主缓存+分片+重建锁」三件一起隔离；判据形态直接承 #C0313（⛔模块级 X = os.environ.get(...) 冻结：import 先于 setenv 令隔离口永远无效⇒夹具静默回到生产缓存）；默认态逐字节不变（env 未设即原路径，schema 仍 10、⛔动检索面，weekly_miss_digest 的字符串替换耦合位保留有效）；配套 test_atomicparts_fixture 改在 tempfile 里从空缓存重建（⛔改名生产缓存⛔os.remove 旧底）并撤掉 GUARD-SKIP 回链内自动跑；同批新增 KB_NO_SERVE=1 隔离閘（实测抓出：CLI 快通道走 kb_serve daemon 不触 build_docs，夹具读者空返回假绿，閘后才是真冷路径并发重建；对 daemon 零影响）；夹具 10 项断言含「生产缓存 mtime+size 零触碰」兼作隔离口回归钉；回滚点=记忆琥珀/压测夹具隔离-20261102/）（v0.3.26·2026-11-02 锁定统一呈现（皮叔令「做」）：新增 card_line() 单一渲染器＋_card_id()／_disp() 取卡内真源字段作编号与展示标题（kb_no/concept_id/card_id＋title/topic/concept_name，⛔文件名抠号），类型词退役（#S384：代号统一后标记字段可退役；实测五字母与目录双射）、路径行退出人读层（对人零增量）、得分/命中转 KB_VERBOSE 调试档；读书卡归属段>12字整段不显、缺全局号显 — 不静默；--drill 新增认 #编号（resolve_id_arg，⛔断旧路径用法）；kb_serve 透传新字段、kb_inject_prompt 改共用同一渲染器（两出口同形）；⛔动 title/text——呈现与检索面解耦，召回零影响（id 也⛔入检索面，守 C-261）；schema 9→10；夹具 test_display_contract 16 条先红（API 不存在）后绿；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.25·2026-11-02 入库类型契约（皮叔令「符合愿景、符合检索准确率的最优解执行」）：知识池非卡四族全出索（note 99／source-checklist 47／quiz-bank 16／ledger 4），判据首次采纳 守卫/kb_index_guard.sh 既有的「穷举清单/精华摘要=非卡」定义（之前只有 INDEX 侧采纳＝规范与机制脱钩）；新增 _type_gate 三态＋未知型不静默（知识池未知＝入面＋告警，蓝图未知＝排除＋告警，经 _log_degrade corpus_unknown_type 显形）；蓝图分支改走同一契约消除双写；schema 8→9；题库与归并表在 5629 条历史查询里零命中、穷举清单 88 次命中里 55 次落尾部且前列多为对话碎片带出的噪音（逐条判后出索）；夹具转正 scripts/test_pool_type_contract.py 并首次接入 eval_health_guard 自动跑；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.24·2026-11-02 精华摘要出索：知识池入库判据加 type:note 跳过（皮叔令「精华摘要不能入检索」），note 99 件含已出索的 8 件、本批净减 91；判据选 type 字段⛔文件名后缀（后缀两套并存=命名不统一实证，且真卡名含「精华」字样会被粗匹配误伤）；承当日 QCN-20261102-002 新律——改入库判据同批升 schema 7→8 强制重建；用例 tmp-note-exclude-test 七条先红后绿（含反误伤/回归钉）；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.23·2026-11-02 文章卡片目录级出索：新增 _POOL_EXCLUDE_DIRS（判据=知识池下一层目录名，⛔source_type—article 149 张含毛选 128 张，按字段会误伤）+物理文件不动（承 C-2 归属与位置解耦纪律）+同批修 5 条 source 错指针（4 条多插一层 05-知识池/、1 条指 Downloads）并将原文《第 1 集-第一性原理》搬进 03-零碎知识；gate0 语义态同口径对照零退化；回滚点=记忆琥珀/文章卡出索-20261102/（皮叔令「文章卡片里面的卡片没有必要留，作废就是不检索」））（v0.3.22·2026-10-28 条件式 cross-encoder 重排接入 search() 出口（默认关·KB_RERANK=1 可开/--rerank 双开关·7s 硬预算·失败回退基线·gate0 18/36 逐位不变·任务卡§十六接线·版本串归正补记本次头串曾滞后 v0.3.19））（v0.3.21·2026-10-27 蓝图卡分支 text 补 title+source_files·区分型字段入检索面）（v0.3.20·2026-10-27 点名卡地板分1e-4强制入池 + type 白名单加 blueprint-card）（v0.3.19·2026-10-27 卡号可检索三刀：title编号token入text·点名并入标题保底通道·点名卡强制入池(地板分1e-4)·schema4→5强制重建·真尺14/21与改前版逐位相同零退化·生产 kb_serve 已重启验证）（v0.3.18·2026-10-22 Win反馈单V2 N-1：目录名形态归一兜底 _norm_layout_walk·候选链全miss后按 normalize(空格→-) 逐段扫描+漂移显形，根治历史空格形态实盘检索源静默不可达·配套实现 --status 真分支（原死接口被当查询词吃·E-1 状态头机检取）·负例夹具N1五测+E1三测·回滚点=记忆琥珀/fbkV2-fix-20261022/）（v0.3.17·2026-10-17 模块C库容治理：C-2 非卡入库排除表(_NONCARD_EXCLUDE)+缓存schema4·C-5 成长箱纯元块结构过滤(_is_meta_block·标题黑名单弃用改物理判据)·gate0 71%/0.638 前后对照零退化·回滚点=记忆琥珀/模块C-白名单-bak-20261017/）（v0.3.16·2026-10-16 门3换参 K_RRF 60→30·NDCG+3.5pp零Recall代价·标题保底floor机理·真尺n=21验证·回滚点=记忆琥珀search_kb_v0.3.15_K60_改前·母卡§八门3节）（v0.3.15·2026-10-13 技能卡专属分支·任务卡T3 判据预注册见工单§8）（v0.3.14·2026-10-07 CLI实跑落trail·原则17机械锚补全）（前值 v0.3.13·2026-10-05 布局+引擎根双自适应·P2 G4 检索面修复）（第二刀·BM25式+路由加权+ bge 向量 RRF 融合；v0.3 实体直通+单一真源）
 职责: 任务描述 → ①意图路由（5类型查路由表）→ ②检索（路由加权×3 + 词面命中×IDF + 向量余弦）
@@ -121,6 +121,16 @@ _MODEL_CACHED_ = (
 # ── 降级账本单一常量（2026-09-10 根治）：原重投块/钩子各写 scripts/logs/，
 #    而 _log_degrade() 写引擎根 logs/ → 降级事件分叉成两本账，只看一份=判断残缺。──
 _DEGRADE_LOG = os.path.join(_ENGINE_DIR, "logs", "kb_degrade.jsonl")
+# ── 低置信标注（2026-12-12 WB端2.2.36反馈#5 第二项·吸收端侧建议）──
+# 病根：缺 numpy/sentence_transformers 时降级纯 BM25，关键词兜底返回的 Top-1 与查询语义无关
+#   （端侧实测：查「跨端适配/反馈/通用性」命中 tencent-meeting-skill——库空+关键词兜底=假命中）。
+# 机理：_LAST_SEM_OK 由 rank_mixed 每次刷新——语义融合完成才置 True，任何降级早退分支保持 False；
+#   main() 在「有候选 ∧ 语义层降级 ∧ 候选数<阈值」时打印低置信行（⛔只加文案不判条件=本条红线）。
+# 阈值=3 的依据（可解释）：义务⑧契约取 top-5 锚点；BM25 关键词兜底在 <3 命中时区分度接近噪声
+#   （IDF 加权下单/双词面巧合即可凑出 1-2 条·端侧 tencent-meeting-skill 假命中即此形态），
+#   连契约所需 5 锚的一半都凑不齐 ⇒ 标「低置信·勿据此决策」，⛔不撤结果（显形优于隐藏）。
+_LOW_CONF_MIN = 3
+_LAST_SEM_OK = True  # 模块级语义态（rank_mixed 每次检索刷新·初始 True=未跑时不误标）
 
 
 def _env_missing_deps():
@@ -243,6 +253,7 @@ CONCEPT_DIR = os.path.join(_MC, "知识库", "概念卡")
 AILIB_DIR = os.path.join(_MC, "知识库", "AI学习库")
 GROWTH_DIR = os.path.join(_MC, "成长箱", "learnings")
 BLUEPRINT_INDEX_DIR = os.path.join(_MC, "知识库", "蓝图索引卡")  # 2026-09-08 数字分身增强计划阶段1.3：蓝图索引卡检索源接入
+PERIOD_INDEX_DIR = os.path.join(_MC, "知识库", "周期索引卡")  # 2026-12-02 长期记忆链路批1：个人资料判断层入索（月报/周报/蒸馏周期件→period-card）
 # ── 布局自适应（2026-10-05 P2 处方①·G4 命门）──
 # 原状：_find_mc() 正确解析出记忆中心，但下方各检索源目录名只用端用户态布局
 #       （知识库/知识池 等），作者机上这些目录不存在 ⇒ 候选恒 0 且 rc=0 静默。
@@ -255,6 +266,7 @@ _LAYOUT_ALT = {
     "AILIB_DIR": ("[日记仓库]", "2-知识库", "09-AI学习库"),  # 2026-10-12 C''波次2迁入vault(卡内部台账·旧位软链为72h缓冲)
     "GROWTH_DIR": ("[记忆共享中心]", "成长箱", "learnings"),
     "BLUEPRINT_INDEX_DIR": ("[日记仓库]", "2-知识库", "10-蓝图索引卡"),
+    "PERIOD_INDEX_DIR": ("[日记仓库]", "2-知识库", "11-周期索引卡"),
     # 2026-10-06 布局第三形态落位（键20261006_171708后·皮叔令"未闭环的尝试去做"）：
     #   原 "[日记仓库]" 为未解析占位符（join 后 = ~/[日记仓库]/… 字面路径·永不存在）
     #   → POOL/NOTES/CONCEPT/BLUEPRINT 四检索源自布局机制上线起恒不可达（每跑必⚠️）。
@@ -358,9 +370,35 @@ for _nm, _alt in _LAYOUT_ALT.items():
         _resolved, _drifted = _norm_layout_walk(_roots, _alt[1:])
     if _resolved:
         globals()[_nm] = _resolved
-        _LAYOUT_DIAG.append(("%s 目录名形态漂移命中(%s)" % (_nm, os.path.basename(_resolved))) if _drifted else ("%s 回落作者态" % _nm))
+        # v0.3.28 分诊（2026-12-12 WB端2.2.36反馈#5 吸收·端侧修法 2026-12 实跑生效）：
+        #   「库在位但 0 张」与「路径根本没配」在旧口径同形（都落到"两种布局均缺失"或
+        #   误报"回落作者态"）——端侧实际发生过一次误判：把库空当成路径配错去排查路径。
+        #   分开显形：📭 = 目录在位但 0 张/无特征卡（库空·非路径故障·路径=…）；
+        #   ⚠️ = 候选链与主形全部不存在（检索源不可达·查安装/配置）。
+        _resolved_alive = (any(_feat in f for f in os.listdir(_resolved)) if _feat
+                           else bool(os.listdir(_resolved)))
+        if not _resolved_alive:
+            _LAYOUT_DIAG.append("📭%s 在位但 0 张（库空·非路径故障·路径=%s）"
+                                % (_nm, _resolved.replace(os.path.expanduser("~"), "~")))
+        else:
+            _LAYOUT_DIAG.append(("%s 目录名形态漂移命中(%s)" % (_nm, os.path.basename(_resolved))) if _drifted else ("%s 回落作者态" % _nm))
     else:
-        _LAYOUT_DIAG.append("⚠️%s 两种布局均缺失（检索源不可达）" % _nm)
+        # 主形 _cur 在位但空（候选链用 vault 命名·主形装机命名不在链上·两形都要分诊）
+        if os.path.isdir(_cur):
+            _LAYOUT_DIAG.append("📭%s 在位但 0 张（库空·非路径故障·路径=%s）"
+                                % (_nm, _cur.replace(os.path.expanduser("~"), "~")))
+        else:
+            _empty_dir = None  # 候选链上「存在但空/无特征件」的目录（📭 分诊用）
+            for _root in _roots:
+                _c = os.path.join(_root, *_alt[1:])
+                if os.path.isdir(_c):
+                    _empty_dir = _c
+                    break
+            if _empty_dir:
+                _LAYOUT_DIAG.append("📭%s 在位但 0 张（库空·非路径故障·路径=%s）"
+                                    % (_nm, _empty_dir.replace(os.path.expanduser("~"), "~")))
+            else:
+                _LAYOUT_DIAG.append("⚠️%s 两种布局均缺失（检索源不可达）" % _nm)
 if _LAYOUT_DIAG:
     print("🧭 布局自适应: " + " ｜ ".join(_LAYOUT_DIAG), file=sys.stderr)
 # ── 引擎根自适应（2026-10-05 P2 处方②·归因后实施·steps/p2_7_diag.py 实测）──
@@ -666,6 +704,8 @@ def rank_mixed(scores, task, entity_docs=None, docs=None, allowed=None):
     # 原顺序先 load 63MB JSON（解析后 ~500MB RAM），模型明明不可用也白扛 500MB，
     # 内存压力边境线上被 macOS/沙箱非确定性 SIGKILL(137)（时活时死·插桩实测复现）。
     # 模型缺失/内存不足 → 纯 BM25 毫秒级返回，内存足迹 ~100MB，永不断粮。
+    global _LAST_SEM_OK
+    _LAST_SEM_OK = False  # v0.3.28 低置信：进入即置降级态·语义融合完成后才置 True（下方唯一置 True 位）
     ok, why = _model_available()
     if not ok:
         print(f"⚠️ 向量检索降级：{why}（纯 BM25）", file=sys.stderr)
@@ -795,6 +835,7 @@ def rank_mixed(scores, task, entity_docs=None, docs=None, allowed=None):
             _tg.append((s, p, d, matched))
         merged = _tg
     merged.sort(key=lambda x: -x[0])
+    _LAST_SEM_OK = True  # 语义 RRF 融合全程走完（BM25∪向量双路·低置信判据的唯一置 True 位）
     return merged
 
 # ── 知识路由表（v3·2026-08-07 实测重定·意图路由优先于向量） ──
@@ -808,7 +849,7 @@ ROUTE_TABLE = [
     {
         "name": "评估/决策",
         "keywords": ["评估", "决策", "判断", "靠谱", "方案", "选择", "值不值", "验证", "分析", "风险", "对比"],
-        "sources": ["AILIB", "CONCEPT"],
+        "sources": ["AILIB", "CONCEPT", "PERIOD"],
     },
     {
         "name": "系统建设/工程",
@@ -823,7 +864,7 @@ ROUTE_TABLE = [
     {
         "name": "健康/复盘",
         "keywords": ["复盘", "睡眠", "精力", "健康", "日记", "周报", "月报", "疲劳", "早起", "情绪", "冥想", "总结"],
-        "sources": ["AILIB", "NOTES", "POOL", "SKILL"],
+        "sources": ["AILIB", "NOTES", "POOL", "SKILL", "PERIOD"],
     },
 ]
 
@@ -964,6 +1005,7 @@ def _glob_patterns():
         os.path.join(AILIB_DIR, "*.md"),
         os.path.join(GROWTH_DIR, "*.md"),
         os.path.join(BLUEPRINT_INDEX_DIR, "*.md"),
+        os.path.join(PERIOD_INDEX_DIR, "*.md"),  # 2026-12-02 批1：周期索引卡（指纹/分片同清单，漏此则卡改动不触发重建）
         os.path.join(_MC, "技能配置", "*", "SKILL.md"),
     ]
 
@@ -996,6 +1038,7 @@ _POOL_EXCLUDE_DIRS = {"文章卡片"}
 #   两向不同但都⛔沉默，与「空壳目录静默消失／注入静默失效」同族病的治法。
 _POOL_CARD_TYPES = {"reading-card"}
 _BLUEPRINT_CARD_TYPES = {"blueprint-index", "blueprint-card"}
+_PERIOD_CARD_TYPES = {"period-card"}  # 2026-12-02 批1：周期索引卡（月报/周报/蒸馏件判断层）
 _KNOWN_NONCARD_TYPES = {"note", "source-checklist", "quiz-bank", "ledger", "reference"}
 
 
@@ -1068,7 +1111,7 @@ def build_docs():
         try:
             if os.path.isfile(_cache_file):
                 c = json.load(open(_cache_file, encoding="utf-8"))
-                if c.get("schema") == 10 and c.get("fingerprint") == fp and isinstance(c.get("docs"), dict):
+                if c.get("schema") == 11 and c.get("fingerprint") == fp and isinstance(c.get("docs"), dict):
                     return c["docs"]
         except Exception:
             pass  # 缓存损坏=视作未命中，走全量重建
@@ -1118,7 +1161,7 @@ def build_docs():
                     break
                 docs.update(json.load(open(partf, encoding="utf-8")))
             if _ok and docs:
-                _atomic_write_json(_cache_file, {"schema": 10, "fingerprint": fp, "docs": docs})
+                _atomic_write_json(_cache_file, {"schema": 11, "fingerprint": fp, "docs": docs})
                 for _old in glob.glob(os.path.join(parts_dir, "part_*.json")):
                     _stem = os.path.basename(_old)
                     try:
@@ -1137,7 +1180,7 @@ def build_docs():
     docs = _build_docs_full()
     try:
         os.makedirs(os.path.dirname(_cache_file), exist_ok=True)
-        _atomic_write_json(_cache_file, {"schema": 10, "fingerprint": fp, "docs": docs})
+        _atomic_write_json(_cache_file, {"schema": 11, "fingerprint": fp, "docs": docs})
     except Exception:
         pass  # 缓存写失败不阻断检索主流程（下次重建即可）
     return docs
@@ -1305,6 +1348,41 @@ def _build_docs_full():
                    "cat": " ".join(tags), "src": "蓝图索引卡",
                    "summary": summary or title, "usage": str(_use or ""), "trust": trust_of(fm), **_disp(fm, "蓝图索引卡", base)}
 
+    # 周期索引卡（2026-12-02 长期记忆链路批1）：个人资料的判断层进门
+    # 设计依据：月报/周报/蒸馏件此前只在人读面，检索面七源皆判断型卡，个人资料无载体。
+    #   判据同 v0.3.25 非卡族出索——流水（日记/系统日志原文）不索，判断（周期结论）建卡入索。
+    for p in glob.glob(os.path.join(PERIOD_INDEX_DIR, "*.md")):
+        base = os.path.basename(p)
+        if base.startswith("00-"):  # 跳过格式规范等元文件
+            continue
+        try:
+            raw = open(p, encoding="utf-8").read()
+        except OSError:
+            continue
+        fm = parse_fm(raw)
+        _g = _type_gate(fm.get("type", [""])[0], _PERIOD_CARD_TYPES)
+        if _g != "card":
+            if _g == "unknown":
+                _unknown.add("周期:" + (fm.get("type", [""])[0] or "(缺type)"))
+            continue
+        title = fm.get("title", [base.replace(".md", "")])[0]
+        summary = fm.get("summary", [""])[0]
+        tags = fm.get("tags", [])
+        body = re.sub(r"^---\n.*?\n---\n", "", raw, flags=re.S)[:600]
+        # 承重字段优先：judgment_changes > error_pattern > lessons > summary
+        text = (str(title) + " " + os.path.splitext(base)[0] + " "
+                + " ".join(str(x) for x in [fm.get("period", [""])[0], fm.get("period_type", [""])[0], fm.get("rating", [""])[0]])
+                + " " + " ".join(str(x) for x in fm.get("judgment_changes", []))
+                + " " + " ".join(str(x) for x in fm.get("error_pattern", []))
+                + " " + " ".join(str(x) for x in fm.get("lessons", []))
+                + " " + str(fm.get("energy_bias", [""])[0])
+                + " " + " ".join(str(x) for x in fm.get("source_files", []))
+                + " " + summary + " " + " ".join(tags) + " " + body)
+        docs[p] = {"title": title, "text": text,
+                   "cat": " ".join(tags), "src": "周期索引卡",
+                   "summary": summary or title, "usage": "", "trust": trust_of(fm),
+                   **_disp(fm, "周期索引卡", base)}
+
     # Skill 一手 SKILL.md：工程类第一优先级知识源（方案 v3 §3.1）
     for p in glob.glob(os.path.join(_MC, "技能配置", "*", "SKILL.md")):
         if not os.path.isfile(p):
@@ -1444,7 +1522,7 @@ def search(task, k=K, rerank=None):
     idf = idf_scores(docs, terms)
 
     # 路由加权：桶第一优先级源 ×3（写作桶=pool_books 书级；其他桶=sources[0] 源级——2026-08-07 补齐设计-实现差）
-    SRC_MAP = {"POOL": "知识池", "NOTES": "读书笔记", "AILIB": "立场卡", "CONCEPT": "概念卡", "SKILL": "Skill", "GROWTH": "成长箱", "BLUEPRINT": "蓝图索引卡"}  # 2026-09-08 蓝图索接卡接入
+    SRC_MAP = {"POOL": "知识池", "NOTES": "读书笔记", "AILIB": "立场卡", "CONCEPT": "概念卡", "SKILL": "Skill", "GROWTH": "成长箱", "BLUEPRINT": "蓝图索引卡", "PERIOD": "周期索引卡"}  # 2026-12-02 批1：周期索引卡接入（个人资料判断层）
     allowed = set()
     boost_srcs = set()
     for b, _ in buckets:
@@ -1482,6 +1560,8 @@ def search(task, k=K, rerank=None):
             s *= ROUTE_BOOST  # 桶第一优先级源（评估→立场卡/工程→概念卡/方法→读书笔记/健康→立场卡）
         elif p in entity_docs:
             s *= ENTITY_BOOST  # 实体素材小加权（不抢方法论主位）
+        elif d["src"] == "周期索引卡":
+            s *= 1.5  # 2026-12-02 批1：周期卡基础权重略高于同分长度，治「判断卡被长篇立场卡压出可见区」
         scores.append((s, p, d, matched))
 
     scores = rank_mixed(scores, task, entity_docs, docs=docs, allowed=allowed)  # B''：传全库+源白名单
@@ -1646,7 +1726,7 @@ def _disp(fm, src, base=""):
     return out
 
 
-_CARD_SOURCES = ("知识池", "立场卡", "概念卡", "蓝图索引卡")   # 五类卡牌（Skill/成长箱不属卡）
+_CARD_SOURCES = ("知识池", "立场卡", "概念卡", "蓝图索引卡", "周期索引卡")   # 六类卡牌（Skill/成长箱不属卡）
 
 # 人读字段清单（单一真源）：serve 按此白名单透传、注入层按命中全量透传、card_line 按此渲染。
 #   病根（2026-11-02 实测抓出）：注入层把 serve 命中重拼成只含 src/title/summary/usage 的 dict，
@@ -1897,6 +1977,12 @@ def main():
                             _qt2.append_trail(_task0, _pscores, [b for b in _resp.get("buckets", [])], source="serve", nat=_resp.get("nat"))  # A4修正:nat在daemon进程生成,经协议透传(本地_NAT恒None)
                         except Exception:
                             pass  # 观测层不阻断（对齐 _log_cli_trail）
+                    # P2-15（remediation 2026-12-12）：快通道同口径低置信标注——
+                    #   daemon 正常应答时按响应 sem_ok 字段判定（缺字段=旧 daemon·按 True 处理不误标）
+                    _n_hits = len(_resp.get("hits") or [])
+                    if _n_hits and not _resp.get("sem_ok", True) and _n_hits < _LOW_CONF_MIN:
+                        print("⚠️ 低置信·勿据此决策：语义层降级（纯 BM25 关键词兜底）且候选仅 %d 条（<%d）"
+                              "——候选可能仅词面巧合、与查询语义无关，⛔据此下结论" % (_n_hits, _LOW_CONF_MIN))
                     print(f"\nTop-K={K} · 快通道（kb_serve 常驻引擎·异常自动回退冷路径）")
                     return 0
         except Exception:
@@ -1908,6 +1994,12 @@ def main():
     if not scores:
         print("⚠️ 0 候选——检索源不可达或语料为空（⛔ 不代表库里没有，勿据此判定）"
               + ("；诊断: " + " ｜ ".join(_LAYOUT_DIAG) if _LAYOUT_DIAG else ""))
+    elif scores and not _LAST_SEM_OK and len(scores) < _LOW_CONF_MIN:
+        # v0.3.28 低置信（WB端反馈#5）：纯 BM25 关键词兜底 + 候选不足阈值 ⇒ 与查询语义
+        # 无关的假命中高发（端侧实证 tencent-meeting-skill）——显形警示，⛔不撤结果。
+        print("⚠️ 低置信·勿据此决策：语义层降级（纯 BM25 关键词兜底）且候选仅 %d 条（<%d）"
+              "——候选可能仅词面巧合、与查询语义无关，⛔据此下结论"
+              % (len(scores), _LOW_CONF_MIN))
     print(f"任务: {task}\n")
     budget = int(os.environ.get("KB_CHAR_BUDGET", CHAR_BUDGET))
     used = 0

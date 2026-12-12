@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# drift_check_remind.py v1.4 — 童灵漂移告警器（四判据：体检到期 + 飞轮断链 + 童灵验收抽查断链 + 谓词契约族漂移 + 弹窗触达）
+# drift_check_remind.py v1.5 — 童灵漂移告警器（四判据：体检到期 + 飞轮断链 + 童灵验收抽查断链 + 谓词契约族漂移 + 弹窗触达）
+# v1.5: 2026-12-02 (Qoder Desktop·验收抽查断链根治批)——判定③补认 V- 行记录人=你
+#   （review_ingest.py 回写行·旧逻辑只认 M- 确认人列）；告警消息改指回写命令（生成端已有，
+#   缺的是回写端：你复核完一条命令落账，告警自清）。
 # v1.4: 2026-10-09 (Qoder CN·你「按三明智建议继续下一步」批·S1087分诊落地)——新增判定④「谓词契约族漂移」：
 #   跨作者字符串契约（文档填法值↔消费者脚本==判等）文档侧锚丢失而消费侧仍判等→告警。
 #   分诊判据（S1087）：只巡 跨作者×非自写自读 的族——107候选点筛出3族(1强2弱)，其余豁免（自写自读/运行时输入判词）。
@@ -128,7 +131,13 @@ def last_acceptance_review_date() -> tuple[date | None, str]:
         # v1.2（2026-10-26 H-1 根治）：确认人口径要求裸名「你」，但历史实填存在
         # `你（本窗✓第二组·2026-10-17）` 这类括注形态；精确等值会让判定③静默不激活
         # （=抽查提醒长期不响的实测根因），故改前缀匹配；裸名口径由 build_spotpack 侧显形提示收敛。
-        if len(cells) >= 7 and cells[6].startswith("你"):
+        # v1.5（2026-12-02·验收抽查断链根治批）：补认 V- 行的你确认——
+        # V- 段（8字段）记录人在拆分后索引 8（0='' 1=判定ID 2=日期 … 7=依据 8=记录人），
+        # review_ingest.py 回写追加的「抽查确认」V- 行记录人=你，旧逻辑只认 M- 行索引 6
+        # ⇒ 回写后判定③仍看不见告警永不清（断链的最后一环）。
+        is_v = len(cells) > 1 and cells[1].startswith("V-")
+        who = cells[8] if (is_v and len(cells) >= 9) else (cells[6] if len(cells) >= 7 else "")
+        if who.startswith("你"):
             try:
                 dates.append(datetime.strptime(cells[2], "%Y-%m-%d").date())
             except ValueError:
@@ -275,7 +284,9 @@ def main() -> int:
             lines.append(
                 f"🔴 童灵验收抽查断链（{today.isoformat()}）: 距你最近一次抽查童灵验收判定 {acc_d.isoformat()} 已 {acc_gap} 天"
                 f"（阈值 {ACCEPTANCE_GAP_DAYS}）。童灵连续做验收判定但你长期未抽查→可能积累误判→"
-                "动作=从合并台账抽取近期童灵判定记录交你抽查（对齐去重/融合机制§八严重问题标准）。"
+                "动作=复核 steps/ 下最新抽检包（含合并操作抽查段）→ 一条命令回写 "
+                "`python3 数字分身/scripts/review_ingest.py --pack <包> --merge-all-ok --cards-all-ok`"
+                "（判错用 --merge-wrong/--card-wrong 带理由）→ 本告警自清。"
             )
     # acc_d is None时静默跳过（合并台账不存在或无你确认记录=判定③未激活·不告警·不误报）
 

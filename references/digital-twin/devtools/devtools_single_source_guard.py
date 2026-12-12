@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # TRUTH_OF: 脚本中心/守卫/devtools_single_source_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
-r"""devtools_single_source_guard.py — devtools 单一真相源守卫（2026-10-17 补判据⑧ 消费侧引用面；Hermes 端 · 2026-10-03 立 · v1.1 2026-10-05 加判据①b/③b/③c · v1.2 加真源缺单元腿 · v1.3 加判据⑤ 跨树软链＋判据⑥ 幽灵波浪号目录 · v1.4（2026-10-06）对照集实盘枚举（F3））
+r"""devtools_single_source_guard.py — devtools 单一真相源守卫（2026-10-17 补判据⑧ 消费侧引用面；Hermes 端 · 2026-10-03 立 · v1.1 2026-10-05 加判据①b/③b/③c · v1.2 加真源缺单元腿 · v1.3 加判据⑤ 跨树软链＋判据⑥ 幽灵波浪号目录 · v1.4（2026-10-06）对照集实盘枚举（F3） · v1.5（2026-10-17）判据⑧ 消费侧引用面 · v1.6（2026-12-03 · 081323504）判据⑨ 树内同名不等体＋门面 rc 分派（该批未抬版，本批追平） · v1.7（2026-12-03 本批）判据⑨ 行级放行收紧：路径词族⛔不再按行放行 · v1.8（2026-12-03 收尾批）投影链对守卫自身的两处自指损坏根治（`_DEIDENT_MAP` 改纯 ASCII 转义＋夹具路径改不可折叠中性名）＋防复发腿 F46/F47/F48/F49＋**自测面 rc 谎绿根治**（原分派只认 --gate ⇒ 自测红也 rc=0） · v1.9（2026-12-04 D15 断源批）判据⑨ 基线模板去硬编（新入册只给『未取证·待填』形式，⛔代写具体证据／拄他件行号）＋`_reason_defect`/`_reason_is_unverified` 两条自检＋未取证条目⛔换 ⚪＋夹具 F50-F55）
 
 ═══ 病根（2026-10-03 逐层取证·非推测）═══
 `runtime_paths.json` 的 `devtools` 指向 `脚本中心/`，而布洛陀脚本族历史上散落
@@ -22,7 +22,7 @@ r"""devtools_single_source_guard.py — devtools 单一真相源守卫（2026-10
 ✅ 承认 `脚本中心/` = `runtime_paths.devtools` = **唯一真相源**（已由解析判据确立），
    据此对另一处做**只读化**判定，而不是靠自觉"记得别往那边写"。
 
-═══ 判据清单（全机械可跑·①／①b／②／③／③b／③c／④／⑤／⑥／⑦／⑧）═══
+═══ 判据清单（全机械可跑·①／①b／②／③／③b／③c／④／⑤／⑥／⑦／⑧／⑨）═══
 ① **功能完整性**：对两处同名件做**函数集合差集**——
    若「非真相源」独有函数数 > 「真相源」独有函数数 ⇒ 真相源是**降级副本**，
    ⛔ 必须换回（这是 08-03 事故的机械化检测）。
@@ -59,10 +59,32 @@ r"""devtools_single_source_guard.py — devtools 单一真相源守卫（2026-10
    病根实证：写死 `[脚本中心, 开发工具]` ⇒ `gate_runner.py` 在「脚本中心 vs 数字分身/devtools」分叉
    而本守卫取不到该对照 ⇒ **判据③ 全绿=假绿**（系统对"错"有判据，对"漏"没有判据）。
 
+⑨ **树内同名不等体**（v1.6·2026-12-03 081323504 立 · v1.7 本批收紧放行口径）：真源树**内部**
+   `脚本中心/` 根（装机态压平落点）↔ `守卫|记忆蒸馏|分身|scripts|data/`（开发真源）的同名实体。
+   放行口径（本批收紧）：差异行**只**四类算形态——纯注释行、docstring 首行、构建链 Win-UTF8
+   注入块、真源声明头；后两类按**具体特征串**判，且注入块⛔只靠白名单而是**整块剥掉再比**。
+   ⛔ 路径词（脚本中心/开发工具/档案根/发布库…）列进行级放行集：真逻辑行大量含这些词，
+   放行＝把「兜底路径被改」这类真分叉一起洗掉（实证见 `_INTRA_FORM_SUBSTR` 上方·净增 29 对）。
+   等价改写需求走 `_normalize_form`（已知变换建模后归一再比），⛔ 回到按行放行。
+   ⑨-自指（v1.8·2026-12-03 收尾批）：本判据的**归一表与夹具本身也是投影链的改写对象**——
+   `_DEIDENT_MAP` 按明文写时会被 deident 改到定义体自身（实测包内三面丢「你」条＋得重复键
+   ⇒ 包内归一失效＝静默变严假红），夹具里的真实路径会被 `relocate_rules` 的压平规则折成同串
+   （实测包内 F42 两侧一致 ⇒ 47/48 红，F44 更退化成恒过夹具）。修法＝映射键值全用纯 ASCII
+   unicode 转义、夹具一律中性名并保留深度差；自证＝F46/F46b/F47/F49/F49b 五腿
+   （源≡包语义恒等＋⛔恒过夹具）。同批根治 `__main__` 分派只认 `--gate` 导致
+   **自测红而 rc=0** 的谎绿（现自测面与门禁面一律忠实返回自身 rc）。
+
 出口：rc=0 全绿 / rc=1 有缺口（逐条列出 + 修法）
-收口判据（2026-10-05 起）：**六指标同零** = fork／body_drift／shadow_tree／dup_surface／cross_tree／ghost_dir
-用法：python3 devtools_single_source_guard.py [--strict] [--json] [--self-test]
-   （--json 含 end_configs／ref_checked／dead_ref_count／bridge_ref_count 四字段，
+收口判据（2026-12-03 起）：**七指标同零** = fork／body_drift／shadow_tree／dup_surface／cross_tree／ghost_dir／intra_live_fork
+   末项 `intra_live_fork`＝判据⑨「树内同名不等体」：判据⑦ 的实盘枚举把真源自身子树剪掉
+   （`ra.startswith(live_abs + os.sep)` → continue）⇒ `脚本中心/` 根（安装器压平落点）↔
+   `脚本中心/守卫|记忆蒸馏|分身/`（开发真源）的同名不等体此前**结构性看不见**
+   （2026-12-03 实测 104 对，本守卫作者机 `--gate` 仍报全绿＝判据⑦ 自述的
+   「系统对『错』有判据、对『漏』没有判据」在本件身上复发）。
+用法：python3 devtools_single_source_guard.py [--strict] [--json] [--self-test] [--gate]
+       [--update-intra-baseline]
+   （--gate＝门禁面忠实 rc；--update-intra-baseline＝显式把判据⑨ 存量写棘轮基线，⛔检查器不自写。
+     --json 含 end_configs／ref_checked／dead_ref_count／bridge_ref_count 四字段，
      dead_ref_count 供注入链健康对账，bridge_ref_count 供批E 拆链前置断言取数）
 """
 from __future__ import annotations
@@ -75,8 +97,10 @@ import ast
 import argparse
 import hashlib
 import json
+import atexit
 import os
 import re
+import shutil
 import sys
 
 HOME = os.path.expanduser("~")
@@ -513,6 +537,290 @@ def ghost_block(out: dict) -> list:
     return red
 
 
+INTRA_LIVE_SUBS = ("守卫", "记忆蒸馏", "分身", "scripts", "data")
+# 形态差异（不计红）**只有**四类：构建链自动注入的 Win UTF-8 行、真源声明头、
+# 纯注释行、docstring 首行。后两类由 `_intra_form_line` 按**行首语法**判（`#` / 引号开头），
+# 前两类由下面的**具体特征串**判。
+# ⛔ 行级放行集不得放「路径词」（开发工具／脚本中心／记忆蒸馏／数字分身／档案根／
+# 发布库／记忆琥珀／[日记仓库]／[记忆共享中心] …）。原因＝这些词大量出现在
+# **真逻辑行**里，而"含路径词的赋值行被改了"恰恰是本判据最该抓的东西（作者机压平落点
+# 把 `守卫/` 丢掉、`os.path.join(HOME, "~/…")` 双拼、硬编码作者机绝对路径）。
+# 本批实证（2026-12-03）：旧口径活体 96 对里只认 27 对实质差；摘掉路径词族后
+# **实质 27→56／形态 69→40**，净增 29 对真分叉此前被行级放行洗成"形态"——其中含
+# `registry_precheck_guard.py` 的 `os.path.join(BASE, "/Users/…/<档案根>", target)`、
+# `script_version_backfill.py` 的 `os.path.join(HOME, "/Users/…/脚本中心")`、
+# `shadow_reflux_guard.py` 的 `os.path.join(MC, "/Users/…/SHADOW.md")` 这类
+# **join 吞前段**的硬缺陷（绝对路径作第二段 ⇒ 前段全丢，落点直接错树）。
+# 081323504 头注自述已写「⛔把这些词塞进行级白名单（白名单按行放行会把真逻辑改动
+# 一起放过，归一是等价比较）」，而代码与该自述不一致——本次即对齐（条文 93 同族：
+# 修缺陷不能只把缺陷换个形状留着）。
+# 路径形态若将来确有**已知等价改写**需求 → 走 `_normalize_form` 那条路（先把变换建模、
+# 两侧归一后再比），⛔回到按行放行。本批**不建**路径等价映射：实测新增 29 对的差异
+# 多数**不等价**（写死绝对路径／双拼／丢子目录），建映射＝把真 bug 一起洗平。
+_INTRA_FORM_SUBSTR = (
+    "_v9sys", 'reconfigure(encoding="utf-8")', "TRUTH_OF:",
+)
+# 构建链注入的 Win UTF-8 守卫块（首跑实测：报红差异行 90% 是这三行的外壳
+# `try:` / `except Exception: pass`——它们本身不含特征串，会被误判成实质代码差异）。
+# 精度修法＝**先把注入块整块剥掉再比**，⛔把 `try:` 列进形态白名单
+# （那样会把真实的兜底逻辑新增也洗掉）。
+_V9_BLOCK_RE = re.compile(
+    r"try:\s*\n\s*import sys as _v9sys;[^\n]*\n\s*except Exception: pass\n?", re.M)
+# 脱敏变换建模（2026-12-03 实测：报红 7 对里 6 对的差异只是 `deident_only` 产物——
+# 真源的第二人称/称呼字面量在装机态副本被换成另一称呼；仓库名与记忆中心名是占位符形态）。
+# 做法＝两侧先按已知变换归一再比，⛔把这些词塞进"形态白名单"
+# （白名单是按行放行，归一是等价比较——前者会把含这些词的真逻辑改动一起放过）。
+# ⚠️ **键与值一律写成纯 ASCII unicode 转义**（2026-12-03 投影自指损坏根治）：本表的内容正是
+#   「被 deident 文本规则匹配的字面量」清单——按明文写时，投影链会对**定义体自身**做盲替换。
+#   实测包内三面曾把第二条映射整条改成与第三条同键（得到重复键＋该映射消失），后果＝
+#   装机器上跑本守卫时「仅人称差」的配对不再被归一 ⇒ 判据⑨ 在包内静默变严（假红），
+#   且重复键使首条被后条覆盖（语义漂移）。转义后源文本内不含可匹配 token，
+#   求值结果两面恒等；自检见 `--self-test` 的 F49/F49b 腿（键序与无重复＋定义体纯 ASCII）。
+#   键＝\u76ae\u53d4 / \u54e5 / \u4f60 / [\u65e5\u8bb0\u4ed3\u5e93] / [\u8bb0\u5fc6\u5171\u4eab\u4e2d\u5fc3]
+_DEIDENT_MAP = (("\u76ae\u53d4", "\u27e8P\u27e9"), ("\u54e5", "\u27e8P\u27e9"),
+                ("\u4f60", "\u27e8P\u27e9"),
+                ("[\u65e5\u8bb0\u4ed3\u5e93]", "\u27e8D\u27e9"),
+                ("[\u8bb0\u5fc6\u5171\u4eab\u4e2d\u5fc3]", "\u27e8MC\u27e9"))
+
+
+def _normalize_form(text: str) -> str:
+    text = _strip_v9_block(text)
+    for old, new in _DEIDENT_MAP:
+        text = text.replace(old, new)
+    return text
+
+
+def _strip_v9_block(text: str) -> str:
+    return _V9_BLOCK_RE.sub("", text)
+
+
+def _intra_form_line(line: str) -> bool:
+    """该差异行是否只是形态（纯注释行／docstring 首行／构建链注入行／真源声明头）。
+
+    口径（2026-12-03 收紧）：注释与 docstring 走**行首语法**判，其余走 `_INTRA_FORM_SUBSTR`
+    的**具体特征串**判。⛔ 不得按"行里含路径词"放行——见 `_INTRA_FORM_SUBSTR` 上方实证段。
+    """
+    s = line[1:].strip() if line[:1] in ("+", "-") else line.strip()
+    if not s:
+        return True
+    if s.startswith("#") or s.startswith('"""') or s.startswith("'''"):
+        return True
+    return any(k in s for k in _INTRA_FORM_SUBSTR)
+
+
+def intra_live_forks(live: str) -> tuple:
+    """判据⑨（2026-12-03 补）：真源树**内部**的同名不等体。
+
+    病根：判据⑦「对照集实盘枚举」取对照目录时剪掉真源自身子树
+    （`ra.startswith(live_abs + os.sep)` → continue）⇒ `脚本中心/` 根（安装器压平落点）
+    与 `脚本中心/守卫|记忆蒸馏|分身/`（开发真源）之间的同名不等体**结构性看不见**。
+    实测 104 对此类配对，本守卫作者机 `--gate` 仍报全绿——判据⑦自己写的
+    「系统对『错』有判据、对『漏』没有判据」在本件身上复发（条文 92/93 同族）。
+
+    返回 (semantic, form)：semantic＝存在实质代码差异的配对（须点名）；
+    form＝仅路径/注入行/注释形态差（不计红，⛔混进红＝报警疲劳）。
+    任一侧为软链＝单一真相源的合法形态，直接跳过（032② 要求的正是软链形态）。
+    """
+    import hashlib
+    import difflib
+    semantic, form = [], []
+
+    def md5(p):
+        return hashlib.md5(open(p, "rb").read()).hexdigest()
+
+    try:
+        root_files = {f for f in os.listdir(live) if f.endswith(".py")}
+    except Exception:
+        return semantic, form
+    for sub in INTRA_LIVE_SUBS:
+        d = os.path.join(live, sub)
+        if not os.path.isdir(d):
+            continue
+        try:
+            shared = root_files & {x for x in os.listdir(d) if x.endswith(".py")}
+        except Exception:
+            continue
+        for f in sorted(shared):
+            a, b = os.path.join(live, f), os.path.join(d, f)
+            if os.path.islink(a) or os.path.islink(b):
+                continue
+            try:
+                if md5(a) == md5(b):
+                    continue
+                ta = _normalize_form(open(a, encoding="utf-8", errors="replace").read())
+                tb = _normalize_form(open(b, encoding="utf-8", errors="replace").read())
+            except Exception:
+                continue
+            if ta == tb:
+                continue   # 剥完构建链注入块即同体＝纯形态差，整对不入面
+            ratio = difflib.SequenceMatcher(None, ta, tb).ratio()
+            code = []
+            for ln in difflib.unified_diff(tb.splitlines(), ta.splitlines(),
+                                          lineterm="", n=0):
+                if ln[:3] in ("+++", "---") or ln[:1] not in ("+", "-"):
+                    continue
+                if not _intra_form_line(ln):
+                    code.append(ln[:120])
+            rec = {"file": f, "sub": sub, "similarity": round(ratio, 3),
+                   "newer": "root" if os.path.getmtime(a) > os.path.getmtime(b) else "truth",
+                   "code_diff": code[:6]}
+            (semantic if code else form).append(rec)
+    return semantic, form
+
+
+# ── v1.9（2026-12-04·D15 断源批）基线取证文本自检 ──────────────────────────
+# 病根：原模板把 `%s`（未渲染）与**别件的行号**（`守卫/pre-commit-chain.sh:99,131`
+#       与 `脚本中心/ups_aggregator.py:159`，实读＝sync_guard.py／ttl_expiry_guard.py）
+#       硬编进公共 reason，一次生成 27 条同文「假取证」，且 `_intra_accepted()` 会
+#       把这条假取证直接当 ⚪ 依据＝**未验证的东西换来了绿灯**。
+# 断源三件：①模板改「待填形式」，⛔代写具体证据；②待填形式**不得**换 ⚪（落回判红）；
+#           ③残留/他件句由写入腿拒绝并被自检抓（F50-F55）。
+# ⛔不回溯把存量 25 条改红：那会一次性掀掉账面红数（本批边界，见 D15 卡未达②）。
+_BASELINE_UNVERIFIED_MARK = "未取证·待填"
+_BASELINE_REASON_TPL = (
+    "作者机压平落点历史副本（根层实体）。" + _BASELINE_UNVERIFIED_MARK +
+    "：需写者补『本件活调用位点＝路径:行号「内容片段」』双锈后方可作定性依据"
+    "（守卫模板⛔代写具体证据；旧模板曾硬编他件行号致 27 条同文假证）。")
+_BASELINE_RECHECK_TPL = (
+    "写者补齐活调用位点双锈 → 转正式定性；配对着陆消失（软链/退役）→ 随下次 "
+    "--update-intra-baseline 自动收册；端配置或钩子新增根层直引 → 立即换软链/回灌")
+# 他件取证句指纹（⛔出现在公共模板里）＋未渲染占位符
+_BASELINE_DEFECT_PATS = ("%s", "%d", "{}", "pre-commit-chain.sh:99", "ups_aggregator.py:159")
+
+
+def _reason_defect(reason) -> str:
+    """返回该 reason 的缺陷标签（干净则空串）：未渲染占位 或 别件取证句。
+
+    ⚠️防假红（v1.9 同批自曝）：先摘掉反引号内的**引用性提及**再匹配——写者把旧缺陷
+    原文用 `...` 抄进说明行（如「旧模板曾带 `%s`」）不是缺陷，是真留痕。实测误伤过
+    本批已订正的 2 条（`守卫/coverage_audit_matrix_gen.py`／`分身/traework_tsl_verify.py`）。
+    """
+    r = re.sub(r"`[^`]*`", "", reason or "")
+    for pat in _BASELINE_DEFECT_PATS:
+        if pat in r:
+            return "含占位符或他件取证句:%s" % pat
+    return ""
+
+
+def _reason_is_unverified(reason) -> bool:
+    """该 reason 是否「未取证」＝⛔当 ⚪ 定性依据（落回判红，由写者补双锈）。"""
+    r = re.sub(r"`[^`]*`", "", reason or "").strip()
+    return (not r) or (_BASELINE_UNVERIFIED_MARK in (reason or ""))
+
+
+def _intra_accepted() -> dict:
+    """存量棘轮基线（与 ⑦腿 entry_reach_baseline 同口径）：
+    存量≠无罪——每条须带取证理由；**新增未入册的实质分叉一律判红**。
+    ⛔用一次性白名单把 28 对整体放行（那正是条文 93 禁的"把缺陷换个形状留着"）。
+
+    v1.9 断源：`未取证·待填` 形式的条目**不再换 ⚪**（旧模板让假取证买来绿灯）。
+    存量仍带 `%s`／他件句者本批只**显形**（由 `intra_live_baseline_write` 计数），
+    ⛔在此回溯改红——掀红数不是本批边界（D15 卡未达②已挂账）。
+    """
+    import json
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "intra_live_baseline.json")
+    acc = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".intra_live_accepted.json")
+    out = {}
+    unverified = []
+    for path, key in ((base, "items"), (acc, "items")):
+        try:
+            d = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        for i in d.get(key, []):
+            k = "%s/%s" % (i.get("sub"), i.get("file"))
+            if k in out:
+                continue
+            if _reason_is_unverified(i.get("reason", "")):
+                unverified.append(k)
+                continue
+            out[k] = i.get("reason", "")
+    if unverified:
+        print("  ⚠️ 基线 %d 条属『%s』形式 → ⛔换取 ⚪（该对仍判红），待写者补双锈：%s"
+              % (len(unverified), _BASELINE_UNVERIFIED_MARK,
+                 "、".join(unverified[:8]) + ("…" if len(unverified) > 8 else "")))
+    return out
+
+
+def intra_live_baseline_write(semantic: list) -> str:
+    """显式记基线（⛔检查器自写）：每条必须带取证依据，无依据不落册。"""
+    import json
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "intra_live_baseline.json")
+    prev = {}
+    try:
+        prev = {("%s/%s" % (i.get("sub"), i.get("file"))): i
+                for i in json.load(open(base, encoding="utf-8")).get("items", [])}
+    except Exception:
+        pass
+    items = []
+    stale = []
+    for r in semantic:
+        k = "%s/%s" % (r["sub"], r["file"])
+        old = prev.get(k)
+        if old is None:
+            # 新入册只给「待填形式」；先自检模板自身——若被改回带占位/他件句，
+            # 当场拒发并点名（⛔把别件行号拄进公共模板＝一次造 N 条假证）。
+            _d = _reason_defect(_BASELINE_REASON_TPL) or _reason_defect(_BASELINE_RECHECK_TPL)
+            if _d:
+                print("  🔴 基线模板自身含缺陷（%s）→ 拒发假取证，本条按空理由处理（落回判红）" % _d)
+                reason, recheck = "", ""
+            else:
+                reason, recheck = _BASELINE_REASON_TPL, _BASELINE_RECHECK_TPL
+            items.append({"sub": r["sub"], "file": r["file"], "similarity": r["similarity"],
+                          "first_seen": __import__("time").strftime("%Y-%m-%d"),
+                          "reason": reason, "recheck": recheck})
+            continue
+        if _reason_defect(old.get("reason", "")) or _reason_defect(old.get("recheck", "")):
+            stale.append(k)   # 存量含旧模板文本：保留·只显形（⛔本批掀红数，见 D15 卡未达②）
+        items.append(old)
+    if stale:
+        print("  ⚠️ 存量 %d 条仍含旧模板文本（未渲染占位或他件取证句）→ 本批只显形⛔回溯改红，"
+              "逐条重取证挂账见 D15 卡：\n      %s"
+              % (len(stale), "、".join(stale[:10]) + ("…（共 %d 条未截断计数）" % len(stale) if len(stale) > 10 else "")))
+    json.dump({"_meta": {"created": "2026-12-03", "leg": "⑨",
+                         "rule": "存量入册须带取证依据；新增未入册一律判红（同 ⑦腿棘轮口径）"},
+               "items": items},
+              open(base, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return base
+
+
+def intra_live_block(out: dict) -> list:
+    """判据⑨ 报告块。闭合集口径：已定性入 `.intra_live_accepted.json` 的记 ⚪ 并显形理由，
+    未定性新增一律计红——⛔拿"存量很多"当长期🟡（条文 93：🟡 不是处置终点）。
+    """
+    print("\n── 判据⑨ 树内同名不等体（根＝装机态落点 ↔ 子目录＝开发真源）──")
+    live = load_live_dir()
+    if not live or not os.path.isdir(live):
+        print("  ⚪ 无对象：runtime_paths.devtools 不在位（⛔计入绿）")
+        out["intra_live"] = {"status": "no_object"}
+        return []
+    semantic, form = intra_live_forks(live)
+    accepted = _intra_accepted()
+    red, na = [], []
+    for r in semantic:
+        key = "%s/%s" % (r["sub"], r["file"])
+        if key in accepted:
+            na.append(key)
+            print("  ⚪ %s —— 已定性入册：%s" % (key, (accepted[key] or "")[:70]))
+            continue
+        red.append(key)
+        print("  🔴 %s 相似 %s 更新侧=%s" % (key, r["similarity"], r["newer"]))
+        for ln in r["code_diff"][:3]:
+            print("      %s" % ln)
+        print("     处置：按 032① 判方向——真源新→刷新根副本或换软链；根侧新→回灌真源；"
+              "确属合法双形态→写 .intra_live_accepted.json 带理由")
+    out["intra_live"] = {"semantic_total": len(semantic), "red": red,
+                         "accepted": na, "form_only": len(form)}
+    print("  小计：实质差异 %d（红 %d／已定性⚪ %d）｜形态差异 %d（不计红）"
+          % (len(semantic), len(red), len(na), len(form)))
+    if not red:
+        print("  ✅ 无未定性的树内同名不等体")
+    for key in red:
+        out["gaps"].append({"kind": "intra_live_fork", "path": key,
+                            "fix": "按 032① 判方向回灌，或入 accepted 册带理由"})
+    return red
+
+
 def ghost_tilde_dirs(base: str = ARCHIVE) -> list:
     """判据⑥ 幽灵波浪号目录（v1.3·2026-10-05 实案）。
 
@@ -674,7 +982,7 @@ def consumer_refs(configs, live=HOME, archive=ARCHIVE, home=HOME):
 
 
 def self_test() -> int:
-    """判据①b/③b/③c/⑤/⑥/⑧ 夹具（v1.1 新增·§3.0·5 纪律①·v1.3 补判据⑤ F16-F21 与判据⑥ F22-F25·v1.5 补判据⑧ F26-F34。
+    """判据①b/③b/③c/⑤/⑥/⑧ 夹具（v1.1 新增·§3.0·5 纪律①·v1.3 补判据⑤ F16-F21 与判据⑥ F22-F25·v1.5 补判据⑧ F26-F34·v1.9 补判据⑨ 基线文本自检 F50-F55。
 
     ⛔ 恒真自测不算自测：F1/F7 是变异正例（注入分叉必须被抓），F3 是防假红负例
     （等义改写不得报），两侧缺一半即判据不成立。"""
@@ -975,6 +1283,198 @@ def self_test() -> int:
            all(not x.endswith("misc.json") for x in (discover_end_configs(home=b6) or [])),
            discover_end_configs(home=b6))
 
+    # F35–F37 判据⑨ 双向夹具（2026-12-03 补·⛔只写判据不写负例＝半锁）
+    d35 = tempfile.mkdtemp(prefix="leg9_")
+    # leg9 泄漏根治（2026-12-03 D15 施工窗）：本夹具段跨 1217→1330，改 `try/finally` 需整段
+    #   缩进 113 行——该件正被另一窗只读复测，缩进改动＝读侧行号漂移风险大于收益。
+    #   等效且更强：创建处即注册 atexit 清理，覆盖异常与提前 return 路径（finally 只护本函数）。
+    #   实测修复前 TMPDIR 残留 leg9_* 目录 4 个（`find /var/folders -maxdepth 4 -name 'leg9_*'`）。
+    atexit.register(shutil.rmtree, d35, True)
+    def _mk35(rel, txt):
+        p = os.path.join(d35, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(txt)
+    _mk35("x.py", "def a():\n    return 1\n")
+    _mk35(os.path.join("守卫", "x.py"), "def a():\n    return 1\n")
+    ck("F35a 同体→不入面", intra_live_forks(d35) == ([], []), intra_live_forks(d35))
+    _mk35(os.path.join("守卫", "x.py"), "# 2026-12-03 注释形态差\ndef a():\n    return 1\n")
+    _s35, _f35 = intra_live_forks(d35)
+    ck("F35b 仅注释形态→计⚪不计红（防把版本注记当分叉）",
+       _s35 == [] and len(_f35) == 1, (_s35, _f35))
+    _mk35(os.path.join("守卫", "x.py"), "def a():\n    return 2\n")
+    _s36, _f36 = intra_live_forks(d35)
+    ck("F36 实质代码分叉→必报（恒假变异对照）",
+       len(_s36) == 1 and _s36[0]["file"] == "x.py", _s36)
+    _mk35("y.py", "def b():\n    return 9\n")
+    _mk35(os.path.join("守卫", "y.py"), "def b():\n    return 9\n")
+    os.symlink(os.path.join(d35, "守卫", "y.py"), os.path.join(d35, "z.py"))
+    _mk35(os.path.join("守卫", "z.py"), "def b():\n    return 1\n")
+    _s37, _f37 = intra_live_forks(d35)
+    ck("F37 一侧为软链＝单一真相源合法形态→不报（⛔把032②要求的软链当违规）",
+       all(r["file"] != "z.py" for r in _s37 + _f37), _s37 + _f37)
+
+    _mk35(os.path.join("守卫", "x.py"), "def a():\n    return 1\n")
+    _v9 = ('try:\n    import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); '
+           '_v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")\n'
+           "except Exception: pass\n")
+    _mk35("x.py", _v9 + "def a():\n    return 1\n")
+    _s38, _f38 = intra_live_forks(d35)
+    ck("F38 仅差构建链注入块→整对不入面（首报实测 90% 假红源＝try/except 外壳被当代码）",
+       _s38 == [] and _f38 == [], (_s38, _f38))
+    _mk35("x.py", _v9 + "def a():\n    return 7\n")
+    _s39, _f39 = intra_live_forks(d35)
+    ck("F39 剥块后仍有实质差→必报（⛔F38 的剥离把真分叉也洗掉）",
+       len(_s39) == 1 and _s39[0]["file"] == "x.py", _s39)
+    # F40/F41 脱敏与占位符形态（实测报红 7 对中 6 对属此类）
+    _mk35("x.py", '# 2026-10-11 你批「修」\ndef a():\n    return 7\n')
+    _mk35(os.path.join("守卫", "x.py"), '# 2026-10-11 皮叔批「修」\ndef a():\n    return 7\n')
+    _s40, _f40 = intra_live_forks(d35)
+    ck("F40 仅人称脱敏差→不入面（deident 产物不是分叉）",
+       _s40 == [] and _f40 == [], (_s40, _f40))
+    _mk35(os.path.join("守卫", "x.py"),
+          '# 2026-10-11 皮叔批「修」\ndef a():\n    return 3\n')
+    _s41, _f41 = intra_live_forks(d35)
+    ck("F41 脱敏差＋逻辑差→仍必报（⛔归一把真分叉一起抹平）",
+       len(_s41) == 1, _s41)
+
+    # ── F42–F45 行级放行收紧双向夹具（2026-12-03 本批·对偶必配防过度收紧造新假红）──
+    # 病根：`_INTRA_FORM_SUBSTR` 曾把路径词族（开发工具/脚本中心/记忆蒸馏/数字分身/
+    # 档案根/发布库/记忆琥珀/[日记仓库]/[记忆共享中心]，另含 1 个实盘不存在
+    # 的路径词已同批清除——实证指针＝`工作日志/系统日志/系统日志_2026-12-03.md`
+    # 「并发提示」行（原写 178 行）：find 全 home depth≤5 零命中＋实盘仍为 开发工具/
+    # buluotuo-release-sync；`变更日志.md` 2026-12-03 两行只写作「1 个实盘不存在的路径词」，
+    # ⛔按原词 grep 恒零命中——旧指针「记账见 变更日志」按词查不到＝悬空指针，本行改锚可复验位）
+    # 列进行级放行集
+    # ⇒ **含路径词的真逻辑改动行**被判成形态漏报。
+    # 变异对照必做：本组四条在旧口径下 F42/F45 会红（漏报），新口径下四条全绿。
+    def _has(recs, name):
+        return any(r["file"] == name for r in recs)
+
+    # ── 夹具路径 DNA（2026-12-03 投影自指损坏根治）──
+    # ⛔ 夹具文本内不得写「档案根/脚本中心/守卫」「[日记仓库]」这类**可被投影链
+    #   折叠**的 token：`开发工具/buluotuo-release-sync/relocate_rules.py` 的一级规则把脚本族根
+    #   （manifest 条目父目录＋祖先一级）映射成 `[记忆共享中心]/脚本中心`，实测包内三面因此把
+    #   本组两侧路径塌成**同一串** ⇒ ① F42 在包内直接 FAIL（47/48），② F44 退化成「两侧本来
+    #   就同体」的恒过夹具（不再证明注入块被剥离）。中性名全 ASCII 且保留**深度差**
+    #   （叶子目录 vs 父目录＝被测语义），两面逐字同形、语义等价。
+    _DEEP = "~/memroot/toolroot/leaf"        # 深侧（对应开发真源的子目录形态）
+    _SHALL = "~/memroot/toolroot"            # 浅侧（对应压平落点的父目录形态）
+    _fold = []        # (夹具名, 侧A文本, 侧B文本, 是否必报) 供折叠与归一自检
+
+    def _pair(name, txt_a, txt_b, semantic=False):
+        _fold.append((name, txt_a, txt_b, semantic))
+        _mk35(name, txt_a)
+        _mk35(os.path.join("守卫", name), txt_b)
+
+    # ① 必报腿：路径字面量所在的**真逻辑行**被改（兜底从叶子目录退到父目录）
+    _t42a = '_ROOTS = [os.path.expanduser("%s")]\n' % _DEEP
+    _t42b = '_ROOTS = [os.path.expanduser("%s")]\n' % _SHALL
+    _pair("roots.py", _t42a, _t42b, semantic=True)
+    _s42, _f42 = intra_live_forks(d35)
+    ck("F42 含路径字面量的真逻辑行被改→必报实质分叉（旧口径按行放行＝已修的缺陷）",
+       _has(_s42, "roots.py") and not _has(_f42, "roots.py"), (_s42, _f42))
+    # ② 必不报腿 a)：纯注释行＋docstring 首行含路径字面量 → 仍判形态（靠行首语法，不靠放行词）
+    _t43a = ('# 真源＝%s/cmt.py（镜像同源）\n' % _DEEP) + 'def a():\n    return 1\n'
+    _pair("cmt.py", _t43a, 'def a():\n    return 1\n')
+    _s43, _f43 = intra_live_forks(d35)
+    ck("F43a 纯注释行含路径字面量→计⚪不计红（⛔过度收紧造新假红）",
+       not _has(_s43, "cmt.py") and _has(_f43, "cmt.py"), (_s43, _f43))
+    _t43b = 'def a():\n    """落点：memroot/toolroot/leaf 与 shallow 同级"""\n    return 1\n'
+    _pair("doc.py", _t43b, 'def a():\n    return 1\n')
+    _s43b, _f43b = intra_live_forks(d35)
+    ck("F43b docstring 首行含路径字面量→计⚪不计红",
+       not _has(_s43b, "doc.py") and _has(_f43b, "doc.py"), (_s43b, _f43b))
+    # ② 必不报腿 b)：构建链 Win-UTF8 注入块**外壳**（try:/except Exception: pass 不含特征串）
+    #    ＋块内外层逻辑行两侧同文 → 整对剥块后同体 ⇒ 不入面（F38 同族回归腿）
+    _t44 = '_ROOTS = [os.path.expanduser("%s")]\n' % _DEEP
+    _pair("v9p.py", _v9 + _t44, _t44)
+    _s44, _f44 = intra_live_forks(d35)
+    ck("F44 注入块外壳＋路径字面量同行→整对不入面（防把 build-chain 当分叉）",
+       not _has(_s44, "v9p.py") and not _has(_f44, "v9p.py"), (_s44, _f44))
+    # ② 必不报腿 c)：deident 全 token（你/皮叔/你、[日记仓库]、[记忆共享中心]）纯人称/占位符差
+    #    ——本组**必须**用可映射 token（它测的就是归一化本身）；实测两面折叠后断言仍成立
+    _t45a = 'def a():\n    return "你，看[日记仓库]，你也看[记忆共享中心]"\n'
+    _pair("did.py", _t45a, 'def a():\n    return "皮叔，看[日记仓库]，你也看[记忆共享中心]"\n')
+    _s45, _f45 = intra_live_forks(d35)
+    ck("F45a deident 占位符全差→不入面（装机态脱敏产物不是分叉）",
+       not _has(_s45, "did.py") and not _has(_f45, "did.py"), (_s45, _f45))
+    _t45b = 'def a():\n    return "皮叔，看[记忆共享中心]，你也看[记忆共享中心]"\n'
+    _fold.append(("F45b", _t45a, _t45b, True))
+    _mk35(os.path.join("守卫", "did.py"), _t45b)
+    _s45b, _f45b = intra_live_forks(d35)
+    ck("F45b deident 词所在逻辑行另有实质差→必报（⛔归一只抹 token，不抹整行）",
+       _has(_s45b, "did.py"), (_s45b, _f45b))
+
+    # ── F46–F49 投影自指防复发腿（2026-12-03·⛔只修这一个例＝下次换个 token 同样塌）──
+    def _folded(pairs, norm):
+        """两侧塌成同文＝夹具退化；必报夹具被归一抹平＝判据被自己喂绿。"""
+        out = []
+        for n, a, b, sem in pairs:
+            if a == b:
+                out.append(n + ":raw")
+            elif norm and sem and _normalize_form(a) == _normalize_form(b):
+                out.append(n + ":norm")
+        return out
+
+    ck("F46 本组夹具两侧原始文本仍不等（⛔被投影链折叠成同串）",
+       not _folded(_fold, False), _folded(_fold, False))
+    ck("F46b 必报夹具经 `_normalize_form` 归一后仍不得相等（⛔归一吃掉被测差）",
+       not _folded(_fold, True), _folded(_fold, True))
+    # 变异自证：两腿都得有牙——同串对必被 F46 抓，仅脱敏差对必被 F46b 抓（⛔只报绿不报牙）
+    _m1 = [("M1", "X = 1\n", "X = 1\n", False)]
+    _m2 = [("M2", 'r = "\u54e5"\n', 'r = "\u76ae\u53d4"\n', True)]
+    ck("F47 变异自证（恒过夹具逃得过判据、逃不过本腿）",
+       _folded(_m1, False) == ["M1:raw"] and _folded(_m2, True) == ["M2:norm"]
+       and _folded(_m2, False) == [] and _folded(_m1, True) == ["M1:raw"],
+       (_folded(_m1, False), _folded(_m2, True), _folded(_m2, False)))
+    # 结构锁：行级放行集⛔路径词族回流（⛔另列词表＝第二把尺，改用「元素须纯 ASCII 且不含 /」）
+    _bad_sub = [k for k in _INTRA_FORM_SUBSTR
+                if any(ord(c) > 0x7F for c in k) or "/" in k]
+    ck("F48 行级放行集结构锁：元素纯 ASCII 且不含路径分隔符（防路径词族再进来）",
+       not _bad_sub, _bad_sub)
+    # 自指保真：脱敏映射键序/无重复（三面实测曾被改到定义体自身而得重复键）
+    _dk = [k for k, _v in _DEIDENT_MAP]
+    _expect = ("\u76ae\u53d4", "\u54e5", "\u4f60",
+               "[\u65e5\u8bb0\u4ed3\u5e93]", "[\u8bb0\u5fc6\u5171\u4eab\u4e2d\u5fc3]")
+    ck("F49 脱敏映射求值保真：五键齐全、顺序不变、无重复（源≡包语义恒等自证）",
+       tuple(_dk) == _expect and len(set(_dk)) == 5, _dk)
+    try:
+        _self_lines = open(__file__, encoding="utf-8").read().splitlines()
+        _ix = [i for i, ln in enumerate(_self_lines) if ln.startswith("_DEIDENT_MAP = (")]
+        _body = "".join(_self_lines[_ix[0]:_ix[0] + 5]) if len(_ix) == 1 else "\x00"
+    except OSError:
+        _body = "\x00"
+    ck("F49b 映射定义体自身纯 ASCII（⛔让文本级替换规则有 token 可命中）",
+       all(ord(c) < 128 for c in _body),
+       [hex(ord(c)) for c in _body if ord(c) > 0x7F][:4])
+
+    # ── F50-F55（v1.9·2026-12-04 D15 断源批）基线取证文本自检 ──
+    # 必拒项确实被拒 ＋ 合法项确实能入，两侧缺一即判据不成立（同 F1/F3 纪律）。
+    ck("F50 未渲染占位 %s 必被拒（旧模板形态不得再入册）",
+       _reason_defect("活调用面实测走 %s/ 真源") != "",
+       _reason_defect("活调用面实测走 %s/ 真源"))
+    ck("F51 他件取证句必被拒（pre-commit-chain／ups_aggregator 行号拄进公共模板）",
+       bool(_reason_defect("取证：守卫/pre-commit-chain.sh:99,131 与 脚本中心/ups_aggregator.py:159")),
+       _reason_defect("取证：守卫/pre-commit-chain.sh:99"))
+    ck("F52 新模板自身无占位无他件句，但属『未取证』⇒⛔换取 ⚪",
+       (_reason_defect(_BASELINE_REASON_TPL) == ""
+        and _reason_defect(_BASELINE_RECHECK_TPL) == ""
+        and _reason_is_unverified(_BASELINE_REASON_TPL)),
+       (_reason_defect(_BASELINE_REASON_TPL), _reason_is_unverified(_BASELINE_REASON_TPL)))
+    ck("F53 合法项（带路径:行号「片段」双锈·无模板句）能当定性依据",
+       (_reason_defect("作者机压平落点历史副本。scripts_manifest.json:830「档案根/脚本中心/守卫/x.py」") == ""
+        and not _reason_is_unverified("作者机压平落点历史副本。scripts_manifest.json:830「x」")),
+       _reason_defect("作者机压平落点历史副本。scripts_manifest.json:830「x」"))
+    ck("F54 空理由亦判未取证（⛔让缺依据的条目买来绿）",
+       _reason_is_unverified("") and _reason_is_unverified("   "),
+       (_reason_is_unverified(""), _reason_is_unverified("   ")))
+
+    ck("F55 引用性提及不误伤（反引号内抄旧缺陷原文＝合法留痕·防假红负例）",
+       _reason_defect("旧模板曾硬编 `守卫/pre-commit-chain.sh:99,131` 与裸 `%s`，本条已重做取证") == ""
+       and not _reason_is_unverified("旧模板曾硬编 `%s`，本条已重做取证 scripts_manifest.json:830「x」"),
+       (_reason_defect("旧模板曾硬编 `%s`"), _reason_is_unverified("旧模板曾硬编 `%s` 说明")))
+
     print("自测结果: %d/%d 通过" % (ok, ok + bad))
     return 0 if bad == 0 else 1
 
@@ -983,8 +1483,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict", action="store_true",
                     help="陈旧侧同名分叉件也判红（默认只显形不判红）")
+    ap.add_argument("--update-intra-baseline", action="store_true",
+                    help="显式把当前判据⑨ 存量实质分叉写入棘轮基线（⛔检查器不自写；每条须带取证依据）")
+    ap.add_argument("--gate", action="store_true",
+                    help="门禁面：忠实退出码（0 干净／1 有缺口／3 ⚪无对象）；"
+                         "不加本旗＝钩子面，rc 恒 0 但红行照常输出")
     ap.add_argument("--json", action="store_true", help="机器可读输出")
-    ap.add_argument("--self-test", action="store_true", help="判据①b/③b/③c/④ 夹具（F1-F21·含变异正例与防假红负例）")
+    ap.add_argument("--self-test", action="store_true", help="判据①b/③b/③c/④/⑤/⑥/⑧/⑨ 夹具（F1-F55·含变异正例与防假红负例）")
     args = ap.parse_args()
 
     if args.self_test:
@@ -992,8 +1497,13 @@ def main() -> int:
 
     live = load_live_dir()
     if not live or not os.path.isdir(live):
-        print("❌ runtime_paths.devtools 缺失或目录不存在=%r" % (live,))
-        return 1
+        # 无对象态（装机端 runtime_paths 未初始化时必然走到这里）：
+        # 按守卫编写规范「输出含『无对照/未扫到/无对象』一律记 ⚪ 不记 ✅」＋判据⑦
+        # 「枚举为空 ⇒ 判红不判绿」——原样返回 1 会被门禁消费方读成「有缺口」，
+        # 而恒 0 又读成「全绿」；两态都错，故给独立码 3（⚪不适用）由出口面分派。
+        print("⚪ 无对象：runtime_paths.devtools 缺失或目录不存在=%r（装机端未初始化态属正常，"
+              "⛔计入绿也⛔计入红）" % (live,))
+        return 3
 
     others = [d for d in discover_candidate_dirs(live) if os.path.abspath(d) != os.path.abspath(live)
               and os.path.isdir(d)]
@@ -1017,10 +1527,11 @@ def main() -> int:
         return 0
 
     if not others:
-        print("✅ 无对照目录·不构成双源（判据①—③c 不适用·判据⑤⑥ 照跑）")
+        print("✅ 无对照目录·不构成双源（判据①—③c 不适用·判据⑤⑥⑨ 照跑）")
         gaps.extend(cross_tree_block(out))
         gaps.extend(ghost_block(out))
-        return emit("✅ 边界判据全绿（生产树 ⊥ 发布库·跨树软链=0·无幽灵目录）")
+        gaps.extend(intra_live_block(out))
+        return emit("✅ 边界判据全绿（生产树 ⊥ 发布库·跨树软链=0·无幽灵目录·树内无未定性不等体）")
 
     # ── 判据① 功能完整性：非真相源独有函数更多 ⇒ 真相源是降级副本 ──
     print("\n── 判据① 功能完整性（降级副本检测）──")
@@ -1310,12 +1821,30 @@ def main() -> int:
     gaps.extend(cross_tree_block(out))
     # ── 判据⑥ 幽灵波浪号目录（同属"落点真值"族·提前出口也照跑）──
     gaps.extend(ghost_block(out))
+    # ── 判据⑨ 树内同名不等体（2026-12-03 补·判据⑦ 子树盲区根治）──
+    if getattr(args, "update_intra_baseline", False):
+        _s, _f = intra_live_forks(load_live_dir() or "")
+        print("📝 判据⑨ 基线已写: %s（%d 条）" % (intra_live_baseline_write(_s), len(_s)))
+    gaps.extend(intra_live_block(out))
 
     out["fork_count"] = len(forks)
-    return emit("✅ devtools 单一真相源全绿（无降级副本 · 无硬编码 · 双源面已显形 · 两树独立 · 无幽灵目录）")
+    return emit("✅ devtools 单一真相源全绿（无降级副本 · 无硬编码 · 双源面已显形 · 两树独立 · 无幽灵目录 · 树内无未定性不等体）")
 
 
 if __name__ == "__main__":
-    import sys as _s2  # 步2:main()返回缺口数=检红语义→挂载rc归0(红行照常输出,台账/gaps字段承载可见性)
-_rc = main()
-_s2.exit(0 if _rc == 1 or (_rc and _rc > 0) else _rc)
+    import sys as _s2
+    _rc = main()
+    # 门面分派（2026-12-03 修「恒 0」缺陷）：
+    #   钩子面（默认）→ rc 恒 0：红行照常输出，⛔让守卫缺口阻断你的输入（原设计意图保留）
+    #   门禁面（--gate）→ 忠实 rc：0 干净／1 有缺口／3 ⚪无对象
+    # 病根实证：原写法把**任何**正返回无条件下沉 0（`0 if _rc==1 or _rc>0 else _rc`），
+    # 而 `脚本体系收口闸.gate3_single_source()` 按 rc==0 判绿 ⇒ 那道闸从建立起就永不报警；
+    # 同族账面 `guard_liveness_check.py` 却登记着「rc=1 真红」＝两本账。
+    # 另：原三行只有第一行在 `if __name__` 块内，后两行缩进为 0 ⇒ 被 import 也会跑一遍全树扫描。
+    # 🔴 2026-12-03 补第二层同型病：本分派原先只认 `--gate`，于是 **`--self-test` 的 rc 被无条件
+    #   下沉 0**——实测包内三面自测打「47/48 ❌ F42」而 rc=0＝谎绿，任何按退出码判定的消费方
+    #   （CI／验收窗／派单自证）都会把红读成过。自测面不是"阻断用户输入的告警"，恒 0 的原意图
+    #   只适用于钩子巡检面 ⇒ 自测面与门禁面一律忠实返回自身 rc。
+    if "--gate" in _s2.argv or "--self-test" in _s2.argv:
+        _s2.exit(_rc if isinstance(_rc, int) and _rc >= 0 else 1)
+    _s2.exit(0)

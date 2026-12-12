@@ -23,6 +23,12 @@ triwich_closeout.py — 三明智收尾四合一编排器（F10 减法主线 S1�
   缺省=自动取 cwd/steps/ 最新键文件——auto 兜"忘了传"，不兜"故意绕"（键根可由 TRIWICH_KEY_ROOT 覆盖·测试夹具隔离用·R0② 2026-10-21）。
 --dry-run：全部落点指临时区（假 logdir/临时采样文件/seal 由调用方 env 隔离），夹具用。
 退出码：0=四落点全成；2=参数缺；3+=某落点失败（stderr 盘点已完成面，⛔静默半提交）。
+
+版本 v1.9（2026-12-02 Qoder Desktop 皮叔令「按符合愿景最优解彻底处理完毕」）：F7-a 阶段戳
+  改落同目录 `stage_stamps.jsonl`，⛔再不动已封口键文件。病名=closeout 在 seal 记录键哈希
+  之后 append 键文件，自己把刚验过的 linkcheck 改红（164847/171611/171109 三轮实测：closeout
+  当场打印 OK，事后 linkcheck 恒 FAIL「封口后被改动」）——恒红判据会把真篡改淹成噪音。
+  回归钉=tests/test_key_link.py K7（closeout 之后复跑 linkcheck 必须仍 OK）。
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
@@ -221,20 +227,26 @@ def main():
         fail("系统日志", done, "回读未见结论标记@%s ｜子进程尾:%s" % (lg_file, tail))
     done.append("系统日志(回读证实)")
 
-    # F7-a（v4.10.0）：L3 耗时自动读数（阶段戳落键文件；⛔人工 mtime 重建）
+    # F7-a（v4.10.0）：L3 耗时自动读数（v1.9 起落独立台账，⛔回写键文件）
     dur_note = ""
     if _kf_for_seal:
         _m = re.search(r"(\d{8})_(\d{6})", os.path.basename(_kf_for_seal))
         if _m:
             _st = datetime.datetime.strptime(_m.group(1) + _m.group(2), "%Y%m%d%H%M%S")
             _mins = int((datetime.datetime.now() - _st).total_seconds() // 60)
+            # 病名（2026-12-02 Qoder Desktop 实测）：旧写法把阶段戳 append 回键文件，
+            #   而 seal 链载的键哈希在 append 之前算好——closeout 自己打印「linkcheck OK」
+            #   之后才把键文件改红，日后任何 linkcheck 对每一轮都恒判 FAIL（篡改报警自伤）。
+            # 根治：戳落同目录 stage_stamps.jsonl（append-only·按 ts 可回查），键文件封口后一字节不动。
             try:
-                with open(_kf_for_seal, "a", encoding="utf-8") as _f:
-                    _f.write("\n### 阶段戳\ncloseout_at=%s 用时=%dmin（F7a 自动读数）\n" % (
-                        datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), _mins))
+                _sp = os.path.join(os.path.dirname(os.path.abspath(_kf_for_seal)), "stage_stamps.jsonl")
+                with open(_sp, "a", encoding="utf-8") as _f:
+                    _f.write(json.dumps({"ts": _m.group(0),
+                                         "closeout_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                                         "minutes": _mins}, ensure_ascii=False) + "\n")
             except Exception:
                 pass
-            dur_note = " ｜用时=%dmin（F7a 自动读数）" % _mins
+            dur_note = " ｜用时=%dmin（F7a 自动读数·戳落 stage_stamps.jsonl）" % _mins
     print("CLOSEOUT:OK %s%s" % (" → ".join(done), dur_note))
     for l in seal_line: print("  ", l)
     return 0

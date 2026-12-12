@@ -31,6 +31,7 @@ except Exception: pass
 import sys
 import os
 import re
+import tempfile
 import json
 import subprocess
 from datetime import datetime
@@ -38,7 +39,7 @@ from datetime import datetime
 LEARNINGS = os.path.expanduser("[记忆共享中心]/成长箱/learnings")
 INDEX = os.path.join(LEARNINGS, "INDEX.md")
 STATS = os.path.expanduser("[记忆共享中心]/技能配置/growth-box/scripts/stats.py")
-HEARTBEAT = "/tmp/growth_box_pending_audit.heartbeat"
+HEARTBEAT = os.path.join(tempfile.gettempdir(), "growth_box_pending_audit.heartbeat")  # v0.x·2026-12-12 /tmp 归一
 ROW = re.compile(r"^\s*\|\s*(PAT-\d+)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|")
 
 

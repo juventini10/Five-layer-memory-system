@@ -39,6 +39,10 @@ v0.4（2026-10-15·C35 修包线）：命中场景每笔必落行（covered→ac
 --src 参数（2026-08-13）：多工具接入同一账本后，src 区分触发来源（qodercn/workbuddy/openclaw-cron），
   8/22 两账对账按工具维度统计；缺省默认 stop-audit（向后兼容旧挂载点）。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 docstring 首行自声明「route_audit.py v0.3」；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v0.3"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by clock-loop 1.7.2)
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")

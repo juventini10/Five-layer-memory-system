@@ -41,6 +41,9 @@ import os
 import json
 # Win console UTF-8 guard (auto by clock-loop 1.7.2 · 2026-10-12 并源嫁接)
 import datetime
+import tempfile
+_PROBE_LOG = os.path.join(tempfile.gettempdir(), "wb_hook_probe.log")    # v3.3.1·2026-12-12 /tmp 归一
+_ROUTE_STATE = os.path.join(tempfile.gettempdir(), "route_state.json")  # 同上·与 route_reconcile_report B_route_state 对账一致
 
 ROUTER_DIR = os.path.expanduser("[记忆共享中心]/脚本中心")  # 2026-10-12 单点化：真源自身
 sys.path.insert(0, ROUTER_DIR)
@@ -89,7 +92,7 @@ def main():
             # 下次真机调用即落盘，⛔不再靠"脚本只读了这四个"倒推"载荷只有这四个"。
             "payload_keys": sorted(_pp.keys()),
         }
-        with open("/tmp/wb_hook_probe.log", "a") as _f:
+        with open(_PROBE_LOG, "a") as _f:
             _f.write(json.dumps(_rec, ensure_ascii=False) + "\n")
     except Exception:
         pass
@@ -126,9 +129,9 @@ def _selfcheck():
         print(f"    - {os.path.basename(t)} ({datetime.datetime.fromtimestamp(os.path.getmtime(t)).isoformat(timespec='seconds')})")
     # 3. route_state 决策留痕
     try:
-        with open("/tmp/route_state.json") as f:
+        with open(_ROUTE_STATE) as f:
             lines = f.readlines()
-        print(f"  [决策留痕] /tmp/route_state.json 共 {len(lines)} 条记录")
+        print(f"  [决策留痕] {_ROUTE_STATE} 共 {len(lines)} 条记录")
     except Exception:
         print("  [决策留痕] ⚠️ 无 route_state.json（脚本从未成功写入）")
     print("=== 自检结束 ===")
@@ -229,7 +232,7 @@ def _trace(decision):
     """决策留痕唯一落点（v3.3.0 去重：原实现在 _inject 与 _emit 各写一次，
     同一轮两条记录 ⇒ route_audit 的"每轮一条"口径失真·实测 /tmp/route_state.json 14:12 双行）。"""
     try:
-        with open("/tmp/route_state.json", "a") as f:
+        with open(_ROUTE_STATE, "a") as f:
             f.write(json.dumps(decision, ensure_ascii=False) + "\n")
     except Exception:
         pass

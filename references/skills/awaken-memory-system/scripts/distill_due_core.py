@@ -164,3 +164,98 @@ def check_overdue(content: str, types_config: dict, today: Optional[datetime.dat
         if level:
             rows.append((LEVEL_ORDER[level], level, dtype, exp, detail))
     return sorted(rows, key=lambda r: (r[0], r[2]))
+
+# ───────────────── 月拍收口对账尺（2026-12-03 自 脚本中心/记忆蒸馏/distillation_scheduler.py 下沉本公共件）
+# 立法背景见 记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md §二·五十九 条文 4：
+#   本件原有 classify/check_overdue＝**巡检尺**（到期当天不算红，防晨间假红）；以下 seal_*＝**收口尺**
+#   （到期当天即红，防"四套做完即宣布完成"的假绿）。两把尺同处一件、各自命名、各自写明答哪个问题，
+#   ⛔ 合并成一个布尔，也⛔ 让消费方各自另写一份解析（2026-10-01 双判定器对同一台账给出相反答案）。
+# 消费方三处：distillation_scheduler.py --seal-check（CLI 薄包装）／W1 注入器派发块／awaken V3 验收。
+EXIT_SEAL_RED = 3
+_SEAL_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DONE_RE = re.compile(r"(✅|已完成|🟢)")
+
+
+def seal_rows(content: str) -> list:
+    """蒸馏中心账行（列口径同 core.extract_expected：strip 后 cells[0]=执行日期
+    cells[1]=类型 cells[2]=状态 cells[4]=预期下次）。先剔除 TODO 自生成区，防调度器
+    回读自己的输出行（v1.1.1 自引用伪影根治同口径）。"""
+    scan = strip_todo_region(content)
+    rows = []
+    for ln in scan.split("\n"):
+        if "|" not in ln:
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) < 5 or not _SEAL_DATE_RE.match(cells[0]):
+            continue  # 表头/分隔线/子节标题
+        rows.append(cells)
+    return rows
+
+
+def _row_type_hit(raw_type: str, cfg: dict) -> bool:
+    """类型归属判据＝类型列字面（⛔整行 substring——2026-11-02 v8.5.5 实锤：摘要列提到
+    别的类型名会顶走真账行）。match 允许是类型列的子串（如「成长箱」配「🧠 成长箱蒸馏」）。"""
+    norm = normalize_type(raw_type)   # 本件即 core·⛔再绕一层 _load_core()
+    needle = cfg["match"]
+    return needle in raw_type or needle in norm or raw_type == needle
+
+
+def seal_audit(content: str, types_config: Dict[str, dict], today: Optional[datetime.date] = None) -> dict:
+    """逐类型对账本周期是否真落账。返回 {"red":[...], "warn":[...], "green":[...], "skip":[...]}
+
+    红：最新账行的「预期下次」<= today 且该轮无 ✅ 账行 → 到期未消费。
+    警告（不阻断）：该轮已有 ✅ 且执行日期 >= 预期下次，但「预期下次」未推进
+      ＝账行写了却没更新节律，下月会被巡检重复派发。
+    跳过：类型从未出现在账行／预期下次非日期（一次性任务惯例，同 core 口径）。
+    """
+    today = today or datetime.date.today()
+    rows = seal_rows(content)
+    out = {"red": [], "warn": [], "green": [], "skip": []}
+    for dtype, cfg in types_config.items():
+        own = [c for c in rows if _row_type_hit(c[1], cfg)]
+        if not own:
+            out["skip"].append((dtype, "账行零命中（该类型从未落账·检查类型列字面）"))
+            continue
+        last = own[-1]
+        exec_d, status, expected = last[0], last[2], last[4]
+        if not _SEAL_DATE_RE.match(expected):
+            out["skip"].append((dtype, "预期下次非日期串 %r（不参与节律检测·同 core 口径）" % expected))
+            continue
+        if expected > today.strftime("%Y-%m-%d"):
+            out["green"].append((dtype, "预期 %s 未到期" % expected))
+            continue
+        done_this_cycle = [c for c in own if c[0] >= expected and _DONE_RE.search(c[2])]
+        if done_this_cycle:
+            out["warn"].append((dtype, "本轮已落账（exec %s）但「预期下次」停在 %s ⇒ 节律未推进"
+                                       % (done_this_cycle[-1][0], expected)))
+            continue
+        days = (today - datetime.datetime.strptime(expected, "%Y-%m-%d").date()).days
+        out["red"].append((dtype, {
+            "expected": expected, "days": days,
+            "trigger": cfg.get("trigger", ""), "skill": cfg.get("skill", ""),
+            "last_row": "exec %s 状态 %s" % (exec_d, status[:12]),
+        }))
+    return out
+
+
+def seal_check(content: str, types_config: Dict[str, dict], today: Optional[datetime.date] = None) -> int:
+    """--seal-check 的薄壳：打印逐条点名，返回退出码（0=可收口／3=有到期未消费项）。"""
+    res = seal_audit(content, types_config, today)
+    today_s = (today or datetime.date.today()).strftime("%Y-%m-%d")
+    print("SEAL:SCOPE 对账基准日 %s ｜ 月拍类型 %d 套 ｜ 红 %d ｜ 警告 %d ｜ 绿 %d ｜ 跳过 %d"
+          % (today_s, len(types_config), len(res["red"]), len(res["warn"]),
+             len(res["green"]), len(res["skip"])))
+    for dtype, info in res["red"]:
+        print("SEAL:RED %s ｜ 预期 %s 已过 %d 天 ｜ 最后账行 %s ｜ 触发词「%s」 ｜ 执行体 %s"
+              % (dtype, info["expected"], info["days"], info["last_row"], info["trigger"], info["skill"]))
+    for dtype, detail in res["warn"]:
+        print("SEAL:WARN %s ｜ %s" % (dtype, detail))
+    for dtype, detail in res["skip"]:
+        print("SEAL:SKIP %s ｜ %s" % (dtype, detail))
+    if res["red"]:
+        print("SEAL:VERDICT 🔴 本周期有 %d 套到期未落账——⛔不得宣布『月度蒸馏完成』，"
+              "只可写『部分完成＋未消费项见上』；每项按触发词走完整 Skill 流程后补账行再复检。"
+              % len(res["red"]))
+        return EXIT_SEAL_RED
+    print("SEAL:VERDICT ✅ 本周期无到期未消费项（警告/跳过不阻断，按需处置）")
+    return 0

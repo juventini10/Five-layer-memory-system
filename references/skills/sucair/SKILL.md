@@ -30,7 +30,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/sucair/
 modifiable: true
-version: "4.20.1"
+version: "4.20.5"
 license: MIT
 complies_with: 文件格式规范(⛔不写版本号·以源 frontmatter 为唯一真相源=#142)
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -349,3 +349,13 @@ complies_with: 笔记schema v1.0.0
 ├── ❓ 题库：已生成（默写 n / 应用 n / 逻辑链 n——实际题数必填，⛔DO NOT 写“由三明智涌现”代替具体数字——原因是题库“内部维护”不可验证，具体题数是唯一留痕；短文/推文串写"不出题（信息密度不足）"，⛔不留空）
 └── 🔗 索引：已更新
 ```
+
+## 📦 发布自包含依赖清单（2026-12-03 立·Skill 自包含体检配套）
+
+> 依据：Skill架构规范 §11.5 开放引用原则 + §11.6 自包含 litmus。
+> 性质：宿主系统层依赖与作者侧件的声明登记——各消费处原文不改写；换机或开源发布时按本段降级声明处理。
+
+**作者侧知识池编号件**(消费处 `references/flow-read.md` 步骤 5「编号登记」；缺失→降级"台账刷新生成器不在位，跳过 #Z 号回填，⛔不阻塞蒸馏与归档"):
+
+- `[记忆共享中心]/脚本中心/kb_no_map.py`（作者侧件·未随本安装包分发；产出运行态台账 `脚本中心/data/kb_no_map.json`，端机由消费方 fail-open 跳过·不报错；路径写死作者机知识池，且消费方 `assign_kb_no.py` 已按设计 fail-open——map 缺失即跳过 Z 族，⛔幻影注入）
+

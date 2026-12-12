@@ -23,6 +23,10 @@
     由安装步骤（step6-hook-install）在执行机替换为用户真实记忆中心路径。
     也可用环境变量 UU_TARGET / UU_STATE / UU_HEARTBEAT 重定向（便于隔离测试）。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=本件头部与 docstring 均无 v 号（文中 SOUL v3.10／schema v0.1 是他物版本），实测无自身声明；
+#   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
+__version__ = "v0.0"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by clock-loop 1.7.2)
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -252,6 +256,28 @@ def sanitize_blind(text):
     return "\n".join(kept), dropped
 
 
+_SELFRESOLVED_RX = re.compile(r"(已修复|已解决|根因已定位|根因是|当轮已自解|已闭环|已定位)")
+_SELFRESOLVED_VETO_RX = re.compile(r"(不确定|说不清|无法|未验证|不知道|没验证|仍未|还没|存疑)")
+QUARANTINE_PATH = os.path.join(os.path.dirname(TARGET), "写侧自解拦截台账.md")
+
+
+def quarantine_blind(text, kw):
+    """§1.3 边界自检的落点：当场已归因的信号不是残差，但机器不删——隔离成一行台账。
+    依据：悬置区.md §1.3「只要你当场能归因，它就不是残差」；漏=可观测，误删=不可逆。"""
+    line = "- %s ｜ 命中词=%s ｜ 原文=%s\n" % (
+        datetime.now().strftime("%Y-%m-%d %H:%M"), kw, text.strip().replace("\n", " ")[:160])
+    try:
+        if not os.path.isfile(QUARANTINE_PATH):
+            with open(QUARANTINE_PATH, "w", encoding="utf-8") as f:
+                f.write("# 写侧自解拦截台账（机械派生·⛔手改）\n\n"
+                        "> 判据源=route_unknown_unknown.py §1.3 边界自检。"
+                        "被拦信号未入悬置区，供月报1.6抽检；误拦可在此逐条捞回。\n\n")
+        with open(QUARANTINE_PATH, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass  # 台账写失败不阻塞主链（钩子失败静默是本件既有契约）
+
+
 def build_entry(index: int, date: str, description: str) -> str:
     # 写侧止漏（2026-10-10·悬置清账专项§待推进2）：多行 description 曾直接内插单行
     # f-string，首个换行即击穿 `- 毛坯描述:` 字段契约——10-06 六条 `**` 占位条目实证
@@ -275,7 +301,7 @@ def build_entry(index: int, date: str, description: str) -> str:
         # 若正文其实要人表态，读侧 suspend_candidate_scan 会把它逮进矛盾清单，⛔在此自判。
         f"- 等谁: 月报1.6\n"
         f"- 毛坯描述: {desc_block}\n"
-        f"- 显形: (待月报回看)"
+        f"- 显形: R0 (未判定·待月报1.6逐条表态)"
     )
 
 
@@ -362,6 +388,13 @@ def main() -> int:
 
     blind = m.group(1).strip()
     if not blind:
+        return 0
+
+    # §1.3 边界自检（写侧止掺·2026-12-02 六件套件4）：当场已归因的信号不是残差。
+    # 机器不判语义，只做隔离+留痕；带未验证/说不清类否决词时保守放行入悬置区（漏<误删）。
+    hit = _SELFRESOLVED_RX.search(blind)
+    if hit and not _SELFRESOLVED_VETO_RX.search(blind):
+        quarantine_blind(blind, hit.group(0))
         return 0
 
     # 去重检查 + 写入（跨平台互斥临界区 · 防多端并发覆盖/编号撞车）

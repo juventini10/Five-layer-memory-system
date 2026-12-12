@@ -64,6 +64,10 @@ def flatten(v):
 
 def ensure_entry(path, role, text):
     """flock + 尾行比对幂等追加 CC 式 {"role","message":{"content":[{type:text}]}}"""
+    # ⛔ fcntl 降级代价声明（v2.2.38·#9）：本条目为【单次 write】（json.dumps 整段一次写入·O_APPEND 原子）——
+    #    Windows 无 fcntl 时仅失去互斥、追加原子性仍成立（单 write）；transcript 条目可达数十 KB，
+    #    ⛔改成分段多 write 必须换「临时文件+os.replace」。
+
     if not text:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)

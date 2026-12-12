@@ -424,8 +424,12 @@ def unmanaged_inventory(pkg_root: Path) -> list:
         return []
     PK = Path(os.path.expanduser(str(pkg_root)))
     try:
-        rels_single = {os.path.relpath(os.path.expanduser(e["pkg"]), PK) for e in es if e.get("pkg")}
-        rels_dir = [os.path.relpath(os.path.expanduser(e["pkg_dir"]), PK) for e in es if e.get("pkg_dir")]
+        # v0.2（2026-12-12）：manifest 侧 rel 同样归一——Windows relpath 出反斜杠，
+        # 与归一后的 walk rel（POSIX 斜杠）比对须两侧同形（夹具实证：只归一 walk 侧仍漏）。
+        rels_single = {os.path.normpath(os.path.relpath(os.path.expanduser(e["pkg"]), PK)).replace("\\", "/")
+                       for e in es if e.get("pkg")}
+        rels_dir = [os.path.normpath(os.path.relpath(os.path.expanduser(e["pkg_dir"]), PK)).replace("\\", "/")
+                    for e in es if e.get("pkg_dir")]
     except Exception:
         return []
     package_only_files = set()
@@ -452,9 +456,12 @@ def unmanaged_inventory(pkg_root: Path) -> list:
         for f in fs:
             if f.endswith(".pyc") or "__pycache__" in r or f == ".DS_Store":
                 continue
-            rel = os.path.relpath(os.path.join(r, f), PK)
+            # v0.2（2026-12-12 WB端反馈#12 第三项根治）：rel 先 normpath 归一再统一 POSIX 斜杠——
+            # Windows 下 os.path.relpath 出反斜杠，而 manifest 侧与 `d + "/"` 判据全按 `/` 书写
+            # ⇒ 目录排除/单件对账在 Windows 整体失效（夹具实证·guards阶段证据文件）。
+            rel = os.path.normpath(os.path.relpath(os.path.join(r, f), PK)).replace("\\", "/")
             if (rel in rels_single or rel in package_only_files
-                    or any(rel.startswith(d + "/") for d in rels_dir + package_only_dirs)):
+                    or any(rel.startswith(d + "/") for d in rels_dir + package_only_dirs)):  # rel 已 normpath 归一（上行）·两侧同形
                 continue
             if any(fnmatch.fnmatch(rel, pat) for pat in exempt_pats):
                 continue

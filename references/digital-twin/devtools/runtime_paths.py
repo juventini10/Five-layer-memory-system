@@ -112,8 +112,11 @@ _CACHE: Optional[Dict[str, str]] = None
 
 
 def _default_file() -> str:
-    if os.environ.get(ENV_PATHS_FILE):
-        return os.path.expanduser(os.environ[ENV_PATHS_FILE])
+    # env 强指定语义保留（R7 契约：指到不存在文件必须抛 DeclNotFound，
+    #   ⛔不回落——安装器注入的 env 缺失=安装坏了，报错比猜路径对）。
+    _envp = os.environ.get(ENV_PATHS_FILE)
+    if _envp:
+        return os.path.expanduser(_envp)
     cfg = os.environ.get(ENV_CFG_DIR)
     if cfg:
         base = os.path.expanduser(cfg)
@@ -133,8 +136,16 @@ def _default_file() -> str:
             return cand_dl
         if os.path.isfile(cand_self):
             return cand_self
-        return cand_dl
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), DECL_NAME)
+    # 文件自邻档（2026-12-06 N-10 扩容）：安装器会在 <MC>/脚本中心/ 落声明镜像，
+    #   调度腿/子进程无 env 时靠它可解；cfg 声明了但文件缺失也允许此处兜底。
+    _self_decl = os.path.join(os.path.dirname(os.path.abspath(__file__)), DECL_NAME)
+    if os.path.isfile(_self_decl):
+        return _self_decl
+    if cfg:
+        return os.path.join(os.path.expanduser(cfg), "doenglingz", DECL_NAME)
+    if _envp:
+        return os.path.expanduser(_envp)
+    return _self_decl
 
 
 def load(force: bool = False) -> Dict[str, str]:

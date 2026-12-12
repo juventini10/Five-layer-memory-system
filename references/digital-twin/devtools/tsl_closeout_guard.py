@@ -38,7 +38,12 @@ try:
 except Exception:
     _session_d_tier = None
 FRESH_WINDOW_SEC = 600  # stamp 时间戳落在此窗口内 = 本回合产物（非 D3 档树义务为零 ⇒ 只可能是 AI 自跑）
-CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.expanduser("~/.cache/tsl_verify")
+# v0.6（2026-12-05·Qoder Desktop·皮叔令「符合愿景去根治」·§二·六十三 认账台账不得落缓存）：
+#   eight_check.log 承担认账职责——它是 L5「守护三查痕」的判定源之一（_oklog 每轮写 OK/MISS），
+#   清缓存即丢认账 ⇒ L5 回落口径读不到 ⇒ 判据失真。改落被操作对象同目录（本端配置根），
+#   env TSL_VERIFY_CACHE 覆盖仍优先（判据2·夹具隔离靠它）。
+CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.join(
+    os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.expanduser("~/.qoder"), "tsl_closeout")
    # ^ 2026-09-26 补测试缝：自测/探针须可整根重定向缓存根，否则夹具会往真 stamps.log/eight_check.log 里写条目（本轮实测污染过 1 条假 stamp，已删）。
 __version__ = "v1.3"   # v1.3（2026-11-29·Qoder CN·round 绑定根治）：只认最后真实 user 后的 fenced TSL block，按 session/bundle/stdout 哈希精确比对；层行解析加锚，归因总览含 L0 不再误报。前值 v1.2。   # 版本机械载体（2026-09-26 与注入器同律：⛔版本只活在文档手写号里）· v1.0 腿1 档位门控（2026-10-05 童灵代行）· v1.1 change⑥联动 tree_hook 当回合真跑证据（2026-10-09 Qoder 任务卡：⛔把 hook 代跑判成假红）· v1.2(2026-10-30 Qoder CN·假红「tier=无档位」根治配套)：档位腿原先靠每条钩子命令各写 TSL_INJECT_STATE 才对，本端只写了 DOENGLINGZ_CONFIG_DIR ⇒ 子件读 WB 根 ⇒ 本会话 D3 查成空 ⇒ 每次 Stop 一条假红；tsl_tree_hook v1.6 已把默认根归一到三段式，本件加 T-CFG 代码面用例（端根 env 穿透＋TSL_夹具缝优先·自测 17/17）。⚠️ 施工自曝：T-CFG 首两跑皆红，两次都是**夹具自己错**（先把台账文件名写成 inj.jsonl，再拿 12 小时前的旧 ts 撞 session_d_tier 的 60min 新鲜期）——判据没坏，仪器先坏，见 PAT-058。
 def _narration_vs_tree(text, tree_text):
@@ -400,13 +405,18 @@ def _selftest():
     import shutil as _sh
     _sh.rmtree(td, ignore_errors=True)
     return 0 if ok == n_cases else 1
-    print("自测 %d/%d %s" % (ok, len(cases) + 1, "全绿" if ok == len(cases) + 1 else "有红"))
-    return 0 if ok == len(cases) + 1 else 1
 
 
 def main():
     import sys as _s
-    if "--self-test" in _s.argv:
+    # 自检旗改单行 sys.argv 语境（2026-12-06 B-2 同族第 4 例接线·守卫编写规范 §3.0·5）：
+    #   原写法 `if "--self-test" in _s.argv:` 是 `import sys as _s` 的**别名形**，该行不含
+    #   add_argument／sys.argv／argv[／in argv 任一语境，被 guard_selftest_check.detect_entry_flag
+    #   的语境闸判成 None ⇒ 本件自测有牙却整件不在体检面（假死），却同时躺在「83 个守卫无
+    #   self-test」差集名单里＝双向失真。`sys.argv` 与 `_s.argv` 是同一对象（本文件 L22
+    #   `import sys,os,json`，L416 亦直接用 `sys.stdin`），改写逐字等价；⛔动判据、⛔动 rc
+    #   契约（`return _selftest()` 分支与其余入口逻辑一字未改）。
+    if "--self-test" in sys.argv:
         return _selftest()
     try: data=json.load(sys.stdin)
     except Exception: return 0

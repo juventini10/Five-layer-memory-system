@@ -1164,6 +1164,85 @@ def _self_test():
         pass
     bad += 0 if _multi_ok else 1
     print("  %s %-52s" % ("✅" if _multi_ok else "❌", "T28 多告警合并为单个 JSON 对象"))
+    # ── E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）────────────────
+    #   T1–T28 与 W/TAIL 组全在进程内 patch sys.stdin/globals 调 check()，测不到四条腿：
+    #   ① __main__ 的 --check 分派 ② STATE 由 env 配置根派生 ③ DOENGLINGZ_LEVEL_SRC env 取径
+    #   ④ 注入器台账真读。四条任一坏掉，进程内自测照旧全绿（＝本次体检的病灶形态）。
+    #   链上形态＝stop_chain_manifest #10：三 env + python3 本件 --check + stdin Stop 载荷。
+    e_ok, e_msg = False, "未执行"
+    me_ok, me_msg = False, "未执行"
+    try:
+        import subprocess as _spx
+        _eroot = os.path.join(tmp, "chainroot")
+        os.makedirs(_eroot, exist_ok=True)
+        _e_inj = os.path.join(_eroot, INJECT_STATE_NAME)
+        with open(_e_inj, "w", encoding="utf-8") as _ef:
+            _ef.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"),
+                                  "session_id": "E2E-QD", "d_tier": "D1"}, ensure_ascii=False) + "\n")
+        _e_lvl = os.path.join(tmp, "08_chain_fixture.md")
+        with open(_e_lvl, "w", encoding="utf-8") as _ef:
+            _ef.write("### 七 档位与呈现\n`OUTPUT_LEVEL` 当前值：**`展开版`**\n")
+        _e_state = os.path.join(_eroot, "doenglingz_level_declare_state.json")
+        _e_env = dict(os.environ, DOENGLINGZ_LEVEL_SRC=_e_lvl, DOENGLINGZ_CONFIG_DIR=_eroot,
+                      WORKBUDDY_CONFIG_DIR=_eroot)
+        _e_pl = json.dumps({"hook_event_name": "Stop", "session_id": "E2E-QD",
+                            "last_assistant_message":
+                                "【童灵·D2 切片模式· 非上岗】\n\n任务域判定：L3·行为规则\n\n正文。"},
+                           ensure_ascii=False)
+
+        def _e_run(entry):
+            rr = _spx.run([sys.executable, entry, "--check"], input=_e_pl,
+                          capture_output=True, text=True, timeout=60, env=_e_env)
+            rows = []
+            if os.path.isfile(_e_state):
+                rows = [json.loads(x) for x in open(_e_state, encoding="utf-8").read().splitlines()
+                        if x.strip()]
+            return dict(rc=rr.returncode, out=rr.stdout or "", rows=rows, err=rr.stderr or "")
+
+        # 台账起点清零：突变体与正例各读自己那批行
+        if os.path.isfile(_e_state):
+            os.remove(_e_state)
+        g = _e_run(os.path.abspath(__file__))
+        # 期望红因＝D 轴档位对账失败（台账 D1·回复 D2）；该 alarms 项无 kind 键（只有 reason），
+        #   ⛔按 kind 断言会永远红（本次实跑即被这条假红抓回，属 §六 P1 同族：判据串不核对真文）。
+        e_ok = bool(g["rc"] == 0 and '"alarm": true' in g["out"]
+                    and "D 轴档位声明对账失败" in g["out"] and len(g["rows"]) >= 1)
+        e_msg = "rc=%s alarm=%s 档位对账红=%s 台账行=%d" % (
+            g["rc"], '"alarm": true' in g["out"], "D 轴档位声明对账失败" in g["out"], len(g["rows"]))
+        if not e_ok and g["out"].strip():
+            e_msg += " 首个JSON=%s" % g["out"].strip().splitlines()[-1][:120]
+        total += 1
+        bad += 0 if e_ok else 1
+        print("  %s %-52s %s" % ("✅" if e_ok else "❌", "E2E 链上形态真跑入口(--check→env根→注入台账→alarm)", e_msg))
+        # 入口突变验牙（§3.9）：把 check() 的 stdin 读取腿改坏，现取活体源码做突变副本，
+        #   同一把尺子跑，必红（锚点未命中同样判红·⛔静默跳过=假绿）。
+        _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+        _anchor = "obj = " + "json.load(sys.stdin)"
+        if os.path.isfile(_e_state):
+            os.remove(_e_state)
+        if _src.count(_anchor) != 1:
+            me_msg = "锚点未命中(count=%d)" % _src.count(_anchor)
+        else:
+            _emp = os.path.join(tmp, "mutant_entry.py")
+            with open(_emp, "w", encoding="utf-8") as _ef:
+                _ef.write(_src.replace(_anchor, "obj = " + "{}"))
+            gm = _e_run(_emp)
+            me_ok = bool(gm["rc"] == 0 and '"alarm": true' not in gm["out"]
+                         and all(not r.get("alarm") for r in gm["rows"])
+                         and "ModuleNotFoundError" not in (gm["err"] or ""))
+            me_msg = "突变体 rc=%s alarm=%s 台账=%d行 err=%s → %s" % (
+                gm["rc"], '"alarm": true' in gm["out"], len(gm["rows"]),
+                (gm["err"] or "")[-50:].replace("\n", " "),
+                "红（有牙）" if me_ok else "绿或红错原因（无牙）")
+        total += 1
+        bad += 0 if me_ok else 1
+        print("  %s %-52s %s" % ("✅" if me_ok else "❌", "MUT 入口突变验牙(stdin读取腿改坏→E2E必红)", me_msg))
+        print("MUT:OK" if me_ok else "MUT:FAIL")
+    except Exception as _ee:
+        total += 2
+        bad += 2
+        print("  ❌ E2E/MUT 异常 %r" % (_ee,))
+        print("MUT:FAIL")
     total = total + len(W_CASES) + 1 + len(TAIL_CASES) + 1
     print("合计 %d/%d 过（含 v1.9 新用例 %d 条·分母实算）" % (total - bad, total, len(EXTRA)))
     return 0 if (bad == 0 and mut_ok and mut2_ok and mut3_ok and mut7_ok) else 1

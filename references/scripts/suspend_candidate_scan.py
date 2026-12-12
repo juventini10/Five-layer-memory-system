@@ -19,6 +19,10 @@
 幂等：已推候选（state json 记 残差号+当日）不重复推；已闭环编号进 DISPOSED 免疫行永久不再重推。
 用法：默认扫当日日志；`--retro` 扫全量日志做存量批裁（配 `--apply` 才落盘，先出计数）。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=实测本件头部与 docstring 均无自身版本声明（标题只有日期）⇒ v0.0 起登；
+#   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
+__version__ = "v0.0"  # 登记于 2026-12-06
+
 import sys, os, re, json, glob, hashlib, datetime
 # Win console UTF-8 guard (clock-loop 惯例)
 try:

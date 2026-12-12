@@ -57,7 +57,10 @@ import re
 import sys
 from datetime import datetime
 
-VERSION = "v1.0.0"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hook_cmd_path import script_path_of  # noqa: E402  路径提取唯一共享实现
+
+VERSION = "v1.0.1"
 HOME = os.path.expanduser("~")
 SETTINGS = os.path.join(HOME, ".workbuddy", "settings.json")
 INJECT_EVENTS = ("UserPromptSubmit",)
@@ -126,10 +129,9 @@ def check(settings_path: str = SETTINGS) -> dict:
 
     seen = set()
     for c in cmds:
-        m = re.search(r"([^\s]+\.py)", c)
-        if not m:
+        sp = script_path_of(c)
+        if not sp:
             continue
-        sp = os.path.expanduser(m.group(1))
         if sp in seen:
             continue
         seen.add(sp)
@@ -192,13 +194,16 @@ def _self_test() -> int:
             hit = k in kinds
             print(f"    {'✓' if hit else '✗'} {k}")
             ok &= hit
-        # 变异：只挂好脚本 ⇒ 除 unknown 外不得有告警
+        # 变异：只挂好脚本 ⇒ 除 unknown 外不得有告警。
+        # 2026-12-06 端机反馈 N-01 回归钉：第二条命令=Windows 引号注册形态
+        # （旧实现 [^\s]+\.py 会吞前导引号 → 同一好脚本被误报 script_missing）。
         json.dump({"hooks": {"UserPromptSubmit": [
-            {"hooks": [{"type": "command", "command": f"python3 {good}"}]}]}},
+            {"hooks": [{"type": "command", "command": f"python3 {good}"},
+                       {"type": "command", "command": f'python3 "{good}"'}]}]}},
             open(cfgp, "w"))
         r2 = check(cfgp)
         extra = [f for f in r2["findings"]]
-        print(f"  好脚本变异：额外告警={[f['kind'] for f in extra] or 'NONE ✓'}")
+        print(f"  好脚本变异（含 Windows 引号形态）：额外告警={[f['kind'] for f in extra] or 'NONE ✓'}")
         ok &= not extra
     return 0 if ok else 1
 

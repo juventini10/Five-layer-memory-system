@@ -44,9 +44,25 @@ if str(_SCRIPT_CENTER) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_CENTER))
 from runtime_paths import rp
 
-DISTILLATION_CENTER = Path(rp("archive_root", "记忆蒸馏", "蒸馏中心.md"))
-LOG_SCRIPT = Path(rp("skills", "system-logger", "scripts", "append_log_entry.py"))
-BANNER_SCRIPT = Path(rp("skills", "system-logger", "scripts", "render_mode_banner.py"))
+# runtime_paths 声明缺失时⛔让整件不可 import——本文件被 W1 注入器装载取判据（seal_audit），
+#   而判据函数只用传入的 content，⛔碰这三个路径常量；import 期即抛会让注入侧退回表格解析
+#   （2026-12-02 实盘：钩子环境无 ~/.qoder/doenglingz/runtime_paths.json → DeclNotFound ×3）。
+#   所以：路径常量惰性化＋缺失时置 None 并**打印回落事实**；真正需要路径的入口（main/写日志）
+#   在用到时 fail-loud，⛔静默用默认值猜路径（runtime_paths 原设计意图保留在消费点）。
+try:
+    DISTILLATION_CENTER = Path(rp("archive_root", "记忆蒸馏", "蒸馏中心.md"))
+    LOG_SCRIPT = Path(rp("skills", "system-logger", "scripts", "append_log_entry.py"))
+    BANNER_SCRIPT = Path(rp("skills", "system-logger", "scripts", "render_mode_banner.py"))
+    _RP_ERR = None
+except Exception as _e:                                    # DeclNotFound 等
+    _RP_ERR = "%s: %s" % (type(_e).__name__, str(_e).splitlines()[0])
+    HOME_ = Path('[记忆共享中心]')
+    DISTILLATION_CENTER = HOME_ / "记忆蒸馏" / "蒸馏中心.md"
+    LOG_SCRIPT = HOME_ / "技能配置" / "system-logger" / "scripts" / "append_log_entry.py"
+    BANNER_SCRIPT = HOME_ / "技能配置" / "system-logger" / "scripts" / "render_mode_banner.py"
+    print("⚠️ runtime_paths 声明缺失（%s）→ 路径回落 home 展开（判据函数⛔用这些常量·"
+          "仅 main/--refresh 用；装机端请跑安装器生成声明，⛔长期靠 home 猜）" % _RP_ERR,
+          file=sys.stderr)
 
 START_MARKER = "<!-- DISTILLATION-TODO:START -->"
 END_MARKER = "<!-- DISTILLATION-TODO:END -->"
@@ -96,6 +112,17 @@ DISTILLATION_TYPES = {
         "skill": "童灵D3+你终审（切片候选/衰减出册）",
         "match": "切片管道复检",
     },
+    # 概念管道月度到期（2026-12-12 WB端2.2.36反馈#6·寄生本调度器月拍⛔不新建launchd/计划任务·
+    #   同🧬/🗂️先例「机制重构非镀金」）：执行体=知识联邦引擎 extract_concepts.py 管道
+    #   （prepare→AI抽概念→commit）。判据源=.batch_state.json 的 last_batch_date（管道自有状态·
+    #   ⛔不进蒸馏中心账——概念管道无月段账行，探针直读状态文件）。端侧实证：last_batch_date
+    #   停 2026-10-09、63 天无新批次、log.md 末条 skipped: no sources 静默——月度到期扫描补的就是
+    #   「无到期提醒」这一层（⛔再出现静默 skipped）。
+    "🧲 概念管道月检": {
+        "trigger": "启动概念管道月检",
+        "skill": "童灵D3（跑 知识联邦引擎/scripts/extract_concepts.py：prepare 收料→AI 抽概念→commit 入库；超期批次按月补跑）",
+        "match": "概念管道月检",
+    },
 }
 
 
@@ -116,10 +143,15 @@ def _load_core():
         return _core_cache
     import importlib.util
     _here = Path(__file__).resolve()
-    _cands = [
-        _here.parents[2] / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py",
-        Path(rp("skills", "awaken-memory-system", "scripts", "distill_due_core.py")),
-    ]
+    # 候选序＝本文件相对推导（装机／作者两态皆成立）→ rp 声明（有则最准）→ home 兜底。
+    #   ⚠️ rp 那一项单独包 try：2026-12-02 实盘证明「列表推导里裸调 rp」会让钩子环境装载
+    #   distillation_scheduler 后**第一次用判据就抛**（import 成功⛔等于判据可用·PAT-053）。
+    _cands = [_here.parents[2] / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py"]
+    try:
+        _cands.append(Path(rp("skills", "awaken-memory-system", "scripts", "distill_due_core.py")))
+    except Exception:
+        pass
+    _cands.append(Path('[记忆共享中心]') / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py")
     _p = next((c for c in _cands if c.exists()), None)
     if _p is None:
         raise FileNotFoundError(
@@ -193,8 +225,68 @@ def check_upcoming(expected_dates: dict, today: date = None) -> list:
     return upcoming
 
 
-CAND_FILE = str(Path(rp("archive_root", "未知未知", "待确认候选.md")))
+try:
+    CAND_FILE = str(Path(rp("archive_root", "未知未知", "待确认候选.md")))
+except Exception:   # 同 53 行理由：import 期⛔因路径声明缺失而整件不可装载
+    CAND_FILE = str(Path('[记忆共享中心]') / "未知未知" / "待确认候选.md")
 CAND_BACKLOG_THRESHOLD = 15  # ≈1.5倍单批正常量（10/批），超=消费面停摆信号
+
+# 概念管道月度到期阈值（2026-12-12 WB端反馈#6）：管道设计为月度节拍（寄生本调度器月拍）——
+#   last_batch_date 距今 ≥31 天＝上一个整月无新批次（月拍每月1号跑，跑后当日即清账），
+#   可解释、与月拍错峰零假红（对齐 FU-81「到期当天不算逾期」口径：31 天含缓冲）。
+CONCEPT_DUE_DAYS = 31
+
+
+def _concept_state_path():
+    """概念管道状态文件 .batch_state.json 的解析（⛔不硬编码作者路径）。
+    候选序：rp("kb_engine")（runtime_paths 声明·装机态 SSOT）→ <MC>/知识联邦引擎
+    （2026-10-03 独立部署新路径）→ <脚本中心>/知识联邦引擎（旧路径·作者机实位）。"""
+    _cands = []
+    try:
+        _cands.append(Path(rp("kb_engine", ".batch_state.json")))
+    except Exception:
+        pass
+    try:
+        _mc = _SCRIPT_CENTER.parent
+        _cands.append(_mc / "知识联邦引擎" / ".batch_state.json")
+    except Exception:
+        pass
+    _cands.append(_SCRIPT_CENTER / "知识联邦引擎" / ".batch_state.json")
+    for _c in _cands:
+        if _c.exists():
+            return _c
+    return None
+
+
+def check_concept_pipeline_due(state_path=None, today=None):
+    """概念管道月度到期探针（WB端反馈#6·寄生月拍）。
+
+    读 .batch_state.json 的 last_batch_date；距今 ≥CONCEPT_DUE_DAYS 天（或状态文件
+    缺失=管道从未跑过）→ (True, 到期日YYYY-MM-DD, 详情)；正常 → (False, "", "")。
+    state_path 可注入 → 供隔离夹具（⛔探针不写生产台账·与 check_candidate_backlog 同纪律）。
+    读失败/格式错 = 视为 due（显形优先于静默——「守卫失明」家族·F01 同型），
+    但详情注明「状态不可读」。"""
+    if today is None:
+        today = date.today()
+    _p = Path(state_path) if state_path else _concept_state_path()
+    if _p is None or not _p.exists():
+        return True, today.isoformat(), "概念管道状态文件缺失（从未跑过批次）——路径=%s" % (_p or "未解析")
+    try:
+        st = json.loads(_p.read_text(encoding="utf-8"))
+        last = str(st.get("last_batch_date") or "").strip()
+    except Exception as _e:
+        return True, today.isoformat(), "概念管道状态不可读（%s: %s）——按到期显形·⛔静默" % (type(_e).__name__, _e)
+    if not last:
+        return True, today.isoformat(), "last_batch_date 为空（管道已装但从未跑批次）"
+    try:
+        last_d = datetime.strptime(last[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return True, today.isoformat(), "last_batch_date 格式异常（%r）——按到期显形" % last
+    due_d = last_d.fromordinal(last_d.toordinal() + CONCEPT_DUE_DAYS)
+    days = (today - due_d).days
+    if days >= 0:
+        return True, due_d.isoformat(), "上次批次 %s（距今 %d 天·阈值 %d 天）" % (last, (today - last_d).days, CONCEPT_DUE_DAYS)
+    return False, "", ""
 
 
 def check_candidate_backlog() -> int:
@@ -258,7 +350,7 @@ def generate_todo_section(overdue: list, today_str: str, upcoming: list = None) 
         "",
         "### 调度说明",
         "",
-        "1. **童灵读取本区域**，发现⏳待执行项后，在对话中说对应触发词，激活对应Skill执行蒸馏",
+        "1. **童灵读取本区域**，发现 ⏳待执行 **或 🟢今天到期** 项后，在对话中说对应触发词激活对应 Skill——到期当天即属本月义务，⛔等次日转 ⏳ 才做（v1.5·2026-12-02 根治：月度蒸馏批固定在到期日执行，而派发取数只认 ⏳，两者结构性错峰一天，致批当日清单恒空·取证见 `doenglingz_inject_prompt._distill_todo_rows` 注释）",
         "2. 童灵是**调度器不是执行者**（PAT-047授权≠流程豁免）——蒸馏由对应Skill按完整流程执行，童灵不跳过流程代行",
         "3. 蒸馏完成后，对应Skill的C6/终检步骤自动更新蒸馏中心已完成记录",
         "4. 下月1号脚本自动重新检查，已完成的待做项自动清除",
@@ -287,6 +379,18 @@ def generate_todo_section(overdue: list, today_str: str, upcoming: list = None) 
             )
     except Exception as e:
         lines.append("8. ⚠️ 飞轮探针读取异常（%s）——探针自身失明的显形位" % type(e).__name__)
+    # 概念管道月度到期特注（2026-12-12 WB端反馈#6·寄生月拍⛔不新建调度件）：超期才现身（不达=零噪声）；
+    #   正常批次滚动态零输出——⛔再出现静默 skipped: no sources 挂月度节拍（可见/可抽检）。
+    try:
+        _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_due()
+        if _cp_due:
+            lines.append(
+                f"9. 🔴 概念管道月检特注：{_cp_detail}——"
+                "管道停摆≥一个整月（端侧实证 63 天静默 skipped: no sources 形态）；"
+                "童灵说「启动概念管道月检」跑 prepare→AI抽概念→commit 补批次；本探针只读 .batch_state.json（⛔不写卡）"
+            )
+    except Exception as e:
+        lines.append("9. ⚠️ 概念管道探针读取异常（%s）——探针自身失明的显形位" % type(e).__name__)
     lines.extend([
         "",
         END_MARKER,
@@ -325,7 +429,10 @@ def update_distillation_center(content: str, todo_section: str) -> str:
 # 判据：去重键＝**(逾期项集合 × 逾期周档)**，⛔按日去重（同日只一条 ≠ 整月只一条）。
 #       同集合同周档 → 只提醒一次；跨过 7/14/21 天档视为升级、允许再提醒一次；
 #       集合变化（新增逾期项／某项被清）→ 立即再提醒。留痕状态文件与被提醒对象同目录，可删可回收。
-REMINDER_STATE = Path(rp("twin", "scripts", "distillation_scheduler_state.json"))
+try:
+    REMINDER_STATE = Path(rp("twin", "scripts", "distillation_scheduler_state.json"))
+except Exception:   # 同上·提醒去重账本路径回落 home，缺失只影响提醒面⛔影响判据面
+    REMINDER_STATE = Path('[记忆共享中心]') / "数字分身" / "scripts" / "distillation_scheduler_state.json"
 
 
 def reminder_signature(overdue, today=None):
@@ -422,6 +529,12 @@ def main():
 
     # 检查逾期
     overdue = check_overdue(expected_dates)
+    # 概念管道月度到期探针（WB端反馈#6·寄生月拍）：超期折入 overdue——
+    #   走与蒸馏类型同一张 ⏳待执行 表 + 同一签名去重的系统日志提醒面（可见/可抽检/不静默）。
+    _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_due()
+    if _cp_due:
+        overdue.append(("🧲 概念管道月检", _cp_due_date))
+        print(f"  🔴 🧲 概念管道月检: {_cp_detail}")
     print(f"⏳ 逾期 {len(overdue)} 项")
     for dtype, expected in overdue:
         print(f"  🔴 {dtype}: 预期 {expected}")
@@ -452,6 +565,24 @@ def main():
     return 0
 
 
+# ───────────────── v1.4 月拍消费对账闸／v1.5 下沉说明（2026-12-03）
+# 判据本体已机械搬移至公共件 `技能配置/awaken-memory-system/scripts/distill_due_core.py`
+#   （seal_rows／_row_type_hit／seal_audit／seal_check／EXIT_SEAL_RED）——原因：W1 注入器与
+#   唤醒 Skill 都要用这把尺，而它们⛔ 适合 import 本文件（本文件 import 期依赖 runtime_paths
+#   声明，2026-12-02 钩子环境实测 DeclNotFound）。搬移=逐字改参数化，⛔ 在此保留第二份实现
+#   （同口径两处实现必漂移·指令§6.1；两把尺的口径分工见 core 内 v1.5 段头注释）。
+# 本文件仅保留：类型册 DISTILLATION_TYPES（真源）＋ CLI 薄包装 ＝ 消费方之一。
+
+def seal_audit(content: str, today=None):
+    """薄包装：注入本文件的类型册，判据在 core。⛔ 在此改判据。"""
+    return _load_core().seal_audit(content, DISTILLATION_TYPES, today)
+
+
+def seal_check(content: str, today=None):
+    """薄包装：打印与退出码语义均取自 core.seal_check。"""
+    return _load_core().seal_check(content, DISTILLATION_TYPES, today)
+
+
 def run_self_test():
     """去重判据的出厂自证：函数级五例 ＋ **端到端两跑**（真 main() 走假 sink，验"第二次不再刷日志"）。
 
@@ -478,6 +609,32 @@ def run_self_test():
     cases.append(("S4 同项跨周档→升级再提醒", reminder_is_new(reminder_signature(one, later), st)[0] is True))
     cases.append(("S5 状态文件不可读→放行提醒（回落律·不换成假静默）",
                   reminder_is_new(sig1, os.path.join(d, "nope", "s.json"))[0] is True))
+
+    # ── 概念管道月检探针夹具（WB端反馈#6·三向：超期必红/正常零噪/不可读显形）──
+    import json as _json
+    _today = date(2026, 12, 12)
+    _st_due = os.path.join(d, "bs_due.json")
+    _json.dump({"last_batch_date": "2026-10-09"}, open(_st_due, "w", encoding="utf-8"))  # 端侧实证值·63天
+    _due, _ddate, _detail = check_concept_pipeline_due(_st_due, today=_today)
+    cases.append(("C1 超期批次（10-09·距今天63天≥31）→ due=True 且到期日=11-09",
+                  _due is True and _ddate == "2026-11-09"))
+    _st_ok = os.path.join(d, "bs_ok.json")
+    _json.dump({"last_batch_date": "2026-12-01"}, open(_st_ok, "w", encoding="utf-8"))  # 11天前<31
+    _due2, _ddate2, _detail2 = check_concept_pipeline_due(_st_ok, today=_today)
+    cases.append(("C2 正常滚动（12-01·距今天11天<31）→ due=False 零噪声", _due2 is False and _ddate2 == ""))
+    _due3, _ddate3, _detail3 = check_concept_pipeline_due(os.path.join(d, "不存在.json"), today=_today)
+    cases.append(("C3 状态文件缺失→ due=True 显形（⛔静默·F01同型）",
+                  _due3 is True and "缺失" in _detail3))
+    _st_bad = os.path.join(d, "bs_bad.json")
+    open(_st_bad, "w", encoding="utf-8").write("{not-json")
+    _due4, _ddate4, _detail4 = check_concept_pipeline_due(_st_bad, today=_today)
+    cases.append(("C4 状态不可读→ due=True 显形（按到期·⛔静默）",
+                  _due4 is True and "不可读" in _detail4))
+    # 探针注入可杀性（MUT·判据承重）：阈值口径 = due_date = last+31 —— 用 30 天前批次必须不 due
+    _st_edge = os.path.join(d, "bs_edge.json")
+    _json.dump({"last_batch_date": "2026-11-13"}, open(_st_edge, "w", encoding="utf-8"))  # 恰30天前→due日=12-14 未到
+    _due5, _, _ = check_concept_pipeline_due(_st_edge, today=_today)
+    cases.append(("C5 阈值边界（恰30天<31）→ due=False（阈值承重·非恒红）", _due5 is False))
     for name, ok in cases:
         print(f"  夹具 {name}：{'✅' if ok else '❌'}")
         rc = rc or (0 if ok else 1)
@@ -528,6 +685,90 @@ def run_self_test():
     return rc
 
 
+def run_seal_test():
+    """--seal-check 判据的出厂自证：七例全在内存构造，⛔不碰真蒸馏中心与真账本（铁律-014①）。
+
+    先自验证（铁律-021①）：T0 断言夹具行集非空且类型列解析无错位——否则后面七例全在空跑。
+    变异检验（铁律-021⑤）：把类型归属判据短路回「整行 substring」（2026-11-02 v8.5.5 病根形态），
+    T6 必须翻红；不翻＝夹具从没摸到这条腿。
+    """
+    rc = 0
+    # （2026-12-03 判据下沉 core 后本函数不再持有该名字，原 global 声明已删·变异段打 core 模块全局）
+    today = date(2026, 12, 2)
+    hdr = "| 执行日期 | 蒸馏类型 | 状态 | 执行摘要 | 预期下次 |\n|:-------:|---------|:---:|---------|:-------:|\n"
+    row_aging = "| 2026-11-03 | 🔍 资产体检 | ✅ | 首拍完成 | 2026-12-01 |\n"
+    row_ok = "| 2026-12-01 | 📊 系统日志蒸馏 | ✅ | 11月真条目1071 | 2027-01-01 |\n"
+    row_stall = "| 2026-12-01 | 🗂️ 卡库体检 | ✅ | 跑完没推节律 | 2026-12-01 |\n"
+    row_dash = "| 2026-11-03 | 🧬 切片管道复检 | ✅ | 一次性惯例 | — |\n"
+    row_pollute = "| 2026-12-01 | 📊 系统日志蒸馏 | ✅ | 摘要里提到 卡库体检 四字 | 2027-01-01 |\n"
+    cases = []
+
+    # T0 仪器自证：账行解析本身要能认出列，否则七例全是空转
+    probe = _load_core().seal_rows(hdr + row_aging)
+    t0 = (len(probe) == 1 and probe[0][0] == "2026-11-03" and "资产体检" in probe[0][1]
+          and probe[0][4] == "2026-12-01")
+    cases.append(("T0 账行解析自证（列序不错位·输入非空）", t0))
+
+    def audit(body, d=today):
+        return seal_audit(hdr + body, d)
+
+    r = audit(row_aging)
+    cases.append(("T1 预期12-01未落账→红（收口口径）",
+                  any(k == "🔍 资产体检" for k, _ in r["red"])))
+    r = audit(row_aging, date(2026, 12, 1))
+    cases.append(("T2 到期**当天**收口→仍红（⛔沿用巡检的当天不算红＝本次病根）",
+                  any(k == "🔍 资产体检" for k, _ in r["red"])))
+    r = audit(row_ok)
+    cases.append(("T3 预期2027-01-01→绿",
+                  not r["red"] and any(k == "📊 系统日志蒸馏" for k, _ in r["green"])))
+    r = audit(row_stall)
+    cases.append(("T4 本轮已✅但预期未推进→警告不阻断",
+                  not r["red"] and any(k == "🗂️ 卡库体检" for k, _ in r["warn"])))
+    r = audit(row_dash)
+    cases.append(("T5 预期下次=—→跳过（一次性惯例）",
+                  not r["red"] and any(k == "🧬 切片管道复检" for k, _ in r["skip"])))
+    # 行序＝先真账行后污染行：⛔反向。顶替只在污染行位于文档末尾时发生
+    #   （core 倒序取首命中／本件取 own[-1]，同向），反向摆则变异体测不出东西。
+    r = audit("| 2026-11-03 | 🗂️ 卡库体检 | ✅ | 首拍 | 2026-12-01 |\n" + row_pollute)
+    cases.append(("T6 摘要列污染负例：🗂️ 仍红且📊仍绿（类型列判据不被顶替）",
+                  any(k == "🗂️ 卡库体检" for k, _ in r["red"])
+                  and any(k == "📊 系统日志蒸馏" for k, _ in r["green"])))
+    r = audit(row_ok)
+    cases.append(("T7 类型从未落账（🔄 无行）→跳过并点名原因",
+                  any(k == "🔄 统一蒸馏管道" and "零命中" in d for k, d in r["skip"])))
+    for name, ok in cases:
+        print(f"  夹具 {name}：{'✅' if ok else '❌'}")
+        rc = rc or (0 if ok else 1)
+
+    # T8：薄包装（注入本文件类型册）与直调 core 必须同名单——防"包装传错册/参数错位"这种
+    #     搬移期最容易犯的错（下沉之后包装是唯一的旧入口，它错了整套下游都静默失准）
+    t8_body = hdr + "| 2026-11-03 | 🗂️ 卡库体检 | ✅ | 首拍 | 2026-12-01 |\n" + row_pollute
+    ok8 = ([k for k, _ in seal_audit(t8_body, today)["red"]]
+           == [k for k, _ in _load_core().seal_audit(t8_body, DISTILLATION_TYPES, today)["red"]]
+           and bool([k for k, _ in seal_audit(t8_body, today)["red"]]))
+    print(f"  夹具 T8 薄包装≡直调 core 且非空（防类型册漂移）：{'✅' if ok8 else '❌'}")
+    rc = rc or (0 if ok8 else 1)
+
+    # ── 变异：类型归属短路 → T6 同一输入必**丢掉** 🗂️ 红（证明夹具真在测此腿）──
+    # ⚠️ 2026-12-03 判据下沉后，置哑必须打在**判据所在模块**（core）上。打在薄包装里一个已不存在的
+    #    同名变量，判据照跑不误，夹具仍报「变异被抓」＝仪器没接线却显示有读数（铁律-021⑤b）。
+    _cm = _load_core()
+    real = _cm._row_type_hit
+    t6_body = "| 2026-11-03 | 🗂️ 卡库体检 | ✅ | 首拍 | 2026-12-01 |\n" + row_pollute
+    try:
+        _cm._row_type_hit = lambda raw_type, cfg: True      # 整行式＝类型列判等失效
+        mutated = [k for k, _ in _cm.seal_audit(hdr + t6_body, DISTILLATION_TYPES, today)["red"]]
+    finally:
+        _cm._row_type_hit = real
+    normal = [k for k, _ in seal_audit(hdr + t6_body, today)["red"]]
+    lost = "🗂️ 卡库体检" in normal and "🗂️ 卡库体检" not in mutated
+    print(f"  变异体 类型列判等短路→红集 {normal} → {mutated}"
+          f"（🗂️ 应被顶替消失·否则夹具没摸到判据）：{'✅' if lost else '❌'}")
+    rc = rc or (0 if lost else 1)
+    print("MUT:" + ("OK" if rc == 0 else "FAIL") + f" 月拍对账闸自证（8 夹具＋变异 1·判据真源在 core）")
+    return rc
+
+
 def refresh_todo_only() -> int:
     """立即重算待做区（不写系统日志提醒·幂等·失败不阻断调用方）。
 
@@ -565,7 +806,20 @@ def refresh_todo_only() -> int:
 if __name__ == "__main__":
     import sys
     if "--self-test" in sys.argv:
-        exit(run_self_test())
+        exit(run_self_test() or run_seal_test())
+    if "--seal-check" in sys.argv:
+        # v1.4 月拍消费对账（病根注释见 seal_audit 上方 v1.4 段）
+        # 用法：月度蒸馏批**收口前**跑一次；exit 3＝有到期未落账项＝⛔不得宣布"月度蒸馏完成"。
+        # ⛔与每日巡检（main）口径故意不同：巡检防晨间假红（到期当天不提醒），
+        #   本件防收口假绿（到期当天未落账即红）——合并成一个布尔就是 12-01 事故的机制根因。
+        try:
+            if not DISTILLATION_CENTER.exists():
+                print(f"❌ 蒸馏中心不存在: {DISTILLATION_CENTER}（本件 fail-closed，⛔静默放行）")
+                exit(1)
+            exit(seal_check(DISTILLATION_CENTER.read_text(encoding="utf-8")))
+        except Exception as e:
+            print(f"❌ 月拍对账执行失败，按红处理（rc=3）: {e!r}")
+            exit(_load_core().EXIT_SEAL_RED)
     if "--refresh" in sys.argv:
         # ── v1.3（2026-11-02·你「启动月度蒸馏=能做的全做完」根因修复）──────────────
         # 病根：完成行落账后，待做区要等**次日**调度器跑才清 → 完成到销账之间有窗口，

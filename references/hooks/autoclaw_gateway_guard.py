@@ -41,11 +41,12 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
+import tempfile
 from pathlib import Path
 
 HOME = Path.home()
 DEFAULT_CONFIG = HOME / ".openclaw-autoclaw" / "openclaw.json"
-DEFAULT_INJECT_LOG = Path("/tmp/buluotuo_inject_debug.log")
+DEFAULT_INJECT_LOG = Path(tempfile.gettempdir()) / "buluotuo_inject_debug.log"  # v2.x·2026-12-12 /tmp 归一（旧默认·主路径=PERSISTENT_INJECT_LOG）
 # v2.0（2026-09-23 三件事根治轮）：持久化日志路径（插件 v0.5 起）+ gateway 进程活性源
 PERSISTENT_INJECT_LOG = HOME / ".openclaw-autoclaw" / "logs" / "buluotuo_inject_debug.log"
 PERSISTENT_INJECT_LOG_BAK = HOME / ".openclaw-autoclaw" / "logs" / "buluotuo_inject_debug.log.bak-*"

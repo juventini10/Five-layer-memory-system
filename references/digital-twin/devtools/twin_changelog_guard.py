@@ -23,12 +23,18 @@ import os
 import re
 import json
 import hashlib
+import tempfile
 from datetime import datetime
 
 BASE = os.path.expanduser("[记忆共享中心]/数字分身")
 SPEC = os.path.join(BASE, "童灵·人格规格书.md")
 CHG = os.path.join(BASE, "CHANGELOG.md")
-STATE = "/tmp/twin_changelog_state.json"
+def _state_path():
+    """状态文件落点随系统临时目录走（tempfile.gettempdir()·v0.2 跨端归一·2026-12-12 WB端反馈#8）。
+    旧硬编码 POSIX 路径在 Windows 解析为当前盘根 tmp——状态换盘即丢、盘根不可写时静默失败。
+    Mac 行为变化说明：gettempdir() 在 macOS 返回 var/folders 临时区，旧落点的基线态首跑
+    会记一次 sha 变化（提示级 alarm 恒 false·可接受漂移）。"""
+    return os.path.join(tempfile.gettempdir(), "twin_changelog_state.json")
 TOLERATE_SEC = 300  # 5 分钟内视为同批修改，不算漂移
 
 
@@ -61,9 +67,9 @@ def check():
     d = mtime(SPEC) - mtime(CHG)
     h = sha(SPEC)
     prev = None
-    if os.path.exists(STATE):
+    if os.path.exists(_state_path()):
         try:
-            prev = json.load(open(STATE, encoding="utf-8")).get("sha")
+            prev = json.load(open(_state_path(), encoding="utf-8")).get("sha")
         except (OSError, json.JSONDecodeError):
             pass
     return {
@@ -90,15 +96,58 @@ def mode_check():
     return 0
 
 
+def mode_selftest():
+    """--selftest（v0.2·2026-12-12 /tmp 归一配套·三向：环境重定向/真实落盘/静态断言）"""
+    import tempfile as _tf
+    results = []
+
+    def ck(name, cond):
+        results.append((name, bool(cond)))
+        print(("  ✅ " if cond else "  ❌ ") + name)
+
+    _d = _tf.mkdtemp(prefix="tcg_st_")
+    _saved = {k: os.environ.get(k) for k in ("TMPDIR", "TEMP", "TMP")}
+    _old_td = _tf.tempdir
+    try:
+        for k in _saved:
+            os.environ[k] = _d
+        _tf.tempdir = None
+        ck("T1 重置 tempfile.tempdir + 设 TEMP/TMP/TMPDIR 后状态路径随临时目录走（不落盘根）",
+           _state_path().startswith(_d) and not _state_path().startswith(os.sep + "tmp"))
+        json.dump({"sha": "probe"}, open(_state_path(), "w", encoding="utf-8"))
+        ck("T2 状态文件真实落盘于重定向临时目录", os.path.isfile(_state_path()))
+    finally:
+        for k, v in _saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        _tf.tempdir = _old_td
+    # ③ 静态断言：本件运行面无未声明 /tmp 字面量（注释行豁免）
+    _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+    _pat = "/" + "tmp/"  # 拼装避免自指：本行源码不得含连续字面量（否则 T3 抓自己）
+    _hits = [ln for ln in _src.split("\n")
+             if _pat in ln and not ln.strip().startswith("#")]
+    ck("T3 静态扫描断言：运行面（非注释行）无未声明 /tmp 字面量", len(_hits) == 0)
+    if _hits:
+        for h in _hits[:3]:
+            print("     未声明命中: %s" % h.strip()[:80])
+    _npass = sum(1 for _, ok in results if ok)
+    print("[twin_changelog_guard self-test] %d/%d 通过" % (_npass, len(results)))
+    return 0 if _npass == len(results) else 1
+
+
 def mode_baseline():
     json.dump({"sha": sha(SPEC), "ts": datetime.now().isoformat(timespec="seconds")},
-              open(STATE, "w", encoding="utf-8"))
+              open(_state_path(), "w", encoding="utf-8"))
     print(json.dumps({"ok": True, "baseline": sha(SPEC)}, ensure_ascii=False))
     return 0
 
 
 def main():
     a = sys.argv[1:]
+    if "--selftest" in a:
+        return mode_selftest()
     if "--selfcheck" in a:
         print(f"规格书: {SPEC} {'✅' if os.path.exists(SPEC) else '❌'}")
         print(f"CHANGELOG: {CHG} {'✅' if os.path.exists(CHG) else '❌'}")
@@ -110,4 +159,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

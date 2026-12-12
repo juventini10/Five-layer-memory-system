@@ -18,6 +18,11 @@ try:
 except Exception: pass
 import sys, os, json, ast, argparse
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+# 2026-12-06 红因根治（照本仓 sc-rootfix 先例：user_machine_fixture/plugin_path_rewrite/secret_key_guard）：
+#   本件住在 脚本中心/内容创作/，而公共原语 skill_health_common.py 实住上级 脚本中心/——
+#   上一行只把**件自身目录**入 path，聚合器以件目录为 cwd 跑即 ModuleNotFoundError（实测）。
+#   补把上级 脚本中心 并入 path；⛔改判据⛔改分类逻辑，仅修 import 可达性。
+import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261206
 from skill_health_common import classify, fm_name, new_report, add, finalize  # noqa: E402
 
 VERSION = "v1.0.0"

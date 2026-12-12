@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v3.1
+# version: v3.3
 """guard_heartbeat_check.py — 统一「派发心跳」守卫（三腿·扩检测域·反盲·退役登记）
 
 ## v3.1（2026-09-23 · 退役登记腿）
@@ -109,20 +109,11 @@ def days_old(path):
         return None
 
 
-def script_stem(cmd):
-    """从 hook command 里抽脚本主名，如 route_inject_prompt.py → route_inject_prompt"""
-    m = re.search(r"([A-Za-z0-9_\-]+\.(?:py|sh))", cmd)
-    return os.path.splitext(os.path.basename(m.group(1)))[0] if m else None
-
-
-def script_path_of(cmd):
-    # 2026-10-21 根治(Win用户反馈缺陷①)：旧 r"(\S+\.py|sh)" 对 Windows 引号路径
-    #   (路径含空格必被引号包住) 把前导引号吞进捕获、遇空格还截断 → exists 恒假
-    #   → 全体钩子误判 ST_MISS 硬漂移假红。改：优先匹配双引号内整路径(容空格)，回退裸 token。
-    m = re.search(r'"([^"]+\.(?:py|sh))"|(\S+\.(?:py|sh))', cmd)
-    if not m:
-        return None
-    return os.path.expanduser(m.group(1) or m.group(2))
+# 2026-12-06 端机反馈 N-08 族共性根治：路径提取改为唯一共享实现 hook_cmd_path.py
+#   （同目录部署件·ROSTER deps 随本件落盘）。原 2026-10-21 内联修复逻辑已并入共享件，
+#   ⛔ 新增提取类守卫一律 from hook_cmd_path import，不再各文件各写正则。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hook_cmd_path import script_path_of, script_stem  # noqa: E402
 
 
 def find_ledger(mc=None):

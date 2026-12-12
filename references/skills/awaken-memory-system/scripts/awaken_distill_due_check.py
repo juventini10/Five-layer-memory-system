@@ -151,10 +151,23 @@ def main():
         print("NONE")
         return
     due = []
-    for typ, (_month, nxt) in latest_expected(rows).items():  # v8.5.2：取数随 rows 走，位置参数生效
-        level, detail = classify(nxt)
+    # v8.5.6（2026-12-03·Qoder Desktop·三处判定器给相反答案的根治）：取行归一到
+    #   `distill_due_core.extract_expected`（全文倒序末条）。旧路径 parse_center＋latest_expected
+    #   按**月段**取行，而 12-02 补跑把三件套账行追加在 `## 2026-11` 段尾（该文件⛔ 12 月段）
+    #   ⇒ 本件对 🔍🗂️ 取到 11-03 行的旧预期 2026-12-01、报「🟡已逾期 2天」，同盘 core 取到
+    #   2027-01-01 判绿。2026-10-01「两判定器相反答案」当年只把**阈值**上移，**取行没上移**，
+    #   本次是同一病的第三种形态（真债另见 派单卡 14／16 行）。
+    # ⛔ 装载失败⛔ 静默回落旧 latest_expected——回落＝两把尺继续分裂且无人知道（铁律-021⑤b）。
+    try:
+        _exp = _core().extract_expected(path.read_text(encoding="utf-8"), types_from_rows(rows))
+    except Exception as exc:
+        print("ERROR core 取数失败: %r（⛔ 不回落旧段解析——回落会让本件与调度器再次分叉）" % (exc,),
+              file=sys.stderr)
+        sys.exit(1)
+    for typ, exp_s in _exp.items():
+        level, detail = _core().classify(exp_s, TODAY)
         if level:
-            due.append((LEVEL_ORDER[level], f"DUE|{level}|{typ}|{nxt.isoformat()}|{detail}"))
+            due.append((LEVEL_ORDER[level], f"DUE|{level}|{typ}|{exp_s}|{detail}"))
     if not due:
         print("NONE")
         return

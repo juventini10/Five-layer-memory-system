@@ -124,17 +124,18 @@ def check_domain_a():
         st = "PASS" if judge("Write", {"file_path": p}) else "FAIL"
         rec("A", "回归·" + lbl, st, "字面路径 应拦")
 
-    # 负例（误伤是比漏拦更坏的问题）
-    for lbl, tool, ti in [
-        ("负例·/tmp 非辖区", "Write", {"file_path": "/tmp/x.txt"}),
-        ("负例·脚本中心(同树)", "Write", {"file_path": MC + "/脚本中心/x.py"}),
-        ("负例·成长箱笔记(前缀)", "Write", {"file_path": MC + "/成长箱笔记/x.md"}),
-        ("负例·只读 ls", "Bash", {"command": "ls -la /tmp"}),
-        ("负例·只读 cat|head", "Bash", {"command": "cat /tmp/a.txt | head -5"}),
-        ("负例·git 中文诱饵", "Bash", {"command": 'git commit -m "fix 技能配置 x"'}),
+    # 负例（误伤是比漏拦更坏的问题）+ 正例（core 纳管应拦·remediation P2-7 改判拆出）
+    for lbl, tool, ti, expect_block in [
+        ("负例·/tmp 非辖区", "Write", {"file_path": "/tmp/x.txt"}, False),
+        ("正例·脚本中心(core 域·A2 起应拦)", "Write", {"file_path": MC + "/脚本中心/x.py"}, True),  # P2-7：core 纳管后应拦（负例改判·避免随附自检假红）
+        ("负例·成长箱笔记(前缀)", "Write", {"file_path": MC + "/成长箱笔记/x.md"}, False),
+        ("负例·只读 ls", "Bash", {"command": "ls -la /tmp"}, False),
+        ("负例·只读 cat|head", "Bash", {"command": "cat /tmp/a.txt | head -5"}, False),
+        ("负例·git 中文诱饵", "Bash", {"command": 'git commit -m "fix 技能配置 x"'}, False),
     ]:
-        st = "PASS" if not judge(tool, ti) else "FAIL"
-        rec("A", lbl, st, "合法路径 应放行")
+        st = ("PASS" if judge(tool, ti) else "FAIL") if expect_block \
+            else ("PASS" if not judge(tool, ti) else "FAIL")
+        rec("A", lbl, st, "core 应拦" if expect_block else "合法路径 应放行")
 
 
 def check_domain_a_e2e():

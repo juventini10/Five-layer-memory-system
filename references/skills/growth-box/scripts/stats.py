@@ -234,15 +234,91 @@ MODE_DIR_RE = re.compile(r'(^## 模式目录[ \t]*\n)(.*?)(?=\n##[^#]|\Z)',
                          re.DOTALL | re.MULTILINE)
 
 
+# 2026-12-06 端机反馈 N-07（批 B3）：表头识别兜底——标题字符串失配时按六列表头定位。
+#   判据＝表头六列（编号/模式名称/累计次数/最新发生/状态/关联铁律），与 generate_table 同源。
+MODE_HEADER_RE = re.compile(
+    r'^\|\s*编号\s*\|\s*模式名称\s*\|\s*累计次数\s*\|\s*最新发生\s*\|\s*状态\s*\|\s*关联铁律\s*\|\s*$',
+    re.M)
+
+
+def _table_block_span(text, header_start):
+    """从表头行起取连续表格块 [start, end)（表头 + 分隔 + 连续 | 行）。"""
+    lines = text[header_start:].splitlines(keepends=True)
+    end_off = header_start
+    for ln in lines:
+        if ln.strip().startswith('|') or ln.strip() == '':
+            end_off += len(ln)
+            if ln.strip() == '' and end_off > header_start + len(lines[0]):
+                break
+        else:
+            break
+    return header_start, end_off
+
+
+def _cols_of(row):
+    return len([c for c in row.strip().strip('|').split('|')])
+
+
 def rewrite_index(text: str, table: str):
     """把 table 写回 text 的「## 模式目录」区块。
-    返回 (new_text, wrote:bool)。wrote=False 表示未找到该区块——调用方必须据此
-    显式失败（⛔不得静默 rc=0，否则派生表停更无人知）。
+    返回 (new_text, status)。status ∈ OK / NOTFOUND / MIXED：
+      · OK      = 已写回（标题或表头任一判据命中）
+      · NOTFOUND= 两种判据都未命中——调用方必须显式失败（⛔不得静默 rc=0）
+      · MIXED   = 找到六列表头但表格块内混入非六列行（错误索引混排）——
+                  自动替换会毁混排行 ⇒ 未写回，提示 --migrate-structure。
     三级子标题 ### 属段内内容（随区块整体替换），⛔不作为区块终结符。"""
-    if not MODE_DIR_RE.search(text):
-        return text, False
-    new_text = MODE_DIR_RE.sub(lambda m: m.group(1) + '\n' + table + '\n', text)
-    return new_text, True
+    if MODE_DIR_RE.search(text):
+        new_text = MODE_DIR_RE.sub(lambda m: m.group(1) + '\n' + table + '\n', text)
+        return new_text, 'OK'
+    # 标题失配 → 表头兜底（N-07：用户机历史形态无 ## 模式目录 标题）
+    m = MODE_HEADER_RE.search(text)
+    if not m:
+        return text, 'NOTFOUND'
+    start, end = _table_block_span(text, m.start())
+    block = text[start:end]
+    rows = [ln for ln in block.splitlines() if ln.strip().startswith('|')]
+    body_rows = [ln for ln in rows if not re.match(r'^\|[\s:\-|]+\|\s*$', ln.strip())]
+    _bad = [ln for ln in body_rows if _cols_of(ln) != 6]
+    if _bad:
+        return text, 'MIXED'
+    # 纯六列表：补标题 + 替换表块
+    new_text = text[:m.start()] + '## 模式目录\n\n' + table + '\n' + text[end:]
+    return new_text, 'OK'
+
+
+def migrate_structure(text):
+    """把混排 INDEX 拆成标准结构（N-07 一次性迁移·批 B3）。
+    返回 (new_text, changed:bool, note:str)。只动「六列表头起的那个表块」——
+    按列数分流：6 列行归模式目录，5 列行归错误索引；其余正文零改动。"""
+    if MODE_DIR_RE.search(text):
+        return text, False, '已含「## 模式目录」区块（无需迁移）'
+    m = MODE_HEADER_RE.search(text)
+    if not m:
+        return text, False, '未找到六列表头（无从定位混排表）'
+    start, end = _table_block_span(text, m.start())
+    block = text[start:end]
+    rows = [ln for ln in block.splitlines() if ln.strip().startswith('|')]
+    is_sep = lambda ln: bool(re.match(r'^\|[\s:\-|]+\|\s*$', ln.strip()))
+    six, five = [], []
+    for ln in rows:
+        if is_sep(ln):
+            continue
+        if _cols_of(ln) == 6:
+            six.append(ln)
+        elif _cols_of(ln) == 5:
+            five.append(ln)
+        else:
+            return text, False, '混排表内含无法归类的 %d 列行，⛔不自动迁移' % _cols_of(ln)
+    out = ['## 模式目录', '',
+           '| 编号 | 模式名称 | 累计次数 | 最新发生 | 状态 | 关联铁律 |',
+           '|------|---------|---------|---------|------|---------|'] + six + ['']
+    if five:
+        out += ['## 错误索引', '',
+                '| 编号 | 日期 | 类型 | Priority | Status |',
+                '|------|------|------|----------|--------|'] + five + ['']
+    section = '\n'.join(out) + '\n'
+    new_text = text[:start] + section + text[end:]
+    return new_text, True, '拆分完成：模式目录 %d 行 / 错误索引 %d 行' % (len(six), len(five))
 
 
 def _self_test() -> int:
@@ -313,6 +389,35 @@ def _self_test() -> int:
     rc, err, out = _run('## 说明\n只有说明段，没有模式目录。\n')
     results.append(('负例·无模式目录段', rc != 0 and '未找到' in err and TABLE_MARK not in out, rc))
 
+    # 形态6（N-07·2026-12-06）：无 ## 模式目录标题但纯六列表头 ⇒ 表头兜底写回 + 补标题
+    idx6 = ('| 编号 | 模式名称 | 累计次数 | 最新发生 | 状态 | 关联铁律 |\n'
+            '|---|---|---|---|---|---|\n'
+            '| PAT-001 | 管道A | 1+ | 2026-01-01 | pending(1/3) | 铁律X |\n')
+    rc, _err, out = _run(idx6)
+    results.append(('无标题纯六列→表头兜底写回', rc == 0 and '## 模式目录' in out and TABLE_MARK in out, rc))
+
+    # 形态7（N-07）：六列表混入 5 列错误索引行 ⇒ 拒写（rc=3）并提示 --migrate-structure
+    idx7 = idx6 + '| E-001 | 2026-01-02 | 类型A | P1 | pending |\n'
+    rc, err, out = _run(idx7)
+    results.append(('混排→拒写并提示migrate', rc == 3 and '--migrate-structure' in err, rc))
+
+    # 形态8（N-07）：--migrate-structure 拆混排 → 再 --write 必成功
+    with tempfile.TemporaryDirectory() as td:
+        ld = _mk_learnings(td)
+        idx = os.path.join(td, 'INDEX.md')
+        with open(idx, 'w', encoding='utf-8') as f:
+            f.write(idx7)
+        pm = subprocess.run([py, script, '--learnings-dir', ld, '--index', idx, '--migrate-structure'],
+                            capture_output=True, text=True)
+        pw = subprocess.run([py, script, '--learnings-dir', ld, '--index', idx, '--write'],
+                            capture_output=True, text=True)
+        with open(idx, encoding='utf-8') as f:
+            after8 = f.read()
+        ok8 = (pm.returncode == 0 and pw.returncode == 0
+               and '## 模式目录' in after8 and '## 错误索引' in after8
+               and os.path.isfile(idx + '.bak-pre-migrate'))
+        results.append(('migrate→write 全链', ok8, pm.returncode))
+
     _sys.stdout.write('== stats.py --self-test 写回四形态+负例 ==\n')
     fail = 0
     for name, ok, rcode in results:
@@ -368,6 +473,7 @@ def main():
     parser.add_argument('--index', required=False, help='INDEX.md 文件路径（用于读取元数据状态/铁律）')
     parser.add_argument('--write', action='store_true', help='自动写回 INDEX.md（替换模式目录表区块）')
     parser.add_argument('--self-test', action='store_true', help='跑写回四形态+负例沙盒自检（tempfile，不碰真实 INDEX）')
+    parser.add_argument('--migrate-structure', action='store_true', help='一次性结构迁移：把无标题/混排的历史 INDEX 拆成「## 模式目录 + ## 错误索引」标准形态（N-07·带 .bak-pre-migrate 备份）')
     parser.add_argument('--board', metavar='FEEDBACK_LOG', help='成长箱设计哲学进度看板计数（唯一口径源·v1.2.0）')
     parser.add_argument('--next-id', metavar='PREFIX', help='输出该前缀当日下一个可用编号（扫描 learnings 定义标题全局 read-max·2026-10-11 撞号事故根治·发号唯一入口）')
     args = parser.parse_args()
@@ -438,19 +544,43 @@ def main():
     # 口径声明不再只住 docstring（防"声明X/实现Y"型分裂再犯；WB 实证 PAT-050 机械4+实为独立2次须人工拆解）。
     print("ℹ️ [计数口径 v1.3] 记录块计1（同记录多次提及=1次）· 类比豁免=「（类比）PAT-NNN」· 未标注类比提及计入并在末尾 _UNANNOUNCED 显形 · 扫描根=%s" % learnings)
 
+    if getattr(args, 'migrate_structure', False):
+        # 2026-12-06 N-07（B3）：一次性结构迁移（历史混排 INDEX → 标准双段）
+        if not index.exists():
+            print(f"❌ INDEX 不存在: {index}", file=__import__('sys').stderr)
+            _sys.exit(2)
+        _t0 = index.read_text(encoding='utf-8')
+        _nt, _changed, _note = migrate_structure(_t0)
+        print(_note)
+        if not _changed:
+            _sys.exit(0 if '无需迁移' in _note else 3)
+        _bak = index.with_suffix(index.suffix + '.bak-pre-migrate')
+        _bak.write_text(_t0, encoding='utf-8')
+        index.write_text(_nt, encoding='utf-8')
+        print(f"✅ 已迁移: {index}（备份 {_bak.name}）——请再跑一次 --write 重算计数")
+        return
+
     if args.write and index.exists():
         text = index.read_text(encoding='utf-8')
         # 写回走唯一真源 rewrite_index（与 --self-test 同一函数·防双套正则漂移）
-        new_text, wrote = rewrite_index(text, table)
-        if wrote:
+        new_text, status = rewrite_index(text, table)
+        if status == 'OK':
             # 保留标题行，替换表格内容（标题后空行+表格）
             index.write_text(new_text, encoding='utf-8')
             print(f"✅ INDEX.md 已更新（模式目录表写回）: {index}")
             print(f"   共 {len(pats)} 个 PAT 条目")
         else:
-            # 静默降级根治：未找到区块时打印表格到 stdout 供人读，
-            # 并以专属退出码 3 显式告知调用方"未写回"（⛔不再 rc=0 骗过对账）
-            print(f"⚠️ 未找到「## 模式目录」区块，未写回。输出表格如下：", file=__import__('sys').stderr)
+            if status == 'MIXED':
+                # N-07：找到六列表头但块内混排错误索引行——替换会毁混排行，⛔不自动写
+                print("⚠️ 找到六列模式目录表头，但表格块内混入非六列行（错误索引混排）——"
+                      "自动写回会毁混排行，已跳过。", file=__import__('sys').stderr)
+                print("   ⇒ 先跑一次性结构迁移：python3 stats.py --learnings-dir <dir> "
+                      "--index <INDEX.md> --migrate-structure（带 .bak 备份）",
+                      file=__import__('sys').stderr)
+            else:
+                # 静默降级根治：未找到区块时打印表格到 stdout 供人读，
+                # 并以专属退出码 3 显式告知调用方"未写回"（⛔不再 rc=0 骗过对账）
+                print(f"⚠️ 未找到「## 模式目录」区块，未写回。输出表格如下：", file=__import__('sys').stderr)
             print(table)
             _sys.exit(3)
     else:

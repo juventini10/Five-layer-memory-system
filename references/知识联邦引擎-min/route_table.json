@@ -67,7 +67,8 @@
       "AILIB",
       "CONCEPT",
       "POOL",
-      "BLUEPRINT"
+      "BLUEPRINT",
+      "PERIOD"
     ],
     "_gate1_note": "2026-10-16 门1拆雷×2：+POOL（知识池结构性不可见·母卡§一主矛盾）+BLUEPRINT（B-Q6人工点名蓝图卡未进50=同型桶排除·单变量分测两次）"
   },
@@ -204,7 +205,8 @@
       "AILIB",
       "NOTES",
       "POOL",
-      "SKILL"
+      "SKILL",
+      "PERIOD"
     ],
     "tool_skills": [
       {

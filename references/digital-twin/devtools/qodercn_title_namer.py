@@ -26,6 +26,7 @@
     - 任何异常 exit 0 静默降级——钩子绝不允许阻塞主流程（失败留痕 runtime.log）
     - stdout 零输出（本端产品把 UPS stdout 按 JSON 解析，本钩子纯副作用型不注入上下文）
     - 追加时 fcntl.flock 排它锁（产品与钩子并发 append 活 jsonl 的原子性兜底）
+    - ⛔ fcntl 降级代价（v2.2.38·#9）：Windows 失去互斥；本件【单次 write】行追加——原子性仍成立；⛔改分段多 write 须换临时文件+os.replace
 
 用法:
     echo '{"session_id":"<uuid>","prompt":"...","cwd":"/path"}' | python3 qodercn_title_namer.py UserPromptSubmit --hook-protocol=json

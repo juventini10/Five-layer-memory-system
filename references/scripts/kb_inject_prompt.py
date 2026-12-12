@@ -241,7 +241,9 @@ def _serve_search(task, rerank=None):
                    {k: v for k, v in h.items() if k not in ("score", "path", "matched")},
                    h.get("matched", []))
                   for h in resp.get("hits", [])]
-        return scores, resp.get("buckets", []), resp.get("nat")  # A4b inject通道补录(2026-10-17 漏检审计)
+        # P2-15（remediation 2026-12-12）：sem_ok 随 nat 透传（消费方按 hits<3 ∧ not sem_ok 注入低置信标注·
+        #   与 search_kb CLI 快通道同口径；旧 daemon 无字段=True 不误标）
+        return scores, resp.get("buckets", []), resp.get("nat"), bool(resp.get("sem_ok", True))  # A4b inject通道补录(2026-10-17 漏检审计)
     except Exception:
         return None
 
@@ -335,7 +337,10 @@ def _inject(task):
         served = _serve_search(task)
         _tick("after_serve")   # 闹钟若已在 recv 内触发，这里补刀，⛔不让回退冷跑裸奔
         if served is not None:
-            scores, _bucket_names, _nat_served = served
+            scores, _bucket_names, _nat_served = served[0], served[1], served[2]
+            _sem_ok_served = served[3] if len(served) > 3 else True  # P2-15：旧 daemon 无字段=True 不误标
+            if scores and not _sem_ok_served and len(scores) < 3:
+                print("⚠️ 低置信·勿据此决策：语义层降级（纯 BM25 兜底）且候选仅 %d 条——⛔据此下结论" % len(scores))  # P2-15：注入面同口径低置信标注
             if not scores:
                 # 引擎零召回 → 放行。留痕（2026-11-06 开口项①·你批"✓"）：旧实现裸 return，
                 # 与"钩子根本没响"在观测面上同形——本端 10 月 163 轮双不中因此判不死。
