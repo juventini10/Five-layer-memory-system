@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""kb_call_audit.py v1.2 — 知识联邦"有没有真的查"的机械抽检
+"""kb_call_audit.py v1.3 — 知识联邦"有没有真的查"的机械抽检
+
+v1.3（2026-12-02 长期记忆链路批1·皮叔令"并入第 3 步做"）：新增周期卡真实命中计数
+  （period_card_hits/period_queries）入状态件，并 append 到 logs/period_card_hits.jsonl。
+  缘起=任务卡 §八「30 天内真实命中计数留痕（扩卡与否以此为准）」把裁决挂在计数上，
+  而计数无生产者 ⇒ 30 天后拿空表当"没人用"读数（=把仪器故障读成需求不存在）。
+  本件已日频在排（com.buluotuo.kb-call-audit），加计数=零新脚本零新排期。
+  判据：`tail -30 logs/period_card_hits.jsonl` 有非零日 ⇒ 扩卡闸可用；恒 0 ⇒ 先查词面通道
+  （schema §二 tags 必填）再查意愿。
 
 立此脚本的第一性原理：
   豆包办公端无 UserPromptSubmit 钩子、无会话转录，平台内不落 transcript，
@@ -43,6 +51,9 @@ STATE_DIR = os.path.join(ROOT, "自定义层", "待完成工作", "路由家族"
 STATE = os.path.join(STATE_DIR, "kb_call_audit_state.json")
 QUEUE_DIR = os.path.join(ROOT, "自定义层", "待完成工作")
 SYSLOG_DIR = os.path.join(ROOT, "工作日志", "系统日志")
+TRAIL = os.path.join(ENGINE, "logs", "kb_query_trail.jsonl")
+PERIOD_LEDGER = os.path.join(ENGINE, "logs", "period_card_hits.jsonl")
+PERIOD_SRC = "周期索引卡"
 ENTRY_THRESHOLD = 3
 
 
@@ -84,6 +95,33 @@ def count_entries(day):
     return n
 
 
+def period_hits(day):
+    """周期索引卡真实命中计数（2026-12-02 长期记忆链路·§八扩卡闸的数据腿）。
+
+    数的是"这次查询真发生过且周期卡真进了 Top-K"，⛔数注入侧。数据源＝引擎出口
+    单点留痕 kb_query_trail.jsonl（v0.3.14 起 CLI/serve/fallback 共写，端无关）。
+    读数纪律：0 命中先疑仪器（词面通道是否覆盖）再疑意愿——把"测不到"当"没人用"
+    是这台引擎 2026-12-02 实测过的病（#P2611 无 tags 时内容查询双路径零命中）。
+    """
+    hits = queries = 0
+    if not os.path.isfile(TRAIL):
+        return 0, 0
+    with open(TRAIL, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if not str(rec.get("ts", "")).startswith(day):
+                continue
+            queries += 1
+            hits += sum(1 for h in (rec.get("hits") or []) if h.get("src") == PERIOD_SRC)
+    return hits, queries
+
+
 def probe():
     if not os.path.isfile(KBASK):
         return 3, "kbask 入口文件不存在：%s" % KBASK
@@ -108,6 +146,7 @@ def main():
     calls = read_calls(day)
     ok_calls = [c for c in calls if c.get("status") == "ok"]
     entries = count_entries(day)
+    p_hits, p_queries = period_hits(day)
 
     if len(ok_calls) == 0 and entries >= ENTRY_THRESHOLD:
         reasons.append("ALARM-2 当日 %d 条日志却 0 次检索（阈值 %d）"
@@ -121,6 +160,8 @@ def main():
         "entries": entries,
         "kb_calls_ok": len(ok_calls),
         "kb_calls_total": len(calls),
+        "period_card_hits": p_hits,
+        "period_queries": p_queries,
         "probe_rc": rc_probe,
         "reasons": reasons,
     }
@@ -130,6 +171,16 @@ def main():
             json.dump(rec, f, ensure_ascii=False, indent=1)
     except Exception as e:
         print("状态写入失败：%s" % e, file=sys.stderr)
+
+    # 周期卡命中台账（append-only·30 天扩卡闸的数据源·消费端 `tail -30` 或按 day 求和）
+    try:
+        os.makedirs(os.path.dirname(PERIOD_LEDGER), exist_ok=True)
+        with open(PERIOD_LEDGER, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": rec["last_run"], "day": day,
+                                "period_card_hits": p_hits,
+                                "period_queries": p_queries}, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print("周期卡台账写入失败：%s" % e, file=sys.stderr)
 
     if status == "ALARM":
         try:
@@ -150,6 +201,7 @@ def main():
             print("  ⚠️ %s" % x)
         if status == "OK":
             print("  ✅ 无欠账证据")
+        print("  📊 周期卡命中 %d（当日检索 %d 次）｜台账 %s" % (p_hits, p_queries, PERIOD_LEDGER))
     return 0 if status == "OK" else 1
 
 

@@ -20,7 +20,7 @@
     - stdout 零输出（UPS stdout 会被产品解析）
     - 任何异常 exit 0 静默降级；失败留痕 runtime.log
     - 已有任何 custom-title → 尊重不覆盖
-    - append 时 fcntl.flock 排它锁（Windows 无 fcntl → no-op，如实降级）
+    - append 时 fcntl.flock 排它锁（Windows 无 fcntl → no-op·降级代价=失去互斥；本件为【单次 write】行追加——O_APPEND 单调用原子性成立，穿插上限=该原子性·⛔改分段多 write 须换临时文件+os.replace）
     - QODER_DESKTOP_HOME 环境变量可指向临时根，供隔离测试（默认 ~/.qoder）
 """
 # Win console UTF-8 guard (auto by build chain · V9)

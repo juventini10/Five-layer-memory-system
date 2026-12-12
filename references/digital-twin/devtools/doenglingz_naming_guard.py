@@ -51,7 +51,8 @@ import re
 import sys
 import tempfile
 
-BASE = os.path.expanduser("~")
+_AI_DIR = "\u4e2a\u4ebaAI\u6863\u6848"
+BASE = os.path.expanduser("~/" + _AI_DIR)  # 2026-12-03 修复：原为 "~"，野根根治(2026-10-07)后 ~/数字分身 等资产实际住 档案根/ 下，旧指向拼出不存在路径致 watcher 清单不可读
 TWIN = os.path.join(BASE, "数字分身")
 SLICES = os.path.join(TWIN, "K2切片蒸馏/slices")
 GENERATOR = os.path.join(TWIN, "K2切片蒸馏/k2_slice_generator.py")

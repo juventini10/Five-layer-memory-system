@@ -29,6 +29,9 @@ import sys, os, re, json
 #   `import ..., fcntl` 在 Windows 上 **ImportError 直接崩**（platform_compat
 #   「Unix-only导入无守卫」P1 项实锤）。按包内既有范式改可降级导入：
 #   Unix 走 fcntl.flock；Windows 走 msvcrt.locking；两者皆无 ⇒ 不加锁。
+#   ⛔ 降级代价声明（v2.2.38·#9·remediation P2-4 对齐实现）：台账追加=【整批一次 write】
+#   （多卡行内存拼接后单次 f.write）——无互斥时 O_APPEND 单调用原子性仍成立；
+#   ⛔改回逐行循环写必须换「临时文件+os.replace」（Windows 并发穿插风险）。
 #   ⛔ 无锁不报错（守卫 fail-open 纪律·本脚本是「只记录不拦截」的观测件，
 #   锁缺失不影响判据正确性，只留台账并发写的极小风险）。
 try:
@@ -55,14 +58,49 @@ KEY_RE = re.compile(r"#(?:S\d{3,4}|K\d{3,4}|C-?\d{2,4}|Y\d{3}|Z\d{4})")  # Z须�
 INJECT_MARK = "【知识库激活·确定性注入】"
 # 任务C打通第一件（2026-10-13 皮叔令「我要打通」）：书名提及→kb_no 归一（Z族入台账）
 KB_MAP = os.environ.get("KB_NO_MAP",
-    os.path.expanduser("[记忆共享中心]/脚本中心/data/kb_no_map.json"))
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kb_no_map.json"))  # v2.2.38 remediation：本件邻位（端中立·与 kb_no_map.py OUT 同构）
 BOOK_RE = re.compile(r"《[^》]{1,40}》-卡片\d+")
+_KBMAP_STATE = "ok"  # 最近一次装载态：ok / empty / missing / corrupt（v1.x·WB端反馈#14·remediation P2-12 增 empty）
+
+
 def _load_kbmap():
+    """装载书名→kb_no 映射。返回 dict|None；装载态写 _KBMAP_STATE（消费方据此显形自报）。
+    v1.x 改动（WB端2.2.36反馈#14 根治）：旧实现 missing/corrupt 同走静默 fail-open——
+    「守卫不报错，只少干活」形态（端机装机后该件必缺：191KB 作者私人书目映射
+    ⛔不随包分发·隐私隔离裁定）⇒ 端机 Z 族永久静默空转无人知晓。改：装载态外显，
+    由 run() 在有书名提及但映射不可用时打印显式自报（见 _warn_kbmap）。"""
+    global _KBMAP_STATE
     try:
         with open(KB_MAP, encoding="utf-8") as f:
-            return json.load(f)
+            _d = json.load(f)
+        if isinstance(_d, dict) and not _d:
+            _KBMAP_STATE = "empty"  # P2-12：合法空映射（空知识池生成）——有书名提及时自报补生成
+            return _d
+        _KBMAP_STATE = "ok"
+        return _d
+    except FileNotFoundError:
+        _KBMAP_STATE = "missing"
+        return None   # 缺失=Z族fail-open跳过（⛔不猜号——键位不变式同族纪律）＋ 显式自报见 _warn_kbmap
     except Exception:
-        return None   # 缺失/损坏=Z族fail-open跳过（⛔不猜号——键位不变式同族纪律）
+        _KBMAP_STATE = "corrupt"
+        return None   # 损坏同上：跳过但不静默
+
+
+def _warn_kbmap():
+    """映射不可用时的显式自报（⛔静默——反馈#14「引用悬空但静默」形态根治）。
+    仅由 run() 在 body 含《书名》-卡片N 提及时调用：无提及的常规轮不发声（零噪声）。"""
+    if _KBMAP_STATE == "missing":
+        sys.stderr.write(
+            "⚠️ 书名归一映射缺失（%s）——请运行 kb_no_map.py 生成（生成器随包·映射数据未随包）；"
+            "本轮降级不归一（Z族跳过·⛔不猜号）\n" % KB_MAP)
+    elif _KBMAP_STATE == "empty":
+        sys.stderr.write(
+            "⚠️ 书名归一映射为空（0 条·%s）——请补生成（python3 kb_no_map.py；知识池有卡后重跑）；"
+            "本轮降级不归一（Z族跳过·⛔不猜号）\n" % KB_MAP)
+    elif _KBMAP_STATE == "corrupt":
+        sys.stderr.write(
+            "⚠️ 书名归一映射损坏（%s）——请重跑 kb_no_map.py 重建；本轮降级不归一（Z族跳过·⛔不猜号）\n"
+            % KB_MAP)
 
 # 端识别（2026-09-23 童灵·跨端累计诉求）：按 transcript 路径片段判端——
 # 端专属路径是唯一可靠来源（session 名格式会漂）。台账因此看得见"哪端贡献"。
@@ -160,6 +198,10 @@ def run(transcript_path, session_hint=""):
     session = session_hint or os.path.splitext(os.path.basename(transcript_path))[0][:16]
     cnt = Counter("#" + c for c in CARD_RE.findall(body))
     _kb = _load_kbmap()
+    if _kb is None and BOOK_RE.search(body):
+        _warn_kbmap()  # v1.x·WB端反馈#14：有书名提及但映射不可用 → 显式自报+本轮降级不归一（⛔静默）
+    elif _kb is not None and not _kb and BOOK_RE.search(body):
+        _warn_kbmap()  # P2-12：合法空映射（空知识池生成）→ 同样自报补生成（⛔静默空转）
     if _kb:
         for _mt in BOOK_RE.findall(body):
             _z = _kb.get(_mt)
@@ -182,9 +224,11 @@ def run(transcript_path, session_hint=""):
                 _msvcrt.locking(f.fileno(), _msvcrt.LK_LOCK, 1)
             except OSError:
                 pass                              # ⛔ 锁失败不阻断（fail-open）
-        for card, n in new:
-            f.write("| {} | {} | {} | {} | 输出提及 | {} |\n".format(
-                card, date, session, n, host))
+        # v2.2.38 remediation P2-4：多卡行内存拼成单字符串一次 write（与 #9 声明对齐——
+        #   fcntl/msvcrt 皆缺的平台下【单次 write】原子性成立；多行循环写=穿插风险）。
+        f.write("".join(
+            "| {} | {} | {} | {} | 输出提及 | {} |\n".format(card, date, session, n, host)
+            for card, n in new))
         f.flush()
         if _fcntl is not None:
             _fcntl.flock(f, _fcntl.LOCK_UN)
@@ -282,6 +326,55 @@ def self_test():
     finally:
         globals()["LEDGER"] = os.path.join(d, "t.md")
     print("  ✅ PATH:GUARD 未解析占位符→报错且不建目录")
+    # ── v1.x 映射缺失/损坏显形自报（WB端2.2.36反馈#14 第二项·双向夹具）──────────
+    import io as _io
+    _real_map = globals()["KB_MAP"]
+    try:
+        globals()["KB_MAP"] = os.path.join(d, "不存在_kb_no_map.json")
+        globals()["_KBMAP_STATE"] = "ok"
+        _err = _io.StringIO()
+        _old_err = sys.stderr
+        sys.stderr = _err
+        try:
+            run(tp, "selftest-nomap")
+        finally:
+            sys.stderr = _old_err
+        _e1 = _err.getvalue()
+        print("  %s MAP:缺失态→显式自报且有书名提及才发声（命中=%s）"
+              % ("✅" if ("书名归一映射缺失" in _e1 and "kb_no_map.py" in _e1) else "❌",
+                 "书名归一映射缺失" in _e1))
+        # 无书名提及的常规轮不发声（零噪声判据）
+        _tp2 = os.path.join(d, "sess_nobook.jsonl")
+        with open(_tp2, "w", encoding="utf-8") as _f2:
+            _f2.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+                {"type": "text", "text": "普通轮无书名提及，仅 S001"}]}}) + "\n")
+        globals()["LEDGER"] = os.path.join(d, "t2.md")
+        _err2 = _io.StringIO()
+        sys.stderr = _err2
+        try:
+            run(_tp2, "selftest-nobook")
+        finally:
+            sys.stderr = _old_err
+        _e2 = _err2.getvalue()
+        print("  %s MAP:无书名提及轮→零噪声不发声"
+              % ("✅" if "书名归一映射缺失" not in _e2 else "❌"))
+        # 损坏态
+        _bad_map = os.path.join(d, "bad_kbm.json")
+        open(_bad_map, "w", encoding="utf-8").write("{not-json")
+        globals()["KB_MAP"] = _bad_map
+        globals()["_KBMAP_STATE"] = "ok"
+        _err3 = _io.StringIO()
+        sys.stderr = _err3
+        try:
+            run(tp, "selftest-badmap")
+        finally:
+            sys.stderr = _old_err
+        _e3 = _err3.getvalue()
+        print("  %s MAP:损坏态→显式自报（命中=%s）"
+              % ("✅" if "书名归一映射损坏" in _e3 else "❌", "书名归一映射损坏" in _e3))
+    finally:
+        globals()["KB_MAP"] = _real_map
+        globals()["LEDGER"] = os.path.join(d, "t.md")
     print("[PASS] self-test OK\n" + txt)
     return 0 if _caught else 1
 

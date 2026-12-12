@@ -41,6 +41,12 @@ memory_pointer_reachability_guard.py — 守卫「规则文件指针可达性 + 
     python3 memory_pointer_reachability_guard.py --gate     # 门禁形态：检红 exit 1（pre-commit 拦截位）
     python3 memory_pointer_reachability_guard.py --json     # 机器可读
     python3 memory_pointer_reachability_guard.py --self-test # 自测用例
+
+版本：v1.2（2026-12-12 WB端2.2.36反馈#12 第二项根治·guards阶段）：
+    rel 跨端归一 _posix_rel——rel 来源 os.path.relpath / Path.relative_to / rg 输出，
+    Windows 下全反斜杠，而排除判据（d + "/"、EXCLUDE_PATH_SUBSTR）与归属正则全按 `/`
+    书写 ⇒ 排除目录/归属判定在 Windows 整体失效。归一落点：is_excluded 入口、rg_lines
+    消费点、iter_scan_files 两处 rel 产出。自测补 W1-W4 Windows 模拟夹具 + MUT3 变异。
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
@@ -189,8 +195,18 @@ HE8_RELEASE_SNAPSHOT_RE = re.compile(
 )
 
 
+def _posix_rel(p):
+    """跨端归一：rel 统一 POSIX 斜杠形（v1.2·2026-12-12 WB端反馈#12 第二项根治）。
+    病根：rel 来源 os.path.relpath / Path.relative_to / rg 输出——Windows 下全是反斜杠，
+    而本件全部消费判据（is_excluded 的 `d + "/"`、EXCLUDE_PATH_SUBSTR 子串、HISTORY/HE5/HE8/
+    GATE_DOMAIN 正则、rsplit("/")、owner_of 的 split("/")）都按 `/` 书写 ⇒ 排除目录/归属
+    判定在 Windows 整体失效（端侧实证·反馈#12）。归一后各消费点两侧同形，POSIX 行为不变。"""
+    return os.path.normpath(str(p)).replace("\\", "/")
+
+
 def is_excluded(rel: str) -> bool:
-    if any(("/%s/" % d) in rel or rel.startswith(d + "/") for d in EXCLUDE_DIR_PARTS):
+    rel = _posix_rel(rel)  # 先归一再比（Windows relpath 反斜杠 → POSIX 斜杠·判据两侧同形）
+    if any(("/%s/" % d) in rel or rel.startswith(d + "/") for d in EXCLUDE_DIR_PARTS):  # rel 已 normpath 归一（上行）·两侧同形
         return True
     return any(s in rel for s in EXCLUDE_PATH_SUBSTR)
 
@@ -223,7 +239,7 @@ def rg_lines(roots, pattern, exts):
         if len(parts) < 3:
             continue
         p, ln, txt = parts
-        res.append((p, int(ln), txt))
+        res.append((_posix_rel(p), int(ln), txt))  # v1.2：rg 输出路径归一（Windows 反斜杠→斜杠·消费判据两侧同形）
     return res
 
 
@@ -249,7 +265,7 @@ def iter_scan_files(scope="full"):
         # 路由真相源 + 架构卡）。⛔全库 walk 约 2 分钟，⛔不可进每轮 Stop 链。
         for p in list(MOTHER_FILES) + list(SYSTEM_SCOPE_FILES):
             if p.exists():
-                yield p, ("~/.workbuddy/" + p.name if p in MOTHER_FILES else str(p.relative_to(VAULT)))
+                yield p, ("~/.workbuddy/" + p.name if p in MOTHER_FILES else _posix_rel(p.relative_to(VAULT)))  # v1.3 P2-2：system scope 同归一（Windows relative_to 反斜杠→POSIX·消费判据同形）
         return
     for root_name in SCAN_DIRS:
         root = VAULT / root_name
@@ -257,7 +273,7 @@ def iter_scan_files(scope="full"):
             continue
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIR_PARTS]
-            rel_dir = os.path.relpath(dirpath, VAULT)
+            rel_dir = _posix_rel(os.path.relpath(dirpath, VAULT))  # v1.2：归一（Windows relpath 反斜杠→斜杠）
             if is_excluded(rel_dir):
                 continue
             for fn in filenames:
@@ -266,7 +282,7 @@ def iter_scan_files(scope="full"):
                     continue
                 if fn.endswith((".bak", ".jsonl", ".log")):
                     continue
-                rel = str(p.relative_to(VAULT))
+                rel = _posix_rel(p.relative_to(VAULT))  # v1.2：归一（Windows relative_to 反斜杠→斜杠）
                 if is_excluded(rel):
                     continue
                 yield p, rel
@@ -646,6 +662,29 @@ def self_test():
             candidates=[_line_old], rules_dir=_rules, retired={})
         ck("MUT:FAIL 退役判据变异体改变行为（变异可杀·非恒真）",
            len(r_mut) == 0 and len(r_old) == 1)
+
+        # ── v1.2 Windows 模拟夹具（WB端反馈#12 第二项·真实入口走查）──
+        # 模拟边界：rel 是 rg / os.walk / relative_to 产出的字符串形态——Windows 下为反斜杠。
+        # 本夹具直接喂反斜杠 rel 走真实 is_excluded / _posix_rel 代码路径（is_excluded 是
+        # 排除判据的真实入口，check/iter_candidates 的候选行全经它过滤）；真实 Windows fs
+        # 的 rg 输出行为未模拟（本机 POSIX），如实标注「Windows 模拟」。
+        ck("W1 [Win模拟] 反斜杠 rel 顶层排除目录命中（旧判据恒 False 的负例·反馈#12）",
+           is_excluded("记忆规则\\用户基本规则-铁律版.md") is True)
+        ck("W2 [Win模拟] 反斜杠 rel 命中 EXCLUDE_PATH_SUBSTR",
+           is_excluded("发布库\\五层记忆系统\\存档包\\x.md") is True)
+        ck("W3 [Win模拟] 反斜杠 rel 非排除路径不误伤",
+           is_excluded("记忆蓝图\\04_系统文件设计\\z.md") is False)
+        ck("W4 [Win模拟] rg 输出路径归一（rg_lines 消费点同判据）",
+           _posix_rel("脚本中心\\守卫\\x.py") == "脚本中心/守卫/x.py")
+        # MUT3：排除判据退回旧 startswith 形态 ⇒ W1 同形状必须翻 False（判据承重·非恒真）
+        _orig_ix = globals()["is_excluded"]
+        globals()["is_excluded"] = lambda r: any(
+            ("/%s/" % d) in r or r.startswith(d + "/") for d in EXCLUDE_DIR_PARTS) \
+            or any(s in r for s in EXCLUDE_PATH_SUBSTR)
+        _w_mut = is_excluded("记忆规则\\用户基本规则-铁律版.md")
+        globals()["is_excluded"] = _orig_ix
+        ck("MUT3 [Win模拟] 排除判据退回旧 startswith 形态→W1 同形状翻 False（变异可杀·修复承重）",
+           _w_mut is False)
 
         # ── v1.1 假阳性治理（抽取器+判据收紧）·三类降级各配正负夹具 ──
         _line_enum = ("t.md", 1, "见 [记忆共享中心]/记忆规则/用户基本规则-铁律版.md/摘要版.md/详解存档.md")

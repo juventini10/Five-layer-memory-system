@@ -4,6 +4,7 @@
 - **流程接线**：`references/flow-C.md` v1.11→v1.12 新增「并行轨：铁律到期审计」——四问三值，保留/并入/退役；刷戳、并入、退役仍须你终审；不计入 C1-C6 步数、不进 C4 枚举（防 D7 镜像爆炸）。
 - **版本**：SKILL.md 4.20.1→4.21.0；frontmatter dependencies 25→26（登记 scripts/ironlaw_audit.py）。
 - **实证**：`--selftest` 4/4；`--due --days 7` 实跑列出 003/007/009/020/021/022；`--check` rc=0。
+- **补丁（12-02·Qoder Desktop·皮叔令「复用同一个解析函数」）**：`scripts/growth_box_schema_check.py` v2.4.0→v2.4.1——联动检查原用写死半角冒号正则（与 _get_field 宽容口径不一致，全角冒号语料被全量判「认知象限缺失」），改统一走 _get_field；self-test 补 L8（全角冒号正例→0）/L9（全角冒号+错误取值仍红→3·防恒绿）。SKILL 版本不变。
 
 ### v4.20.1 — 2026-11-29（机检入口快路径＋C6 去重执行＋抗体极性根治）
 

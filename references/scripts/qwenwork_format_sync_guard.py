@@ -35,7 +35,7 @@ qwenwork_format_sync_guard.py —— Qwen Work 端跨端格式同步守卫（端
   python3 qwenwork_format_sync_guard.py --json        # 机读
 
 作者：Qwen Work 端（千问办公）· 2026-11-30
-契约：[记忆共享中心]/脚本中心/回复格式设计哲学/01-回复格式通用契约.md
+契约：[记忆共享中心]/记忆蓝图/04_系统文件设计/回复格式设计哲学/01-回复格式通用契约.md
 """
 
 import sys

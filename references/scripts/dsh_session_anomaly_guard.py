@@ -150,7 +150,7 @@ def check_sections(archive=ARCHIVE):
 
 def latest_transcript(dsh_home=DSH_HOME):
     """找最近活跃的 CC transcript"""
-    tmp = "/tmp"
+    tmp = os.environ.get("DSH_TMP") or tempfile.gettempdir()  # v2.2.38 remediation N1：/tmp 跨端归一（Windows=盘根 tmp 假告警）
     candidates = []
     for f in os.listdir(tmp):
         if f.startswith("dsh-transcript-cc-") and f.endswith(".jsonl"):

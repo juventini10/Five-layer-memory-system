@@ -61,6 +61,20 @@ MERGE_PY="$MC_ROOT/可视化呈现/scripts/merge_collision_viz.py"
 MERGE2_PY="$MC_ROOT/可视化呈现/scripts/merge_suspend_axis.py"
 MERGE3_PY="$MC_ROOT/可视化呈现/scripts/merge_twin_axis.py"
 
+# 2026-12-10 原子发布（根治"数字分身板块时有时无"）：
+#   病根＝重渲染链分 4 步各写一次活面板（snapshot 重写整页→collision→suspend→twin 才把板块补回），
+#   中间 0.3~1.2s 活面板里 twin 板块整个不存在；任何此刻打开/刷新的人看到的就是"数据不显示"。
+#   修法＝全链写 build 副本，四步全绿才 mv（同目录 rename 原子）覆盖活面板，读者永远只看到完整态。
+PANEL_HTML="$MC_ROOT/可视化呈现/panel_live.html"
+PANEL_BUILD="$PANEL_HTML.build"
+render_panel() {
+  PANEL_TARGET="$PANEL_BUILD" run_py "$PANEL_PY" && \
+  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE_PY" && \
+  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE2_PY" && \
+  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE3_PY" && \
+  mv -f "$PANEL_BUILD" "$PANEL_HTML"
+}
+
 mkdir -p "$(dirname "$LOG")"
 
 # 监听目标：平台 settings + SSOT 文档 + 指标 json + 原始数据源（免疫/抗体/变更/guard 日志）
@@ -91,14 +105,13 @@ refresh_evolution_data() {
 on_change() {
   sleep 5
   refresh_evolution_data
-  run_py "$PANEL_PY" >> "$LOG" 2>&1 && \
-    run_py "$MERGE_PY" >> "$LOG" 2>&1 && \
-    run_py "$MERGE2_PY" >> "$LOG" 2>&1 && \
-    run_py "$MERGE3_PY" >> "$LOG" 2>&1 && \
-    echo "[panel_live_watch] 重渲染 $(date '+%H:%M:%S') 数据源变更自动刷新" >> "$LOG" || \
+  if render_panel >> "$LOG" 2>&1; then
+    echo "[panel_live_watch] 重渲染 $(date '+%H:%M:%S') 数据源变更自动刷新" >> "$LOG"
+  else
     echo "[panel_live_watch] 重渲染失败 $(date '+%H:%M:%S')" >> "$LOG"
     # v0.3（2026-10-07 野根根治轮·QoderCN）：失败必须显形——原只记日志=静默崩 4 小时无人喊
     # 2026-11-03 路径同源回扫根治：原内嵌 -c 的单引号使 $MC_ROOT 兜底成字面量→import 必炸→显形通道自身静默死（实测 log 末行 ModuleNotFoundError）；改走 panel_alert.sh 自定位 helper
+    # 2026-12-10 同处修正：原 if 挂在 &&/|| 链后属无条件执行（成功也告警）→ 收进失败分支
     if [ -n "${ALERT_SH:-}" ]; then
       # 2026-11-04 同治第二处：helper 自己回退到 $HOME/个人AI档案（装机端必不存在），
       #   而本件已用 env→自定位把 MC_ROOT 解析对了 ⇒ 显式传 MEMORY_CENTER，⛔让告警件二次猜根。
@@ -107,15 +120,16 @@ on_change() {
       # 告警出口自身不可达 → 至少把"没喊出去"这件事写进日志（⛔静默死正是 v0.3 与 11-03 两轮根治的对象）
       echo "[panel_live_watch][WARN] panel_alert.sh 不可达 ⇒ 本次告警只落日志，未弹提示" >> "$LOG"
     fi
+  fi
 }
 
 # 冷启动自愈：守护拉起即重算当日指标并初始渲染，保证"打开网页即最新"
 refresh_evolution_data
-run_py "$PANEL_PY" >> "$LOG" 2>&1 && \
-  run_py "$MERGE_PY" >> "$LOG" 2>&1 && \
-  run_py "$MERGE2_PY" >> "$LOG" 2>&1 && \
-  run_py "$MERGE3_PY" >> "$LOG" 2>&1 && \
+if render_panel >> "$LOG" 2>&1; then
   echo "[panel_live_watch] 初始渲染 $(date '+%H:%M:%S')" >> "$LOG"
+else
+  echo "[panel_live_watch] 初始渲染失败 $(date '+%H:%M:%S')" >> "$LOG"
+fi
 
 # 只响应真正的指标数据源更新：指标 json / okr / settings / SSOT + 原始数据源
 # （免疫复发记录/规范反哺日志/变更日志/guard 日志 → 触发 evolution 重算 + 重渲染）
@@ -128,6 +142,11 @@ FIND_REGEX='(evolution_deviation_.*\.json$|okr_quarter\.json$|settings\.json$|01
 should_render() {
   local changed="$1"
   case "$changed" in
+    # 2026-12-10 自激环根治：evolution_deviation_*.json 是本链自己的产物（refresh_evolution_data 写它），
+    # 而 logs/runtime/ 也在 WATCH 域内 → 写产物→触发重渲染→再写产物 = 每 16s 无限重写面板。
+    # 产物不是数据源：只认上游原始日志（免疫复发/规范反哺/变更日志/GUARD 日志）触发的重算。
+    *"logs/runtime/evolution_deviation_"*)
+      return 1 ;;
     *"okr_quarter.json"|*"evolution_deviation_"*.json|*.workbuddy/settings.json|*.workbuddy-ai/settings.json|*.qoder-cn/settings.json|*.qoder/settings.json|*"01-脚本架构设计通用规范.md"|*"04-跨端接入指南.md"|*"免疫复发记录.md"|*"规范反哺日志.md"|*"变更日志.md"|*"platform_adaptation_check.log")
       return 0 ;;
     *)

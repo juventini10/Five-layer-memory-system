@@ -166,6 +166,7 @@ v1.0.1（2026-08-12 对抗测试修复）：指纹覆盖结论块全文（段头
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
+import tempfile
 import sys
 import os
 import json
@@ -881,7 +882,7 @@ def _acquire_path_lock(lp, timeout_s=5.0):
             if os.path.isdir(lp):
                 print(
                     f"WARN: 旧版目录锁残留 {lp}（沙箱禁 rmdir，无法自愈）。清锁："
-                    f"python3 -c \"import os;os.rename(r'{lp}', r'/private/tmp/stale_lock_$$')\"",
+                    f"python3 -c \"import os;os.rename(r'{lp}', r'%s/stale_lock_$$')\"" % tempfile.gettempdir(),  # v1.5.x·2026-12-12 /tmp 归一（清锁提示随系统临时目录·⛔macOS 专用 /private/tmp 字面）
                     file=sys.stderr,
                 )
                 return False

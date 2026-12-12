@@ -269,7 +269,7 @@ def diagnose_w4():
 
 def diagnose_w5():
     settings = os.path.join(HOME, ".workbuddy/settings.json")
-    kb_dir = os.path.join(HOME, "[记忆共享中心]/脚本中心/知识库设计哲学")
+    kb_dir = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆蓝图/04_系统文件设计/知识库设计哲学")
     has_inject = os.path.isfile(settings) and "kb_inject_prompt" in open(settings, encoding="utf-8", errors="replace").read()
     hits = []
     if os.path.isdir(kb_dir):
@@ -731,7 +731,7 @@ def run_graduation():
 #   正控证的是 **detect 的逻辑灵敏度**，不证"坑此刻在不在"（后者由 --verify 答）。
 
 _TODAY = datetime.now().strftime("%Y-%m-%d")
-_KB_DIR = "[记忆共享中心]/脚本中心/知识库设计哲学"
+_KB_DIR = "[记忆共享中心]/记忆蓝图/04_系统文件设计/知识库设计哲学"
 
 
 def _mk(root, rel, content):

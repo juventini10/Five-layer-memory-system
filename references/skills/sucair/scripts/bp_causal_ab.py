@@ -107,6 +107,15 @@ def top_mine(sample_id):
 
 
 def main():
+    # 作者域真值缺位＝清洁判不适用（V2.2.38·端机 G-04 根治）：原实现直接 open() 抛
+    # FileNotFoundError traceback，端机读成「件坏了」而非「本域无对象」。三态分账见 #C0450。
+    _truth = os.path.join(FED, "scripts", "eval_set.json")
+    if not os.path.isfile(_truth):
+        print("⚪ 不适用·作者域件：gate0 真值集不在位（%s）" % _truth)
+        print("   真值＝发布者逐题价值判定，⛔随包分发（隐私＋targets 指向发布者卡库）；")
+        print("   装机域无实验对象，本件判不适用而非失败，⛔不当待办追。")
+        print("   自建入口：包内 references/自建33题-答题页-v1.html，落 eval_set.json 后重跑即生效。")
+        return 0
     cards = sorted(glob.glob(os.path.join(CARD_DIR, "蓝图卡-*.md")))
     if len(cards) < 5:
         print("⛔ 卡数异常（%d），中止不动生产文件" % len(cards)); return 1

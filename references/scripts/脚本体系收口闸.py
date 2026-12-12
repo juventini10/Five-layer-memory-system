@@ -204,11 +204,18 @@ def gate2_plugins():
 
 
 def gate3_single_source():
-    """闸3·单源守卫 rc=0（零漏项）"""
+    """闸3·单源守卫（2026-12-03 修恒绿）：走 `--gate` 门面取忠实退出码。
+
+    病根：守卫件默认 rc 恒 0（钩子面防阻断），本闸按 `rc==0` 判绿 ⇒ 从建立起永不报警；
+    且无对象态（装机端 runtime_paths 未建）与全绿态在旧口径下不可区分。
+    现口径：0=干净 ✅ ／ 1=有缺口 ❌ ／ 3=⚪无对象（显形不计红也不计绿）。
+    """
     p = os.path.join(SC, "devtools_single_source_guard.py")
     if not os.path.isfile(p):
         return False, "守卫件不存在"
-    rc, o = _run(["python3", p], cwd=SC, timeout=250)
+    rc, o = _run(["python3", p, "--gate"], cwd=SC, timeout=250)
+    if rc == 3:
+        return True, "⚪ 无对象（runtime_paths.devtools 未建·装机端正常态，不判绿也不判红）"
     if rc == 0:
         return True, "rc=0"
     m = re.search(r"缺口 (\d+) 项", o)
@@ -394,8 +401,10 @@ def gate6_idempotent():
         # 真源树零写入自证（本闸的新增判据）
         sc_src = os.path.join(MC, "脚本中心")
         polluted = 0
+        _pl_v9 = []      # 判据对象：头部含 `auto by build chain`（V9 装机块）
+        _pl_var = []     # 同形态其它变体（clock-loop／仅注释头）——只显形⛔并入 polluted
         if os.path.isdir(sc_src):
-            for f in os.listdir(sc_src):
+            for f in sorted(os.listdir(sc_src)):
                 if not f.endswith((".py", ".sh")):
                     continue
                 try:
@@ -412,9 +421,25 @@ def gate6_idempotent():
                 _head = "\n".join(_txt.split("\n")[:5])
                 if "auto by build chain" in _head:
                     polluted += 1
+                    _pl_v9.append(f)
+                elif "auto by clock-loop" in _head:
+                    _pl_var.append("%s(clock-loop)" % f)
+                elif "Win console UTF-8 guard" in _head:
+                    _pl_var.append("%s(其它变体)" % f)
         note = "隔离MC两遍一致 · 首遍变更 %d 项 · 真源树头部装机块 %d 件" % (len(first_diff), polluted)
         if polluted > 1:      # 1 件为既有基线（install_ledger_reconcile.py）
-            return False, "🔴 源树被灌入装机块 %d 件（应≤1）· %s" % (polluted, note)
+            # 逐条点名（铁律-002⑧：rc≠0 必给可行动对象）——⛔只报数不报文件名；
+            # 列前 _N 条但**计数给全量**（`共 %d 件` 来自 len，⛔拿列表长度当分母）。
+            _N = 12
+            _lst = "、".join(_pl_v9[:_N])
+            if len(_pl_v9) > _N:
+                _lst += " …（前 %d 条，共 %d 件未截断计数）" % (_N, len(_pl_v9))
+            _v = ""
+            if _pl_var:
+                _v = " ｜同形态其它变体 %d 件（⛔并入判据，仅显形）：%s" % (
+                    len(_pl_var), "、".join(_pl_var[:_N]) + ("…" if len(_pl_var) > _N else ""))
+            return False, ("🔴 源树被灌入装机块 %d 件（应≤1）——清单：%s%s · %s"
+                           % (polluted, _lst, _v, note))
         return True, note
     finally:
         shutil.rmtree(iso_mc, ignore_errors=True)

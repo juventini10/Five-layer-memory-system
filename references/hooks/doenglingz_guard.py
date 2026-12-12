@@ -38,6 +38,10 @@ cutoff=2026-10-06T08:52（本修落盘时刻·各端以本端挂载适配完成�
 结论：红≠dishonor 已量化——跨会话转嫁在 qodercn 有硬假阳实锤，他端红面主体为"不可归账"
 （结构同病：stop 侧无会话标识），v1.2 使其⛔不再被冤枉、也不再假装可判。周报口径按 cutoff 分存量/新增。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=本件 L2 的 v1.2.227 是守卫注册表版本（他物），无自身声明 ⇒ v0.0 起登；
+#   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
+__version__ = "v0.0"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by clock-loop 1.7.2)
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -535,6 +539,58 @@ def _selftest():
     r = subprocess.run([sys.executable, script], input="{}",
                        capture_output=True, text=True, env=env, timeout=30)
     cases.append(("E2E 裸跑（真挂载形态·空payload）rc=0 无traceback", r.returncode == 0 and "Traceback" not in (r.stderr or "")))
+    # E2E2 链上形态真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）：
+    #   链上真挂法＝stop_chain_manifest #9：env DOENGLINGZ_CONFIG_DIR + WORKBUDDY_CONFIG_DIR
+    #   + `--check --src qoderdesktop`。既有 C1–C6 只跑 `--src qodercn`，而上面那条 E2E 用空载荷
+    #   只断 rc=0——入口就算根本不读 stdin 也照样绿（仪器漏检，正是本次体检的病灶形态）。
+    #   本例把载荷真喂进去，断言到**台账字段真值 honored**：证明 argv --src 派生·双 env 配置根·
+    #   stdin 读取·触发匹配判定四条腿都在跑。⛔不写真实 ~/.qoder（三 env 全指临时目录）。
+    qd_env = dict(os.environ, DOENGLINGZ_CONFIG_DIR=td, WORKBUDDY_CONFIG_DIR=td)
+    qd_st = os.path.join(td, "doenglingz_guard_state_qoderdesktop.json")
+    reset([trig("2026-10-06T09:00:00", "qoderdesktop", "sess-QDESK")])
+    rq = subprocess.run([sys.executable, script, "--check", "--src", "qoderdesktop"],
+                        input=json.dumps({"session_id": "sess-QDESK",
+                                          "last_assistant_message": T + "，本回合任务域判定"},
+                                         ensure_ascii=False),
+                        capture_output=True, text=True, env=qd_env, timeout=30)
+    try:
+        qd_field = json.loads(open(qd_st, encoding="utf-8").read().strip().splitlines()[-1]).get("w1_not_honored")
+    except Exception:
+        qd_field = None
+    cases.append(("E2E2 链上形态 --src qoderdesktop：rc0＋stdout有输出＋台账 honored",
+                  rq.returncode == 0 and bool((rq.stdout or "").strip()) and qd_field == "honored"))
+    # E2E3 入口突变验牙（§3.9 出厂红线）：把 get_text_from_stdin 的 stdin 读取腿改坏，
+    #   现取活体源码写成临时突变副本，用 E2E2 同一把尺子跑，断言必红（锚点未命中同样判红）。
+    _src = open(script, encoding="utf-8").read()
+    _anchor = "raw = sys.stdin.buffer." + "read()"
+    if _src.count(_anchor) != 1:
+        cases.append(("E2E3 入口突变验牙(stdin读取腿改坏→E2E2必红)", False))
+        print("MUT:FAIL 锚点未命中(count=%d)" % _src.count(_anchor))
+    else:
+        _mp = os.path.join(td, "mutant_entry.py")
+        with open(_mp, "w", encoding="utf-8") as _f:
+            _f.write(_src.replace(_anchor, "raw = " + '""'))
+        qd_env2 = dict(qd_env, PYTHONPATH=os.path.dirname(os.path.realpath(script)) + (
+            os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else ""))
+        reset([trig("2026-10-06T09:00:00", "qoderdesktop", "sess-QDESK")])
+        if os.path.isfile(qd_st):
+            os.remove(qd_st)   # ⛔让 E2E2 那行 honored 冒充突变体读数（突变体必须自己落行才算数）
+        rm = subprocess.run([sys.executable, _mp, "--check", "--src", "qoderdesktop"],
+                            input=json.dumps({"session_id": "sess-QDESK",
+                                              "last_assistant_message": T + "，本回合任务域判定"},
+                                             ensure_ascii=False),
+                            capture_output=True, text=True, env=qd_env2, timeout=30)
+        try:
+            m_field = json.loads(open(qd_st, encoding="utf-8").read().strip().splitlines()[-1]).get("w1_not_honored")
+        except Exception:
+            m_field = None
+        _mred = (rm.returncode == 0 and m_field != "honored"
+                 and "ModuleNotFoundError" not in (rm.stderr or ""))
+        cases.append(("E2E3 入口突变验牙(stdin读取腿改坏→E2E2必红)", _mred))
+        print("  · E2E3 突变体 rc=%s 台账字段=%s err=%s → %s" % (
+            rm.returncode, m_field, (rm.stderr or "")[-60:].replace("\n", " "),
+            "红（有牙）" if _mred else "绿或红错原因（无牙）"))
+        print("MUT:OK" if _mred else "MUT:FAIL")
 
     for name, passed in cases:
         ok += 1 if passed else 0
@@ -547,7 +603,12 @@ def _selftest():
 def main():
     args = sys.argv[1:]
 
-    if "--self-test" in args:
+    # 自检旗改单行 argv 语境（2026-12-06 B-2 接线·守卫编写规范 §3.0·5）：原写 `in args`
+    #   （args=sys.argv[1:]，L600）⇒ guard_selftest_check.detect_entry_flag L268 的语境闸
+    #   （要求同行出现 add_argument|sys.argv|argv[|in argv）匹配不到 → flag=None →
+    #   本件整件（含上轮新增的 E2E2/E2E3 入口腿）不在 [A] 发现面＝有牙没人看。
+    #   `in sys.argv[1:]` 与 `in args` 逐字等价（args 就是 sys.argv[1:]），⛔行为零变更。
+    if "--self-test" in sys.argv[1:]:
         sys.exit(_selftest())
 
     if "--selfcheck" in args:

@@ -19,6 +19,18 @@ finalize_report.py — 周期报告统一收口脚本（接触法防误·T0根�
   2 = 报告模块不完整
   3 = 五容器文件缺失（月报专属）
   4 = 五容器必含字段缺失（月报专属）
+  5 = 悬置判定闸判红（周拍配额未走完／月报§1.6 未逐条回填）——原已使用但⛔在册，本次补登记
+      逃生阀两腿同规（2026-12-04 月拍腿接上）：Step W 与 Step 4.6 的 rc=2 支均只认显式
+      --skip-suspend，命中则继续收口并把 status=gate-red＋skipped＋rc＋candidates_checked 落确认JSON；
+      ⛔ 静默跳过、⛔ 降级回 warn-only；未带阀时 sys.exit 在 Step 5 之前，确认JSON 不生成（实况如实标）
+  6 = 悬置判定闸在全部候选路径均未命中（2026-12-04 装机态 fail-open 修新增）：
+      装配是无条件平铺，"找不到"＝件被删/改名/装坏 ⇒ 拒收，⛔ 降级为"未安装"继续收口；
+      唯一出口＝显式 --skip-suspend（有痕：确认JSON 写 gate_missing＋candidates_checked）
+  7 = 悬置判定闸**自身异常退出**（rc∉{0,2}：崩溃/用法错/未登记码）——2026-12-04 复验补严：
+      原 Step W 只判 `rc==2`，闸崩了（rc=1）时周报照样 sealed＝把"闸挂了"当"检查通过"；
+      现三态：0 放行／2 判红拒收(5)／其余非零 loud 拒收(7)，真实 rc 落确认JSON
+      （周拍 suspend_weekly.gate_crash／月拍 containers._suspend_gate.status=gate-crash）
+      崩溃支同样只认 --skip-suspend 一个出口（2026-12-04 接上）：带阀则 skipped=true＋rc 整份进JSON
   9 = 环境自检失败（沙箱假 python·与业务码 0-4 无歧义）
 
 用法：
@@ -45,6 +57,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -54,9 +67,103 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dbenv
 
 HOME = str(dbenv.HOME)
-SKILL_ROOT = os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置", "daily-buddy")
+# 2026-12-06 包面卫生：目录名走转义常量（同 workbuddy_skill_health_guard 先例）
+_AI_DIR = "\u4e2a\u4ebaAI\u6863\u6848"
+SKILL_ROOT = os.path.join(HOME, _AI_DIR, "技能配置", "daily-buddy")
 OBSIDIAN_VAULT = os.path.join(HOME, "[日记仓库]")
-GREATEST_ME = os.path.join(os.path.expanduser("[记忆共享中心]"), "最伟大的我")
+GREATEST_ME = os.path.join(HOME, _AI_DIR, "最伟大的我")
+
+# ─── 悬置判定闸取径候选（消费侧单一真源·2026-12-04 装机态 fail-open 修）───────────────
+# 病灶：两条腿原先各写死 `<root>/脚本中心/记忆蒸馏/suspend_verdict_gate.py`。作者机成立，
+#   装机机**永远不成立**——安装器把 `references/scripts` 全量**平铺**进 `脚本中心/` 根
+#   （`install_scripts.py:1287` 的 `dst_root` 平铺三源／`:4436` 唯一调用点不接端能力判定），
+#   装机机上 `isfile` 恒 False ⇒ 判据从未被调用、`sys.exit(5)` 永不可达＝执行位接不上＝fail-open。
+# ⛔ 候选顺序倒置：作者机 `脚本中心/` 根下存在同名历史镜像（压平落点的旧拷贝），
+#   先浅后深＝拿旧版跑判据（假判据比没判据更坏）。故**先深后浅**，且 Step W／Step 4.6
+#   两条腿共用本常量，⛔ 各写一份路径（两处取径必漂）。
+MEMORY_CENTER_ROOT = os.path.join(HOME, _AI_DIR)
+GATE_FILE_NAME = "suspend_verdict_gate.py"
+
+
+def _declared_center_root():
+    """用**现成入口**问出记忆中心根：`runtime_paths.rp("archive_root")`。
+
+    现成链路（⛔ 自拟第二套推导，逐个可回指）：
+      · `脚本中心/runtime_paths.py:75/93` 定义 `PathKeyMissing`／`DeclNotFound`，
+        `rp(key, *parts, optional=True)` 键缺返回 None（docstring 明令调用方显式处理 None）；
+      · `脚本中心/runtime_paths.json` 顶层键 `archive_root` ＝记忆中心根（安装器写，
+        作者机现值 `~/<档案根>`）；另有 `script_center` 等键；
+      · 声明定位由 `runtime_paths._default_file()` 负责：`BULUOTUO_RUNTIME_PATHS` →
+        `DOENGLINGZ_CONFIG_DIR`（两档都认）→ 模块同目录，**已含自定义根场景**；
+      · 导入＋guarded 回落惯例照拄 `脚本中心/记忆蒸馏/distillation_scheduler.py:45,52-66`
+        （声明缺失时⛔ 让整件不可 import——本件被注入器/钩子装载，import 期抛错＝炸链）。
+    返回：解析到的中心根（字符串）；解析不到返回 None（调用方⛔ 拿它当空串用）。
+    """
+    for _sc in (os.path.join(MEMORY_CENTER_ROOT, "脚本中心"),
+                str(Path(__file__).resolve().parents[3] / "脚本中心")):
+        if os.path.isdir(_sc) and _sc not in sys.path:
+            sys.path.insert(0, _sc)
+    try:
+        from runtime_paths import rp          # 现成入口
+        _v = rp("archive_root", optional=True)
+        return os.path.expanduser(_v) if _v else None
+    except Exception as _e:                    # DeclNotFound／模块不在等
+        print("⚠️ runtime_paths 未能解析中心根（%s）——候选链仅剩默认根两条落点；"
+              "若你的记忆中心不在 `%s`，请跑安装器生成 runtime_paths.json（键 archive_root）"
+              "或设 BULUOTUO_RUNTIME_PATHS 指向声明文件" % (type(_e).__name__, MEMORY_CENTER_ROOT),
+              file=sys.stderr)
+        return None
+
+
+def _gate_candidates():
+    """候选链：**默认根深 → 默认根扁平 → 解析根深 → 解析根扁平**（realpath 去重保序）。
+
+    ⛔ 解析根排在默认根之前：作者机 `archive_root` 与默认根同值，但一旦安装器写的声明
+      与开发树不同（例如声明指向另一份档案树），前置它会**盖掉开发真源**＝拿别处的件跑判据。
+      默认根在前保证作者机照旧命中候选1。
+    ⛔ 再加「本件位置反推中心根」这一组候选（2026-12-04 复验回炉删）：派单只授权
+      `runtime_paths` 这一个现成入口，反推＝第二套自拟路径推导；且实测有害——作者机上把
+      `DB_HOME` 指到临时树时，反推根会命中**真实档案里的闸**，隔离测试因此串味
+      （跑出 rc=5 而非 6/7）。用户自救面已由 stderr 自诊断文案覆盖（跑安装器生成
+      `runtime_paths.json` 或设 `BULUOTUO_RUNTIME_PATHS`），⛔ 用「串到真盘」换兜底。
+      注：`_declared_center_root()` 内部仍按 `__file__` 找 **runtime_paths 模块本体**以便
+      import（模块定位≠闸路径候选，不进本链）。
+    """
+    roots = [MEMORY_CENTER_ROOT]
+    _d = _declared_center_root()
+    if _d:
+        roots.append(_d)
+    out = []
+    for r in roots:
+        # 同一根内**先深后浅**：深＝开发树（记忆蒸馏/），浅＝装机平铺落点
+        for sub in (("记忆蒸馏",), ()):
+            out.append(os.path.join(r, "脚本中心", *sub, GATE_FILE_NAME))
+    seen, uniq = set(), []
+    for p in out:
+        # 去重按 realpath（macOS /tmp↔/private/tmp 同一目录，⛔ 让失败文案重复列同一路径）
+        _k = os.path.realpath(p)
+        if _k not in seen:
+            seen.add(_k)
+            uniq.append(p)
+    return uniq
+
+
+GATE_PATH_CANDIDATES = _gate_candidates()
+
+
+def resolve_gate_path():
+    """按序返回首个存在的判定闸路径；全缺返回 None（调用方须 loud 非零退出，⛔ 静默跳过）。"""
+    for _p in GATE_PATH_CANDIDATES:
+        if os.path.isfile(_p):
+            return _p
+    return None
+
+
+def gate_candidates_echo():
+    """把查过的每个候选连同命中态打出来（失败文案必可回指『它到底找了哪儿』）。"""
+    return "\n".join("   查过候选%d：%s（isfile=%s）"
+                     % (i, p, os.path.isfile(p))
+                     for i, p in enumerate(GATE_PATH_CANDIDATES, 1))
 
 # 占位符标记（校验时检测这些标记是否仍存在=AI未填充）
 PLACEHOLDER_MARKERS = ["【待填充】", "【AI填充】", "TODO", "待补充", "待填写"]
@@ -329,6 +436,8 @@ def main():
     parser.add_argument("--week", help="周次 YYYY-WXX（周报必填）")
     parser.add_argument("--skip-containers", action="store_true",
                         help="显式跳过五容器校验（月报专属·有痕跳过·封口块将如实标注）")
+    parser.add_argument("--skip-suspend", action="store_true",
+                        help="有痕跳过悬置周拍核账闸（周报专属·确认JSON 标 skipped=true·周报「数据异常」行须外露）")
     try:
         args = parser.parse_args()
     except SystemExit as e:
@@ -388,6 +497,92 @@ def main():
         print(f"   3. 补齐后重新运行：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py --type {args.type} {period_flag} {period}", file=sys.stderr)
         sys.exit(2)
 
+    # === Step W: 悬置周拍核账闸（周报专属·2026-12-03 新增，判据真源在记忆蒸馏/suspend_verdict_gate.py）===
+    # 为什么挂这里（皮叔 2026-12-03 问「周拍清单谁来做、怎么做，是不是放周报环节」）：
+    #   上一刀把 --weekly 生成的清单交给 launchd 日志，但那份日志⛔ 消费者，plist 末位又写了
+    #   exit 0 把 rc 吞掉 ⇒ #C0145「告警有产生没人读」在我自己刚造的件上复现。
+    #   周报是每周一本来就会被产出、且一定会被读的动作，所以：执行者=生成周报的在场端、
+    #   拦截者=本收口件、显示位=周报正文。⛔ 再新建一个「每周记得去看日志」的人工义务。
+    # 本处只调用＋转译退出码，⛔ 复制判据（防双本账）。
+    weekly_gate = None      # ⚠️ 本段在 result 定义（见下方 500+ 行）之前执行，⛔ 直接写 result
+    if args.type == "weekly":
+        gate_w = resolve_gate_path()      # 两条腿共用 GATE_PATH_CANDIDATES（⛔ 在此另写路径）
+        if gate_w:
+            rw = subprocess.run([sys.executable, gate_w, "--verify-weekly"],
+                                capture_output=True, text=True)
+            weekly_lines = [l for l in rw.stdout.splitlines() if l.startswith("WEEKLY:")]
+            # 三态先行建档（rc 一律如实记录，⛔ 只在放行分支记）：崩溃分支也要能在 JSON 里回指
+            weekly_gate = {"rc": rw.returncode,
+                           "skipped": bool(getattr(args, "skip_suspend", False)),
+                           "scope": next((l for l in weekly_lines if "SCOPE" in l), "")}
+            if rw.returncode == 2:
+                print("❌ 悬置周拍配额未走完——本拍清单存在未表态条目，拒收周报：", file=sys.stderr)
+                for l in weekly_lines[:14]:
+                    print(f"   {l.strip()}", file=sys.stderr)
+                print("", file=sys.stderr)
+                print("🔄 【自动补全指令】：", file=sys.stderr)
+                print("   1. 打开清单：档案根/自定义层/待完成工作/悬置周拍-高优先表态清单.md",
+                      file=sys.stderr)
+                print("   2. 对未表态的每条按 §1.6 R 码表态（R1 转<容器>+依据<指针>／R2 待<具体条件>（判定日…）"
+                      "／R3 误标-已转出／R4 →课题<名>）", file=sys.stderr)
+                print(f"   3. 复跑核对：python3 {gate_w} --verify-weekly （rc=0 才继续）", file=sys.stderr)
+                print(f"   4. 通过后重新收口：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py "
+                      f"--type weekly --week {period}", file=sys.stderr)
+                print("   ⚠️ 逃生阀：本周确实无法清（如条数多寡失衡）时显式带 --skip-suspend 有痕跳过，"
+                      "⛔ 静默放行；跳过理由进确认JSON 并在周报「数据异常」行外露", file=sys.stderr)
+                if not args.skip_suspend:
+                    sys.exit(5)
+                print("⚠️ 已按 --skip-suspend 有痕跳过（确认JSON 内 suspend_weekly.skipped=true）",
+                      file=sys.stderr)
+            elif rw.returncode != 0:
+                # R3 窄口补严（2026-12-04 复验抓出的既有缺陷，与本修同源必修）：原实现是
+                #   `if rw.returncode == 2` 白名单＋else 只打信息，于是**闸自己崩了（rc=1 用法错/
+                #   异常）时周报照样 sealed**＝把"闸挂了"当"检查通过"（#C0150 恒真判据同族）。
+                #   现三态：rc=0 放行／rc=2 拒收 exit(5)／其余非零＝闸异常，loud 拒收 exit(7)，
+                #   真实 rc 落 JSON（suspend_weekly.rc＋gate_crash）。⛔ 降级回 warn-only。
+                print("❌ 悬置周拍核账闸异常退出（rc=%s）——⛔ 把“闸挂了”当“检查通过”，拒收周报（exit=7）："
+                      % rw.returncode, file=sys.stderr)
+                print("   闸自身输出（真实报错在此，⛔ 静默吞掉）：", file=sys.stderr)
+                for l in ((rw.stdout or "") + (rw.stderr or "")).strip().splitlines()[:10]:
+                    print("     " + l[:160], file=sys.stderr)
+                print(f"   复现：python3 {gate_w} --verify-weekly ；闸本体的问题归闸件线，⛔ 本件代修。",
+                      file=sys.stderr)
+                weekly_gate.update({"gate_crash": True,
+                                    "note": "判定闸非零异常退出＝拒收（exit=7），rc 已如实落 JSON"})
+                if not args.skip_suspend:
+                    sys.exit(7)
+                print("⚠️ 已按 --skip-suspend 有痕跳过闸异常（确认JSON suspend_weekly.gate_crash=true＋rc=%s）"
+                      % rw.returncode, file=sys.stderr)
+            else:
+                for l in weekly_lines:
+                    if "SCOPE" in l or "VERDICT" in l:
+                        print(f"ℹ️  [周拍核账] {l.strip()}", file=sys.stderr)
+        else:
+            # F2 全候选皆缺＝真故障（件被删／改名／装坏），⛔ 再"WARN 后继续"——
+            #   那正是装机态 fail-open 的形状：闸没跑而周报照收，rc=5 永不可达。
+            #   与刚落地的 CONTAINER_ENUM「读不到即 die」同一律，退出码 6（本件族表内新码，
+            #   语义在此文件 docstring 同步登记）。
+            print("❌ 悬置判定闸在全部候选路径均未命中——无法核账，拒收周报（exit=6）：", file=sys.stderr)
+            print(gate_candidates_echo(), file=sys.stderr)
+            print("   依据：装配无条件平铺（install_scripts.py:1287 dst_root 平铺三源／:4436 唯一调用点"
+                  "不接端能力判定）⇒ “找不到”只可能是件被删/改名/装坏，⛔ 当“未安装”降级。", file=sys.stderr)
+            print("   修法：从真源 `脚本中心/记忆蒸馏/suspend_verdict_gate.py` 恢复该件，"
+                  "或确认安装器已把 references/scripts 平铺进 `脚本中心/`。", file=sys.stderr)
+            print('   中心根：已按现成入口 `runtime_paths.rp("archive_root")` 解析过一次；'
+                  "若你的记忆中心不在默认位置，请跑安装器生成 `runtime_paths.json`（键 `archive_root`），"
+                  "或设 `BULUOTUO_RUNTIME_PATHS` 指向该声明文件后重跑本件。", file=sys.stderr)
+            print("   逃生阀：确需本周放行时带 --skip-suspend 有痕跳过（跳过理由＋查过的候选全落确认JSON）。",
+                  file=sys.stderr)
+            if not args.skip_suspend:
+                sys.exit(6)
+            weekly_gate = {"rc": None,
+                           "skipped": True,
+                           "gate_missing": True,
+                           "candidates_checked": list(GATE_PATH_CANDIDATES),
+                           "note": "gate-missing+skip-suspend：判定闸全候选未命中，已显式有痕跳过（非静默）"}
+            print("⚠️ 已按 --skip-suspend 有痕跳过（确认JSON suspend_weekly.gate_missing=true＋"
+                  "candidates_checked 留痕）", file=sys.stderr)
+
     # === Step 4: 校验五容器（月报专属）===
     containers_check = {}
     if args.type == "monthly" and not args.skip_containers:
@@ -429,6 +624,104 @@ def main():
             print(f"   4. 校验通过后重新收口：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py --type monthly --month {args.month}", file=sys.stderr)
             sys.exit(4)
 
+        # === Step 4.6: 悬置显形判定回填 + 月报产出物对账（月报SOP第1.6步·物理拦截）===
+        # 判据真源=脚本中心/记忆蒸馏/suspend_verdict_gate.py；本处只调用+转译退出码，⛔不复制判据（防双本账）
+        gate = resolve_gate_path()        # 与 Step W 同一处常量（⛔ 在此另写路径＝第二本账）
+        if gate:
+            gr = subprocess.run([sys.executable, gate, "--month", args.month, "--verify"],
+                                capture_output=True, text=True)
+            if gr.returncode == 2:
+                print("❌ 月报SOP第1.6步未逐条回填（悬置显形判定闸 exit=%d）：" % gr.returncode, file=sys.stderr)
+                print((gr.stdout + gr.stderr).strip(), file=sys.stderr)
+                print("", file=sys.stderr)
+                print("🔄 【自动补全指令】（自主进化·AI可自动执行）：", file=sys.stderr)
+                print(f"   1. 取回填骨架：python3 {gate} --month {args.month} --generate", file=sys.stderr)
+                print("   2. 逐条把 悬置区.md 的 `显形:` 行改成 R1-R4（R2 必须写具体条件+复核日期，空条件仍判红）", file=sys.stderr)
+                print(f"   3. 复跑校验直到通过：python3 {gate} --month {args.month} --verify", file=sys.stderr)
+                print(f"   4. 通过后重新收口：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py --type monthly --month {args.month}", file=sys.stderr)
+                # 逃生阀接上（2026-12-04 源侧小修）：本支原先 `sys.exit(5)` **无出口**，而 Step W 同场景
+                #   有阀——两腿同 fail-closed 时，装坏/存量未清的机器月报直接收不了，只能先修件。
+                #   与 Step W 同律：显式 --skip-suspend 才放行，且**必落结构化痕迹**（⛔ 静默跳过、
+                #   ⛔ 降级回 warn-only）。痕迹字段与已统一的 `_suspend_gate` 同形：
+                #   status/skipped/rc/candidates_checked/note（＋file 便于回指件名）。
+                print("   ⚠️ 逃生阀：本月确实无法清时显式带 --skip-suspend 有痕跳过，⛔ 静默放行；"
+                      "跳过痕迹进确认JSON containers._suspend_gate（status=gate-red＋rc＋查过的候选）",
+                      file=sys.stderr)
+                if not args.skip_suspend:
+                    # ⚠️ 拒收路径在 Step 5 之前退出 ⇒ 确认JSON 不生成，补全指令只到 stderr（可回指实况）
+                    sys.exit(5)
+                containers_check["_suspend_gate"] = {
+                    "status": "gate-red",
+                    "file": GATE_FILE_NAME,
+                    "skipped": True,
+                    "rc": gr.returncode,
+                    "candidates_checked": list(GATE_PATH_CANDIDATES),
+                    "note": "red+skip-suspend：悬置显形判定闸判红（月报§1.6 未逐条回填），"
+                            "已显式有痕跳过（非静默），下月仍须清"}
+                print("⚠️ 已按 --skip-suspend 有痕跳过判红（确认JSON containers._suspend_gate."
+                      "status=gate-red＋rc=%s）" % gr.returncode, file=sys.stderr)
+            elif gr.returncode != 0:
+                # R3 三态补严（与 Step W 同律）：原 `!= 0` 一支把"闸崩了"和"回填没做完"混成
+                #   同一句话（且都走 exit(5)），非 2 的崩溃码被当成业务判红＝口径错。现拆开：
+                #   rc=2＝判红 exit(5)；其余非零＝闸异常 exit(7)，真实 rc 落 JSON 可回指。
+                print("❌ 悬置显形判定闸异常退出（rc=%s）——⛔ 把“闸挂了”当“检查通过”，拒收月报（exit=7）："
+                      % gr.returncode, file=sys.stderr)
+                for _l in ((gr.stdout or "") + (gr.stderr or "")).strip().splitlines()[:10]:
+                    print("     " + _l[:160], file=sys.stderr)
+                print(f"   复现：python3 {gate} --month {args.month} --verify ；闸本体的问题归闸件线，⛔ 本件代修。",
+                      file=sys.stderr)
+                containers_check["_suspend_gate"] = {
+                    "status": "gate-crash",
+                    "file": GATE_FILE_NAME,
+                    "skipped": bool(args.skip_suspend),
+                    "rc": gr.returncode,
+                    "candidates_checked": list(GATE_PATH_CANDIDATES),
+                    "note": ("判定闸非零异常退出＝拒收（exit=7），rc 已如实记录（本支在 Step 5 之前退出，"
+                             "痕迹只到 stderr）"
+                             if not args.skip_suspend else
+                             "crash+skip-suspend：判定闸异常退出，已显式有痕放行（非静默），"
+                             "rc 落确认JSON 可回指，闸本体问题归闸件线")}
+                if not args.skip_suspend:
+                    sys.exit(7)
+                print("⚠️ 已按 --skip-suspend 有痕跳过闸异常（确认JSON containers._suspend_gate."
+                      "status=gate-crash＋skipped=true＋rc=%s）" % gr.returncode, file=sys.stderr)
+            # 通过≠无话可说：软警告与口径行必须转译出来，⛔静默吞掉读数（铁律-021⑧c）
+            for line in gr.stdout.splitlines():
+                if "GATE:WARN" in line or "GATE:SCOPE" in line:
+                    print("ℹ️  [1.6闸转译] %s" % line.strip(), file=sys.stderr)
+        else:
+            # F2/F2b（与 Step W 同律）：全候选皆缺＝真故障 ⇒ loud 非零退出，⛔ WARN 后继续；
+            #   逃生阀必须在这一支也接上——否则装机端一旦装坏就彻底锁死月报，无显式出路。
+            print("❌ 悬置判定闸在全部候选路径均未命中——无法执行月报§1.6 对账，拒收月报（exit=6）：",
+                  file=sys.stderr)
+            print(gate_candidates_echo(), file=sys.stderr)
+            print("   依据：装配无条件平铺（install_scripts.py:1287 dst_root 平铺三源／:4436 唯一调用点"
+                  "不接端能力判定）⇒ “找不到”＝件被删/改名/装坏，⛔ 当“未安装”降级。", file=sys.stderr)
+            print("   修法：从真源 `脚本中心/记忆蒸馏/suspend_verdict_gate.py` 恢复该件，"
+                  "或确认 references/scripts 已平铺进 `脚本中心/`。", file=sys.stderr)
+            print('   中心根：已按现成入口 `runtime_paths.rp("archive_root")` 解析过一次；'
+                  "若你的记忆中心不在默认位置，请跑安装器生成 `runtime_paths.json`（键 `archive_root`），"
+                  "或设 `BULUOTUO_RUNTIME_PATHS` 指向该声明文件后重跑本件。", file=sys.stderr)
+            print("   逃生阀：确需本次放行时带 --skip-suspend 有痕跳过（落确认JSON containers._suspend_gate）。",
+                  file=sys.stderr)
+            if not args.skip_suspend:
+                sys.exit(6)
+            # R2（2026-12-04 复验抓出）：确认 JSON 的消费点在 `result["containers_check"]`
+            #   推导式里对每个值取 `v["status"]`，只豁免 `_skip` 键——原先这里赋的是**字符串**，
+            #   月拍带 --skip-suspend 时直接 TypeError → rc=1（逃生阀反而把月报炸了）。
+            #   修法取"对齐结构"而非"给消费点开特例"：落成与五容器同形的 dict，
+            #   ⛔ 在消费处加 isinstance 分支（那是把脏数据留在链里，且两腿 JSON 结构会继续分叉）。
+            containers_check["_suspend_gate"] = {
+                "status": "skipped",
+                "file": GATE_FILE_NAME,
+                "skipped": True,
+                "rc": None,          # 闸没跑成＝无 rc，显式写 None 与两腿同形（⛔ 缺键→读方分不清"没跑"与"没记"）
+                "gate_missing": True,
+                "candidates_checked": list(GATE_PATH_CANDIDATES),
+                "note": "missing-all-candidates+skip-suspend：判定闸全候选未命中，已显式有痕跳过（非静默）"}
+            print("⚠️ 已按 --skip-suspend 有痕跳过（确认JSON containers._suspend_gate 记录查过的候选）",
+                  file=sys.stderr)
+
     elif args.type == "monthly" and args.skip_containers:
         containers_check = {"_skip": "显式跳过五容器校验（--skip-containers）"}
 
@@ -446,12 +739,23 @@ def main():
         "sealed_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
+    if args.type == "weekly" and weekly_gate is not None:
+        # 周拍核账结果进确认 JSON＝告警的消费端（#C0145 要求「有产生必须有读者」，
+        #   上一刀只落 launchd 日志＋exit 0 吞 rc，等于我自己复现了那个病）
+        result["suspend_weekly"] = weekly_gate
+
     if args.type == "monthly":
-        result["containers_check"] = {
-            k: {"status": v["status"], "file": v.get("file")}
-            for k, v in containers_check.items()
-            if k != "_skip"
-        }
+        # `_suspend_gate` 整份透传（2026-12-04 源侧小修随动）：下面的推导式只取 status/file 两键，
+        #   会把逃生阀要求的 skipped/rc/candidates_checked/note **洗掉**——痕迹写了但进不了确认JSON，
+        #   等于"有痕"只在源码里成立。⛔ 给消费点开 isinstance 特例（那是在掩盖），改为按键选择性透传。
+        result["containers_check"] = {}
+        for k, v in containers_check.items():
+            if k == "_skip":
+                continue
+            if k == "_suspend_gate":
+                result["containers_check"][k] = dict(v)
+            else:
+                result["containers_check"][k] = {"status": v["status"], "file": v.get("file")}
         if args.skip_containers:
             result["containers_check"] = {"_skip": "显式跳过五容器校验（--skip-containers）"}
 

@@ -30,6 +30,10 @@ feedback_detect.py — Stop 钩子：召回质量反馈信号自动检测器（�
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=实测本件头部与 docstring 均无自身版本声明（候选 v 串均属被引文档），⛔编历史；
+#   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
+__version__ = "v0.0"  # 登记于 2026-12-06
+
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import sys
 import os
@@ -133,6 +137,7 @@ def record(task, ftype, desc):
 
 def self_test():
     import tempfile
+    chk = []  # 分母由实跑计数派生（守卫编写规范 §3.0·5 配套纪律·⛔写死数字）
     # 用例1：用户说"这条没用" → 检测命中 这条没用
     t1 = tempfile.mktemp(suffix=".jsonl")
     with open(t1, "w", encoding="utf-8") as f:
@@ -158,7 +163,81 @@ def self_test():
     print(f"用例1 这条没用检测: {'✅' if ok1 else '❌'} {r1}")
     print(f"用例2 漏了X检测: {'✅' if ok2 else '❌'} {r2}")
     print(f"用例3 普通对话不误报: {'✅' if ok3 else '❌'} {r3}")
-    return 0 if all([ok1, ok2, ok3]) else 1
+    chk.append(("用例1 这条没用检测", bool(ok1)))
+    chk.append(("用例2 漏了X检测", bool(ok2)))
+    chk.append(("用例3 普通对话不误报", bool(ok3)))
+    # 用例4 E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）：
+    #   用例1–3 直调 detect(read_transcript(...)) 内部函数，测不到 __main__ 的四条腿：
+    #   stdin 读取 → transcript_path 取键 → 命中后 record() 委派 → exit 0 恒放行。
+    #   本用例按链上真实形态起子进程（stop_chain_manifest #5：python3 本件 + stdin Stop 载荷），
+    #   造真 transcript（含 assistant 正文，§六 P1 教训：假载荷会把"没落账"误判成"落点改错"）。
+    #   落账隔离用 log_kb_feedback.py 自带的 KB_FEEDBACK_LOG env（该件文档明写的隔离通道），
+    #   ⛔不污染真实 feedback_log.jsonl（MAB 训练数据）。
+    # 用例5 MUT 突变验牙（§3.9 出厂红线）：把入口的 stdin 读取腿改坏、现取活体源码写成
+    #   临时突变副本（⛔不改本体·⛔不存陈旧副本），用同一把尺子跑它，断言必红；
+    #   锚点未命中同样判红（⛔静默跳过=假绿）。
+    e4 = e5 = False
+    m4 = m5 = "未执行"
+    try:
+        import subprocess as _sp
+
+        def _entry_run(entry, tp_path, fblog_path):
+            _pl = json.dumps({"hook_event_name": "Stop", "session_id": "fd-e2e",
+                              "transcript_path": tp_path}, ensure_ascii=False)
+            _r = _sp.run([sys.executable, entry], input=_pl,
+                         capture_output=True, text=True, timeout=60,
+                         env=dict(os.environ, KB_FEEDBACK_LOG=fblog_path,
+                                  TRANSCRIPT_EVENT_LOG=fblog_path + ".events.jsonl"))
+            _rows = []
+            if os.path.isfile(fblog_path):
+                _rows = [json.loads(x) for x in open(fblog_path, encoding="utf-8").read().splitlines() if x.strip()]
+            return dict(rc=_r.returncode, out=_r.stdout or "", rows=_rows)
+
+        def _hit(d):
+            return bool(d["rc"] == 0
+                        and "📝 反馈信号已自动记录" in d["out"]
+                        and "type=这条没用" in d["out"]
+                        and len(d["rows"]) == 1 and d["rows"][0].get("type") == "这条没用"
+                        and d["rows"][0].get("result") == "自动检测"
+                        and "#C207" in (d["rows"][0].get("task") or ""))
+        with tempfile.TemporaryDirectory(prefix="fd_e2e_") as d:
+            tp = os.path.join(d, "transcript.jsonl")
+            with open(tp, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"type": "user", "message": {"content": [
+                    {"type": "text", "text": "写碎碎念文案，要有画面感"}]}}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": "给你三张卡：#C101 时间块 / #C207 精力潮汐 / #C330 微习惯"}]}},
+                    ensure_ascii=False) + "\n")
+                f.write(json.dumps({"type": "user", "message": {"content": [
+                    {"type": "text", "text": "#C207 这条没用，换别的"}]}}, ensure_ascii=False) + "\n")
+            g = _entry_run(os.path.abspath(__file__), tp, os.path.join(d, "feedback_log.jsonl"))
+            e4 = _hit(g)
+            m4 = "rc=%s 上屏=%s 落账=%d行 %s" % (
+                g["rc"], "📝 反馈信号已自动记录" in g["out"], len(g["rows"]),
+                [(x.get("type"), x.get("result")) for x in g["rows"]])
+            _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+            _anchor = "raw = sys.stdin.read" + "()"
+            if _src.count(_anchor) != 1:
+                m5 = "锚点未命中(count=%d)" % _src.count(_anchor)
+            else:
+                _mp = os.path.join(d, "mutant_entry.py")
+                open(_mp, "w", encoding="utf-8").write(_src.replace(_anchor, "raw = " + '""'))
+                gm = _entry_run(_mp, tp, os.path.join(d, "feedback_log_mut.jsonl"))
+                e5 = not _hit(gm)
+                m5 = "突变体 rc=%s 上屏=%s 落账=%d行 → %s" % (
+                    gm["rc"], "📝 反馈信号已自动记录" in gm["out"], len(gm["rows"]),
+                    "红（有牙）" if e5 else "绿（无牙·断言空转）")
+    except Exception as e:
+        m4 = m5 = "异常 %r" % (e,)
+    print(f"用例4 E2E 真跑入口(stdin→transcript→委派落账): {'✅' if e4 else '❌'} {m4}")
+    chk.append(("用例4 E2E 真跑入口(stdin→transcript→委派落账)", e4))
+    print(f"用例5 MUT 突变验牙(stdin读取腿改坏→用例4必红): {'✅' if e5 else '❌'} {m5}")
+    chk.append(("用例5 MUT 突变验牙(stdin读取腿改坏→用例4必红)", e5))
+    print("MUT:OK" if e5 else "MUT:FAIL")
+    n_total = len(chk)
+    n_ok = sum(1 for _, p in chk if p)
+    print("SELFTEST:%s %d/%d" % ("OK" if n_ok == n_total else "FAIL", n_ok, n_total))
+    return 0 if n_ok == n_total else 1
 
 
 if __name__ == "__main__":

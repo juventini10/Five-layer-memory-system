@@ -19,6 +19,10 @@ from __future__ import annotations
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 L3 既有声明 `# version: v0.2`；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v0.2"  # 登记于 2026-12-06
+
 
 import argparse
 import concurrent.futures
@@ -219,33 +223,116 @@ def aggregate(registry_path, payload_text, cwd, ledger_path, state_path, dry=Fal
 
 def self_test():
     import tempfile
-    tmp = tempfile.mkdtemp(prefix="stop_agg_")
-    ok = os.path.join(tmp, "ok.py")
-    warn = os.path.join(tmp, "warn.py")
-    bad = os.path.join(tmp, "bad.py")
-    green_json = os.path.join(tmp, "green_json.py")
-    open(ok, "w", encoding="utf-8").write("print('OK')\n")
-    open(green_json, "w", encoding="utf-8").write("import json; print(json.dumps({'alarm': False, 'evaluation': {'warn': []}}))\n")
-    open(warn, "w", encoding="utf-8").write("print('⚠️ fixture warning')\n")
-    open(bad, "w", encoding="utf-8").write("import sys\nprint('🔴 fixture critical')\nsys.exit(2)\n")
-    reg = os.path.join(tmp, "registry.json")
-    json.dump([
-        {"name": "ok", "command": "python3 %s" % ok},
-        {"name": "warn", "command": "python3 %s" % warn},
-        {"name": "bad", "command": "python3 %s" % bad},
-        {"name": "audit", "command": "python3 %s" % bad, "severity_override": "warning"},
-        {"name": "green_json", "command": "python3 %s" % green_json},
-    ], open(reg, "w", encoding="utf-8"))
-    s = aggregate(reg, "{}", tmp, os.path.join(tmp, "ledger.jsonl"),
-                  os.path.join(tmp, "state.json"), dry=True)
-    assert s["total"] == 5 and s["green"] == 2 and s["warning"] == 2 and s["critical"] == 1, s
-    assert {e["name"] for e in s["emitted"]} == {"warn", "bad", "audit"}, s
-    assert s["duration_sec"] >= 0 and s["provider_duration_sec"] > 0, s
-    skipped = aggregate(reg, "{}", tmp, os.path.join(tmp, "ledger2.jsonl"),
-                        os.path.join(tmp, "state2.json"), dry=True, total_timeout=0)
-    assert skipped["total"] == 5 and skipped["green"] == 0 and skipped["warning"] == 5, skipped
-    print("SELFTEST:OK 6/6")
-    return 0
+    # 分母由实跑计数派生（§3.0·5 配套纪律·v0.2 原写死 "SELFTEST:OK 6/6" 与实际 7 组断言不符）
+    chk = []
+    with tempfile.TemporaryDirectory(prefix="stop_agg_") as tmp:
+        ok = os.path.join(tmp, "ok.py")
+        warn = os.path.join(tmp, "warn.py")
+        bad = os.path.join(tmp, "bad.py")
+        green_json = os.path.join(tmp, "green_json.py")
+        open(ok, "w", encoding="utf-8").write("print('OK')\n")
+        open(green_json, "w", encoding="utf-8").write("import json; print(json.dumps({'alarm': False, 'evaluation': {'warn': []}}))\n")
+        open(warn, "w", encoding="utf-8").write("print('⚠️ fixture warning')\n")
+        open(bad, "w", encoding="utf-8").write("import sys\nprint('🔴 fixture critical')\nsys.exit(2)\n")
+        reg = os.path.join(tmp, "registry.json")
+        json.dump([
+            {"name": "ok", "command": "python3 %s" % ok},
+            {"name": "warn", "command": "python3 %s" % warn},
+            {"name": "bad", "command": "python3 %s" % bad},
+            {"name": "audit", "command": "python3 %s" % bad, "severity_override": "warning"},
+            {"name": "green_json", "command": "python3 %s" % green_json},
+        ], open(reg, "w", encoding="utf-8"))
+        s = aggregate(reg, "{}", tmp, os.path.join(tmp, "ledger.jsonl"),
+                      os.path.join(tmp, "state.json"), dry=True)
+        chk.append(("S1 五级判定 total/green/warning/critical",
+                    s["total"] == 5 and s["green"] == 2 and s["warning"] == 2 and s["critical"] == 1))
+        chk.append(("S2 异常条目显形（⛔不静默）",
+                    {e["name"] for e in s["emitted"]} == {"warn", "bad", "audit"}))
+        chk.append(("S3 耗时字段有值",
+                    s["duration_sec"] >= 0 and s["provider_duration_sec"] > 0))
+        skipped = aggregate(reg, "{}", tmp, os.path.join(tmp, "ledger2.jsonl"),
+                            os.path.join(tmp, "state2.json"), dry=True, total_timeout=0)
+        chk.append(("S4 总预算耗尽→全条 skipped_budget 记为 warning",
+                    skipped["total"] == 5 and skipped["green"] == 0 and skipped["warning"] == 5))
+        # S5 E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）
+        #   病根同 stop_aggregator v0.6：上面 S1–S4 全在调 aggregate() 内部函数，
+        #   stdin 读取（main 里 sys.stdin.read）→ payload_text 转发（_run_one 的 input=）
+        #   → 台账/状态落盘这三条腿一次也测不到；入口改坏即"守卫死了也全绿"。
+        #   本用例按链上真实形态起子进程（qoder-cn settings.json Stop 挂法：
+        #   python3 本件 + stdin Stop 载荷），造 3 个读 stdin 的同构 provider，
+        #   断言三条都读到完整载荷 + rc + 绿不上屏 + 台账/状态落盘。
+        N = 3
+        probe = os.path.join(tmp, "probe_stdin.py")
+        open(probe, "w", encoding="utf-8").write(
+            "import sys\nraw = sys.stdin.read()\n"
+            "print('LEN=%d HASID=%s' % (len(raw), 'e2e-sid' in raw))\n")
+        reg2 = os.path.join(tmp, "registry_e2e.json")
+        json.dump([{"name": "p%d" % i, "command": "%s %s" % (sys.executable, probe)}
+                   for i in range(N)], open(reg2, "w", encoding="utf-8"))
+        led = os.path.join(tmp, "ledger_e2e.jsonl")
+        stt = os.path.join(tmp, "state_e2e.json")
+        payload = json.dumps({"hook_event_name": "Stop", "session_id": "e2e-sid",
+                              "cwd": tmp, "transcript_path": os.path.join(tmp, "t.jsonl"),
+                              "last_assistant_message": "E2E 载荷·验证 stdin 转发腿"},
+                             ensure_ascii=False)
+        def _entry_run(entry_path, led_path, state_path):
+            """按链上形态跑一次入口，回读台账结构化判据（正例与突变体共用同一把尺子）。"""
+            rr = subprocess.run([sys.executable, entry_path,
+                                 "--registry", reg2, "--ledger", led_path, "--state", state_path],
+                                input=payload, capture_output=True, text=True, timeout=60)
+            _recs = []
+            if os.path.isfile(led_path):
+                for ln in open(led_path, encoding="utf-8"):
+                    ln = ln.strip()
+                    if ln:
+                        try:
+                            _recs.append(json.loads(ln))
+                        except Exception:
+                            pass
+            _prov = [x for x in _recs if "summary" not in x]
+            _lens = [int(mm.group(1)) for x in _prov
+                     for mm in [re.search(r"LEN=(\d+)", x.get("stdout") or "")] if mm]
+            return dict(rc=rr.returncode, out=(rr.stdout or "").strip(), nprov=len(_prov),
+                        lens=_lens, allid=all("HASID=True" in (x.get("stdout") or "") for x in _prov),
+                        summ=any("summary" in x for x in _recs),
+                        state=os.path.isfile(state_path))
+
+        def _green(d):
+            return bool(d["rc"] == 0 and d["nprov"] == N and len(d["lens"]) == N
+                        and all(v == len(payload) for v in d["lens"]) and d["allid"]
+                        and d["summ"] and d["state"] and d["out"] == "")
+        try:
+            g = _entry_run(os.path.abspath(__file__), led, stt)
+            chk.append(("S5 E2E 真跑入口·%d 条 provider 都读到完整 stdin（台账+状态落盘·绿不上屏）" % N,
+                        _green(g)))
+        except Exception as e:
+            chk.append(("S5 E2E 真跑入口·%d 条 provider 都读到完整 stdin（台账+状态落盘·绿不上屏）" % N, False))
+            print("  ⚠️ S5 异常: %r" % (e,))
+        # S6 MUT 突变验牙（§3.9 出厂红线·2026-12-06 批 A）：把转发腿 input=payload_text 改坏，
+        #     写成临时突变副本（⛔不改本体·锚点每轮从活体现取，非陈旧副本），用同一把尺子跑它，
+        #     断言必红——不红＝S5 的断言从未在检 stdin。锚点未命中同样判红（⛔静默跳过=假绿）。
+        _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+        _anchor = "input=" + "payload_text,"
+        _broken = "input=" + "None,"
+        _name = "S6 MUT 突变验牙：转发腿改坏后 E2E 必红"
+        if _src.count(_anchor) != 1:
+            chk.append((_name + "（锚点未命中 count=%d）" % _src.count(_anchor), False))
+            print("MUT:FAIL")
+        else:
+            _mpath = os.path.join(tmp, "mutant_entry.py")
+            open(_mpath, "w", encoding="utf-8").write(_src.replace(_anchor, _broken))
+            gm = _entry_run(_mpath, os.path.join(tmp, "ledger_mut.jsonl"),
+                            os.path.join(tmp, "state_mut.json"))
+            mut_red = not _green(gm)
+            chk.append((_name + "（突变体 lens=%s·正例应为 %d×%d 字节）" % (gm["lens"], N, len(payload)),
+                        mut_red))
+            print("MUT:OK" if mut_red else "MUT:FAIL")
+    n_total = len(chk)
+    n_ok = sum(1 for _, p in chk if p)
+    for name, passed in chk:
+        print(("  ✅ " if passed else "  ❌ ") + name)
+    print("SELFTEST:%s %d/%d" % ("OK" if n_ok == n_total else "FAIL", n_ok, n_total))
+    return 0 if n_ok == n_total else 1
 
 
 def main():

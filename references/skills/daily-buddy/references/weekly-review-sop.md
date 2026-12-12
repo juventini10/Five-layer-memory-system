@@ -65,6 +65,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh check_source_integrity.py --type weekly --week
    a. **完整性自检**：确认 7 天数据已完整读取、睡眠数据至少 4 天、KPI 已计算、YAML 精简集完整（rating/summary/date/type/source/complies_with/author·见 spec §4.1）、标题含日期范围。
       > ⚠️ 强制约束：严格按列出的模块生成（含📌月目标对齐+🎯核心概览含整体评级），不得遗漏或擅自增加。YAML 缺失或标题无日期 = 不通过。
    b. **脚本物理收口**：运行 `bash $SKILL_ROOT/scripts/dbbin.sh finalize_report.py --type weekly --week 2026-WXX`（脚本校验周报11模块完整性·exit 0=通过）。
+      > **内含 Step W·悬置周拍核账闸（2026-12-03 立·判据真源在 `脚本中心/suspend_verdict_gate.py`，本处只转译退出码）**：周报收口时自动跑 `--verify-weekly`，上拍清单有未表态条目即 **exit 5 拒收**并逐条点名（残差号＋当前显形值）；确需跳过用 `--skip-suspend`，结果进确认 JSON `suspend_weekly.skipped=true` 且须在周报「数据异常」行外露。**这就是周拍的执行者与读者**——生成由 launchd 每周一 08:20 跑（aging→weekly），核对挂在本收口件上，⛔ 另设「记得去看日志」的人工义务（#C0145）。
       > ⚠️ **exit≠0 = 拒收周报**——按 stderr 提示补齐缺失模块后重新收口，⛔DO NOT 在校验未通过时输出周报。原因：AI 自检清单可被绕过（8月月报实证·第6.5步五容器缺4个终检未拦截），脚本物理拦截是防误层（设计端），AI 自检是防错层（检查端），防误>防错。与月报 T0根治同构（接触法防误：不调脚本=拿不到确认JSON=周报完整性锁不通过）。
 8. **情景层更新**：基于周报内容，更新 `[记忆共享中心]/情境层/动态状态快照.md`：
    - **当前卡点**：从"情景层卡点跟进"模块提取

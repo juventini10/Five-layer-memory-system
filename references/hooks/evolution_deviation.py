@@ -635,15 +635,17 @@ def compute_closed_loop(window_days=7):
     # 口径统一：抗体数=系统内化了几条防复发规则（行首精确·裸🛡/正文引用不算）——单一事实源 allowlist
     antibodies = _safe_count(grep_pattern=r"^\- 🛡 \*\*复发检测条件\*\*", path=FANBU_LOG)
 
-    # 近7日逐日趋势（含今天·缺数日=0：结构性基线从今天自动积累）
+    # 近7日逐日趋势（含今天）——2026-12-10 口径根治：缺数日不再补 0。
+    # 病根：缺数据画成 0 会在图上断言"那天零检出"，与 hero「本周 399」自相矛盾（假零）；
+    # 缺口本身是信息，前端按 null 断线呈现，⛔不以 0 冒充"无异常"。
     trend = []
     for i in range(window_days - 1, -1, -1):
         d = (datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d")
         trend.append({
             "date": d[-5:],
-            "detected": det_by_day.get(d, 0),
-            "fixed": fix_by_day.get(d, 0),
-            "immune": imm_by_day.get(d, 0),
+            "detected": det_by_day.get(d),
+            "fixed": fix_by_day.get(d),
+            "immune": imm_by_day.get(d),
         })
 
     return {

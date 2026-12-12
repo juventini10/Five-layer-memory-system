@@ -28,6 +28,7 @@ try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
 import sys, os, json
+import tempfile
 from datetime import datetime
 
 BASE = os.path.expanduser("[记忆共享中心]/脚本中心")
@@ -37,7 +38,7 @@ TARGET_DATE = (2026, 8, 22)
 
 SOURCES = {
     "A_route_audit": os.path.expanduser("[记忆共享中心]/脚本中心/logs/route_audit.jsonl"),
-    "B_route_state": "/tmp/route_state.json",
+    "B_route_state": os.path.join(tempfile.gettempdir(), "route_state.json"),  # v0.x·2026-12-12 /tmp 归一·与写侧 route_inject_prompt 同解析
     "C_guard_events": os.path.join(BASE, ".guard", "guard_events.jsonl"),
     "D_fswatch_events": os.path.join(BASE, ".snapshots", "events.log"),
     "E_patrol_heartbeat": os.path.join(BASE, ".patrol", "last_run.ts"),

@@ -37,6 +37,14 @@ rule_three_layer_guard.py — 守卫「记忆规则三层文件」版本号 + �
        标题 `## 🔴 AI执行铁律（N条·不可违反）` 的数字 N，必须 == 实际铁律上界
        （即 `铁律-0NN` 最大编号）。根因修复（2026-08-31）：v8.6 时 description/标题
        仍写 "14条"，而体已 19 条——纯文档纪律查不到，故加机械不变量。
+    ③b 仓根 README 登记面同尺比对（v2.1.6·2026-12-03 扩面）：③ 只读铁律版自身，而
+       README 的条数/版本声明**没有任何尺读它**——实测四处串（:61 38条／:84 22条／:361 22条／
+       :80「同一版本号（当前 v8.12）」）自 11-03 起滞后 30 天、跨 v8.54→v8.63 共 9 次版本抬升
+       未随动，同期该腿全绿＝「计数腿不覆盖 README」的无消费者问题。**只修串不加消费者＝
+       30 天后同样再漂**，故本批同批落地。三态：missing（README 不在位·装机端形态＝⚪，
+       ⛔计入绿也⛔计入红）／unresolved（在位但行域零命中＝串被删或改成散文，判红）／
+       ok（逐条与 ③ 同一个 `actual_max` 尺比，⛔另立第二把尺）。行域限定见
+       `parse_readme_counts`（表格行/框线/树注＋⛔段内子计数），夹具 T7a–T7d 双向覆盖。
     ④ D4 读取时门禁（该读没读）：进度看板原标"不实现·靠纪律兜底"——但愿景要求
        "全自动化·不靠人记得"，靠纪律=结构性必然漂移。故拆两层机械校验：
        ④-静态（常驻可跑）验证 各端调度层（WB/豆包 MEMORY.md + ZCode AGENTS.md）触发句→铁律版「加载时机」索引布线正确；
@@ -57,6 +65,10 @@ rule_three_layer_guard.py — 守卫「记忆规则三层文件」版本号 + �
 默认 warn-only（只告警不拦截），仿 card_id_guard「告警不阻断」模式——
 避免升版过程中（先改一层后改另一层）误拦合法编辑；漂移在每次 Stop 可见即达防复发目的。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=本件内 v7.9.8／v8.0／v8.1 是**被检三层规则文件**的版本，非本件自声明，⛔误采 ⇒ 以 v0.0 起登；
+#   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
+__version__ = "v0.0"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
@@ -96,6 +108,14 @@ CURATION_NAMES = {
     "摘要版": "用户基本规则-摘要版.md",
     "详解存档版": "用户基本规则-详解存档.md",
 }
+
+# ── ③b 仓根 README 登记面（2026-12-03 扩面·修串与加消费者同批）──
+# 病根：③ 描述计数腿只读 `记忆规则/用户基本规则-铁律版.md` 自身（:1137 tierlu_text），
+#   而 README 的四处「N条硬约束／同一版本号（当前 vN）」串**没有任何尺读它**
+#   ⇒ 三串（:61 38条／:84 22条／:361 22条）自 11-03 起滞后 30 天、跨 v8.54→v8.63 共 9 次
+#   版本抬升未随动，而该腿今天全绿＝「计数腿不覆盖 README」的无消费者问题。
+#   只修串不加消费者＝30 天后同样再漂（铁律-002「改好≠生效，验到运行态」的登记面变体）。
+README_PATH = os.path.join(os.path.dirname(BASE), "README.md")
 
 _CFG_ROOT = os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.join(HOME, ".workbuddy")
 # 2026-12-01 端槽位归位（Qwen Work 端实证）：d4_static 的 **WB 槽位必须只判 WB**——
@@ -209,6 +229,43 @@ def parse_desc_count(text):
 def parse_title_count(text):
     m = TITLE_COUNT_RE.search(text)
     return int(m.group(1)) if m else None
+
+
+# ③b 行域限定（⛔全文首匹配·⛔新增计数正则——复用 ③ 的 DESC_COUNT_RE）：
+#   只认「登记面行」= markdown 表格行 `|` / ASCII 框线 `│` / 目录树注 `├` `└`；
+#   且⛔段落引导句（行尾 `：`/`:`）。两道限定各挡一类误吃：
+#   ① `开发工具/buluotuo-release-sync/assets/rules-curation/用户基本规则-铁律版.md`
+#      :329/:345/:354/:362/:371（及 379/387/396/404/414/425/438/447/456/465/474/485）是
+#      「三条硬约束：／两条硬约束：」**段落内子计数**，宾语不是总条数——今天写成中文数词
+#      侥幸不被 `\d+` 命中，但一旦有人放宽正则或作者改写数字，全文首匹配就会把「三/两」
+#      当成总条数（行尾冒号＋非框线双保险）；
+#   ② README 的三串分处 :61/:84/:361，**首匹配只拿得到 :61 一处**——只比首匹配＝修了第一处
+#      另两处照样漂，等于把判据做成半截（条文 93 同族：⛔把缺陷换个形状留着）。
+README_LINE_PREFIXES = ("|", "│", "├", "└")
+README_VER_MARK = "同一版本号"
+README_VER_RE = re.compile(r"当前\s*v(\d+\.\d+)")  # README 用「（当前 v8.NN）」散文形，VERSION_RE 的「版本：」锚在此不存在
+
+
+def parse_readme_counts(text):
+    """README 登记面**全部**「N条硬约束」串（行域限定后集合，⛔取首匹配）。"""
+    out = []
+    for ln in text.splitlines():
+        s = ln.strip()
+        if not s.startswith(README_LINE_PREFIXES):
+            continue                        # 段落正文不入域
+        if s.endswith(("：", ":")):
+            continue                        # 「三条硬约束：」这类段内子计数不入域
+        out.extend(int(x) for x in DESC_COUNT_RE.findall(s))
+    return out
+
+
+def parse_readme_version(text):
+    """README 散文声明的三层版本号（「同一版本号（当前 v8.NN）」）。"""
+    for ln in text.splitlines():
+        if README_VER_MARK in ln:
+            m = README_VER_RE.search(ln)
+            return m.group(1) if m else None
+    return None
 
 
 # ---- D4：读取时门禁（该读没读）----
@@ -704,8 +761,11 @@ def self_test():
 
     results = []
 
-    def ck(name, cond):
-        results.append((name, bool(cond)))
+    def ck(name, cond, got=""):
+        # 第三参 got＝失败时点名实际读数（2026-12-03 补·承铁律-002⑦「失败分支须与成功
+        # 同等信息量」：本件原 ck 只收两参，夹具带 got 调用会 TypeError 被 except 吞成 ❌，
+        # 红了也看不出是判据失效还是读数不对——属仪器自带「报数不点名」）
+        results.append((name, bool(cond), got))
 
     # T1-T3 单元：解析函数正确性
     ck("T1 parse_version", m.parse_version("xx 版本：v8.16 yy") == "8.16")
@@ -740,11 +800,19 @@ def self_test():
     tmp = tempfile.mkdtemp(prefix="rtl_selftest_")
     old_argv = sys.argv
 
-    def setup(versions, maxes):
+    def setup(versions, maxes, readme=None):
         paths = build(tmp, versions, maxes)
         m.FILES = paths
         m.TIELU_FILE = paths["铁律版"]
         m.BASE = tmp
+        # ③b 隔离：默认指向不存在件（missing 态＝⚪，不污染既有 T5/T6 用例）
+        rp = os.path.join(tmp, "README.md")
+        if readme is None:
+            rp = os.path.join(tmp, "no_readme.md")
+        else:
+            with open(rp, "w", encoding="utf-8") as f:
+                f.write(readme)
+        m.README_PATH = rp
         m.MEMORY_PATH = os.path.join(tmp, "no_memory.md")
         m.DOUBAO_MEMORY_PATH = os.path.join(tmp, "no_db.md")
         m.ZCODE_AGENTS_PATH = os.path.join(tmp, "no_zcode.md")
@@ -1057,6 +1125,62 @@ def self_test():
             ck("T6i Qwen Work 名册缺 rule_fragment⇒仍报红(ok=False)", False)
             ck("T6i 报红文案指名缺 provider", False)
 
+        # ── T7 ③b README 登记面双腿（2026-12-03 扩面·对偶必配·真源上界=45 三层自洽）──
+        V45 = {"铁律版": "8.16", "摘要版": "8.16", "详解存档版": "8.16"}
+        M45 = {"铁律版": 45, "摘要版": 45, "详解存档版": 45}
+        # ①必红腿：三条滞后串（38/22/22）＋版本串滞后（v8.12）必须当场显红
+        _r_bad = ("| `记忆规则/用户基本规则-铁律版.md` | L3 | 38条硬约束 + 加载时机索引表，高优注入 | v8.12 | ✅ |\n"
+                  "│  22条硬约束 + 008/009骨架           │\n"
+                  "│   ├── 用户基本规则-铁律版.md   22条硬约束\n"
+                  "三层分离架构，同一版本号（当前 v8.12），统一生命周期。\n")
+        setup(V45, M45, readme=_r_bad)
+        try:
+            _r = run_json()
+            ck("T7a README 三处滞后串→全部逮到（首匹配只拿得到 38，漏 22/22＝半截判据）",
+               _r.get("readme_counts") == [38, 22, 22], _r.get("readme_counts"))
+            ck("T7a README 计数漂移判红(readme_count_drift=True→并进 count_drift)",
+               _r.get("readme_count_drift") is True and _r.get("count_drift") is True, _r)
+            ck("T7a README 版本串与真源不一致显红(readme_ver_drift=True)",
+               _r.get("readme_ver_drift") is True, _r.get("readme_version"))
+        except Exception as e:
+            ck("T7a README 三处滞后串→全部逮到", False)
+            ck("T7a README 计数漂移判红", False)
+            ck("T7a README 版本串不一致显红", False)
+        # ②必不红腿（负例）：curation 式段内子计数（中文数词＋数字版＋无框线散文）⛔不误吃
+        _r_neg = ("| `记忆规则/用户基本规则-铁律版.md` | L3 | 45条硬约束 + 加载时机索引表，高优注入 | v8.16 | ✅ |\n"
+                  "│  45条硬约束 + 008/009骨架           │\n"
+                  "│   ├── 用户基本规则-铁律版.md   45条硬约束\n"
+                  "三层分离架构，同一版本号（当前 v8.16），统一生命周期。\n"
+                  "三条硬约束：\n两条硬约束：\n2条硬约束：这是段内子计数（数字版）\n"
+                  "│  子项 2条硬约束：\n"      # 框线前缀＋行尾冒号 ⇒ 只有「行尾冒号」这道限定能挡
+                  "散文里写 7条硬约束 也不该被吃\n")
+        setup(V45, M45, readme=_r_neg)
+        try:
+            _r = run_json()
+            ck("T7b 段内子计数与散文串不误吃（readme_counts 只认框线/表格/树注三行）",
+               _r.get("readme_counts") == [45, 45, 45], _r.get("readme_counts"))
+            ck("T7b 对齐态不假红（count_drift=False）",
+               _r.get("count_drift") is False and _r.get("readme_ver_drift") is False, _r)
+        except Exception:
+            ck("T7b 段内子计数与散文串不误吃", False)
+            ck("T7b 对齐态不假红", False)
+        # ③判据失明腿：README 在位但登记面零命中＝串被删/改形 → 🔴（⛔读成绿）
+        setup(V45, M45, readme="# README\n\n铁律条数见 记忆规则/ 正文。\n")
+        try:
+            _r = run_json()
+            ck("T7c README 在位而登记面零命中→判红(status=unresolved)",
+               _r.get("readme_status") == "unresolved" and _r.get("readme_count_drift") is True, _r)
+        except Exception:
+            ck("T7c README 零命中→判红", False)
+        # ④无对象腿：README 不在位（装机端形态）→ ⚪，⛔计入绿也⛔计入红
+        setup(V45, M45)
+        try:
+            _r = run_json()
+            ck("T7d README 不在位→missing 且不进漂移",
+               _r.get("readme_status") == "missing" and _r.get("count_drift") is False, _r)
+        except Exception:
+            ck("T7d README 不在位→missing 且不进漂移", False)
+
         # T4 崩溃回归：drift 非空（承 T5b 场景 max_drift=True）+ --deliver → 不得 TypeError + 告警送达
         delivered.clear()
         buf2 = io.StringIO()
@@ -1069,13 +1193,96 @@ def self_test():
         except Exception:
             ck("T4 deliver 崩溃回归(drift[:2] 不得 TypeError)", False)
             ck("T4b deliver 告警已送达宿主桩", False)
+        # E1 E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）：
+        #   T1–T4b 全在进程内调 m.main()/m.<fn>()，且把 hook_protocol 打桩（sys.modules 塞 fake），
+        #   于是「--deliver 能否真把告警送到宿主」这条本件挂在 Stop 链上的唯一职责一次也没被测到：
+        #   argv 解析 → HOME 路径推导 → 漂移比对 → 真 hook_protocol.alert → 投递台账 五腿全空。
+        #   链上形态＝stop_chain_manifest #6：python3 本件 --deliver。
+        #   HOME / WORKBUDDY_CONFIG_DIR / HOOK_ALERT_LEDGER 三 env 全指临时目录
+        #   ⇒ ⛔不写真实投递台账（该台账承担收讫核账·丢了会假红，属认账件，本批不动落点）。
+        try:
+            import subprocess as _spx
+            _home = os.path.join(tmp, "e_home")
+            _mrd = os.path.join(_home, "[记忆共享中心]", "记忆规则")
+            os.makedirs(_mrd, exist_ok=True)
+            build(_mrd, {"铁律版": "9.9", "摘要版": "8.8", "详解存档版": "9.9"},
+                  {"铁律版": 22, "摘要版": 22, "详解存档版": 22})
+            _aled = os.path.join(_home, "hook_alert_ledger.jsonl")
+            _renv = dict(os.environ, HOME=_home, WORKBUDDY_CONFIG_DIR=_home,
+                         HOOK_ALERT_LEDGER=_aled)
+            _me = os.path.abspath(__file__)
+
+            def _deliver_run(entry, ledger_path, home_dir):
+                _rr = _spx.run([sys.executable, entry, "--deliver"], input="",
+                                     capture_output=True, text=True, timeout=90,
+                                     env=dict(os.environ, HOME=home_dir,
+                                              WORKBUDDY_CONFIG_DIR=home_dir,
+                                              HOOK_ALERT_LEDGER=ledger_path,
+                                              # 突变副本住临时目录 ⇒ 本件 _SC_ROOT/同目录补路够不到
+                                              #   rule_triggers_loader 与 hook_protocol，实测 rc=1
+                                              #   ModuleNotFoundError（红错原因＝假牙）。补 PYTHONPATH
+                                              #   让突变体与正例的唯一差异只剩被改坏那行。
+                                              PYTHONPATH=os.pathsep.join(
+                                                  [os.path.dirname(os.path.realpath(_me)),
+                                                   os.path.dirname(os.path.dirname(os.path.realpath(_me)))]
+                                                  + ([os.environ["PYTHONPATH"]]
+                                                     if os.environ.get("PYTHONPATH") else []))))
+                _rw = []
+                if os.path.isfile(ledger_path):
+                    _rw = [json.loads(x) for x in
+                           open(ledger_path, encoding="utf-8").read().splitlines() if x.strip()]
+                _o = _rr.stdout or ""
+                _e = _rr.stderr or ""
+                return dict(rc=_rr.returncode, out=_o + _e,
+                            tag=("[三层守卫·" in _o) or ("[三层守卫·" in _e),
+                            drift=("三层漂移" in _o) or ("三层漂移" in _e),
+                            rows=[r for r in _rw if r.get("name") == "三层守卫"])
+
+            g1 = _deliver_run(_me, _aled, _home)
+            ck("E1 E2E 链上形态真跑 --deliver（漂移→真alert→投递台账via_hook）",
+               g1["rc"] == 2 and g1["tag"] and g1["drift"] and len(g1["rows"]) == 1
+               and g1["rows"][0].get("via_hook") is True,
+               "rc=%d tag=%s drift=%s 台账=%d行 %s" % (
+                   g1["rc"], g1["tag"], g1["drift"], len(g1["rows"]), g1["out"][:110].replace("\n", " ")))
+            # M1 入口突变验牙（§3.9 出厂红线）：把 --deliver 分派锚点改坏，现取活体源码写临时
+            #   突变副本，用 E1 同一把尺子跑，断言必红（锚点未命中同样判红·⛔静默跳过=假绿）。
+            _src = open(_me, encoding="utf-8").read()
+            _anchor = 'if "--deliver" in sys.ar' + "gv:"
+            if _src.count(_anchor) != 1:
+                ck("M1 入口突变验牙(--deliver 分派改坏→E1必红)", False,
+                   "锚点未命中(count=%d)" % _src.count(_anchor))
+                print("MUT:FAIL")
+            else:
+                _mmp = os.path.join(tmp, "mutant_entry.py")
+                with open(_mmp, "w", encoding="utf-8") as _ff:
+                    _ff.write(_src.replace(_anchor, 'if "--deliver_MUT" in sys.ar' + "gv:"))
+                _mhome = os.path.join(tmp, "e_home_mut")
+                os.makedirs(os.path.join(_mhome, "[记忆共享中心]", "记忆规则"), exist_ok=True)
+                build(os.path.join(_mhome, "[记忆共享中心]", "记忆规则"),
+                      {"铁律版": "9.9", "摘要版": "8.8", "详解存档版": "9.9"},
+                      {"铁律版": 22, "摘要版": 22, "详解存档版": 22})
+                gm1 = _deliver_run(_mmp, os.path.join(_mhome, "alerts.jsonl"), _mhome)
+                _mred = (gm1["rc"] != 2 and not gm1["rows"] and "ModuleNotFoundError" not in gm1["out"])
+                ck("M1 入口突变验牙(--deliver 分派改坏→E1必红)", _mred,
+                   "突变体 rc=%d 台账=%d行 → %s" % (
+                       gm1["rc"], len(gm1["rows"]), "红（有牙）" if _mred else "绿或红错原因（无牙）"))
+                print("MUT:OK" if _mred else "MUT:FAIL")
+        except Exception as _ee:
+            # 异常兜底：只补「尚未入账」的那条（⛔把同一条重复计入分母＝自造假红）
+            _got = [r[0] for r in results]
+            for _pfx, _nm in (("E1", "E1 E2E 链上形态真跑 --deliver（异常中止）"),
+                              ("M1", "M1 入口突变验牙（异常中止）")):
+                if not any(x.startswith(_pfx) for x in _got):
+                    ck(_nm, False, "异常 %r" % (_ee,))
+            print("MUT:FAIL")
     finally:
         sys.argv = old_argv
         shutil.rmtree(tmp, ignore_errors=True)
 
-    npass = sum(1 for _, ok in results if ok)
-    for name, ok in results:
-        print("  %s %s" % ("✅" if ok else "❌", name))
+    npass = sum(1 for _, ok, _g in results if ok)
+    for name, ok, got in results:
+        print("  %s %s%s" % ("✅" if ok else "❌", name,
+                             ("" if ok else " ← got=%s" % (str(got)[:150],))))
     print("[rule_three_layer_guard self-test] %d/%d 通过" % (npass, len(results)))
     return 0 if npass == len(results) else 1
 
@@ -1139,6 +1346,25 @@ def main():
     actual_max = maxes["铁律版"]
     count_drift = (desc_count != actual_max) or (title_count != actual_max) or (desc_count != title_count)
 
+    # ③b 仓根 README 登记面同尺比对（2026-12-03 扩面·修串与加消费者同批）
+    #   三条计数串＋一处版本串全部走**同一个 actual_max 尺**（⛔另立第二把尺＝两本账）。
+    #   三态：missing＝README 不在位（装机端无仓根 README·⛔计入红也⛔计入绿，显形 ⚪）；
+    #         unresolved＝在位但行域零命中（串被删/被改成散文＝登记面判据失明，判红）；
+    #         ok＝有命中，逐条与 actual_max 比。
+    readme_status, readme_counts, readme_ver = "missing", [], None
+    try:
+        _readme_text = read(README_PATH)
+    except OSError:
+        _readme_text = None
+    if _readme_text is not None:
+        readme_counts = parse_readme_counts(_readme_text)
+        readme_ver = parse_readme_version(_readme_text)
+        readme_status = "ok" if readme_counts else "unresolved"
+    readme_drift = (readme_status == "unresolved") or any(c != actual_max for c in readme_counts)
+    readme_ver_drift = (readme_status == "ok" and readme_ver is not None
+                        and vers.get("铁律版") is not None and readme_ver != vers["铁律版"])
+    count_drift = count_drift or readme_drift or readme_ver_drift
+
     # ⚠️ 此处曾有一份**完整重复**的 ①②③ 输出块（json 摘要＋人读巡检文本）：
     #   它在 ④⑤⑥ 尚未计算时就把"三层一致"结论打出来，随后 :553 那份又打一遍
     #   ⇒ 同一份巡检在 stdout 出现两次（告警文案被双打＝噪音，且首份属"半截结论"）。
@@ -1171,6 +1397,11 @@ def main():
             "desc_count": desc_count,
             "title_count": title_count,
             "count_drift": count_drift,
+            "readme_status": readme_status,
+            "readme_counts": readme_counts,
+            "readme_version": readme_ver,
+            "readme_count_drift": readme_drift,
+            "readme_ver_drift": readme_ver_drift,
             "d4_static": {"ok": d4s_ok, "msg": d4s_msg},
             "d4_dynamic": {"ok": d4d_ok, "msg": d4d_msg},
             "d5_static": {"ok": d5s_ok, "msg": d5s_msg},
@@ -1186,6 +1417,13 @@ def main():
             _tail = "  （豁免：画像文件·架构性不含铁律清单·不参与上界比对）" if n in MAX_EXEMPT else ""
             print(f"  {n}: 版本 v{vers[n]} | 铁律上界 {maxes[n]}{_tail}")
         print(f"  铁律版描述计数：frontmatter={desc_count}条 / 标题={title_count}条 / 实际铁律上界={actual_max}条")
+        if readme_status == "missing":
+            print(f"  README 登记面：⚪ 不在位（{README_PATH}·装机端无仓根 README，⛔计入绿也⛔计入红）")
+        elif readme_status == "unresolved":
+            print(f"  README 登记面：🔴 在位但行域零命中（计数串被删或改成散文＝判据失明，⛔不判绿）")
+        else:
+            print(f"  README 登记面：计数 {readme_counts}（同尺 {actual_max}条）/ 版本 v{readme_ver}"
+                  f"（三层真源 v{vers.get('铁律版')}）｜行域=表格行/框线/树注，⛔段内子计数")
         print()
         if not ver_drift and not max_drift and not count_drift:
             print("✅ 三层一致（版本号 + 铁律集合上界 + 描述计数 均对齐）")
@@ -1201,6 +1439,12 @@ def main():
                     print(f"   - 铁律集合上界不一致: {_max_cmp}")
             if count_drift:
                 print(f"   - 铁律版描述计数漂移：frontmatter={desc_count}条 / 标题={title_count}条 / 实际={actual_max}条 → 改铁律条数须同步 description+标题")
+            if readme_drift:
+                print(f"   - 🔴 README 登记面计数漂移：README={readme_counts}条 vs 实际铁律上界={actual_max}条"
+                      f"（status={readme_status}）→ 改 README :61/:84/:361 三处条数（⛔只改其一＝半截）")
+            if readme_ver_drift:
+                print(f"   - 🔴 README 版本串漂移：README「同一版本号（当前 v{readme_ver}）」vs 铁律版真源 v{vers.get('铁律版')}"
+                      f" → 改 README :80（版本抬升即随动，⛔等下次人工想起来）")
             print("   → 改任一层须三层版本号+铁律集合一起升（版本号铁律）")
         print()
         print(f"④ D4 静态布线：{'✅ ' if d4s_ok else '⚠️ '}{d4s_msg}")
@@ -1226,6 +1470,11 @@ def main():
         drift_reasons.append("铁律集合上界不一致 %s" % maxes)
     if count_drift:
         drift_reasons.append("铁律版描述计数漂移 frontmatter=%s/标题=%s/实际=%s" % (desc_count, title_count, actual_max))
+    if readme_drift:
+        drift_reasons.append("README 登记面计数漂移 README=%s/实际=%s/status=%s"
+                             % (readme_counts, actual_max, readme_status))
+    if readme_ver_drift:
+        drift_reasons.append("README 版本串漂移 README=v%s/铁律版真源=v%s" % (readme_ver, vers.get("铁律版")))
     if d4_drift:
         drift_reasons.append("D4 静态布线错误")
     if not d8_ok:

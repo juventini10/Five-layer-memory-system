@@ -82,6 +82,10 @@ audit_search_kb.py v0.4.5 — Stop 钩子审计：观测知识调用场景的 se
   python3 audit_search_kb.py --stats                                     # 统计 miss 率
   python3 audit_search_kb.py --self-test                                 # 内置自测（20 用例·含 7 条 v0.4.4 负例/正例）
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 docstring 首行自声明「audit_search_kb.py v0.4.5」；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v0.4.5"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
@@ -1020,6 +1024,14 @@ def stats():
 
 def self_test():
     os.environ["AUDIT_SELFTEST"] = "1"   # 夹具静音开关（详见 audit() 内 _quiet）
+    # 自测埋点隔离（2026-12-06 统一机制·承 guard_invocation_logger v1.2）：本件 __main__ 的 finally
+    #   调 _guard_log_exit() 写 guard_invocations 台账（缺省 hook_auto），消费侧
+    #   记忆蒸馏/evolution_deviation.py L779-780 以 trigger_source=="hook_auto" 计愿景①分子、
+    #   _total 计所有行 ⇒ 自测每跑一次分子分母同增＝读数偏乐观。此处把埋点台账重定向到临时目录：
+    #   ⛔碰真台账、⛔不靠 --source 取值域拒绝（不产生 logger 失败）。不设该 env 时生产落点逐字不变；
+    #   自测内子进程 env 由 os.environ 派生 ⇒ 一处顶置覆盖全部再起进程。
+    import tempfile as _tf_inj
+    os.environ["GUARD_INVOCATION_DIR"] = os.path.join(_tf_inj.gettempdir(), "guard_invocations_selftest")
     """4 用例：回溯命中不记 / 场景无 search_kb 记 miss / 场景有 search_kb 不记 / 坏输入 exit 0"""
     import tempfile
     cases = []
@@ -1342,12 +1354,26 @@ def _main_entry():
 
 if __name__ == "__main__":
     _rc = 0
+    # 自测口识别（2026-12-06 B-2 同族·照 card_id_guard 先例）：本件 __main__ 无「检红 rc 归 0」抹平，
+    #   判红已能回真 rc；缺的是**真崩**那一态——原 except Exception 一律退 0，自测崩了会被读成绿。
+    #   钩子口 fail-open（异常退 0）逐字保留，仅自测口改为显形＋非 0。
+    _SELFTEST_RUN = len(sys.argv) > 1 and sys.argv[1] == "--self-test"
+    if _SELFTEST_RUN:  # 2026-12-06 补漏（Stop 家族体检·B-2 同族接线）：埋点重定向原先只在自测函数
+        #   内部设，实测「自测口 + main 早崩」仍向真台账灌 1 行 hook_auto（跑前/跑后计数差=1，
+        #   跑通版差=0）——把顶置提到 __main__ 的自测判定处，覆盖整条自测路径含早崩；
+        #   ⛔钩子口不设（无自测旗时 env 不出现，缺省落点表达式逐字不变＝生产零变化）。
+        import tempfile as _tf_inj2
+        os.environ.setdefault("GUARD_INVOCATION_DIR", os.path.join(
+            _tf_inj2.gettempdir(), "guard_invocations_selftest"))
     try:
         _rc = _main_entry()
     except SystemExit as _e:
         _rc = _e.code if isinstance(_e.code, int) else 0
-    except Exception:
+    except Exception as _e_crash:
         _rc = 0
+        if _SELFTEST_RUN:
+            print("\u26d4 audit_search_kb 自测异常退出（非判红·是真崩）：%r" % (_e_crash,))
+            _rc = 1
     finally:
         _guard_log_exit(_rc)
     sys.exit(_rc)

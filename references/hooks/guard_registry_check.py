@@ -25,7 +25,7 @@ from pathlib import Path
 HOME = Path.home()
 CFG_ROOT = Path(os.environ.get("WORKBUDDY_CONFIG_DIR") or (HOME / ".workbuddy"))
 SETTINGS = CFG_ROOT / "settings.json"
-REGISTRY = HOME / os.path.expanduser("[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/守卫编写规范.md")
+REGISTRY = HOME / os.path.expanduser("[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md")
 
 GUARD_DIRS = [
     HOME / os.path.expanduser("[记忆共享中心]/脚本中心"),

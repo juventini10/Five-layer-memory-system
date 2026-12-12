@@ -26,9 +26,11 @@ import sys
 import os
 import re
 import json
+import os
+import tempfile
 from datetime import datetime
 
-HEARTBEAT = "/tmp/vision_gate.heartbeat"
+HEARTBEAT = os.path.join(tempfile.gettempdir(), "vision_gate.heartbeat")  # v0.x·2026-12-12 /tmp 归一
 
 # 交付标记：命中任一即认为这是"交付类回复"，需要过愿景三问
 DELIVERY_MARKERS = [

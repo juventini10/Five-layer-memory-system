@@ -31,6 +31,7 @@ except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import sys
 import os
+import tempfile
 import re
 import json
 import datetime
@@ -42,7 +43,7 @@ HOME = os.path.expanduser("~")
 RULES_DIR = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆规则")
 TIELU_FILE = os.path.join(RULES_DIR, "用户基本规则-铁律版.md")
 TRIGGERS_YAML = os.path.join(RULES_DIR, "rule_triggers.yaml")
-STATE_PATH = "/tmp/rule_fragment_state.json"
+STATE_PATH = os.path.join(tempfile.gettempdir(), "rule_fragment_state.json")  # v0.x·2026-12-12 /tmp 归一
 MAX_INJECT = 3  # 单消息最多注入条数，超过取前 N 并标歧义，防上下文爆
 
 # ---- 冲突/边缘场景 → 详解版 预注入（Q2②·2026-09-01）----
@@ -318,8 +319,8 @@ def _selfcheck():
         print("  [注册] ⚠️ 未在 hooks 中找到本脚本")
     cov = _coverage()
     print(f"  [覆盖守卫] {'✅' if cov['ok'] else '⚠️'} {cov['issues'] or '19条对齐'}")
-    traces = sorted(glob.glob("/tmp/rule_fragment_state.json"), key=os.path.getmtime, reverse=True)[:1]
-    print(f"  [决策留痕] {'有' if traces else '无'} /tmp/rule_fragment_state.json")
+    traces = sorted(glob.glob(STATE_PATH), key=os.path.getmtime, reverse=True)[:1]
+    print(f"  [决策留痕] {'有' if traces else '无'} {STATE_PATH}")
     print("=== 自检结束 ===")
     sys.exit(0)
 

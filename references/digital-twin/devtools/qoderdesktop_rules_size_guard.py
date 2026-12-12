@@ -30,6 +30,10 @@
 #   CHAR_WARN/BYTE_WARN 默认 90000（=100k 线的 90%·近线预警）。env 覆盖名：
 #   QODERDESKTOP_RULES_CHAR_MAX / _BYTE_MAX / _CHAR_WARN / _BYTE_WARN。
 
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 L4 既有声明 version: v1.1（并注前版 v1.0）；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v1.1"  # 登记于 2026-12-06
+
 import io
 import json
 import os

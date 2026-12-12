@@ -24,6 +24,10 @@ v1.1（2026-11-11 Qoder Desktop 装载时实跑发现的两处空转，律四取
   ② TAIL_PATTERNS 不含「待你」——本端实际使用的抛回形态正是 `📌 待你（N件）/回「✓」即`，
      即判据窄于错误形态，装上等于没装。
 """
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 L3 既有声明 version: v1.1；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v1.1"  # 登记于 2026-12-06
+
 # Win console UTF-8 guard (auto by clock-loop 1.7.2)
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -131,6 +135,9 @@ def self_test():
 
     负例两类：①有尾巴必命中（含 v1.0 穿网的块式形态）②无尾巴不误报（含裸 pending）。
     空转类：③本端实测键 last_assistant_message 必须取到文（v1.0 在此 100% 扫空）。
+    入口类：④E2E 真跑本件 CLI（链上形态 env WORKBUDDY_CONFIG_DIR=<临时> python3 本件），
+            断言 rc / alarm stdout / 台账落点三件——②③只调 TAIL_RE 与 _text 内部函数，
+            测不到 stdin 读取·台账写入·env 取径这三条腿（§3.0·5「⛔只调内部函数=守卫死了也全绿」）。
     """
     cases = [
         ("正-块式抛回", "> 📌 **待你（4件）**\n> ①…｜回「✓」即办", True),
@@ -142,20 +149,89 @@ def self_test():
         ("负-引用他端", "WorkBuddy 侧 reply_tail_state.json 有历史账。", False),
     ]
     n_ok = 0
+    n_total = 0
     for name, txt, want in cases:
         got = bool(TAIL_RE.search(txt))
         ok = got == want
         n_ok += ok
+        n_total += 1
         print(f"{'OK' if ok else 'FAIL'} {name}: 命中={got} 期望={want}")
     # ③ 键集腿：本端 Stop 载荷只有 last_assistant_message
     t, _k = _text({"hook_event_name": "Stop", "session_id": "s",
                    "last_assistant_message": "📌 待你（1件）"})
     key_ok = bool(t.strip())
     n_ok += key_ok
+    n_total += 1
     print(f"{'OK' if key_ok else 'FAIL'} 键集-本端Stop实测键可取文: len={len(t)}")
-    total = len(cases) + 1
-    print(f"SELFTEST:{'OK' if n_ok == total else 'FAIL'} {n_ok}/{total}")
-    return 0 if n_ok == total else 1
+    # ④ E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5）：
+    #    链上形态＝env WORKBUDDY_CONFIG_DIR=<临时目录> python3 本件 + stdin Stop 载荷。
+    #    临时目录兼作隔离闸：台账若仍写真实 ~/.workbuddy／~/.qoder 说明 env 取径坏，本用例当场红。
+    # ⑤ MUT 突变验牙（§3.9 出厂红线）：把入口的 stdin 读取腿改坏、写成临时突变副本，
+    #    用同一把尺子跑它，断言必红（锚点每轮从活体现取·⛔不存陈旧副本·未命中即判红）。
+    import subprocess as _sp
+    import tempfile as _tf
+
+    def _entry_run(entry, cfgdir):
+        """按链上形态跑一次入口，回读 stdout+台账（正例与突变体共用同一把尺子）。"""
+        _pl = json.dumps({"hook_event_name": "Stop", "session_id": "rtg-e2e",
+                          "last_assistant_message":
+                              "> 📌 **待你（2件）**\n> ①删不删慢运镜｜不回=挂账｜回「✓」即办"},
+                         ensure_ascii=False)
+        _r = _sp.run([sys.executable, entry], input=_pl, capture_output=True,
+                     text=True, timeout=60, env=dict(os.environ, WORKBUDDY_CONFIG_DIR=cfgdir))
+        _alarm = {}
+        try:
+            _alarm = json.loads((_r.stdout or "").strip() or "{}")
+        except Exception:
+            _alarm = {}
+        _rec = {}
+        _st = os.path.join(cfgdir, "reply_tail_state.json")
+        if os.path.isfile(_st):
+            try:
+                _rec = json.loads(open(_st, encoding="utf-8").read().strip().splitlines()[-1])
+            except Exception:
+                _rec = {}
+        return dict(rc=_r.returncode, alarm=_alarm.get("alarm"),
+                    reason=(_alarm.get("reason") or ""), tail=_rec.get("tail"),
+                    spin=_rec.get("spin"))
+
+    def _hit(d):
+        return bool(d["rc"] == 0 and d["alarm"] is True and "待你" in d["reason"]
+                    and d["tail"] and "待你" in d["tail"] and d["spin"] is False)
+
+    e2e_ok, e2e_msg = False, "未执行"
+    mut_ok, mut_msg = False, "未执行"
+    try:
+        with _tf.TemporaryDirectory(prefix="rtg_e2e_") as _d:
+            g = _entry_run(os.path.abspath(__file__), _d)
+            e2e_ok = _hit(g)
+            e2e_msg = "rc=%s alarm=%s 台账tail=%s spin=%s" % (
+                g["rc"], g["alarm"], g["tail"], g["spin"])
+            _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+            _anchor = "obj = " + "json.load(sys.stdin)"
+            if _src.count(_anchor) != 1:
+                mut_msg = "锚点未命中(count=%d)" % _src.count(_anchor)
+            else:
+                _mutd = os.path.join(_d, "mut")
+                os.makedirs(_mutd, exist_ok=True)  # 先建目录：让突变体只差在 stdin 腿，不混入写盘失败
+                _mp = os.path.join(_d, "mutant_entry.py")
+                open(_mp, "w", encoding="utf-8").write(_src.replace(_anchor, "obj = " + "{}"))
+                gm = _entry_run(_mp, _mutd)
+                mut_ok = not _hit(gm)
+                mut_msg = "突变体 alarm=%s tail=%s spin=%s → %s" % (
+                    gm["alarm"], gm["tail"], gm["spin"],
+                    "红（有牙）" if mut_ok else "绿（无牙·断言空转）")
+    except Exception as _e:
+        e2e_msg = mut_msg = "异常 %r" % (_e,)
+    n_ok += 1 if e2e_ok else 0
+    n_total += 1
+    print(f"{'OK' if e2e_ok else 'FAIL'} E2E-真跑入口(stdin→alarm→台账): {e2e_msg}")
+    n_ok += 1 if mut_ok else 0
+    n_total += 1
+    print(f"{'OK' if mut_ok else 'FAIL'} MUT-突变验牙(stdin读取腿改坏→E2E必红): {mut_msg}")
+    print("MUT:OK" if mut_ok else "MUT:FAIL")
+    print(f"SELFTEST:{'OK' if n_ok == n_total else 'FAIL'} {n_ok}/{n_total}")
+    return 0 if n_ok == n_total else 1
 
 
 if __name__ == "__main__":

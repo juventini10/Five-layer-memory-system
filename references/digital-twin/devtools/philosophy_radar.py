@@ -154,6 +154,14 @@ def scan(window_h, out_path):
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     os.replace(tmp, out_path)                   # 原子覆盖（读到的一直是完整快照）
+    # 心跳位（2026-12-02 母卡 P2-7）：本件输出走 jsonl，launchd StandardOutPath 恒空，
+    #   巡检 launchd_health_check.sh 的判活逃生口认 `last_run*.ts`（同目录 24h 内）——
+    #   不写这行就被误判"日志陈旧 29 天"（实为每日正常出账）。
+    try:
+        with open(os.path.join(os.path.dirname(out_path), "last_run_philosophy-radar.ts"), "w", encoding="utf-8") as _hb:
+            _hb.write(datetime.now().isoformat(timespec="seconds"))
+    except OSError:
+        pass
     return records
 
 

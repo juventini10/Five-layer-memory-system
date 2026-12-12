@@ -60,6 +60,37 @@ _KB_ENTRY = ("python3 %s/脚本中心/search_kb.py" % _MC_AUTHOR) if os.name == 
             ("env -u PYTHONHOME -u PYTHONPATH bash %s/脚本中心/kbask" % _MC_AUTHOR)
 _TSL_EMIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tsl_emit.py")
 
+
+def _lib_card_count():
+    """运行时读实际立场卡数（v1.x·2026-12-12 WB端2.2.36反馈#3 根治）：
+    W1 契约⑧注入文案⛔硬编码张数——旧静态数随库增长即漂移=虚报；端机库空时
+    义务⑧变成结构性空转，还把「未检索」错记成端用户缺口。库面候选链对齐检索
+    真源 search_kb 的 _LAYOUT_ALT["AILIB_DIR"]（2026-10-12 立场卡迁入 vault·
+    旧位软链 72h 缓冲）与装机默认 <MC>/知识库/AI学习库；计数判据=特征文件
+    「立场卡#S」前缀（与 search_kb._LAYOUT_FEATURE["AILIB_DIR"] 同源·排
+    INDEX/台账等非卡件）。返回 (状态, 数)：
+      ("ok", N>0)     —— 库面在位且有卡，N=实读张数
+      ("empty", 0)    —— 库面在位但 0 张（库空·义务⑧本轮豁免）
+      ("unknown", None) —— 候选库面全缺失（装机异常·读数不可用·义务照旧不虚报）
+    ⛔UserPromptSubmit 热路径：只 listdir 库面一层（卡平铺），无 import 无向量。
+    ⛔复用本件既有 _MC_AUTHOR 判据（isabs 防幽灵目录·拆段防脱敏），不新写路径。"""
+    _cands = (
+        # vault 候选=HOME 级（对齐 search_kb 布局探针 _roots 首选 ~/[日记仓库]·2026-10-06 ls 实证）
+        os.path.join(os.path.expanduser("~"), "[日记仓库]", "2-知识库", "09-AI学习库"),
+        os.path.join(_MC_AUTHOR, "知识库", "AI学习库"),
+        os.path.join(_MC_AUTHOR, "AI学习库"),
+    )
+    for _d in _cands:
+        try:
+            if os.path.isdir(_d):
+                _n = sum(1 for _f in os.listdir(_d)
+                         if _f.startswith("立场卡#S") and _f.endswith(".md"))
+                return ("ok" if _n else "empty", _n)
+        except OSError:
+            continue
+    return ("unknown", None)
+
+
 # 输出协议单一真源（2026-09-04 根治：本端裸文本被产品判"no parsed output"整轮丢弃）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # 2026-10-23：补父目录（作者侧真源=脚本中心/·hook_protocol.py 在父目录）
@@ -906,32 +937,119 @@ def _distill_type_registry():
     return None, None
 
 
-def _distill_todo_rows():
-    """实时读蒸馏中心 TODO 区待执行行 → [(类型, 预期日期, 逾期天数, 触发词)]。
+def _load_seal_audit():
+    """装载月拍收口尺 → (callable(content, today) -> res, 层名)。⛔ 静默失败。
 
-    只取 ⏳待执行 状态的行（已完成行不重复派发·L3 回写层负责销账）。
+    候选序（2026-12-03 判据下沉后重排，每层都打印自己是不是主角）：
+      层1 调度器薄包装：自带权威类型册 DISTILLATION_TYPES（其 import 期已对 runtime_paths
+          缺失做容错，钩子环境实测可装载·见该文件 53 行注释）；
+      层2 distill_due_core 直调：类型册由本件 `_distill_type_registry()` 现取现造（降级态，
+          册面可能比调度器窄，故必须显形）；
+      层3 返回 None → 调用方走表格解析（最末兜底，同样打印）。
     """
+    def _try(path):
+        if not os.path.isfile(path):
+            return None
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("_seal_src_" + os.path.basename(path)[:8], path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        except Exception as e:
+            _emit("⚠️ 月拍尺装载失败（%s: %s: %s）" % (os.path.basename(path), type(e).__name__, str(e)[:90]))
+            return None
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    for c in (os.path.expanduser("[记忆共享中心]/脚本中心/distillation_scheduler.py"),
+              os.path.abspath(os.path.join(here, "..", "记忆蒸馏", "distillation_scheduler.py"))):
+        mod = _try(c)
+        if mod is not None and hasattr(mod, "seal_audit"):
+            return (lambda content, today=None: mod.seal_audit(content, today) if today is None
+                    else mod.seal_audit(content, today)), "层1 调度器薄包装（权威类型册）"
+    for c in (os.path.expanduser("[记忆共享中心]/技能配置/awaken-memory-system/scripts/distill_due_core.py"),
+              os.path.abspath(os.path.join(here, "..", "..", "技能配置", "awaken-memory-system",
+                                           "scripts", "distill_due_core.py"))):
+        mod = _try(c)
+        if mod is not None and hasattr(mod, "seal_audit"):
+            reg, _src = _distill_type_registry()
+            if not reg:
+                _emit("⚠️ 层2 类型册为空 → 交调用方走表格解析")
+                return None, "层2 core 但册面不可得"
+            tcfg = {n: {"match": n, "normalize": True} for n, _t, _sk in reg}
+            return (lambda content, today=None: mod.seal_audit(content, tcfg, today)), \
+                "层2 core 直调（册由注入侧现取·降级态）"
+    return None, "层3 表格解析兜底"
+
+
+def _distill_todo_rows():
+    """月拍射程 → [(类型, 预期日期, 到期描述, 触发词, 状态)]。
+
+    v1.6 射程归一（2026-12-02·皮叔问「1月1号说『启动数字分身做月度蒸馏』时会不会挂钩上」）：
+      旧实现自己 parse 待做区表格文本，与 `distillation_scheduler.py --seal-check` 是**两套解析逻辑**。
+      两处回答的是同一个问题（哪些套到期未落账），却各写一遍——违脚本哲学 §二·五十九 条文 4
+      （同一数值的多口径须按问题配对）与指令§6.1 单一来源。
+      现改为直接调 `seal_audit()`：派发与收口共用一把尺子，`--seal-check` 红的那几套＝清单里的几套。
+      到期当天即入列（seal 口径含 expected<=today），⛔再等次日转 ⏳（v1.5 病根同治）。
+    ⚠️ 装载失败回落旧表格解析（可见性由 _emit 保证），⛔返回空清单冒充「今天没活」。
+    """
+    content = ""
     try:
-        with open(_DISTILL_CENTER, encoding="utf-8") as f:
+        with open(os.environ.get("DOENGLINGZ_DISTILL_CENTER") or _DISTILL_CENTER,
+                  encoding="utf-8") as f:
             content = f.read()
-        if _TODO_START not in content or _TODO_END not in content:
-            return []
-        region = content.split(_TODO_START, 1)[1].split(_TODO_END, 1)[0]
-        rows = []
-        for line in region.split("\n"):
-            if "⏳待执行" not in line or not line.strip().startswith("|"):
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) < 5:
-                continue
-            dtype, expected, days = cells[0], cells[1], cells[2]
-            trigger = ""
-            if "说「" in cells[4] and "」" in cells[4]:
-                trigger = cells[4].split("说「", 1)[1].split("」", 1)[0]
-            rows.append((dtype, expected, days, trigger))
-        return rows
-    except Exception:
+    except Exception as e:
+        _emit("⚠️ 蒸馏中心不可读（%r）→ 本回合不派发月拍清单（⛔静默当无项）" % (e,))
         return []
+    audit, layer = _load_seal_audit()
+    if layer.startswith("层1"):
+        _emit("ℹ️ 月拍射程尺=%s" % layer)   # 可抽检：哪一层在服役，决定名单与 --seal-check 是否同源
+    if audit is not None:
+        try:
+            _td = (os.environ.get("DOENGLINGZ_TODAY") or "").strip()
+            res = audit(content, datetime.datetime.strptime(_td, "%Y-%m-%d").date()) if _td else audit(content)
+            reds = res["red"] if isinstance(res, dict) else None   # seal_audit 返回 dict·⛔按四元组解包
+            if reds is None:
+                _emit("⚠️ seal_audit 返回形态非 dict（%r）→ 回落表格解析" % type(res).__name__)
+        except Exception as e:
+            _emit("⚠️ seal_audit 调用异常（%r）→ 回落表格解析" % (e,))
+            reds = None
+        if reds is not None:
+            out = []
+            for dtype, info in reds:
+                days = info.get("days", 0)
+                out.append((dtype, info.get("expected", ""),
+                            "今日到期" if days <= 0 else "逾期 %d天" % days,
+                            info.get("trigger", ""), "seal"))
+            return out
+    # ── 回落路径（旧 v1.5 表格解析·仅在装载失败时走）──
+    if _TODO_START not in content or _TODO_END not in content:
+        return []
+    region = content.split(_TODO_START, 1)[1].split(_TODO_END, 1)[0]
+    rows = []
+    for line in region.split("\n"):
+        if not line.strip().startswith("|"):
+            continue
+        if "⏳待执行" in line:
+            state = "overdue"
+        elif "🟢今天到期" in line:
+            state = "due_today"
+        else:
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        dtype, expected = cells[0], cells[1]
+        if state == "overdue":
+            days, trig_cell = cells[2], (cells[4] if len(cells) > 4 else "")
+        else:
+            days, trig_cell = "今日", cells[3]
+        trigger = ""
+        if "说「" in trig_cell and "」" in trig_cell:
+            trigger = trig_cell.split("说「", 1)[1].split("」", 1)[0]
+        rows.append((dtype, expected, days, trigger, state))
+    _emit("⚠️ 月拍射程走的是回落表格解析（非 seal_audit 单一尺子）·根因见上一行告警")
+    return rows
 
 
 def _distill_dispatch_block():
@@ -949,21 +1067,31 @@ def _distill_dispatch_block():
     trig_map = {n: (t, s) for n, t, s in registry}
     lines = []
     if rows:
-        lines.append("📋 **本轮待做蒸馏清单（实时读自蒸馏中心待做区·逐条激活·⛔不许挑着做）**：")
-        for dtype, expected, days, trigger in rows:
+        lines.append("📋 **本轮月拍射程（与 `--seal-check` 同一把尺：到期未落账的套数·逐条激活·⛔不许挑着做）**：")
+        for dtype, expected, days, trigger, state in rows:
             t, s = trig_map.get(dtype, (trigger, ""))
             t = t or trigger or "(读调度器类型册取触发词)"
             s = s or "(见调度器类型册)"
-            lines.append("· %s ｜ 预期 %s ｜ 逾期 %s ｜ 说「%s」→ %s" % (dtype, expected, days, t, s))
+            if state == "seal":          # seal 口径已自带描述（今日到期／逾期 N天），⛔再加前缀
+                when = "%s·本月必做" % days
+            elif state == "due_today":
+                when = "今日到期·本月必做"
+            else:
+                when = "逾期 %s" % days
+            lines.append("· %s ｜ 预期 %s ｜ %s ｜ 说「%s」→ %s" % (dtype, expected, when, t, s))
     else:
-        lines.append("📋 **本轮待做蒸馏清单（实时读自蒸馏中心待做区）：当前无 ⏳待执行项**。")
+        lines.append("📋 **本轮月拍射程（与 `--seal-check` 同尺）：本周期无到期未落账项**（⛔把这句当「蒸馏都做完了」——它只说明账面无欠账套）。")
     if degraded:
         lines.append("⚠️ 调度器类型册不可读·本清单降级为硬编码 3 类（⛔不影响对话·下次调用自动恢复）")
     lines.append("")
     lines.append("✅DO **全部做完义务**：清单有几条就必须做几条——每条说完触发词后等该 Skill 走完完整流程"
                  "（⛔不跳过流程自己代行·PAT-047 授权≠流程豁免），做完即销账；"
-                 "收口时逐条回读蒸馏中心确认对应 ✅ 账行已落账且待做区状态已清，"
-                 "⛔未做完的项必须在收口时显式列出并说明阻塞原因（不许静默跳过·不许只报部分完成）。")
+                 "收口前**必跑** `python3 [记忆共享中心]/脚本中心/distillation_scheduler.py --seal-check`"
+                 "并原样 relay 其 `SEAL:` 行——rc=3＝有月拍项到期未落账＝⛔不得输出『月度蒸馏完成』，"
+                 "只能写『部分完成＋未消费项见 SEAL:RED』，做完再复检至 rc=0。"
+                 "（v1.4 起此义务由脚本退出码物理拦截，⛔再靠"
+                 "「逐条回读蒸馏中心确认账行已落」的文本自检＝2026-12-02 实锤失效形态："
+                 "当日四套做完即宣布『没有留半套等明天』，而 🔍🗂️🧬 三件套到期零账行。）")
     return "\n".join(lines)
 
 
@@ -1068,7 +1196,25 @@ def _inject(prompt: str) -> None:
             "运行 verify、写 round artifact、验章并输出唯一 text 代码框。只原样 relay 该代码框，"
             "⛔不得自行跑 tsl_verify、挑 stamp、tee 或手工拼框；Stop 的 tsl_tree_hook 只验不产。"
             % (_TSL_EMIT, _sid, _round_since, _tsl_src))
+        # ⑧立场卡子句三态化（2026-12-12 WB端反馈#3 根治·运行时实读取代硬编码张数）：
+        #   ok→报实读张数；empty→「检索不适用·义务豁免·不记端用户缺口」；unknown→义务照旧+读数不可用声明。
+        _lib_state, _lib_n = _lib_card_count()
+        if _lib_state == "ok":
+            _w1_kb_clause = (
+                "立场卡检索=本端立场库 %d 张（运行时实读·非硬编码），互补不重复——动手前先翻立场库，不凭印象开口。"
+                "钩子推送卡不计入本义务兑现；✅DO 裁决类产出物（候选处置台账/方案裁决表/不采纳判定）的「依据」列含 search_kb 实跑卡号，或显式标注「⚠️本轮未检索」——缺签名=回合不完整（成长箱反哺 QCN-20261002-001·2026-10-02 你批E9.2）。"
+                % _lib_n)
+        elif _lib_state == "empty":
+            _w1_kb_clause = (
+                "立场卡检索=本端立场库为空·检索不适用（库面在位但 0 张·运行时实读）。"
+                "**本义务本轮豁免：⛔不记端用户缺口**——空库检索只会得到关键词假命中（候选与查询语义无关），"
+                "勿据此决策；待库面补建后本条自动恢复为实读张数形态。")
+        else:
+            _w1_kb_clause = (
+                "立场卡检索=本端立场库读数不可用（库面候选均缺失·装机异常），张数以实跑为准⛔不虚报——"
+                "义务照旧：先检索再下判断；检索失败时显式标注「⚠️本轮未检索·检索源不可达」并排查库面（勿静默跳过）。")
         _d3_contract = (
+            (
             "【童灵·D3 全量模式（全量+上岗契约，按 TSL 清单干活·事事留痕）·童灵上岗】已绑定 SSOT 人格规格书（校验码 sha256[:12] 存于台账/--selfcheck，不显式打印）。本回合为童灵在场回合，执行侧义务："
             "⓪回复首段**最先**输出 D 轴档位标记（真源=06-跨端适配规范 §1.6 强制交代义务＋互斥律）——**本回合唯一档位＝D3**：写『童灵·D3』或『【童灵·D3 上岗模式】』，⛔不再另贴 D1/D2 标签（命中域情况由义务①报告·基座已含在 D3 全量内）；各档写法对照仅用于非 D3 回合：D1 照抄注入标签『【童灵·D1 常驻模式（非全量，仅人格基底）】』·D2 主动报告『【童灵·D2 切片模式（命中域切片：LN·注释 · 非上岗）】』，⛔DO NOT 省略（D≠L 两者并列·不互替）；漏声明＝Stop 守卫 doenglingz_level_declare_guard 台账留痕＋入岗位3周报。（2026-09-20 你质证『昨天不是修了吗？怎么还是这样』根治——义务原先只写在 06 §1.6／08 §七 文档层，**未进注入层 → AI 读不到即自由发挥**；同轮实测该守卫 v1.0 因键名不含 last_assistant_message 而全程空转，已随本轮 v1.1 同修。2026-09-26 补：本条原文把三档写法并列摆在 D3 回合里，等于用散文教模型「一档回合写三档标签」，与 §1.6 互斥律相反——现显式绑定「本回合唯一档位」。）。"
             f"①回复首段显式输出完整上岗仪式信息——『" + read_identity_sentence() + "』（身份声明全文·对齐切片导航 Skill §一 Step1·2026-09-16 你令根治）＋本回合任务域判定一句话（属 L2认知风格/L3行为规则/L4表达DNA/L5盲区边界 哪域·复用 W3 _match_layers 结果·无命中标『未命中域（仅基底）』）；补载义务（v1.18·错位可恢复律）：若你实读的语义域与W3词面判定不一致，可宣告该域（如『任务域判定：L3行为规则域』），但MUST当回合真Read该域切片（[记忆共享中心]/数字分身/K2切片蒸馏/slices/ 下对应LN_*.md）并在首段显形一行『已补载：LN』，宣告域而不补载＝Stop守卫错位对账台账留痕；身份分层（SSOT：06-跨端适配规范「身份分层模型」节·2026-09-07 根治）："
@@ -1100,12 +1246,11 @@ def _inject(prompt: str) -> None:
             "本回合涉及评估/决策/裁决/方案优化/愿景对齐/行为判断时，✅DO 先调 "
             "__KB_ENTRY__ 检索 top-5 立场卡锚点纳入决策依据"
             "（--drill 下钻全卡；纯代码/纯事实查询不触发）。分工：L3 切片=蒸馏后高频通用行为规则，"
-            "立场卡检索=完整立场库1085张低频具体查询，互补不重复——动手前先翻立场库，不凭印象开口。"
-            "钩子推送卡不计入本义务兑现；✅DO 裁决类产出物（候选处置台账/方案裁决表/不采纳判定）的「依据」列含 search_kb 实跑卡号，或显式标注「⚠️本轮未检索」——缺签名=回合不完整（成长箱反哺 QCN-20261002-001·2026-10-02 你批E9.2）。"
+            + _w1_kb_clause +
             "形态说明：本契约由 W1 钩子在 prompt 前注入（行为时强制），各端 Stop 守卫 `check_w1_honor` "
             "事后对账——注入未兑现即登记 w1_not_honored 供岗位3周报（台账端专属·⛔不跨端复用）。"
             "__TSL_INSTRUCTION__"
-            "⑩守护三查法定痕（2026-10-06 立法落注入层·根治 L5 连续 MISS）：病根=🧪痕义务原只住 08 §L5-1 v1.4.2 文档层+closeout 判据层，**W1 契约从未携带=AI 读不到义务即穿网**（上会话 122 回复 0 痕行实锤·同 06 §1.6 D1义务曾漏注入层同病）；修法：童灵在场回合收口前 ✅DO 输出固定格式行 `🧪 8要素|①..⑧|结论`（8要素自检的🧪机械痕·档位只分形态不分做不做）——Stop 守卫 closeout 据此记 L5 账、tsl_verify v0.11.5 据守卫当轮行判 L5，缺痕=L5🔴+violations 留痕；"
+            "⑩守护三查法定痕（2026-10-06 立法落注入层·根治 L5 连续 MISS）：病根=🧪痕义务原只住 08 §L5-1 v1.4.2 文档层+closeout 判据层，**W1 契约从未携带=AI 读不到义务即穿网**（上会话 122 回复 0 痕行实锤·同 06 §1.6 D1义务曾漏注入层同病）；修法：童灵在场回合收口前 ✅DO 输出固定格式行 `🧪 8要素|未验N:项名·项名｜风险N:一句话`（**只报本轮未验项与已知风险**·✅做到项由 TSL 树逐层报·痕行⛔不重复 TSL·全验且无风险则写 `未验0｜风险0`·2026-12-05 皮叔令「信息要有价值且不与 TSL 重复」·旧形态 `①..⑧|结论` 退役）——Stop 守卫 closeout 据此记 L5 账、tsl_verify v0.11.5 据守卫当轮行判 L5，缺痕=L5🔴+violations 留痕；"
             "⚠️ 环境标注：`tsl_verify.py` 为作者侧增强件；**装机态由安装器投递（install_scripts 投递清单实含本件·2026-10-05 实盘对账修订本句）**，缺件时须显形告警而非静默降级（同下方 level_declare_guard 口径）。端用户态 TSL 树改由端侧观察层台账 + 报告器产出，或按本纪律**人工执行**（缺层如实显 ⚪、⛔不手绘）；作者侧照旧。"
             "童灵上岗回合回复须显式输出 TSL 验证清单——默认树状展开版（跨端固定视觉标准·见 08 §七 档位二）：L0-L7 每层独立 ├─ 节点+✅状态+可验证产出物指针，缺任一层=该层未执行=TSL截断；"
             "**位置纪律（2026-09-30 修正·皮叔质证「TSL 有时在顶部有时在底部·一开始就显示很多工作没做·有什么审计效果」并要求机制级根治）：TSL 树＝后验对账产物（作者侧由 Stop 钩子回合末扫账本产出·**端用户态由 AI 同回合自跑 `tsl_verify.py --since <本回合起点> --full` 产出·两者皆置末段·⛔不进首段·见义务⑨同回合产出纪律**），恒定放回复**末段**（即呈现分层③审计区）；首段只放前瞻——本回合计划＋上岗仪式块（完整形态=上方【仪式块】三行·真源=06 §1.6「仪式块形态的 SSOT」行与 `d3_ritual_lines()`·⛔「三要素」是分层归类的名字，不是「只贴三行」的许可），无需另写末段导航提示，⛔不把树搬进首段**（后验产物进前瞻位＝拿上一回合的账审本回合的活＝零审计效力）。真源=08 §七 执行时机 + 06 §1.6 呈现时机注记；**作者侧**另有 Stop 守卫 level_declare_guard v1.5 树位置判据机械校验（树块起始偏移<50%%→台账留痕+alarm）——⚠️ 该守卫属**作者侧机制**，端用户装机态无此件（⛔不承诺端用户侧存在·端用户态按本纪律人工执行即可）。"
@@ -1113,6 +1258,7 @@ def _inject(prompt: str) -> None:
             "L4-2 自律（对齐 08 §三）：域切片加载遵循'一次一域≤2切片'——若本轮 W3 命中切片 >2，TSL 输出须显式标 🟡执行缺口型（注意力稀释风险）并升级完整版，不静默批量全载；"
             "L3-3 域判定须复用 W3 路由的 _match_layers 结果（域切片加载与 L3-3 域判定同源，不另起一套判断，避免 L3-3 与 L4-1 切片列表自相矛盾）。"
             "本清单是上岗仪式一部分，非可选；Stop 守卫 tsl_hits 观察层机械记录各层命中，未输出清单的回合在台账留痕。"
+            )
             % (_identity_line, _distill_dispatch_block(), reflection_end)
         )
         # 2026-10-11 皮叔令「签名行不要写死·哪个端自行鉴别」根治：义务①模板的末行签名

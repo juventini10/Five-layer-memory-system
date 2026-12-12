@@ -57,7 +57,7 @@ from skill_health_common import (  # noqa: E402  公共原语·⛔不复制实�
     add, classify, finalize, fm_name, new_report, self_test_core,
 )
 
-VERSION = "v1.0.0"
+VERSION = "v1.0.1"
 HOME = os.path.expanduser("~")
 
 # 端中立化（对齐 guard_heartbeat_check.py v3.2 三段 env 先例·2026-10-02）：
@@ -67,12 +67,55 @@ HOME = os.path.expanduser("~")
 #    包内不得出现作者侧 `~/个人AI档案` 字面量（白名单规则=白名单外含之即拒发），
 #    而自动 relocate 覆盖不到 os.path.join 形态 ⇒ 源侧用转义，语义完全等价。
 _AI_DIR = "\u4e2a\u4ebaAI\u6863\u6848"
-SRC = (os.environ.get("SKILL_HEALTH_SRC")
-       or os.path.join(HOME, _AI_DIR, "\u6280\u80fd\u914d\u7f6e"))     # 真相源
-DEST = (os.environ.get("SKILL_HEALTH_DEST")
-        or os.path.join(HOME, ".workbuddy", "skills"))                  # 消费面
-ROUTER = (os.environ.get("SKILL_HEALTH_ROUTER")
-          or os.path.join(HOME, _AI_DIR, "\u811a\u672c\u4e2d\u5fc3", "router.py"))
+# 2026-12-06 端机反馈 N-02 根治：默认 SRC 锚作者目录名（~/.workbuddy 时代假设），
+#   端用户把档案根改名即 src_missing 假红（58 个 Skill 实际在位）。
+#   修法＝运行时解析：env → runtime_paths.json 的 skills 键（安装器唯一写口·端可任意命名）
+#   → 作者名默认。⛔模块级常量会冻结 import 时刻的环境（#C0313 同族），改调用时求值。
+_RT_CACHE = []
+
+
+def _runtime_decl():
+    """读 runtime_paths 声明（env 强指定 → 配置根 → 文件自邻，与 runtime_paths.py 同契约）。"""
+    if _RT_CACHE:
+        return _RT_CACHE[0]
+    cands = []
+    _v = os.environ.get("BULUOTUO_RUNTIME_PATHS")
+    if _v:
+        cands.append(os.path.expanduser(_v))
+    for _k in ("DOENGLINGZ_CONFIG_DIR", "WORKBUDDY_CONFIG_DIR"):
+        _d = os.environ.get(_k)
+        if _d:
+            cands.append(os.path.join(os.path.expanduser(_d), "doenglingz", "runtime_paths.json"))
+    cands.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "runtime_paths.json"))
+    out = {}
+    for c in cands:
+        if c.endswith(".json") and os.path.isfile(c):
+            try:
+                d = json.load(open(c, encoding="utf-8"))
+                if isinstance(d, dict):
+                    out = d
+                    break
+            except Exception:
+                pass
+    _RT_CACHE.append(out)
+    return out
+
+
+def _src_dir():
+    return (os.environ.get("SKILL_HEALTH_SRC")
+            or _runtime_decl().get("skills")
+            or os.path.join(HOME, _AI_DIR, "\u6280\u80fd\u914d\u7f6e"))     # 真相源
+
+
+def _dest_dir():
+    return (os.environ.get("SKILL_HEALTH_DEST")
+            or os.path.join(HOME, ".workbuddy", "skills"))                  # 消费面
+
+
+def _router_path():
+    return (os.environ.get("SKILL_HEALTH_ROUTER")
+            or os.path.join(_runtime_decl().get("archive_root") or os.path.join(HOME, _AI_DIR),
+                            "\u811a\u672c\u4e2d\u5fc3", "router.py"))
 
 # 他端配置根：软链目标落在这些域 ⇒ 属他端资产（端隔离·⛔我方不治理不判红）
 # 实证：首跑 24 条断链里 `self-improving-agent` → ~/.qclaw/…（Qclaw 端资产）
@@ -112,10 +155,11 @@ def _is_reparse_dir(p):
     return False
 
 
-def derive_required(rep: dict):
+def derive_required(rep: dict, srcdir: str = None):
     """从 router.py 的 SKILLS 表机械派生必备清单（⛔ 不手抄·防漂移）。"""
+    srcdir = srcdir or _src_dir()
     try:
-        tree = ast.parse(open(ROUTER, encoding="utf-8").read())
+        tree = ast.parse(open(_router_path(), encoding="utf-8").read())
     except (OSError, SyntaxError) as e:
         add(rep, "WARN", "required_derive_failed",
             f"router.py 派生失败·回退内置 {len(REQUIRED_FALLBACK)} 个（{type(e).__name__}）")
@@ -138,8 +182,8 @@ def derive_required(rep: dict):
                         # 2026-10-20：router.py 的 SKILLS 改为运行期目录派生（_discover_skills），
                         # AST 无字面表 → 直接扫真源目录（同判据：目录含 SKILL.md 即 Skill）
                         try:
-                            keys = sorted(d for d in os.listdir(SRC)
-                                          if os.path.isfile(os.path.join(SRC, d, "SKILL.md")))
+                            keys = sorted(d for d in os.listdir(srcdir)
+                                          if os.path.isfile(os.path.join(srcdir, d, "SKILL.md")))
                         except OSError:
                             keys = []
                         if keys:
@@ -156,15 +200,16 @@ def derive_required(rep: dict):
 
 def check(skills_dir: str = None) -> dict:
     """skills_dir 参数仅 self-test 夹具用（对账时忽略·空目录两面皆空）。"""
-    rep = new_report(SRC, VERSION)
-    src = skills_dir if skills_dir else SRC
-    dest = None if skills_dir else DEST
+    rep = new_report(_src_dir(), VERSION)
+    src = skills_dir if skills_dir else _src_dir()
+    dest = None if skills_dir else _dest_dir()
 
     if not os.path.isdir(src):
         add(rep, "RED", "src_missing", f"真相源目录不存在：{src}")
         return finalize(rep)
 
-    required = derive_required(rep)
+    srcdir = src
+    required = derive_required(rep, srcdir)
 
     # ---- 面 A：真相源（四检测 + 必备） ----
     seen, src_skill_names = {}, set()
@@ -308,8 +353,8 @@ def main() -> int:
         print(json.dumps(rep, ensure_ascii=False, indent=2))
     else:
         print(f"WorkBuddy Skill 生态健康 · {rep['ts']} · {VERSION}")
-        print(f"  真相源：{SRC}")
-        print(f"  消费面：{DEST}")
+        print(f"  真相源：{_src_dir()}")
+        print(f"  消费面：{_dest_dir()}")
         print(f"  Skill {rep['total']} · 分类 {rep['categories']} · "
               f"资源 {rep['resources']} · 系统 {rep['system_dirs']} · "
               f"平台件 {rep.get('platform',0)} · "

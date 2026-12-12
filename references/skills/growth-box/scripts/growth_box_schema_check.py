@@ -40,6 +40,7 @@ try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
 import sys, os, re, io
+import datetime   # v2.5.0：Logged 记入时刻语义闸需要（与文件 mtime 比对）
 
 REQUIRED_BOLD_FIELDS = ["Logged", "Priority", "Status", "Area", "来源 AI", "认知象限"]
 REQUIRED_SECTIONS = ["Summary", "Details", "Root Cause", "Rule", "Why", "How to apply"]
@@ -68,6 +69,16 @@ DATE_RE = re.compile(r"^- 📅 日期[：:]\s*(\d{4}-\d{2}-\d{2})", re.M)
 
 EXPECT_RECORDS = 0      # 由 main() 依 --expect-records 覆写；0=只显形不判红（v2.3.0b）
 STRICT_FROM = "2026-10-13"        # v2.3.0 逐条断言生效日：此日后 Logged 的记录逐条查；此前存量祖父化但计数显形
+# v2.5.0（2026-12-04·皮叔令「彻彻底底根治」）：Logged 记入时刻语义闸
+#   病源＝Logged 一物两用：模板原写「错误发生时间」，而 TSL L7-1 用它判「本回合新增」
+#   （tsl_verify.py:384 `if dt < since: continue`）。发生时间早于记录时间是常态，按模板填必然
+#   落窗口外＝L7-1 假红；且填发生时间必是推填，违反铁律-026「估算即造假」。
+#   修法＝模板语义改「记入时刻」，本闸断言 Logged 贴近文件 mtime；事件发生时间移入 Details 事实段。
+LOGGED_RECORD_TIME_FROM = "2026-12-04"   # 本闸生效日：此日后 Logged 的条目须为记入时刻；此前存量祖父化
+# 判据＝条目 ID 里的日期（写入时生成）必须等于 Logged 的日期。
+# ⛔不用文件 mtime：归档会被后续追加改写 mtime，先写的条目会被判成"距写入超容差"＝假红。
+# ⛔不用"生效日祖父化 + 过去日期"：负例（Logged 填过去日期）必然落生效日之外被跳过＝闸恒绿。
+# 用 ID 日期：ID 是写入时生成的，Logged 若是记入时刻两者必然同日；填发生时间则不同日。
 
 
 def _has_field(text, name):
@@ -390,22 +401,52 @@ def check_learnings(path, text):
     for b in blocks:
         if not b.startswith("## ["):
             continue
-        m_status = re.search(r"^\*\*Status\*\*\s*:\s*(\S+)", b, re.M)
-        if not m_status or m_status.group(1) in ("active",):
+        # v2.4.1（2026-12-02·皮叔令「复用同一个解析函数」）：本联动检查原用半角冒号写死正则
+        #   （^\*\*认知象限\*\*\s*:\s*…），与 _get_field 的宽容口径（全/半角冒号、粗体/列表三方言）
+        #   不一致 ⇒ 语料写全角冒号即全量假红（2026-12-02 实测：同一文件字段解析全过、联动层报 7 条缺失）。
+        #   修法=统一走 _get_field（字段解析唯一住所），⛔不再内联第二套字段正则。
+        st = (_get_field(b, "Status") or "").split()
+        st = st[0].strip("（(:") if st else ""
+        st = re.sub(r"\(.*$", "", st).strip()
+        if st not in ("promoted", "resolved"):
             continue
-        if m_status.group(1) not in ("promoted", "resolved"):
-            continue
-        m_log = re.search(r"^\*\*Logged\*\*\s*:\s*(\d{4}-\d{2}-\d{2})", b, re.M)
+        m_log = re.match(r"(\d{4}-\d{2}-\d{2})", (_get_field(b, "Logged") or "").strip())
         if m_log and m_log.group(1) < "2026-07-01":
             continue
-        m_quad = re.search(r"^\*\*认知象限\*\*\s*:\s*(.+)$", b, re.M)
-        quad = m_quad.group(1).strip() if m_quad else ""
+        quad = (_get_field(b, "认知象限") or "").strip()
         if "已知已知" not in quad:
             title = b.splitlines()[0].strip()[:60]
-            linkage_bad.append(f"{title}… Status={m_status.group(1)} 但认知象限={quad or '（缺失）'}（应=已知已知）")
+            linkage_bad.append(f"{title}… Status={st} 但认知象限={quad or '（缺失）'}（应=已知已知）")
     if linkage_bad:
         print(f"❌ Status↔认知象限联动非法 {len(linkage_bad)} 条: " + " | ".join(linkage_bad))
         print("   → 按 Poka-Yoke 3.1 修正认知象限（脚本闸门·exit 3）")
+        return 3
+
+    # ── v2.5.0（2026-12-04·皮叔令「彻彻底底根治」）：Logged 记入时刻语义闸 ──
+    # 断言：Logged≥生效日的条目，其日期须等于条目 ID 里的日期（ID 写入时生成）。
+    # ⛔不查存量（Logged<生效日）：历史不改写，祖父化保留。
+    lt_bad = []
+    for b in recs:
+        m_id = re.search(r"\[([A-Z]{2,5})-(\d{4})(\d{2})(\d{2})-\d{3}\]", b)
+        if not m_id:
+            continue
+        id_date = "%s-%s-%s" % (m_id.group(2), m_id.group(3), m_id.group(4))
+        # 祖父化按 **ID 日期**（写入时生成），⛔不按 Logged 日期：
+        #   按 Logged 祖父化会让「Logged 填过去日期」的负例必然落生效日之外被跳过＝闸恒绿测不出牙。
+        if id_date < LOGGED_RECORD_TIME_FROM:
+            continue
+        lv = (_get_field(b, "Logged") or "").strip()
+        m_lt = re.match(r"(\d{4}-\d{2}-\d{2})", lv)
+        if not m_lt:
+            continue
+        logged_date = m_lt.group(1)
+        if logged_date != id_date:
+            title = b.splitlines()[0].strip()[:60]
+            lt_bad.append(f"{title}… ID 日期={id_date} 但 Logged={logged_date}")
+    if lt_bad:
+        print(f"❌ Logged 记入时刻语义非法 {len(lt_bad)} 条: " + " | ".join(lt_bad))
+        print("   → Logged 须填**记入时刻**（date 实取），事件发生时间写进 Details 事实段")
+        print("   → 依据：错误记录模板.md Logged 字段说明 v2.6＋铁律-026（脚本闸门·exit 3）")
         return 3
 
     print(f"✅ 归档 Schema 校验通过：字段 {len(required_bold)}+{len(REQUIRED_SECTIONS)} 齐全 + 枚举合法 + 联动合法 — {path}")
@@ -554,7 +595,47 @@ d
 e
 ### How to apply
 f
-""", 0)]
+""", 0),
+             ("L8 全角冒号·resolved联动→0（v2.4.1 回归）", "lx_errors.md", """## [QCN-T-008] 全角冒号联动正例
+
+**Logged**: 2026-12-02 10:00
+**Priority**: medium
+**Status**: resolved
+**Area**: 验证
+**认知象限**：已知已知（已解决）
+### Summary
+a
+### Details
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 0),
+             ("L9 全角冒号·存量区间错误取值→3（联动层牙齿）", "ly_errors.md", """## [QCN-T-009] 全角冒号联动反例
+
+**Logged**: 2026-09-01 10:00
+**Priority**: medium
+**Status**: resolved
+**Area**: 验证
+**认知象限**：已知未知（收集中）
+### Summary
+a
+### Details
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 3)]
     _d = _tf.mkdtemp(prefix="gb_self_L_")
     for _nm, _fn, _body, _want in _lfix:
         _p = os.path.join(_d, _fn)
@@ -605,7 +686,8 @@ f
     return 0 if ok else 1
 
 
-__version__ = "2.4.0"   # v2.4.0（2026-11-01·WB反哺 FB-20261101-001 根治）：结论枚举按门禁分支——CONCLUSION_ENUM_E（E3.5 反哺三值·原语义不动）/CONCLUSION_ENUM_C（C3.5 蒸馏四值：晋升/合并/保持/进知识层·flow-C §C3.5 官方词表）；C3.5 成行=三子步骤已过·签名须✅（新联动腿）；self-test 补 N11/N12 负例\n               # v2.3.4（2026-10-13）：纠正 v2.3.3 误改——祖父化闸门落在 check_learnings（v2.3.3 的 replace 命中了 check_distill_report 的同名行，给那里塞进未定义变量 strict，因 `illegal and strict` 短路而未即时爆雷·已复原）；并移除 v2.3.2 遗留的 `if not strict: pass` 空分支\n               # v2.3.3（2026-10-13）：整文件枚举粗筛也加 grandfather 闸门（FEATURE_REQUESTS.md 三条 2026-03 存量记录自有 Area 词表被误判 exit 3）\n               # v2.3.2（2026-10-13）：①零记录文件显形后直接返回（不再跑存在性层制造纯假红）②整文件存在性层加 grandfather 闸门——只在含新条目时生效（实测旧行为使 learnings 目录 27/34 文件常红·红到失效）\n               # v2.3.1（2026-10-13·v2.3.0b）：零记录由 exit 1 降为强制显形 ⚠️＋可选 --expect-records 硬约束（实测 learnings 目录含 12 个说明/复核型 .md，判红=假红风暴淹没真警报）；self-test 补 L1-L7 五夹具＋MUT3 变异检验\n               # v2.3.0（2026-10-13·反哺 R-20261013-03 落地）：learnings 模式加①方言兼容（三种字段/小节写法）②记录切分含 `### [`（工具专属条目此前整族不进断言域）③新条目逐条断言（Logged≥2026-10-13，存量祖父化但计数显形）④作用域自证行＋解析 0 条判 exit 1（⛔零记录打全绿）
+__version__ = "2.5.0"   # v2.5.0（2026-12-04·皮叔令「符合愿景最优解彻彻底底根治」）：新增 Logged 记入时刻语义闸——Logged 一物两用拆解（模板原写「错误发生时间」而 TSL L7-1 用它判本回合新增，发生时间早于记录时间是常态⇒按模板填必落窗口外＝L7-1 假红；且填发生时间必是推填，违铁律-026）。判据＝条目 ID 日期必须等于 Logged 日期（ID 写入时生成；⛔不用文件 mtime——归档被后续追加改写 mtime 会致先写条目假红；⛔不按 Logged 祖父化——会让「Logged 填过去日期」的负例必然落生效日外被跳过＝闸恒绿测不出牙）。祖父化按 ID 日期≥2026-12-04。实测：负例 rc=3／正例 rc=0／LEARNINGS 485 条与 qoder_errors 63 条存量零假红／--self-test 全过。前值 v2.4.1
+               # v2.4.0（2026-11-01·WB反哺 FB-20261101-001 根治）：结论枚举按门禁分支——CONCLUSION_ENUM_E（E3.5 反哺三值·原语义不动）/CONCLUSION_ENUM_C（C3.5 蒸馏四值：晋升/合并/保持/进知识层·flow-C §C3.5 官方词表）；C3.5 成行=三子步骤已过·签名须✅（新联动腿）；self-test 补 N11/N12 负例\n               # v2.3.4（2026-10-13）：纠正 v2.3.3 误改——祖父化闸门落在 check_learnings（v2.3.3 的 replace 命中了 check_distill_report 的同名行，给那里塞进未定义变量 strict，因 `illegal and strict` 短路而未即时爆雷·已复原）；并移除 v2.3.2 遗留的 `if not strict: pass` 空分支\n               # v2.3.3（2026-10-13）：整文件枚举粗筛也加 grandfather 闸门（FEATURE_REQUESTS.md 三条 2026-03 存量记录自有 Area 词表被误判 exit 3）\n               # v2.3.2（2026-10-13）：①零记录文件显形后直接返回（不再跑存在性层制造纯假红）②整文件存在性层加 grandfather 闸门——只在含新条目时生效（实测旧行为使 learnings 目录 27/34 文件常红·红到失效）\n               # v2.3.1（2026-10-13·v2.3.0b）：零记录由 exit 1 降为强制显形 ⚠️＋可选 --expect-records 硬约束（实测 learnings 目录含 12 个说明/复核型 .md，判红=假红风暴淹没真警报）；self-test 补 L1-L7 五夹具＋MUT3 变异检验\n               # v2.3.0（2026-10-13·反哺 R-20261013-03 落地）：learnings 模式加①方言兼容（三种字段/小节写法）②记录切分含 `### [`（工具专属条目此前整族不进断言域）③新条目逐条断言（Logged≥2026-10-13，存量祖父化但计数显形）④作用域自证行＋解析 0 条判 exit 1（⛔零记录打全绿）
                # v2.2.2（2026-10-12·Loop 成长箱 R3 双路审查 P-12/P-14 承接）：①--distill 模板占位行只认首格 [编号]（原整行子串＝真行可转白）②反哺模式堵"缺 📅 日期行即整条零校验"后门（含门禁痕而无日期＝按缺痕拦）
                # v2.2.1（同日）：dreds 判据=状态开头🔴（contains 会误杀✅带注记）·表侧扫描面=全文件🔴行（待整合队列节实证漏网面）·配对键=ID交集∪标题子串双通道   # v2.2.0（2026-10-12·皮叔令「做；」）：+pair_audit 表↔详情双向配对断言（exit 4）——治"改详情漏改表/表🔴无详情"双形态（2026-10-12 三行滞后全绿溜过实证）；只对🔴集合断言·✅📌不回溯；失配显式点名不自动改表（强度上限如实）
 

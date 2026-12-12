@@ -28,13 +28,20 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+# 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 docstring 首行自声明 delivery_readback_guard.py v1.1；
+#   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
+__version__ = "v1.1"  # 登记于 2026-12-06
+
 import datetime
 import json
 import os
 import re
 import sys
 
-STATE_DEFAULT = os.path.expanduser("~/.cache/delivery_readback/state.jsonl")
+# v0.x（2026-12-05·§二·六十三 认账台账不得落缓存）：state.jsonl 承担认账职责（38 条债务集合），
+#   清缓存即丢 ⇒ 债务清零＝假绿。改落被操作对象同目录（本端配置根），env 覆盖仍优先。
+STATE_DEFAULT = os.environ.get("DELIVERY_READBACK_STATE") or os.path.join(
+    os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.expanduser("~/.qoder"), "delivery_readback_state.jsonl")
 
 # 完工声明（收工判据的触发面）
 CLAIM_RE = re.compile(r"做完了|可以收工|该收工了|收工了|全部做完|全都做完|推进完毕|全部完成"
@@ -365,6 +372,64 @@ def self_test():
                    and rows8[-1].get("unpaid") == 0 and rows8[-1].get("debts") >= 1))
     checks.append(("V8b 对偶·同一旧档去掉在飞腿仍红（绿非数据自带·⛔空转夹具）",
                    bool(m8b) and v8b["unpaid"] >= 1))
+    # V9 E2E 真跑入口（2026-12-06 批 A 补·守卫编写规范 §3.0·5「⛔只调内部函数=守卫死了也全绿」）：
+    #   P1–V8b 全在进程内调 check()/build_alarm()，测不到 __main__ 的三条腿：
+    #   stdin 读取 → DELIVERY_READBACK_STATE 取径 → 钩子态恒 rc0（不阻断契约）。
+    #   链上形态＝manifest #14：python3 本件 + stdin Stop 载荷（无参数）。
+    #   载荷用本件既有真夹具（_u/_a/Q1/A_CONTENT），⛔假载荷（§六 P1 教训）。
+    # V10 入口突变验牙（§3.9）：把 __main__ 的 stdin 读取腿改坏、现取活体源码写成临时突变副本，
+    #   用同一把尺子跑它，断言必红（锚点未命中同样判红·⛔静默跳过=假绿）。
+    e2e_ok = entry_mut_ok = False
+    e2e_msg = entry_mut_msg = "未执行"
+    try:
+        import subprocess as _sp
+        import tempfile as _tf9  # 本件无模块级 tempfile（仅 _tmp/main 内部导入）·局部取用
+
+        def _entry_run(entry, state_path):
+            tp9 = _tmp([_u(Q1), _a(A_CONTENT)])
+            _pl = json.dumps({"hook_event_name": "Stop", "session_id": "drb-e2e",
+                              "last_assistant_message": "工作做完了，可以收工。",
+                              "transcript_path": tp9}, ensure_ascii=False)
+            rr = _sp.run([sys.executable, entry], input=_pl, capture_output=True, text=True,
+                         timeout=60, env=dict(os.environ, DELIVERY_READBACK_STATE=state_path))
+            _rows = []
+            if os.path.isfile(state_path):
+                _rows = [json.loads(x) for x in
+                         open(state_path, encoding="utf-8").read().splitlines() if x.strip()]
+            return dict(rc=rr.returncode, out=rr.stdout or "", rows=_rows,
+                        err=rr.stderr or "")
+
+        def _hit9(d):
+            return bool(d["rc"] == 0 and "delivery_readback_guard" in d["out"]
+                        and len(d["rows"]) == 1 and d["rows"][0].get("spin") is False
+                        and int(d["rows"][0].get("unpaid") or 0) >= 1)
+        _d9 = _tf9.mkdtemp(prefix="drb_e2e_")
+        g9 = _entry_run(os.path.abspath(__file__), os.path.join(_d9, "state.jsonl"))
+        e2e_ok = _hit9(g9)
+        e2e_msg = "rc=%s 上屏=%s 台账=%d行 unpaid=%s" % (
+            g9["rc"], "delivery_readback_guard" in g9["out"], len(g9["rows"]),
+            [r.get("unpaid") for r in g9["rows"]])
+        checks.append(("V9 E2E 真跑入口(stdin→台账→rc0不阻断)", e2e_ok))
+        _src = open(os.path.abspath(__file__), encoding="utf-8").read()
+        _anchor = "obj = " + "json.load(sys.stdin)"
+        if _src.count(_anchor) != 1:
+            entry_mut_msg = "锚点未命中(count=%d)" % _src.count(_anchor)
+        else:
+            _mp = os.path.join(_d9, "mutant_entry.py")
+            with open(_mp, "w", encoding="utf-8") as _f9:
+                _f9.write(_src.replace(_anchor, "obj = " + "{}"))
+            gm = _entry_run(_mp, os.path.join(_d9, "mut_state.jsonl"))
+            entry_mut_ok = not _hit9(gm)
+            entry_mut_msg = "突变体 rc=%s 上屏=%s 台账=%d行 → %s" % (
+                gm["rc"], "delivery_readback_guard" in gm["out"], len(gm["rows"]),
+                "红（有牙）" if entry_mut_ok else "绿（无牙·断言空转）")
+        checks.append(("V10 入口突变验牙(stdin读取腿改坏→V9必红)", entry_mut_ok))
+        print("  · V10 %s" % entry_mut_msg)
+    except Exception as _e9:
+        e2e_msg = entry_mut_msg = "异常 %r" % (_e9,)
+        checks.append(("V9 E2E 真跑入口(stdin→台账→rc0不阻断)", False))
+        checks.append(("V10 入口突变验牙(stdin读取腿改坏→V9必红)", False))
+        print("  · V9/V10 异常 %r" % (_e9,))
 
     ok = all(c[1] for c in checks)
     for name, passed in checks:
@@ -392,7 +457,8 @@ def self_test():
     print("SELFTEST %s (%d/%d)" % ("PASS" if (ok and mut_red and mut2) else "FAIL",
                                    sum(1 for c in checks if c[1]) + int(mut_red) + int(mut2),
                                    len(checks) + 2))
-    print("MUT:OK" if (mut_red and mut2) else "MUT:FAIL")
+    # MUT 标记覆盖三条变异：判据(MUT)、在飞腿(MUT2)、入口 stdin 读取腿(V10)——⛔只报判据变异＝半截证据
+    print("MUT:OK" if (mut_red and mut2 and entry_mut_ok) else "MUT:FAIL")
     return 0 if (ok and mut_red and mut2) else 1
 
 

@@ -38,10 +38,11 @@ import os
 import json
 import re
 import hashlib
+import tempfile
 from datetime import datetime
 
 LEDGER = os.path.expanduser("[记忆共享中心]/数字分身/steps/twin-verdict-ledger.jsonl")
-HEARTBEAT = "/tmp/twin_verdict_ledger.heartbeat"
+HEARTBEAT = os.path.join(tempfile.gettempdir(), "twin_verdict_ledger.heartbeat")  # v0.x·2026-12-12 /tmp 归一
 HOST = os.environ.get("CARD_GUARD_HOST") or os.environ.get("TWIN_HOST") or "workbuddy"
 
 # ── 主路径：结构化裁决标记 ──

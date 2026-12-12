@@ -345,7 +345,9 @@ def repair_orphans_mode(logdir):
     with open(logfile, encoding="utf-8", errors="replace") as ff:
         body = ff.read()
     void = set()
-    vp = os.path.join(os.path.dirname(lg), "seal_void.log")
+    # v3.19.7（2026-12-04）：VOID 落点跟 logfile 走（工作日志目录），不再锚 seal_ledger 的缓存目录。
+    # 与 systemlog_entry_rm.py 写侧同口径；SYSLOG_SEAL_VOID 显式覆盖仍优先。
+    vp = os.environ.get("SYSLOG_SEAL_VOID") or os.path.join(os.path.dirname(os.path.abspath(logfile)), "seal_void.log")
     if os.path.exists(vp):
         with open(vp, encoding="utf-8", errors="replace") as vf:
             for v in vf:
@@ -753,7 +755,8 @@ def emit_verify_block(logfile, today, now_hm, tool, body, token_hash, fenced=Tru
         with open(logfile, encoding="utf-8", errors="replace") as _ff:
             _body = _ff.read()
         _void = set()
-        _vp = os.path.join(os.path.dirname(_lg), "seal_void.log")
+        # v3.19.7（2026-12-04）：同读侧1，VOID 落点跟 logfile 走，不锚缓存目录。
+        _vp = os.environ.get("SYSLOG_SEAL_VOID") or os.path.join(os.path.dirname(os.path.abspath(logfile)), "seal_void.log")
         if os.path.exists(_vp):
             with open(_vp, encoding="utf-8", errors="replace") as _vf:
                 for _v in _vf:

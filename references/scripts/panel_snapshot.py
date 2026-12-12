@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""panel_snapshot.py v1.2.0 — 愿景看板 v4.1（单页分区下钻·三主题可切换）
+"""panel_snapshot.py v1.2.1 — 愿景看板 v4.1（单页分区下钻·三主题可切换）
+v1.2.1（2026-12-02·Qoder Desktop 假缺根治·皮叔质证「为什么你是8/13，这不对吧」）：
+load_live_rates 补 Qoder Desktop 聚合承载腿——UserPromptSubmit 2026-11-28 收拢为
+ups_aggregator --profile qoderdesktop 后，顶层串匹配读不到 5 件承载 ⇒ 面板假缺 5（8/13），
+而核验器同口径已 13/13。修法同 Qwen Work 腿：从 QODERDESKTOP_PROVIDERS 名册反推（⛔不硬编码）。
+＋表头「12项共享清单」→「13项」（2026-11-17 rule_fragment_inject 转正后已 13 项）。
+
 v1.2.0（2026-11-30·Qwen Work 第 22 端·登记第 4 件「回流」）：实盘腿补 Qwen Work 端
 （settings.json ＋ ups_aggregator QWENWORK_PROVIDERS 名册反推承载面·与核验器同口径⇒5/13）
 ＋校验覆盖 🟢 名单补 qwenwork（面板「❔未登记」假红根治）。
@@ -220,7 +226,7 @@ MC = os.path.expanduser("[记忆共享中心]")
 AILIB_DIR = os.path.expanduser("~/[日记仓库]/2-知识库/09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步
 SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 TS_PATH = os.path.join(SYSLOG, "panel_timeseries.jsonl")
-LIVE_HTML = os.path.join(MC, "可视化呈现/panel_live.html")
+LIVE_HTML = os.environ.get("PANEL_TARGET") or os.path.join(MC, "可视化呈现/panel_live.html")  # 2026-12-10 原子发布：watch 传 build 副本路径，全链完成后 rename 覆盖
 OKR_PATH = os.path.join(MC, "自定义层/待完成工作/okr_quarter.json")   # 季度目标 SSOT（详见愿景看板v3任务交接§五-B）
 
 def latest_json(prefix):
@@ -535,6 +541,76 @@ def load_live_rates():
                         except Exception as _e:
                             print("[WARN] panel Qwen Work UPS 名册不可读（%s: %s）"
                                   "——不 credit 承载件（⛔不假绿）" % (_p, _e))
+            # 2026-12-02 Qoder Desktop 聚合承载（对齐 platform_adaptation_check.qoder_ups_carried 同口径）：
+            #   UserPromptSubmit 2026-11-28 收拢为 ups_aggregator --profile qoderdesktop ⇒
+            #   顶层串匹配读不到承载面 → 面板假缺 5（8/13 vs 核验器 13/13·皮叔质证"这不对吧"）。
+            #   ⛔不硬编码集合：从 QODERDESKTOP_PROVIDERS 名册反推；读不到不 credit 并显形。
+            if name == "Qoder Desktop":
+                _ups = next((c for c in cmds
+                             if "ups_aggregator.py" in c and "--profile qoderdesktop" in c), "")
+                if _ups:
+                    _m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", _ups)
+                    if _m:
+                        _p = os.path.expanduser(_m.group(1))
+                        try:
+                            _txt = open(_p, encoding="utf-8", errors="replace").read()
+                            _b = re.search(r"QODERDESKTOP_PROVIDERS\s*=\s*\[(.*?)\n\]", _txt, re.S)
+                            _pv = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", _b.group(1))) if _b else set()
+                            _map = {"rule_fragment": "rule_fragment_inject",
+                                    "kb_inject": "kb_inject_prompt",
+                                    "route_inject": "route_inject_prompt",
+                                    "route_miss": "route_miss_feeder",
+                                    "qoderdesktop_title_namer": "title_namer"}
+                            mounted |= {v for k, v in _map.items() if k in _pv}
+                        except Exception as _e:
+                            print("[WARN] panel Qoder Desktop UPS 名册不可读（%s: %s）"
+                                  "——不 credit 承载件（⛔不假绿）" % (_p, _e))
+            # 2026-12-02 Qoder CN 聚合承载（对齐 platform_adaptation_check 的 qoder-cn 分支）：
+            #   病形=同一实盘核验器报 13/13，面板却假红 1/13——Qoder CN 把钩子收敛成聚合器
+            #   （UserPromptSubmit→ups_aggregator --profile qodercn、Stop→stop_hook_aggregator），
+            #   顶层只剩 SessionStart 的 crossend_guard 能字面命中。
+            #   ⛔不硬编码集合：UPS 从 QODERCN_PROVIDERS 名册反推、Stop 从
+            #   stop_hooks_registry.json 名册反推；读不到不 credit 并显形（⛔不假绿）。
+            if name == "Qoder CN":
+                _ups = next((c for c in cmds
+                             if "ups_aggregator.py" in c and "--profile qodercn" in c), "")
+                if _ups:
+                    _m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", _ups)
+                    if _m:
+                        _p = os.path.expanduser(_m.group(1))
+                        try:
+                            _txt = open(_p, encoding="utf-8", errors="replace").read()
+                            _b = re.search(r"QODERCN_PROVIDERS\s*=\s*\[(.*?)\n\]", _txt, re.S)
+                            _pv = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", _b.group(1))) if _b else set()
+                            _map = {"rule_fragment": "rule_fragment_inject",
+                                    "kb_inject": "kb_inject_prompt",
+                                    "route_inject": "route_inject_prompt",
+                                    "route_miss": "route_miss_feeder",
+                                    "qodercn_title_namer": "title_namer"}
+                            mounted |= {v for k, v in _map.items() if k in _pv}
+                        except Exception as _e:
+                            print("[WARN] panel Qoder CN UPS 名册不可读（%s: %s）"
+                                  "——不 credit 承载件（⛔不假绿）" % (_p, _e))
+                _agg = next((c for c in cmds if "stop_hook_aggregator.py" in c), "")
+                if _agg:
+                    _cands = [
+                        os.path.join(os.path.dirname(os.path.abspath(
+                            _agg.split("python3 ")[-1].split()[0])),
+                            "stop_hooks_registry.json"),
+                        os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json"),
+                    ]
+                    _reg = next((p for p in _cands if os.path.isfile(p)), "")
+                    try:
+                        _items = json.load(open(_reg, encoding="utf-8"))
+                        _items = _items if isinstance(_items, list) else \
+                            _items.get("hooks", _items.get("items", []))
+                        _names = {i.get("name", "") if isinstance(i, dict) else str(i)
+                                  for i in _items}
+                        mounted |= {k for k, pats in HOOKS13
+                                    if any(p in s for s in _names for p in pats)}
+                    except Exception as _e:
+                        print("[WARN] panel Qoder CN Stop 聚合名册不可读（%s: %s）"
+                              "——不 credit 承载件（⛔不假绿）" % (_reg, _e))
             # 2026-11-17 同口径补 Stop 侧：WB Stop 收敛为 stop_hook_aggregator 单出口，
             #   顶层子串匹配读不到承载面 ⇒ 面板把 7 件 Stop 判缺（核验器同病已治·
             #   ⛔不硬编码集合，以同目录 stop_hooks_registry.json 名册为证据；读不到则不 credit 并显形）
@@ -609,8 +685,11 @@ def compute_okr(platform_rates=None):
     dirs = (load_json(latest_json("evolution_deviation")) or {}).get("directions", {})
     today = datetime.now()
     try:
-        end = datetime.strptime(okr["end"], "%Y-%m-%d")
-        remaining = (end - today).days
+        # 2026-12-10 口径根治：原 (end - today).days 是「00:00 的 end」减「带时刻的 now」，
+        # 下午必少 1 天，导致同屏「剩 20 天 / 剩 21 天」并存（knows_days_left 走另一算法）。
+        # 统一按日期差算（含今天），一个页面只许有一个季度剩余天数。
+        end = datetime.strptime(okr["end"], "%Y-%m-%d").date()
+        remaining = (end - today.date()).days
     except Exception:
         remaining = None
     qstart, qend = okr.get("start")[:7], okr.get("end")[:7]  # "2026-07-01"→"2026-07"
@@ -1437,23 +1516,27 @@ HEAD_JS = """
       out+='<text x="'+xp(i).toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="'+MUTED+'">'+r.date+'</text>';
     });
     SERIES.forEach(function(s){
-      var key=s[0],col=s[1],name=s[2],pts=[];
-      trend.forEach(function(r,i){pts.push([xp(i),yp(r[key]||0)]);});
-      var d="";
-      pts.forEach(function(p,i){d+=(i?" L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);});
-      out+='<path d="'+d+' L'+pts[n-1][0].toFixed(1)+' '+yp(0).toFixed(1)+' L'+pts[0][0].toFixed(1)+' '+yp(0).toFixed(1)+' Z" fill="'+col+'" opacity="0.07"/>';
-      out+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';
-      pts.forEach(function(p,i){
-        out+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.4" fill="'+col+'"><title>'+trend[i].date+' · '+name+' '+(trend[i][key]||0)+'</title></circle>';
+      var key=s[0],col=s[1],name=s[2],lastPt=null,lastV=null,d="",open=false;
+      trend.forEach(function(r,i){
+        var v=r[key];
+        if(typeof v!=="number"){open=false;return;}
+        d+=(open?" L":"M")+xp(i).toFixed(1)+" "+yp(v).toFixed(1);
+        open=true;lastPt=[xp(i),yp(v)];lastV=v;
+        out+='<circle cx="'+xp(i).toFixed(1)+'" cy="'+yp(v).toFixed(1)+'" r="2.4" fill="'+col+'"><title>'+r.date+' · '+name+' '+v+'</title></circle>';
       });
-      var lp=pts[n-1],lv=(trend[n-1][key]||0);
-      out+='<text x="'+(lp[0]-7).toFixed(1)+'" y="'+(lp[1]-7).toFixed(1)+'" text-anchor="end" font-size="12" font-weight="600" fill="'+col+'">'+lv+'</text>';
+      if(d){out+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>';}
+      if(lastPt){
+        out+='<text x="'+(lastPt[0]-7).toFixed(1)+'" y="'+(lastPt[1]-7).toFixed(1)+'" text-anchor="end" font-size="12" font-weight="600" fill="'+col+'">'+lastV+'</text>';
+      }
     });
     svg.setAttribute("viewBox","0 0 "+W+" "+H);
     svg.setAttribute("preserveAspectRatio","xMidYMid meet");
     svg.innerHTML=out;
     var lg=document.getElementById("clLegend");
-    if(lg)lg.innerHTML=SERIES.map(function(s){return '<span><i style="background:'+s[1]+'"></i>'+s[2]+'</span>';}).join("");
+    if(lg)lg.innerHTML=SERIES.map(function(s){
+      var has=trend.some(function(r){return typeof r[s[0]]==="number";});
+      return '<span><i style="background:'+s[1]+'"></i>'+s[2]+(has?'':'（无日级数据·仅总量可读）')+'</span>';
+    }).join("");
   };
 })();
 """
@@ -1470,6 +1553,19 @@ LIVE_JS = """
   }
   function set(id, v){ var el = document.getElementById(id); if(el && v !== undefined && v !== null) el.textContent = v; }
   set("panel-updated", d.updated);
+  // 2026-12-10 新鲜度显形：各模块独立采集，最容易被误读成"全页同时点"的是知识库（它有自己的 updated）。
+  // 此处只说实话：知识库数据时点与本面板其余块分开采集，读者可据此判断哪块旧。
+  (function(){
+    var kbupd = (d.knowledge_base || {}).updated;
+    var el = document.querySelector('.live');
+    if (el && kbupd) {
+      var sp = document.createElement('span');
+      sp.style.cssText = 'margin-left:12px;opacity:.75';
+      sp.title = '知识库模块独立采集（kb_metadata_extract），与本面板其余块不同源同时点';
+      sp.textContent = '知识库数据 ' + String(kbupd).slice(11, 16);
+      el.appendChild(sp);
+    }
+  })();
 
   // v4.1 主题切换器：三主题共存（a 终端 / b 硬件 / c 年报）·localStorage 记住选择·切换后趋势图按新主题色重绘
   (function(){
@@ -1648,14 +1744,14 @@ def render_html(snap):
     today_md = (snap.get("date") or "")[5:]   # "MM-DD"
     trend_plot = [r for r in trend if r.get("date") != today_md]  # 今日进行中不入图·防零值断崖
 
-    # ── L0 心跳：闭环流（全页唯一主角·v4.1 三主题皮肤·检测格 hot 高亮） ──
+    # ── L0 心跳：四读数（全页唯一主角·v4.1 三主题皮肤）
+    # 2026-12-10 去假闭环：原四段用「→」串成 检测→修正→免疫→抗体库 回路，但检出源(DRIFT 行)
+    # 与修正源(变更日志全量行)无事件级键，FIX 结构性恒 0 ⇒ 箭头是画上去的因果，不是算出来的。
+    # 处置=拆箭头，四格并列独立读数；真正闭环待 DRIFT 发唯一 ID 后另立（属新基建，不在本轮）。
     flow_html = (
-        _stage(det, "DETECT", "检测 · DRIFT 检出", "源：漂移检测日志[DRIFT]行·launchd自动（检出偏差数）", "cl-detected", hot=True) +
-        '<div class="arrow">→</div>' +
+        _stage(det, "DETECT", "检测 · DRIFT 检出", "源：漂移检测日志[DRIFT]行·launchd自动（检出偏差数）", "cl-detected") +
         _stage(fix, "FIX", "修正 · 变更留痕", "源：变更日志WorkBuddy端行（与检出源无事件级键·留痕为粗口径）", "cl-fixed") +
-        '<div class="arrow">→</div>' +
         _stage(imm, "IMMUNE", "免疫 · 复发监测", "免疫复发记录「命中」（本周·0=无复发=抗体生效）", "cl-immune") +
-        '<div class="arrow">→</div>' +
         _stage(anti, "ANTIBODY", "抗体库 · 累计", "规范反哺日志「🛡」", "cl-antibodies")
     )
     if det is not None and fix is not None and det > fix:
@@ -1716,11 +1812,11 @@ def render_html(snap):
         '<section class="hero">'
         '<div class="hero-head">'
         '<span class="no">01</span><span class="t">系统心跳 · 闭环流</span>'
-        '<span class="m">本周流量 · 检测 → 修正 → 免疫 → 抗体库 ↺ 自主进化回路</span></div>'
+        '<span class="m">四个独立读数 · 互不串联（检出↔修正无事件级键）· 本周窗口</span></div>'
         '<div class="flow">{f}</div>'
         '<div class="hero-mid">'
         '<div><div class="chart-box"><div class="chart-legend" id="clLegend"></div><svg id="clTrend" role="img" aria-label="近7日闭环流趋势"></svg></div>'
-        '<div class="chart-note">近7日逐日流量 · 今日进行中不入图（防零值断崖） · 结构性基线从 2026-08-21 起自动积累（缺数日=0·不编造）&nbsp;&nbsp;{p}</div></div>'
+        '<div class="chart-note">近7日逐日流量 · 今日进行中不入图（防零值断崖） · 结构性基线从 2026-08-21 起自动积累（缺数日断线·不补零·不把缺口画成 0）&nbsp;&nbsp;{p}</div></div>'
         '{s}</div>'
         '</section>'
     ).format(f=flow_html, p=pill, s=hero_side)
@@ -1742,17 +1838,17 @@ def render_html(snap):
     ladder_html = (
         '<div class="kb-flow">'
         '<div class="stage"><div class="tag">L1</div><div class="num" id="kf-l1">{l1}</div><div class="lbl">提炼 · 待质证</div><div class="src">AI学习库</div></div>'
-        '<div class="arrow">→</div>'
+        '<div class="arrow" style="opacity:.3">·</div>'
         '<div class="stage"><div class="tag">L2</div><div class="num" id="kf-l2">{l2}</div><div class="lbl">质证 · 初审</div><div class="src">分身初审 / 你锤事件</div></div>'
-        '<div class="arrow">→</div>'
+        '<div class="arrow" style="opacity:.3">·</div>'
         '<div class="stage"><div class="tag">L3</div><div class="num" id="kf-l3">{l3}</div><div class="lbl">应用 · 自动登记</div><div class="src">引用台账</div></div>'
-        '<div class="arrow">→</div>'
+        '<div class="arrow" style="opacity:.3">·</div>'
         '<div class="stage hot"><div class="tag">L4</div><div class="num" id="kf-l4">{l4}</div><div class="lbl">内化 · 引用≥3 含你决策</div><div class="src">引用台账</div></div>'
         '<div style="margin-left:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-end">'
         '<span id="kf-cand" style="font-size:12px;color:var(--ink3);font-family:var(--f-mono)">技能卡候选 {sc}</span>'
         '{chip}</div>'
         '</div>'
-        '<div class="chart-note">知识内化回路（2026-08-26 童灵打通）· 更新于 {upd} · 每批碰撞/你确认自动登记引用</div>'
+        '<div class="chart-note">四标签独立计数 · 非转化漏斗（L2 数远大于 L1 即自证；点号只是排列不是流转）· 更新于 {upd} · 每批碰撞/你确认自动登记引用</div>'
     ).format(l1=_klv("L1"), l2=_klv("L2"), l3=_klv("L3"), l4=_klv("L4"),
              sc=kl.get("skill_candidates", 0), chip=kl_chip, upd=kl.get("updated", "—"))
 
@@ -1846,12 +1942,13 @@ def render_html(snap):
     knows_v = snap.get("knows_count")
     knows_dl = snap.get("knows_days_left")
     _ok = _okr_map.get("knows") or {}
-    knows_txt = "本月 {} 条 · 本季累计 {}/{} · 时间进度 {}% · 剩 {} 天".format(
+    knows_txt = "本月 {} 条 · 本季累计 {}/{} · 时间进度 {}% · 本季剩 {} 天".format(
         knows_v if knows_v is not None else "—",
         _ok.get("current") if _ok.get("current") is not None else "—",
         _ok.get("target_pct") if _ok.get("target_pct") is not None else "—",
         snap.get("quarter_time_pct") if snap.get("quarter_time_pct") is not None else "—",
-        knows_dl if knows_dl is not None else "—")
+        (_okr_q.get("remaining") if _okr_q.get("remaining") is not None
+         else (knows_dl if knows_dl is not None else "—")))
     knows_badge = _ok.get("evidence") or snap.get("knows_evidence") or "🟡"
     fourdir = (
         '<div class="fourdir">'
@@ -1927,7 +2024,7 @@ def render_html(snap):
     platform_sec = (
         '<section class="sec">'
         '<div class="sec-head"><span class="no">04</span><span class="t">平台覆盖</span>'
-        '<span class="m">已登记 {k} 端 · 🟢机械核验 {v} · N/M=12项共享清单实盘读数</span></div>'
+        '<span class="m">已登记 {k} 端 · 🟢机械核验 {v} · N/M=13项共享清单实盘读数</span></div>'
         '<div class="cov-strip">{cells}</div>'
         '<details class="rates"><summary><span class="hint">{k} 端明细表 · 核验方式与缺口 ▾</span></summary>'
         '<table id="rates-table"><tr><th>平台</th><th>核验</th><th>已接</th><th>缺口</th></tr>{rows}</table>'
@@ -2206,12 +2303,13 @@ def write_panel_data_js(snap):
                 ("{:.0f}–{:.0f}%".format((snap.get("evo_rate_ci") or [0, 0])[0]*100,
                                           (snap.get("evo_rate_ci") or [0, 0])[1]*100)
                  if snap.get("evo_rate_ci") else "—")),
-            "knows": "本月 {} 条 · 本季累计 {}/{} · 时间进度 {}% · 剩 {} 天".format(
+            "knows": "本月 {} 条 · 本季累计 {}/{} · 时间进度 {}% · 本季剩 {} 天".format(
                 snap.get("knows_count") if snap.get("knows_count") is not None else "—",
                 _ok.get("current") if _ok.get("current") is not None else "—",
                 _ok.get("target_pct") if _ok.get("target_pct") is not None else "—",
                 snap.get("quarter_time_pct") if snap.get("quarter_time_pct") is not None else "—",
-                snap.get("knows_days_left") if snap.get("knows_days_left") is not None else "—"),
+                ((snap.get("okr") or {}).get("remaining") if (snap.get("okr") or {}).get("remaining") is not None
+                 else (snap.get("knows_days_left") if snap.get("knows_days_left") is not None else "—"))),
             "auto_state": snap.get("auto_state") or "定案",
             "better_state": snap.get("better_state") or "过渡",
             "evo_state": snap.get("evo_state") or "定案",

@@ -47,6 +47,49 @@ FED = os.path.join(os.path.expanduser("[记忆共享中心]"), "脚本中心", "
 LEDGER = os.path.join(CARD_DIR, ".bc_ledger.json")
 INTRUSION_BASE = os.path.join(CARD_DIR, ".intrusion_baseline.json")
 
+# ── 作者域闸三态分账（V2.2.38·端机 G-04/G-05 根治）──────────────────────────
+# 病根：越位闸与真尺闸的依赖（gate0 真值集 / 真尺 A/B 自检件）属发布者域，不随包分发；
+#   而本件随包分发且 flow-read.md B5 明文让端用户跑 --ship ⇒ 装机端恒 ⚠️ 未验证、
+#   bp_causal_ab 直接 FileNotFoundError。端侧问「废弃还是补发」是假二选一：
+#   补发也无意义（真值 targets 指向发布者卡库，端机没有那些卡）。
+# 修法：第三态「⚪ 不适用·作者域」独立分账，⛔混进失败也⛔混进待办（#C0450 三态分账）。
+# 防假绿：⛔拿「文件不在」直接判不适用——作者机误删真值会被静默放行。
+#   判据＝本域凭证台账是否曾见过该依赖（与 step_b2_evidence 凭证制同构）：
+#   见过现缺失 ⇒ ⛔ 判红阻塞；从未见过 ⇒ ⚪ 不适用（本域真值集未建立）。
+AUTHOR_DOMAIN_DEPS = {
+    "gate0_truth": (
+        os.path.join(FED, "scripts", "eval_set.json"),
+        "gate0 33 题真值＝发布者逐题价值判定，⛔随包分发（隐私＋targets 指向发布者卡库）",
+        "自建入口：包内 references/自建33题-答题页-v1.html，逐题勾完落 eval_set.json 即自动转绿"),
+    "gate0_rewrite_ab": (
+        os.path.join(FED, "scripts", "gate0_rewrite_ab.py"),
+        "真尺 A/B 自检件＝作者侧 QA，未纳入 知识联邦引擎-min 分发集",
+        "端侧无需此件：真尺闸在装机域判⚪不适用，⛔不当待办追"),
+}
+AUTHOR_DOMAIN_SEEN = os.path.join(CARD_DIR, ".author_domain_seen.json")
+
+
+def author_domain_gate(key):
+    """返回 (state, msg)：run=依赖在位照常跑 / na=本域从未建立·不适用 / missing=曾在位现缺失·判红。"""
+    path, why, howto = AUTHOR_DOMAIN_DEPS[key]
+    try:
+        seen = json.load(open(AUTHOR_DOMAIN_SEEN, encoding="utf-8"))
+    except Exception:
+        seen = {}
+    if os.path.isfile(path):
+        if not seen.get(key):
+            seen[key] = datetime.date.today().isoformat()
+            try:
+                os.makedirs(CARD_DIR, exist_ok=True)
+                _atomic_dump(AUTHOR_DOMAIN_SEEN, seen)
+            except OSError:
+                pass
+        return "run", ""
+    if seen.get(key):
+        return "missing", ("⛔ 作者域依赖曾在位现缺失（%s 记于 %s）：%s\n   路径：%s\n   ⛔不得静默放行，恢复该件后重跑"
+                           % (key, seen[key], why, path))
+    return "na", ("⚪ 不适用·作者域闸（%s）：%s\n   %s" % (key, why, howto))
+
 
 def _atomic_dump(path, obj):
     tmp = "%s.tmp.%d" % (path, os.getpid())
@@ -221,6 +264,11 @@ def step_ship():
     msgs.append((("✅" if rc == 0 else "⛔") + " 向量增量：" + (line[-1][:100] if line else out.strip()[:80]), rc == 0)); ok &= rc == 0
     rc2, _ = run(["launchctl", "kickstart", "-k", "gui/%d/com.buluotuo.kb-serve" % os.getuid()])
     msgs.append((("✅" if rc2 == 0 else "🟡") + " kb_serve 重启（运行态生效）：rc=%d" % rc2, True))  # 装机端可能无此服务→不判死
+    _st, _why = author_domain_gate("gate0_rewrite_ab")
+    if _st != "run":
+        msgs.append((_why, _st == "na"))
+        ok &= (_st == "na")
+        return msgs, ok
     rc3, out3 = run([py, "gate0_rewrite_ab.py", "--selfcheck"], cwd=os.path.join(FED, "scripts"))
     # 多轮取一致（2026-10-28 实测：同条件三遍恒等 14/21·0.545，但在摘除-还原/serve 重启窗口内读数会漂到 11/21）
     # ⇒ 读数须连跑两遍一致才采信；不一致判红并提示"有并发在改语料"，⛔拿一个不稳定的数当放行凭据
@@ -295,6 +343,9 @@ def step_intrusion(topn=5):
     """越位闸：我的 蓝图卡-* 占住 gate0 既有 33 题（真值=你逐题勾）Top-N 且非该题 target ⇒ 越位。
     只读 eval_set，⛔不改题面不代填真值。用途：放量前的安全尺——越位数上涨说明卡语面与他域题
     重叠，该收窄措辞而不是加卡（2026-10-27 批次2B 实测：BC0007 挤 F-Q12 目标卡至 7 名）。"""
+    _st, _why = author_domain_gate("gate0_truth")
+    if _st != "run":
+        return [(_why, _st == "na")], _st == "na"
     import tempfile
     py = _venv_py(FED)
     if not os.path.isfile(py):

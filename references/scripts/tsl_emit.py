@@ -35,6 +35,33 @@ def _fail(msg: str, code: int = 2) -> int:
     return code
 
 
+def _last_run_ts(cache_root: str, src: str):
+    """从 stamps.log 取本端上次 TSL 运行时刻（无则 None）。
+
+    v0.3（2026-12-04·皮叔令「按推荐处理」·派单卡件 A-A2）：窗口连续化。
+    病源＝钩子每轮注入的 --since 恒为本回合起点，而 L7-1 判据按 Logged 时刻判入窗
+    （tsl_verify.py:384 `if dt < since: continue`）⇒ 记录只在其写入那一轮的窗口内可见，
+    下一轮窗口起点后推即判「本回合无新增」。实测 14:06 写的 4 条记录，
+    14:10/15:12/15:14/15:16 四轮窗口全判红。
+    修法＝窗口取 min(传入 since, 上次运行时刻)，使窗口覆盖「上次 TSL 之后」而非仅本回合。
+    """
+    p = os.path.join(cache_root, "stamps.log")
+    if not os.path.isfile(p):
+        return None
+    last = None
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) >= 2 and ("src=%s" % src) in parts[1]:
+                    # ⛔截断到分钟：stamps.log 记的是 'YYYY-MM-DD HH:MM:SS'，
+                    #   而 tsl_verify 的 --since 校验要求 'YYYY-MM-DD HH:MM'（rc=2 参数错误）。
+                    last = parts[0].strip()[:16]
+    except Exception:
+        return None
+    return last or None
+
+
 def emit(session_id: str, since: str, bundle_id: str = "", src: str = "unknown",
          config_root: str = "", check_only: bool = False) -> int:
     root = os.path.abspath(os.path.expanduser(config_root)) if config_root else tr.config_root()
@@ -65,6 +92,11 @@ def emit(session_id: str, since: str, bundle_id: str = "", src: str = "unknown",
         return _fail("round bundle_id 为空")
     round_path = tr.round_path(root, session_id)
     cache = tr.cache_root(root)
+    # v0.3 窗口连续化：取 min(传入 since, 上次运行时刻)，使窗口覆盖「上次 TSL 之后」。
+    # ⛔只放宽不放宽过头：min 保证窗口不早于上次运行，也不早于调用方要求的起点。
+    _last = _last_run_ts(cache, src)
+    if _last and _last < since:
+        since = _last
     env = dict(os.environ)
     env.update({
         "TSL_CONFIG_ROOT": root,

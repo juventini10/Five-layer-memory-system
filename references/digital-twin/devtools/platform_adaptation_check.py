@@ -163,7 +163,7 @@ SSOT = os.path.expanduser(
     # 2026-10-09 Trae CN 修：原指 脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md——
     # 该脚本中心镜像目录已缺失（读取恒失败→documented_rate 恒 None→对账静默跳过=假绿根因）。
     # 改指 canonical 真源（与 panel_snapshot.py 同款·与 04 frontmatter"SSOT 路径已同步指向本文件"声明一致）。
-    "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
+    "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
 )
 LOG = os.path.expanduser(
     "[记忆共享中心]/脚本中心/logs/platform_adaptation_check.log"
@@ -1838,6 +1838,14 @@ def absorb_scan(src_key):
 
 def _absorb_selftest():
     """出厂夹具（§3.0·5）：正例抓缺口/不误伤/归属正确 + 变异承重自证（T4）。"""
+    # 自测埋点隔离（2026-12-06 统一机制·承 guard_invocation_logger v1.2）：本件 __main__ 的 finally
+    #   调 _guard_log_exit() 写 guard_invocations 台账（缺省 hook_auto），消费侧
+    #   记忆蒸馏/evolution_deviation.py L779-780 以 trigger_source=="hook_auto" 计愿景①分子、
+    #   _total 计所有行 ⇒ 自测每跑一次分子分母同增＝读数偏乐观。此处把埋点台账重定向到临时目录：
+    #   ⛔碰真台账、⛔不靠 --source 取值域拒绝（不产生 logger 失败）。不设该 env 时生产落点逐字不变；
+    #   自测内子进程 env 由 os.environ 派生 ⇒ 一处顶置覆盖全部再起进程。
+    import tempfile as _tf_inj
+    os.environ["GUARD_INVOCATION_DIR"] = os.path.join(_tf_inj.gettempdir(), "guard_invocations_selftest")
     import tempfile, io, contextlib
     ok = fail = 0
     fixture = """| Hook 脚本 | Qoder Desktop | Alpha | Beta | Gamma |
@@ -1921,7 +1929,7 @@ def check_retired(ledger_path=None, home=None, doc_path=None, verbose=True):
             print("  " + msg)
         return 1
     doc = doc_path or os.path.join(
-        home, "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md")
+        home, "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/04-跨端接入指南.md")
     doctxt = ""
     try:
         doctxt = open(doc, encoding="utf-8").read()
@@ -2028,6 +2036,14 @@ def check_retired(ledger_path=None, home=None, doc_path=None, verbose=True):
 
 def _retired_selftest():
     """出厂夹具（§3.9 判据完备性：每个红灯分支都要有能置假的用例·R5 变异自证）。"""
+    # 自测埋点隔离（2026-12-06 统一机制·承 guard_invocation_logger v1.2）：本件 __main__ 的 finally
+    #   调 _guard_log_exit() 写 guard_invocations 台账（缺省 hook_auto），消费侧
+    #   记忆蒸馏/evolution_deviation.py L779-780 以 trigger_source=="hook_auto" 计愿景①分子、
+    #   _total 计所有行 ⇒ 自测每跑一次分子分母同增＝读数偏乐观。此处把埋点台账重定向到临时目录：
+    #   ⛔碰真台账、⛔不靠 --source 取值域拒绝（不产生 logger 失败）。不设该 env 时生产落点逐字不变；
+    #   自测内子进程 env 由 os.environ 派生 ⇒ 一处顶置覆盖全部再起进程。
+    import tempfile as _tf_inj
+    os.environ["GUARD_INVOCATION_DIR"] = os.path.join(_tf_inj.gettempdir(), "guard_invocations_selftest")
     import tempfile
     import shutil as _sh
     ok = 0
@@ -2091,6 +2107,8 @@ def main():
                     help="禁设台账独立核查（2026-10-10 §二·廿一 机制化·rc≠0=复活/破形/漂移）")
     ap.add_argument("--retired-selftest", action="store_true",
                     help="check_retired 出厂夹具+变异自证（R1-R5·含『缺账必红』承重）")
+    ap.add_argument("--self-test", action="store_true", dest="self_test_all",
+                    help="统一自测口：一次跑完 absorb＋retired 两组出厂夹具（接 guard_selftest_check 发现面）")
     args = ap.parse_args()
     args.src = SRC_ALIASES.get(args.src, args.src)
 
@@ -2100,6 +2118,13 @@ def main():
         return absorb_scan(args.absorb)
     if args.retired_selftest:
         return 0 if _retired_selftest() else 1
+    if args.self_test_all:
+        # 统一自测口（2026-12-06 B-2 同族接线）：聚合器 discover 每文件只执行**一个**旗，
+        #   而本件原有两旗（--absorb-selftest / --retired-selftest）——只挑其一＝另一组永远
+        #   不被消费＝半个假绿。故本旗把两组都跑，rc 任一组红即非 0。原两旗保留（生产/文档零变化）。
+        r1 = _absorb_selftest()
+        r2 = 0 if _retired_selftest() else 1
+        return 0 if (r1 == 0 and r2 == 0) else 1
     if args.retired:
         return 1 if check_retired() else 0
     _rp = check_retired()
@@ -2328,6 +2353,17 @@ def main():
 
 if __name__ == "__main__":
     _rc = 0
+    # 自测口与钩子口分离（2026-12-06·照 card_id_guard 先例）：下方「检红 rc 归 0」是 Stop 钩子
+    #   的 fail-open 平台契约，⛔动一字；但 --self-test/--absorb-selftest/--retired-selftest 是
+    #   人工/聚合器口，红必须回真 rc——否则本件自测再怎么红，聚合器按 rc 判都读成绿（假绿）。
+    _SELFTEST_RUN = any(a in sys.argv for a in ("--self-test", "--absorb-selftest", "--retired-selftest"))
+    if _SELFTEST_RUN:  # 2026-12-06 补漏（Stop 家族体检·B-2 同族接线）：埋点重定向原先只在自测函数
+        #   内部设，实测「自测口 + main 早崩」仍向真台账灌 1 行 hook_auto（跑前/跑后计数差=1，
+        #   跑通版差=0）——把顶置提到 __main__ 的自测判定处，覆盖整条自测路径含早崩；
+        #   ⛔钩子口不设（无自测旗时 env 不出现，缺省落点表达式逐字不变＝生产零变化）。
+        import tempfile as _tf_inj2
+        os.environ.setdefault("GUARD_INVOCATION_DIR", os.path.join(
+            _tf_inj2.gettempdir(), "guard_invocations_selftest"))
     try:
         _rc = main()
     except SystemExit as _e:
@@ -2341,11 +2377,15 @@ if __name__ == "__main__":
         #   单写入点现状：SSOT 自动写入仅 qoder-cn 一端(settings.json --src qoder-cn --fix)带 --fix，他端只检不写。
         #   fix_ssot_rate 现已加跨平台锁(2026-11-05)，扩多端 --fix 的并发丢更新前置已解除；
         #   ⚠️是否放开他端 --fix 属未决设计项(见任务卡/FU-244·涉多端并发写 SSOT 与 install 台账 sha)，待你裁。
-        if _rc == 1:
+        if _rc == 1 and not _SELFTEST_RUN:
             _rc = 0
 
-    except Exception:
+    except Exception as _e_crash:
         _rc = 0
+        if _SELFTEST_RUN:
+            # 真崩与判红可区分：钩子口照旧 fail-open 退 0；自测口显形并非 0（⛔把崩读成绿）
+            print("\u26d4 platform_adaptation_check 自测异常退出（非判红·是真崩）：%r" % (_e_crash,))
+            _rc = 1
     finally:
         _guard_log_exit(_rc)
     sys.exit(_rc)

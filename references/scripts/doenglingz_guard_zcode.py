@@ -23,6 +23,7 @@ except Exception: pass
 import os
 import re
 import json
+import tempfile
 import sys
 from datetime import datetime
 
@@ -30,7 +31,7 @@ CONFIG_DEFAULT = os.path.expanduser("~/.zcode/cli/config.json")
 _WB_ROOT = os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")  # 台账统一根·三段对齐共脚本 DOENGLINGZ>WORKBUDDY>~/.workbuddy（2026-10-06 PAT-081 验证卡·读写同根防串他端旧账）
 STATE_DEFAULT = os.path.join(_WB_ROOT, "doenglingz_guard_state_zcode.json")
 INJECT_STATE = os.path.join(_WB_ROOT, "doenglingz_inject_state.json")   # 与 doenglingz_inject_prompt.py 实盘落点对齐（W1 触发台账）
-W1_WATERMARK = "/tmp/doenglingz_guard_w1_watermark.txt"  # 已检查的 w1 触发水位线
+W1_WATERMARK = os.path.join(tempfile.gettempdir(), "doenglingz_guard_w1_watermark.txt")  # v1.x·2026-12-12 /tmp 归一（水位线随系统临时目录）  # 已检查的 w1 触发水位线
 W1_PROOF = "童灵上岗"  # 行为契约自证词（v1.3 契约注入要求回复含此行）
 
 # ── 红区六类硬关键词（02规范§二·不可逆+影响身份；与 doenglingz_guard.py QoderCN 同源）──

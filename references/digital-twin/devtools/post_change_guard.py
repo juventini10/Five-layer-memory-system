@@ -357,6 +357,15 @@ def find_rule(trigger_filename):
 
 def self_test():
     results = []
+    # 自测埋点隔离（2026-12-06 统一机制·承 guard_invocation_logger v1.2）：本件 __main__ 的 finally
+    #   调 _guard_log_exit() 写 guard_invocations 台账（缺省 hook_auto），消费侧
+    #   记忆蒸馏/evolution_deviation.py L779-780 以 trigger_source=="hook_auto" 计愿景①分子、
+    #   _total 计所有行 ⇒ 自测每跑一次分子分母同增＝读数偏乐观。此处把埋点台账重定向到临时目录：
+    #   ⛔碰真台账、⛔不靠 --source 取值域拒绝（不产生 logger 失败）。不设该 env 时生产落点逐字不变；
+    #   自测内子进程 env 由 os.environ 派生 ⇒ 一处顶置覆盖全部再起进程。
+    import tempfile as _tf_inj
+    os.environ["GUARD_INVOCATION_DIR"] = os.path.join(_tf_inj.gettempdir(), "guard_invocations_selftest")
+
 
     def case(name, ok, detail=""):
         results.append((name, ok, detail))

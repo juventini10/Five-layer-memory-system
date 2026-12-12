@@ -340,7 +340,7 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
 
 2. **处理step5未覆盖的文件**
    - CORE.md：从旧文件或 `问卷答案汇总.md` 提取Q1-Q7数据，按v1.0格式重写
-   - SHADOW.md：从旧文件提取Q29-Q30数据，按v1.0格式重写  
+   - SHADOW.md：从旧文件提取Q29-Q30数据，按v1.0格式重写（🔒 必含 `## 📋 日报联动⚠️记录` 段·见 7.5b-3 生成契约）
    - 摘要版：从旧文件提取认知层/行为层/协作契约三张表，按v1.0格式重写
    - 动态状态快照：按 `references/templates/情境层-动态状态快照.md` 重写（沿用旧数据）
 
@@ -390,6 +390,14 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
    | 摘要版 | `references/templates/用户基本规则-摘要版.md` | 认知层表(Q8-Q17) + 行为层表(Q18-Q23) + 协作契约表(Q31-Q33) |
 
    CORE.md / SHADOW.md / 动态状态快照 直接从数据提取生成，不使用模板。
+
+   > 🔒 **SHADOW.md 生成契约（V2.2.38·端机 G-01 根治·⛔不可省）**：无论走哪条生成路径，
+   > 产出的 SHADOW.md **必须含二级标题段 `## 📋 日报联动⚠️记录`**（前缀 `## 📋 日报联动` 即可命中）。
+   > 判据源＝`数字分身/devtools/shadow_append.py` 的 `ANCHOR_PREFIX`：该件是 daily-buddy
+   > 机械睡眠闸明载必走的唯一 SHADOW 写入口，缺该段即 exit 3 拒写、潜意识层写入管线静默停摆。
+   > 生成后自检一行：`grep -c "^## 📋 日报联动" "<记忆中心>/潜意识层/SHADOW.md"` 必须 ≥1。
+   > 兜底：写入口 v1.1.0 起对缺锚点会文末追加该段再插入（append-only·既有条目零改动），
+   > 但⛔以兜底替代生成契约——生成面就位才是源头堵（#C321 源头堵加链兜底）。
 
 3. **情境层数据确认（Q24-Q28）**
 
@@ -456,7 +464,7 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
 | Agent B 盲审 | ✅ 独立通过 |
 | 总体状态 | ✅ 就绪 |
 
-> 记忆系统名称：五层记忆系统 布洛陀 2.2.36
+> 记忆系统名称：五层记忆系统 布洛陀 2.2.38
 > 安装时间：YYYY-MM-DD
 
 ---

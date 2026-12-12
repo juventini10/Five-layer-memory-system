@@ -29,7 +29,7 @@ source: self-built
 upstream: self(主源·本目录)
 modifiable: true
 requires_twin_on_duty: true
-version: "4.23.3"
+version: "4.23.8"
 license: MIT
 complies_with: 文件格式规范(⛔本处不写版本号·以源 frontmatter 为唯一真相源=#142·2026-09-05批5清零#2148滞后:曾写v2.0.0而源实盘v2.4.0)
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -343,6 +343,10 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 - [记忆共享中心]/技能配置/{name}(references/eval-set.md dependencies path 解析约定)
 - [记忆共享中心]/技能配置/xxx(scripts/check_cured_snapshot.py docstring 路径解析示例)
+- [记忆共享中心]/脚本中心/symlink_guard.sh（作者侧件·未随本安装包分发）
+- [记忆共享中心]/脚本中心/skills_relink.py
+- [记忆共享中心]/脚本中心/tests/test_pack_completeness_noise.py（作者侧件·未随本安装包分发）
+- [记忆共享中心]/脚本中心/relocate_rules.py（作者侧件·未随本安装包分发）
 
 > **运行时产物不入包**（v4.21.0·独立审查 P2 实锤：包内曾有 __pycache__/.pytest_cache/.advisory_history.jsonl 1.05MB/.finalize_last_run.json 无归属声明）：`scripts/__pycache__/`、`.pytest_cache/`、`scripts/.phaseX_last_run.json`、`scripts/.advisory_history.jsonl`、`scripts/.finalize_last_run.json` 均为**运行时状态**，由发布裁剪剔除（`clock_loop_strip.py`）——⛔DO NOT 当作交付件入索引或版本台账。
 

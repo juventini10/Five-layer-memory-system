@@ -360,7 +360,13 @@ def normalize(d):
 
 def rel_to_archive(p):
     try:
-        return os.path.relpath(os.path.realpath(p), ARCHIVE)
+        # v1.2（2026-12-12 WB端反馈#12 第四项·Windows 夹具定谳·见 self-test T10/T11/MUT4）：
+        # 端侧口径「rel 由 / 拆分·两侧同形·判据成立」只在 POSIX 成立——本函数走
+        # os.path.relpath(realpath(p), ARCHIVE)，Windows 下产出反斜杠 rel，判据③ 的
+        # `rel.split("/")[0]` / `rel.startswith(d + "/")` 对反斜杠 rel 全体失效
+        # ⇒ 被 DOMAINS 覆盖的目录被误报「地图外盲区」（假红·非静默）。故出口归一 POSIX 斜杠。
+        # normpath 折叠 + replace 统一斜杠；POSIX 行为不变（normpath 对已归一相对路径幂等）。
+        return os.path.normpath(os.path.relpath(os.path.realpath(p), ARCHIVE)).replace("\\", "/")
     except ValueError:
         return p
 
@@ -466,7 +472,7 @@ def audit():
         if rel in DOMAINS or rel.split("/")[0] in dom_heads:
             continue
         # 已被真源某条覆盖（含多段路径）？
-        if any(rel == d or rel.startswith(d + "/") or d.startswith(rel + "/")
+        if any(rel == d or rel.startswith(d + "/") or d.startswith(rel + "/")  # rel 已 normpath+斜杠归一（rel_to_archive 出口）·两侧同形
                for d in DOMAINS):
             continue
         problems.append(
@@ -659,6 +665,49 @@ def self_test():
         shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
         shutil.rmtree(nest, ignore_errors=True)
         shutil.rmtree(os.path.dirname(os.path.dirname(mirror_probe)), ignore_errors=True)
+
+    # ── v1.2 Windows 模拟夹具（WB端反馈#12 第四项·A5 定谳）──
+    # 定谳：端侧「不是 bug」的口径只在 POSIX 成立。Windows 下 rel_to_archive 产出反斜杠 rel，
+    # 判据③ 对被 DOMAINS 覆盖的目录误报盲区（T11 实证）⇒ 真 bug（假红族·非静默失效）。
+    # 模拟边界：os.path→ntpath 纯字符串语义；真实 Windows fs 行为未模拟（本机 POSIX·如实标注）。
+    _arch_backup = ARCHIVE
+    _old_path = os.path
+    try:
+        os.path = __import__("ntpath")
+        globals()["ARCHIVE"] = "C:\\Users\\u\\MC"
+        _rel = rel_to_archive("C:\\Users\\u\\MC\\数字分身\\scripts")
+        verdict("T10 [Win模拟] rel_to_archive 反斜杠路径 → POSIX 斜杠 rel（修复后行为）",
+                _rel == "数字分身/scripts", "实得 %r" % _rel)
+    finally:
+        os.path = _old_path
+        globals()["ARCHIVE"] = _arch_backup
+    _rel_back = "数字分身\\scripts"  # 修复前 Windows rel_to_archive 的产出形态
+    _heads = {x.split("/")[0] for x in DOMAINS}
+    _mis = (not (_rel_back in DOMAINS or _rel_back.split("/")[0] in _heads)) and not any(
+        _rel_back == d or _rel_back.startswith(d + "/") or d.startswith(_rel_back + "/")
+        for d in DOMAINS)
+    verdict("T11 [Win模拟] 反斜杠 rel 令判据③把被覆盖目录误报为盲区（病灶定谳·非口径豁免）",
+            _mis is True, "实得 %s" % _mis)
+    # MUT4：rel_to_archive 退回旧实现（无归一）⇒ T10 同形状必须翻红（变异可杀·修复承重）
+    _orig_rta = globals()["rel_to_archive"]
+
+    def _legacy_rta(p):
+        try:
+            return os.path.relpath(os.path.realpath(p), ARCHIVE)
+        except ValueError:
+            return p
+    globals()["rel_to_archive"] = _legacy_rta
+    _old_path = os.path
+    try:
+        os.path = __import__("ntpath")
+        globals()["ARCHIVE"] = "C:\\Users\\u\\MC"
+        _rel_mut = rel_to_archive("C:\\Users\\u\\MC\\数字分身\\scripts")
+        verdict("MUT4 [Win模拟] rel_to_archive 退回旧形态 → 反斜杠 rel 复现（修复承重）",
+                _rel_mut == "数字分身\\scripts", "实得 %r" % _rel_mut)
+    finally:
+        os.path = _old_path
+        globals()["rel_to_archive"] = _orig_rta
+        globals()["ARCHIVE"] = _arch_backup
 
     print("[self-test] 判定: %s（%d 通过 / %d 失败）"
           % ("✅ PASS" if not fail else "⛔ FAIL", ok, fail))

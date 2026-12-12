@@ -63,12 +63,31 @@ if (-not $PyExe) {
 }
 if (-not (Test-Path $Scheduler)) { Write-Host "❌ 执行体不存在: $Scheduler（确认装机落点/DISTILL_SCHED_MC）" -ForegroundColor Red; exit 1 }
 
+# 2026-12-06 端机反馈 N-10：注册前预检执行体依赖——runtime_paths 声明可及性。
+#   执行体 distillation_scheduler.py 经 rp() 取路径；声明不可及 ⇒ State=Ready 但每次
+#   运行必 DeclNotFound（用户端实测 rc=1）——无告警空转比不注册更坏。
+$CfgRoot = $env:DOENGLINGZ_CONFIG_DIR
+if (-not $CfgRoot) { $CfgRoot = $env:WORKBUDDY_CONFIG_DIR }
+$RpCands = @()
+if ($CfgRoot) { $RpCands += (Join-Path $CfgRoot 'doenglingz\runtime_paths.json') }
+$RpCands += (Join-Path $MC '脚本中心\runtime_paths.json')
+$Rp = $RpCands | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $Rp) {
+    Write-Host "❌ 未找到 runtime_paths 运行路径声明（已查：$($RpCands -join ' | ')）" -ForegroundColor Red
+    Write-Host "   执行体必然失败，注册中止（先跑安装器生成声明，或修复脚本中心镜像后重试）。" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "=== 蒸馏调度月拍守护 Task Scheduler 注册 ===" -ForegroundColor Cyan
 Write-Host "任务名称: $TaskName"
 Write-Host "python:   $PyExe"
 Write-Host "执行体:   $Scheduler"
 
-$action = New-ScheduledTaskAction -Execute $PyExe -Argument "`"$Scheduler`""
+# 2026-12-06 N-10：计划任务本身无 env 面 —— 用 powershell 包装注入声明 env
+#   （env 优先级最高·指向配置根单源；脚本中心镜像为无 env 场景的兜底档）。
+$Inner = "`$env:BULUOTUO_RUNTIME_PATHS='$Rp'; `$env:MSYS_NO_PATHCONV='1'; & '$PyExe' '$Scheduler'"
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument ('-NoProfile -ExecutionPolicy Bypass -Command "' + $Inner + '"')
 
 # 触发：开机+登录即注册 + 每日 8:30 起每 24h 重复（等价 mac StartInterval 86400；调度器幂等静默）
 $daily = New-ScheduledTaskTrigger -Daily -At 8:30am
@@ -94,13 +113,24 @@ try {
     Register-ScheduledTask -TaskName $TaskName -Description $TaskDesc -Action $action -Trigger $triggers -Settings $settings -Principal $principal -Force | Out-Null
     Write-Host "✅ 已注册: $TaskName" -ForegroundColor Green
     Start-ScheduledTask -TaskName $TaskName
-    Start-Sleep -Seconds 3
+    Start-Sleep -Seconds 6
     $task = Get-ScheduledTask -TaskName $TaskName
     $info = $task | Get-ScheduledTaskInfo
+    $code = [int64]$info.LastTaskResult
     Write-Host "当前状态: $($task.State)" -ForegroundColor Cyan
-    Write-Host "上次运行结果: 0x$('{0:X}' -f $info.LastTaskResult)"
-    if ("$($task.State)" -ne 'Running') {
-        Write-Host "🟡 已注册但 state=$($task.State)——沙箱/受限环境可复核 Get-ScheduledTask，不谎称绿"
+    Write-Host "上次运行结果: 0x$('{0:X}' -f $code)"
+    # 2026-12-06 N-10：注册成功 != 执行体可跑。首跑非 0（0x41301=267009=仍在运行除外）
+    #   即撤销任务并退非零——⛔不留 State=Ready 的空转任务。
+    if ($code -ne 0 -and $code -ne 267009) {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+        Write-Host "❌ 执行体自检失败（LastTaskResult=0x$('{0:X}' -f $code)）；任务已撤销。" -ForegroundColor Red
+        Write-Host "   请检查：$Rp 的键是否齐 / 蒸馏中心.md 是否存在 / 执行体依赖。" -ForegroundColor Red
+        exit 1
+    }
+    if ($code -eq 0) {
+        Write-Host "✅ 执行体首跑通过（LastTaskResult=0）" -ForegroundColor Green
+    } else {
+        Write-Host "🟡 任务仍在运行（0x41301），稍后用 Get-ScheduledTaskInfo 复核 LastTaskResult=0" -ForegroundColor Yellow
     }
     Write-Host "=== 验证方法 ===" -ForegroundColor Cyan
     Write-Host "1. 状态: Get-ScheduledTask -TaskName $TaskName | Get-ScheduledTaskInfo"

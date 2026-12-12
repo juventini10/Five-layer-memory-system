@@ -54,7 +54,13 @@ __version__ = "v1.8"  # v1.8（2026-11-29·全端单生产者）：所有端 Sto
 #      无 session_id 的宿主退回全局最新行（向后兼容）
 #   ③ VERIFY try 链：同目录自推导 → 作者侧 → 包部署面（用户侧 devtools 与本件同落点）
 HOME = os.path.expanduser("~")
-STAMPS = os.environ.get("TSL_STAMPS") or os.path.join(HOME, ".cache", "tsl_verify", "stamps.log")  # 2026-11-03 补测试缝（对齐 TSL_VERIFY_CACHE 先例·守卫规范 §3.9「自测须可整根重定向缓存根」）：原硬编码致 --self-test 与真盘 ~/.cache 耦合，单跑 8/8 而聚合器跑 7/8（不可复现的自测=没有自测）
+# v1.9（2026-12-05·Qoder Desktop·皮叔令「符合愿景去根治」·§二·六十三 认账台账不得落缓存）：
+#   stamps.log 承担认账职责——tsl_emit 的窗口连续化读它算 since（_last_run_ts），
+#   清缓存即丢窗口锚 ⇒ 窗口计算错 ⇒ L5/L7 判据整体失真。改落被操作对象同目录（本端配置根），
+#   env TSL_STAMPS 覆盖仍优先（判据2）。⛔不用 _END_ROOT（定义在下方·顺序依赖会 NameError）。
+STAMPS = os.environ.get("TSL_STAMPS") or os.path.join(
+    os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.join(HOME, ".qoder"), "tsl_stamps.log")
+    # 2026-11-03 补测试缝（对齐 TSL_VERIFY_CACHE 先例·守卫规范 §3.9 自测须可整根重定向）：TSL_VERIFY_CACHE 先例·守卫规范 §3.9「自测须可整根重定向缓存根」）：原硬编码致 --self-te
 OUT = os.environ.get("TSL_TREE_OUT") or os.path.join(HOME, ".workbuddy", "tsl_last_tree.md")
 VERIFY_CANDIDATES = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "tsl_verify.py"),
@@ -446,6 +452,76 @@ def _self_test():
                              capture_output=True, text=True, timeout=60, env=qenv, cwd=tmp)
         ck("E5 Qoder CN 缺树只告警不产新树", qr2.returncode == 0 and '"alarm": true' in (qr2.stdout or "")
            and json.load(open(qrp, encoding="utf-8"))["stamp"] == "deadbeef")
+        # —— E6 链上形态 E2E（2026-12-06 批 A·§3.0·5）：只喂 manifest #16 的三个 env，
+        #    ⛔不用 TSL_* 内部隔离缝 ⇒ 路径全走活体推导（_END_ROOT / config_root / hook_ran_path），
+        #    并断言**副作用认账件** tsl_tree_hook_ran.<sid>.json 落盘（E1/E4/E5 只断 stdout）。
+        croot = os.path.join(tmp, "chain_root")
+        os.makedirs(croot, exist_ok=True)
+        csid = "chain-e2e-sid"
+        cstamp = "cafe1234"
+        with open(os.path.join(croot, "doenglingz_inject_state.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"),
+                                "session_id": csid, "d_tier": "D3"}) + "\n")
+        _tr.atomic_write_json(os.path.join(croot, "tsl_round.%s.json" % _tr._safe_sid(csid)),
+                              {"round_id": "chain-b1", "session_id": csid, "bundle_id": "chain-b1",
+                               "since": "2026-12-06 00:00", "stamp": cstamp,
+                               "full_stdout": "🧾 TSL 机械核验 chain\n├─ L0 链上形态\n",
+                               "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+        cenv = dict(os.environ, DOENGLINGZ_CONFIG_DIR=croot, WORKBUDDY_CONFIG_DIR=croot,
+                    TSL_CONFIG_ROOT=croot)   # 独立构造：⛔复用 env/qenv（会带进 TSL_* 隔离缝＝测不到推导腿）
+        cran = os.path.join(croot, "tsl_tree_hook_ran.%s.json" % _tr._safe_sid(csid))
+        ctp = _mk_transcript("🧾 TSL 机械核验 chain\n├─ L0 链上形态\n🔏 TSL-stamp " + cstamp, "chain-body")
+        cr = subprocess.run([_s.executable, me],
+                            input=json.dumps({"session_id": csid, "transcript_path": ctp,
+                                              "last_assistant_message": "链上形态回合"}, ensure_ascii=False),
+                            capture_output=True, text=True, timeout=120, env=cenv, cwd=tmp)
+        ran = {}
+        if os.path.isfile(cran):
+            try:
+                ran = json.load(open(cran, encoding="utf-8"))
+            except Exception:
+                ran = {}
+        ck("E6 链上三env形态·载荷被读+sid解析+ran落账",
+           cr.returncode == 0 and ran.get("sid") == csid and ran.get("stamp") == cstamp,
+           "rc=%d ran_sid=%s ran_stamp=%s out=%s" % (
+               cr.returncode, ran.get("sid"), ran.get("stamp"), (cr.stdout or "")[:90]))
+        # —— M1 入口突变验牙（§3.9 出厂红线）：把 _read_payload 的 stdin 读取腿改坏，
+        #    现取活体源码写临时突变副本，用 E6 同一把尺子跑，断言必红（锚点未命中亦判红）。
+        _src = open(me, encoding="utf-8").read()
+        _anchor = "return json.loads(sys.stdin.read" + "() or \"{}\")"
+        if _src.count(_anchor) != 1:
+            ck("M1 入口突变验牙(stdin读取腿改坏→E6必红)", False,
+               "锚点未命中(count=%d)" % _src.count(_anchor))
+            print("MUT:FAIL")
+        else:
+            _mmp = os.path.join(tmp, "mutant_entry.py")
+            with open(_mmp, "w", encoding="utf-8") as f:
+                f.write(_src.replace(_anchor, "return " + "{}"))
+            mroot = os.path.join(tmp, "chain_root_mut")
+            os.makedirs(mroot, exist_ok=True)
+            with open(os.path.join(mroot, "doenglingz_inject_state.json"), "w", encoding="utf-8") as f:
+                f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"),
+                                    "session_id": csid, "d_tier": "D3"}) + "\n")
+            mran = os.path.join(mroot, "tsl_tree_hook_ran.%s.json" % _tr._safe_sid(csid))
+            # 突变副本住临时目录 ⇒ 本件 _HERE 自补路够不到同目录的 tsl_round，
+            #   实测突变体 ModuleNotFoundError rc=1（红错原因＝假牙）。补 PYTHONPATH 让
+            #   突变体与正例的唯一差异只剩被改坏那行。
+            _mpp = os.path.dirname(os.path.realpath(me))
+            mr = subprocess.run([_s.executable, _mmp],
+                                input=json.dumps({"session_id": csid, "transcript_path": ctp}, ensure_ascii=False),
+                                capture_output=True, text=True, timeout=120,
+                                env=dict(os.environ, DOENGLINGZ_CONFIG_DIR=mroot,
+                                         WORKBUDDY_CONFIG_DIR=mroot, TSL_CONFIG_ROOT=mroot,
+                                         PYTHONPATH=_mpp + (os.pathsep + os.environ["PYTHONPATH"]
+                                                             if os.environ.get("PYTHONPATH") else "")),
+                                cwd=tmp)
+            _mred = (not (mr.returncode == 0 and os.path.isfile(mran))
+                     and "ModuleNotFoundError" not in (mr.stderr or ""))
+            ck("M1 入口突变验牙(stdin读取腿改坏→E6必红)", _mred,
+               "突变体 rc=%d ran落账=%s err=%s out=%s" % (
+                   mr.returncode, os.path.isfile(mran),
+                   (mr.stderr or "")[-60:].replace("\n", " "), (mr.stdout or "")[:60]))
+            print("MUT:OK" if _mred else "MUT:FAIL")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("[tsl_tree_hook self-test] %d/%d 通过（跳过 %d）" % (ok, ok + fail, skip))

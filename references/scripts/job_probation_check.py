@@ -15,6 +15,12 @@
   python3 job_probation_check.py --stats          # 输出所有岗位的统计摘要
 
 v1.9（2026-09-28·童灵收口）：stats/report 实时计算后把 stats 快照写回 JSON（读后写回·幂等·变了才写）——消 record 动作之外的台账数据修正（如 actor 修正）留下的过期缓存旁路假信号（JOB-004 实证：旁路直读 rejection_rate=100%·官方读数路径 calc_stats 实时重算本无恙）。
+
+v2.0（2026-12-10·Trae CN·皮叔令「符合愿景最优解处理」）：期满两岗假绿根治，三处口径修复——
+  ① 补回 MIN_DECISIONS=10 样本闸（09 表 v1.11 记载曾有·现行逻辑丢失→0/1 笔也判「建议转正」）；
+  ② 判闸改用 calc_window_stats 窗口口径（原全史口径把上一级灰度成绩算进新等级：JOB-001 显 34 笔·窗口实 4 笔）；
+  ③ 排除 is_governance 决策＋落地 conversion_criteria.quality 的 actor×outcome 验真（0% 需 ge 真推翻=0 且 ge 亲认正面>0）。
+  stats --json 新增 window_total/window_rate/window_ge_approved/sample_ok/verified/days_left 字段，total/rejection_rate 保留为全史对照。
 """
 # Win console UTF-8 guard (auto by clock-loop 1.7.2)
 try:
@@ -23,12 +29,16 @@ except Exception: pass
 
 import json
 import os
+import re
 import sys
 import argparse
 from datetime import datetime, timedelta
 
 LEDGER_PATH = os.path.expanduser("[记忆共享中心]/数字分身/job_probation_ledger.json")
 REJECTION_THRESHOLD = 15.0  # 推翻率阈值<15%可转正
+# v2.0（2026-12-10 补回样本闸）：09 表 v1.11 记录的 MIN_DECISIONS=10 在后续改版中丢失，
+# 现行逻辑对 total=0/1 的岗位同样输出「建议转正」＝零样本假绿（JOB-001/JOB-007 期满实证）。
+MIN_DECISIONS = 10
 
 
 def load_ledger():
@@ -79,6 +89,59 @@ def calc_stats(job):
     }
 
 
+def calc_window_stats(job):
+    """v2.0（2026-12-10）：试用窗口内的质量样本。三处口径根治——
+
+    ① 只统计 probation_start~probation_end 窗口内决策：全史口径会把上一级灰度期
+       的成绩算进新等级（JOB-001 L1 段转正账混进 L2 灰度，34 笔 vs 窗口 4 笔）。
+    ② 排除 is_governance=true 的决策：上岗批准/开闸/延期这类「岗位自身治理裁决」
+       不是质量样本，计入等于用「开了这个岗」证明「这个岗干得好」（JOB-007 唯一
+       一笔样本就是它自己的上岗批准）。
+    ③ 推翻率只计 actor!=self 的响应，并输出 ge×approved 亲认正面样本数，供
+       conversion_criteria.quality 的验真条款判过闸（0% 需 ge 真推翻=0 且 ge 亲认>0）。
+    """
+    start = job.get('probation_start', '') or ''
+    end = job.get('probation_end', '') or ''
+    inwin = []
+    gov_skipped = 0
+    for d in job.get('decisions', []):
+        dt = d.get('date', '')
+        if start and dt < start:
+            continue
+        if end and dt > end:
+            continue
+        if d.get('is_governance'):
+            gov_skipped += 1
+            continue
+        inwin.append(d)
+
+    n = len(inwin)
+    rejected = sum(1 for d in inwin if d.get('response') == 'rejected')
+    modified = sum(1 for d in inwin if d.get('response') == 'modified')
+    questioned = sum(1 for d in inwin if d.get('response') == 'questioned')
+    approved = sum(1 for d in inwin if d.get('response') == 'approved')
+    self_corrected = sum(1 for d in inwin
+                         if d.get('response') in ('rejected', 'modified', 'questioned')
+                         and d.get('actor') == 'self')
+    overruled = rejected + modified + questioned - self_corrected
+    ge_approved = sum(1 for d in inwin
+                      if d.get('response') == 'approved' and d.get('actor') != 'self')
+    rate = round(overruled / n * 100, 1) if n else 0.0
+    return {
+        'n': n,
+        'approved': approved,
+        'ge_approved': ge_approved,
+        'overruled': overruled,
+        'self_corrected': self_corrected,
+        'rejection_rate': rate,
+        'governance_skipped': gov_skipped,
+        'sample_ok': n >= MIN_DECISIONS,
+        # 验真条款（09 表 v1.24）：0% 只在「ge 真推翻=0」且「ge 亲认正面>0」同时成立时算过闸
+        'verified': (overruled == 0 and ge_approved > 0),
+        'window': '%s~%s' % (start or '?', end or '?'),
+    }
+
+
 def refresh_stats_snapshot(job):
     """v1.9·stats快照读后写回（幂等）：实时算完与 JSON 内缓存比对，变了才更新。
     根因修：record 路径写回快照，但 record 之外的台账数据修正（如 actor 修正）会让
@@ -103,20 +166,29 @@ def is_probation_expired(job):
         return False
 
 
-def get_conversion_recommendation(stats):
-    """根据统计数据给出转正建议"""
-    if stats['total'] == 0:
-        return "⏳ 试用期内无决策记录，无法评估（建议延长试用期或人工评估）"
-    if stats['rejection_rate'] < REJECTION_THRESHOLD:
-        return f"✅ 建议转正（推翻率{stats['rejection_rate']}%<{REJECTION_THRESHOLD}%阈值）"
-    else:
-        return f"⚠️ 建议延长试用期或降级（推翻率{stats['rejection_rate']}%≥{REJECTION_THRESHOLD}%阈值）"
+def get_conversion_recommendation(win):
+    """转正建议（v2.0·窗口口径＋样本闸＋验真条款）。
+    判序：零样本 → 样本不足 → 推翻率超阈 → 未过验真 → 建议转正。前四档均不得判过闸。"""
+    n = win['n']
+    if n == 0:
+        return "⏳ 窗口内零业务样本，无法评估（延长并显形，无流量则收回）"
+    if n < MIN_DECISIONS:
+        return f"⏳ 样本不足（n={n}<{MIN_DECISIONS}），不判过闸 → 建议延长试用期"
+    if win['rejection_rate'] >= REJECTION_THRESHOLD:
+        return (f"⚠️ 建议延长试用期或降级（推翻率{win['rejection_rate']}%"
+                f"≥{REJECTION_THRESHOLD}%阈值）")
+    if not win['verified']:
+        return (f"⚠️ 推翻率达标但未过验真（你亲认正面样本 ge×approved="
+                f"{win['ge_approved']}）→ 建议延长至补足正面样本")
+    return (f"✅ 建议转正（推翻率{win['rejection_rate']}%<{REJECTION_THRESHOLD}%"
+            f"·n={n}≥{MIN_DECISIONS}·验真通过）")
 
 
 def print_report(job, job_id):
-    """输出转正评估报告"""
+    """输出转正评估报告（v2.0：窗口口径为准，全史仅作对照）"""
     stats = calc_stats(job)
-    recommendation = get_conversion_recommendation(stats)
+    win = calc_window_stats(job)
+    recommendation = get_conversion_recommendation(win)
     expired = is_probation_expired(job)
     
     print("=" * 60)
@@ -128,13 +200,15 @@ def print_report(job, job_id):
     print(f"├─ 授权等级：{job.get('authorization_level', '未知')}")
     print(f"├─ 试用期：{job.get('probation_start', '未知')} 至 {job.get('probation_end', '未知')}")
     print(f"├─ 试用期状态：{'🟡 试用期内' if not expired else '🔔 试用期已满（可转正评估）'}")
-    print(f"├─ 决策总数：{stats['total']}次")
-    print(f"├─ ✅通过：{stats['approved']}次")
-    print(f"├─ ❌拒绝：{stats['rejected']}次")
-    print(f"├─ 🔄修改：{stats['modified']}次")
-    print(f"├─ ❓质疑：{stats['questioned']}次")
-    print(f"├─ 推翻率：{stats['rejection_rate']}%（阈值<{REJECTION_THRESHOLD}%）")
+    print(f"├─ 窗口内业务样本：{win['n']}次（治理决策已排除 {win['governance_skipped']} 条）")
+    print(f"├─ 其中你亲认正面（ge×approved）：{win['ge_approved']}次")
+    print(f"├─ 你真推翻（actor≠self）：{win['overruled']}次")
+    print(f"├─ 窗口推翻率：{win['rejection_rate']}%（阈值<{REJECTION_THRESHOLD}%）")
+    print(f"├─ 样本闸：{'✅ 达线' if win['sample_ok'] else '⏳ 未达线'}（n≥{MIN_DECISIONS}）"
+          f" ｜ 验真：{'✅ 通过' if win['verified'] else '⏳ 未通过'}")
     print(f"├─ 转正建议：{recommendation}")
+    print(f"├─ 全史对照：{stats['total']}次 · 推翻率{stats['rejection_rate']}%"
+          f"（含历史灰度段·仅对照不判闸）")
     
     # 推翻明细
     rejected_decisions = [d for d in job.get('decisions', []) if d.get('response') in ['rejected', 'modified', 'questioned']]
@@ -300,19 +374,21 @@ def cmd_check(args):
     
     for job_id, job in ledger.get('jobs', {}).items():
         if job.get('status') == 'probation':
-            stats = calc_stats(job)
+            win = calc_window_stats(job)
             if is_probation_expired(job):
-                expired_jobs.append((job_id, job, stats))
+                expired_jobs.append((job_id, job, win))
             else:
-                probation_jobs.append((job_id, job, stats))
+                probation_jobs.append((job_id, job, win))
     
     print("📊 童灵岗位试用期检查")
     print("=" * 50)
     
     if expired_jobs:
         print(f"🔔 试用期已满（{len(expired_jobs)}个岗位，可转正评估）：")
-        for job_id, job, stats in expired_jobs:
-            print(f"  - {job_id} {job.get('job_name', '')}：推翻率{stats['rejection_rate']}%（{stats['total']}次决策）")
+        for job_id, job, win in expired_jobs:
+            print(f"  - {job_id} {job.get('job_name', '')}：窗口样本{win['n']}"
+                  f"（你亲认{win['ge_approved']}）·推翻率{win['rejection_rate']}%")
+            print(f"    → {get_conversion_recommendation(win)}")
         print()
         print("💡 运行 --report 输出转正评估报告")
     else:
@@ -320,9 +396,13 @@ def cmd_check(args):
     
     if probation_jobs:
         print(f"🟡 试用期内（{len(probation_jobs)}个岗位）：")
-        for job_id, job, stats in probation_jobs:
+        for job_id, job, win in probation_jobs:
             days_left = (datetime.strptime(job.get('probation_end', '2099-12-31'), '%Y-%m-%d') - datetime.now()).days
-            print(f"  - {job_id} {job.get('job_name', '')}：推翻率{stats['rejection_rate']}%，剩余{days_left}天")
+            when = f"逾期{-days_left}天" if days_left < 0 else f"剩余{days_left}天"
+            print(f"  - {job_id} {job.get('job_name', '')}：窗口样本{win['n']}"
+                  f"·推翻率{win['rejection_rate']}%，{when}")
+            if win['n'] == 0:
+                print("    ⚠️ 零业务样本：区分「真无流量」与「没入账」，否则样本永远长不出来")
     
     print("=" * 50)
     
@@ -365,26 +445,68 @@ def cmd_report(args):
 
 
 def cmd_stats(args):
-    """输出所有岗位的统计摘要"""
+    """输出所有岗位的统计摘要。
+    --json：面板消费面（merge_twin_axis.load_jobs）——字段契约 job_id/job_name/status/
+    total/rejection_rate/probation_end/conversion/level/carrier。
+    2026-12-02 病根：面板 2026-10-26 升级「改吃 stats --json」，但本脚本从未提供该开关
+    ⇒ argparse 拒参 rc=2 ⇒ 面板恒显「stats 读取失败」（消费者已升级、生产者没跟·PAT-092 同族）。"""
     ledger = load_ledger()
 
-    print("📊 童灵岗位统计摘要")
-    print("=" * 60)
-    print(f"{'岗位ID':<10} {'岗位名称':<15} {'状态':<8} {'决策数':<6} {'推翻率':<8} {'试用期结束'}")
-    print("-" * 60)
-
     refreshed = []
+    rows = []
+    import datetime as _dt
+    _today = _dt.date.today()
     for job_id, job in ledger.get('jobs', {}).items():
         stats = calc_stats(job)
+        win = calc_window_stats(job)
         if refresh_stats_snapshot(job):
             refreshed.append(job_id)
-        status = job.get('status', '未知')
-        status_icon = {'probation': '🟡试用', 'active': '🟢在岗', 'retired': '🔴收回', 'pending': '⏳待上岗'}.get(status, status)
-        print(f"{job_id:<10} {job.get('job_name', '')[:12]:<15} {status_icon:<8} {stats['total']:<6} {stats['rejection_rate']}%{'':<3} {job.get('probation_end', 'N/A')}")
+        days_left = None
+        end = job.get('probation_end') or ''
+        if re.match(r'^\d{4}-\d{2}-\d{2}$', end):
+            days_left = (_dt.date.fromisoformat(end) - _today).days
+        rows.append({
+            'job_id': job_id,
+            'job_name': job.get('job_name', ''),
+            'status': job.get('status', 'unknown'),
+            'total': stats['total'],
+            'rejection_rate': stats['rejection_rate'],
+            # v2.0 窗口口径（判闸用这组；total/rejection_rate 降为全史对照，保旧消费者契约）
+            'window_total': win['n'],
+            'window_rate': win['rejection_rate'],
+            'window_ge_approved': win['ge_approved'],
+            'sample_ok': win['sample_ok'],
+            'verified': win['verified'],
+            'days_left': days_left,
+            'probation_end': job.get('probation_end'),
+            # conversion 源为 dict（date/basis/…）；面板单行只消费日期，字典原样供会渲染成乱码
+            'conversion': (job.get('conversion') or {}).get('date')
+                          if isinstance(job.get('conversion'), dict) else job.get('conversion'),
+            'level': job.get('authorization_level'),
+            'carrier': job.get('carrier'),
+        })
+
+    if refreshed:
+        save_ledger(ledger)
+
+    if getattr(args, 'json', False):
+        print(json.dumps(rows, ensure_ascii=False))
+        return
+
+    print("📊 童灵岗位统计摘要")
+    print("=" * 66)
+    print(f"{'岗位ID':<10} {'岗位名称':<14} {'状态':<7} {'窗口样本':<8} {'窗口推翻':<8} {'试用期结束'}")
+    print("-" * 66)
+    for r in rows:
+        status_icon = {'probation': '🟡试用', 'active': '🟢在岗', 'retired': '🔴收回', 'pending': '⏳待上岗'}.get(r['status'], r['status'])
+        print(f"{r['job_id']:<10} {r['job_name'][:10]:<14} {status_icon:<7} "
+              f"{r['window_total']:<8} {str(r['window_rate']) + '%':<8} {r['probation_end'] or 'N/A'}")
+    print("-" * 66)
+    print("口径：窗口样本=probation_start~probation_end 内业务决策（治理决策排除）"
+          f"·样本闸 n≥{MIN_DECISIONS}·全史读数见 --json 的 total 字段")
 
     print("=" * 60)
     if refreshed:
-        save_ledger(ledger)
         print(f"🔄 stats快照读后写回：{len(refreshed)}个岗位已刷新（{', '.join(refreshed)}）·消过期缓存旁路假信号")
 
 
@@ -412,7 +534,9 @@ def main():
 
     
     # --stats
-    subparsers.add_parser('stats', help='输出所有岗位的统计摘要')
+    stats_parser = subparsers.add_parser('stats', help='输出所有岗位的统计摘要')
+    stats_parser.add_argument('--json', action='store_true',
+                              help='JSON 数组输出（面板 merge_twin_axis.load_jobs 消费面·v2.0 补）')
     
     args = parser.parse_args()
     
