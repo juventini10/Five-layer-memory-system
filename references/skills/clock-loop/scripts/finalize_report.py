@@ -32,6 +32,11 @@ honest_pass 透传不阻断（设计决策·与v3.19.0双章制自洽）：
   与双盲3rd报告已归档的事实矛盾。False时确认块内置⛔警示行，
   报告消费纪律由 check-report-content 硬门禁卡。
 
+交付四栏与证据耐久（P0-2/P1-6 消费指针·2026-12-13）：本脚本管 seal 链完整性；
+  报告**内容**的交付四栏齐备（已完成/真缺陷/已排程/待裁决·缺栏不封口）与证据耐久
+  （引用路径可重开·/tmp 唯一落点红）由 `脚本中心/守卫/report_four_column_check.py`
+  与 `evidence_durability_check.py` 承接（22 报告 P0-2/P1-6）——本脚本⛔不重复判·避免第二本账。
+
 用法：
   python3 finalize_report.py --skill <被评估SKILL.md或目录> --report <评估报告绝对路径>
   exit 0 = 封口成功（stdout输出封口确认块JSON·报告须原样粘贴）

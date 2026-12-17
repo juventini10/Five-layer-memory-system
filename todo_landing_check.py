@@ -40,6 +40,19 @@ job_probation_ledger.json／reply_format_guard.py），**全部落在 CHANGELOG.
 先例同族：clock-loop CHANGELOG:355 自己写着「登记入 known-limitations」——前景待办的合法家是待办面，
 账本里那句只是它的记账副本；跳过副本而扫正本＝去重，不是漏检。
 
+## 结构记录面·YAML 头区（v1.4 根治·2026-12-17 Win 真机腿实证）
+两类记录面都盖不住第三种历史叙述形态：**md 头区的 `summary:` 沿革字段**。它按设计逐版重写
+（version/date/summary 三行是版本头），里面叙述的是"上一版改了什么"，提及的工具名属过去时；
+但旧版只按**路径**（RECORD_SURFACES）和**小节标题**（RECORD_SECTIONS）认记录面，头区两者都不落。
+实证链（非推演）：包根改名批把 `references/templates/记忆蓝图/03_开发规范/守卫编写规范.md:7`
+的版本头改掉 ⇒ 挂在该行上的 15 条豁免登记（12-13 补登）fp 全部失配 ⇒ 判「语句被改写」失效
+⇒ 目标件落回未豁免集报「待办无实物」⇒ verify.sh §3.1d / verify.ps1 同判 ⇒ ci-matrix `win-full`
+红 2 条（T2/T15/T16，PASS=47 FAIL=2）。而 `window_cap_ab.py` 磁盘实测在位（作者侧 `脚本中心/守卫/`）。
+**病名：让豁免登记去追一条必然逐版变化的行**——登记成了耗材，每次升版都要重刷，漏刷即红。
+根治取结构位置判据（`frontmatter_end()`：第 1 行 `---` 到下一个 `---`/`...`），⛔不放宽 fp 语义
+（fp 追易变行本身就是病根，不是可以修的表象），⛔不把正则改窄凑绿。未闭合围栏返回 0＝照常执法。
+自检 T17/T18/T17b 三面锁形：头区不红／同形句在正文仍红／判据置哑必转红。
+
 ## 文件名抽取三处实测缺陷（v1.1 修·⛔不是把判据改窄）
   缺陷①（扩展名序）：`js` 排在 `json` 前 ⇒ `settings.json` 被切成 `settings.js`，假红 6 条。
     修法＝按点号定位、扩展名**长名优先**＋要求扩展名后不再是字母数字。
@@ -63,7 +76,7 @@ job_probation_ledger.json／reply_format_guard.py），**全部落在 CHANGELOG.
   python3 todo_landing_check.py --report            # 干跑：只列命中与在位实况（⛔不改判，先看清命中范围·铁律-020）
   python3 todo_landing_check.py                     # 执法：未登记且不在位 ⇒ 红（exit 1）
   python3 todo_landing_check.py --quiet                # 一行结论＋红清单（verify.sh §3.1d 接线用）
-  python3 todo_landing_check.py --selftest              # 变异自检 12 条：假待办必红／建空壳必绿／空壳回落／登记生命周期／两处变异自证
+  python3 todo_landing_check.py --selftest              # 变异自检 21 条：假待办必红／建空壳必绿／空壳回落／登记生命周期／三处记录面正负例＋变异自证
   可选 --pkg-root <路径>（默认=本脚本所在目录）
 
 ## 退出码
@@ -71,7 +84,12 @@ job_probation_ledger.json／reply_format_guard.py），**全部落在 CHANGELOG.
   1 = 存在无实物且未登记的待办，或存在被改写的豁免登记
   2 = 用法/路径/豁免清单解析错误（fail-closed，⛔不返回"看起来没问题"）
 
-version: v1.3（2026-12-01 清债轮·工单件⑤根治：新增**段级记录面** `RECORD_SECTIONS`——「变更记录／变更文件清单／改动详情／操作记录／变更史／修订记录」小节内的自陈句按已发生记录处理，⛔再逐条判成未落地承诺；子小节继承父段；同形句落在段外仍报红。实测包面：跳过行 198→223（+25 行归位记录面），执法 ok 80→45／豁免 24→9，红集仍 0＝执法面未缩水；自检 18/18 含 T15/T16/T15b 正负例与变异自证。
+version: v1.4（2026-12-17 改名批 Win 真机腿实证·根治「豁免登记追易变行」设计缺陷：新增**结构记录面** `frontmatter_end()`——
+  md 文件 YAML 头区（第 1 行 `---` 到闭合 `---`/`...`，未闭合返回 0＝照常执法）按元数据/沿革摘要处理，不进承诺面执法。
+  病根非某条句子写错，而是 v1.2/v1.3 只按路径与小节标题认记录面，头区 `summary:` 逐版重写 ⇒ 挂在版本头上的 15 条豁免
+  每次升版全部失配变红（实证：改名批 `b339acb8e`/`2daa6fe67` → ci-matrix `win-full` PASS=47 FAIL=2，而 `window_cap_ab.py` 磁盘在位）。
+  ⛔刷 fp 凑绿（＝把耗材当判据）；修的是位置判据，fp 语义不动。实测包面：红集仍 0，跳过行 223→609；自检 21/21 含 T17/T18/T17b 正负例＋变异自证。
+  旧版 v1.3（2026-12-01 清债轮·工单件⑤：新增**段级记录面** `RECORD_SECTIONS`——「变更记录／变更文件清单／改动详情／操作记录／变更史／修订记录」小节内的自陈句按已发生记录处理，⛔再逐条判成未落地承诺；子小节继承父段；同形句落在段外仍报红。实测包面：跳过行 198→223（+25 行归位记录面），执法 ok 80→45／豁免 24→9，红集仍 0＝执法面未缩水；自检 18/18 含 T15/T16/T15b 正负例与变异自证。
   旧版 v1.2（2026-10-25 Trae CN 入包轮：补缺陷④「`·` 不是切段边界」——见 name_candidates docstring；
   纯名字解析修，TODO_VOCAB/EXTS/判定强度零改动。v1.1=2026-10-15·C32 收口轮：扫描面二分＋文件名抽取三处实测缺陷修＋12 条自检含 2 处变异自证；v1.0=同日初版）
 """
@@ -116,6 +134,19 @@ def sha8(s):
 def is_record_surface(rel):
     """rel=包内相对路径（posix 形态）。记录面⇒不参与执法，但计入"已跳过"读数。"""
     return any(m in "/" + rel for m in RECORD_SURFACES)
+
+
+def frontmatter_end(lines):
+    """YAML 头区（第 1 行 `---` 到下一个 `---`/`...`）的结束行号（1-based·含闭合行）；无头区返回 0。
+
+    未闭合⇒返回 0（保守：照常执法，⛔让一个坏围栏把整文件变成豁免区）。
+    """
+    if not lines or lines[0].lstrip("﻿").strip() != "---":
+        return 0
+    for i in range(1, min(len(lines), 200)):
+        if lines[i].strip() in ("---", "..."):
+            return i + 1
+    return 0
 
 
 def extract_names(line):
@@ -188,7 +219,12 @@ def scan(mds, pkg_root):
         except OSError:
             continue
         hstack = {}                      # 标题层级 -> 是否记录面段（段级继承父段）
+        fm_end = frontmatter_end(lines)   # 结构记录面·头区（v1.4·判据理由见 docstring 头区段）
         for n, line in enumerate(lines, 1):
+            if n <= fm_end:              # 头区＝元数据/沿革摘要，非前景承诺；跳过但计入读数
+                if any(v in line for v in TODO_VOCAB):
+                    skip_lines += 1
+                continue
             hm = _HEADING_RE.match(line.strip())
             if hm:
                 lv = len(hm.group(1))
@@ -424,6 +460,25 @@ def selftest(pkg_root):
     globals()["RECORD_SECTIONS"] = orig_secs
     results.append(("T15b 变异（段记录面清空）⇒ section_inside.py 必转红（证跳过确由该判据产生）",
                     any(b["target"] == "section_inside.py" for b in bad9b)))
+    # T17/T18/T17b 结构记录面·YAML 头区（v1.4 根治·2026-12-17 Win 真机腿实证）：
+    #   句形照真实历史形态取（守卫编写规范.md:7 的 summary 沿革行内含「待补」触发语汇），
+    #   ⛔用不含待办语汇的假摘要行——那样正例会恒真，测的是空气不是判据。
+    open(os.path.join(d, "spec_head.md"), "w", encoding="utf-8").write(
+        "---\ntitle: 规范\nversion: 1.2.377\n"
+        "summary: \"v1.2.377（2026-12-17·改名随动）：本件历史沿革提及 head_only_gap.py 待补登记，"
+        "前值 v1.2.376 尚未同步\"\n---\n"
+        "# 正文\n\n- 待建：`body_gap.py`（本行住承诺面）\n")
+    (_o10, _r10, _s10, bad10), sk10l, _f10, _h10, _m10, _w10 = run()
+    results.append(("T17 头区 summary 沿革行提及缺件 ⇒ 不报红（结构记录面生效·跳过行数显形）",
+                    not any(b["target"] == "head_only_gap.py" for b in bad10) and sk10l >= 1))
+    results.append(("T18 同形句落在头区外的正文 ⇒ 仍报红（⛔整文件随头区豁免＝执法面缩水）",
+                    any(b["target"] == "body_gap.py" for b in bad10)))
+    orig_fm = globals()["frontmatter_end"]
+    globals()["frontmatter_end"] = lambda lines: 0
+    (_o10b, _r10b, _s10b, bad10b), _x10, _y10, _h10b, _m10b, _w10b = run()
+    globals()["frontmatter_end"] = orig_fm
+    results.append(("T17b 变异（头区判据置哑）⇒ head_only_gap.py 必转红（证跳过确由该判据产生）",
+                    any(b["target"] == "head_only_gap.py" for b in bad10b)))
     allok = True
     for name, cond in results:
         print("  %s %s" % ("✅" if cond else "❌", name))
@@ -438,7 +493,7 @@ def main():
     ap.add_argument("--pkg-root", default=here)
     ap.add_argument("--report", action="store_true",
                     help="干跑：只列命中，不改判（铁律-020 要求先看命中范围）")
-    ap.add_argument("--selftest", action="store_true", help="变异自检（18 条·含记录面/段级/稳定键三族变异自证）")
+    ap.add_argument("--selftest", action="store_true", help="变异自检（21 条·含路径/段级/头区三族记录面正负例＋三处变异自证＋稳定键族）")
     ap.add_argument("--quiet", action="store_true",
                     help="只出一行结论（verify.sh §3.1d 接线用·逐条明细省略）")
     a = ap.parse_args()

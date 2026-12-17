@@ -9,7 +9,8 @@ allowed-tools: [Read, Write, Bash, Grep]
 #   ⇒ 启动事件即升 D3。两腿同源：词面腿=W1 触发词（UPS）；事件腿=PreToolUse(matcher=Skill)
 #   ⇒ 两腿只写同一份 inject_state（⛔不另起档位账）。非本端挂载缺失时按 SKILL 条款显形不静默。
 requires_twin_on_duty: true
-dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/live_corpus_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/ironlaw_audit.py, scripts/run.sh, scripts/promote_diff_check.py, scripts/triage_gate.py, scripts/version_parity_check.py]
+dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/ironlaw_audit.py, scripts/promote_diff_check.py, scripts/triage_gate.py]
+# ⚠️ 作者侧 QA 件不进 dependencies（2026-12-14 端用户反馈⑧根治·声明面≡分发面）：run.sh / live_corpus_schema_check.py / version_parity_check.py（＋派生基线 logs/live_corpus_schema_baseline.txt）属作者侧机检件，未随安装包分发（登记表 author-qa-exclude.json），正文「机检件归属声明」节逐件点名——端用户按 dependencies 跑依赖检查不会再撞缺件。
 author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/growth-box/

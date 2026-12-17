@@ -124,6 +124,12 @@ while true; do
             post=$(grep -c '^### ' "$f" 2>/dev/null); post=${post:-0}
           fi
           echo "$post" >"$st"
+          # 2026-12-14 引用台账闭环快通道：日志写盘后同步核验当日「真改判断的卡 + 产出物绑定」→ 引用台账 & L3/L4 派生（失败放行不阻塞守护）
+          _log_date="${base#系统日志_}"; _log_date="${_log_date%.md}"
+          _PROMOTE="[记忆共享中心]/脚本中心/知识联邦引擎/scripts/promote_card_citations.py"
+          if [ -n "$PY_BIN" ] && [ -f "$_PROMOTE" ]; then
+            "$PY_BIN" "$_PROMOTE" --skip-scan-citations --date "$_log_date" >>"$LOGFILE" 2>&1 || true
+          fi
           # 📸 自动 git checkpoint（2026-08-22·§3.4 自查声明验证协议反哺·证据全程固化·
           #    2026-08-24 第一性原理最优解：单文件粒度 git commit -- ${f}）：
           # 正常写入（条目数未塌缩）后立即把该文件提交入 git——用 git 原生单文件提交语法

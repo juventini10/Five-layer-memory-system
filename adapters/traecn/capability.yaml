@@ -60,7 +60,7 @@ hooks_surface:
     # —— PreToolUse（2 条）——
     - {script: traecn_pretool_guard.py, event: PreToolUse, src: references/scripts, note: 端专属}
     - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, src: references/digital-twin/devtools, component: twin}
-    # —— Stop（12 条·其中 6 条经 traecn_transcript_adapter --run 委派）——
+    # —— Stop（13 条·其中 7 条经 traecn_transcript_adapter --run 委派）——
     - {script: route_unknown_unknown.py, event: Stop, src: references/scripts}
     - {script: traecn_transcript_adapter.py, event: Stop, src: references/scripts}
     - {script: route_audit.py, event: Stop, src: references/scripts, wrapper: traecn_transcript_adapter.py}
@@ -73,6 +73,7 @@ hooks_surface:
     - {script: doenglingz_level_declare_guard.py, event: Stop, src: references/scripts, component: twin}
     - {script: tsl_closeout_guard.py, event: Stop, src: references/scripts, wrapper: traecn_transcript_adapter.py, component: twin}
     - {script: tsl_tree_hook.py, event: Stop, src: references/scripts, component: twin}
+    - {script: record_card_trigger.py, event: Stop, src: references/scripts, wrapper: traecn_transcript_adapter.py, args: "--host traecn"}
   gaps: []                  # 包内三件欠账已同轮入包（traecn_transcript_adapter/traecn_pretool_guard·mirror 登记两件）
 
 # ─── 端专属钩子登记（安装器 ② 部署 + ③ 由 setup 注册·两处同源）───

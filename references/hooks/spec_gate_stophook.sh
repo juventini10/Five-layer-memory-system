@@ -4,7 +4,11 @@
 # 纪律：只记录不拦截 / 失败放行 / 保守判定（守卫编写规范 §八）。
 # 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=实测本件头注无版本号（仅功能说明）⇒ v0.0 起登；bash 无 __version__ 语义，用 VERSION 变量承接；
 #   本件此前无任何版本声明（实测头部/docstring 均无 v 号），⛔凭空编历史 ⇒ v0.0 为**登记起点**、不代表历史版本。
-VERSION="v0.0"  # 登记于 2026-12-06（bash 无 __version__ 形态，用同名变量承接）
+# v0.1（2026-12-17·2.2.39 Loop K6 根治）：①目标存在性守卫（规范目录/闸件缺失→静默放行）
+#   ②manifest 缺失时本机 --write-manifest 自愈（页体指纹属装机态派生件，⛔跨机继承）
+#   ③--check 显式传 --root "$SPEC"（原靠闸件 DEFAULT_ROOT 兜底，MC 经 runtime_paths 解析时两者不同源）
+#   ④夹具由 3 腿扩为 6 腿（新增：目录缺失静默／自愈顺序／在位不重算）。值出处=本行变更账。
+VERSION="v0.1"  # 登记于 2026-12-06（bash 无 __version__ 形态，用同名变量承接），v0.1 于 2026-12-17 升
 
 set -uo pipefail
 
@@ -33,7 +37,7 @@ import os, sys
 d = os.environ.get("SPECGATE_FIX")
 if d:
     with open(os.path.join(d, "called.log"), "a", encoding="utf-8") as f:
-        f.write("call\n")
+        f.write(" ".join(sys.argv[1:]) + "\n")
     sys.exit(int(open(os.path.join(d, "exit_code"), encoding="utf-8").read().strip()))
 sys.exit(0)
 PYFIX
@@ -69,6 +73,36 @@ PYFIX
   else
     _rec 1 "对照 规范零变更→不调闸不出声" "rc=$rc out=$(_snip "$out") 调闸=$(wc -l < "$mc/called.log" | tr -d ' ')次"
   fi
+  # ── K6 三腿（2026-12-17·2.2.39 Loop K6 根治·随件夹具·真跑入口）────────────
+  # 对照②：规范目录缺失（装机态默认形态——安装器不投 03_开发规范/Skill架构规范）
+  #   → 必零输出·零调闸（无守卫时本例必红：假闸 exit_code=1 会打 🔴，故该例有分辨力）
+  printf '1' > "$mc/exit_code"; : > "$mc/called.log"; rm -f "$stamp"
+  mv "$spec" "$mc/spec_bak"
+  out=$(_run); rc=$?
+  mv "$mc/spec_bak" "$spec"
+  if [ "$rc" -eq 0 ] && [ -z "$out" ] && [ ! -s "$mc/called.log" ] && [ ! -f "$stamp" ]; then
+    _rec 0 "对照② 规范目录缺失→静默不调闸（⛔作者侧契约不判给用户）"
+  else
+    _rec 1 "对照② 规范目录缺失→静默不调闸" "rc=$rc out=$(_snip "$out") 调闸=$(wc -l < "$mc/called.log" | tr -d ' ')次 绿标=$([ -f "$stamp" ] && echo 在 || echo 无)"
+  fi
+  # 自愈：manifest 缺失 → 必先 --write-manifest 再 --check（顺序由假闸留痕可观测）
+  printf '0' > "$mc/exit_code"; : > "$mc/called.log"; rm -f "$stamp" "$spec/pages/manifest.json"
+  out=$(_run); rc=$?
+  l1=$(head -1 "$mc/called.log" 2>/dev/null); l2=$(sed -n '2p' "$mc/called.log" 2>/dev/null)
+  if printf '%s' "$l1" | grep -q -- '--write-manifest' && printf '%s' "$l2" | grep -q -- '--check'; then
+    _rec 0 "自愈 manifest 缺失→本机先重算指纹再判闸（装机态派生件不自跨机继承）"
+  else
+    _rec 1 "自愈 manifest 缺失→先重算再判闸" "l1=[$l1] l2=[$l2]"
+  fi
+  # 分辨力：manifest 已在位 → ⛔不重算（防每次 Stop 重写用户目录·恒刷写=仪器无分辨力）
+  printf '0' > "$mc/exit_code"; : > "$mc/called.log"; rm -f "$stamp"
+  printf '{}' > "$spec/pages/manifest.json"
+  out=$(_run); rc=$?
+  if ! grep -q -- '--write-manifest' "$mc/called.log"; then
+    _rec 0 "对照③ manifest 在位→只判闸不重算（自愈幂等）"
+  else
+    _rec 1 "对照③ manifest 在位→只判闸不重算" "痕=$(tr '\n' '|' < "$mc/called.log")"
+  fi
   echo "===== spec_gate_stophook 自测: $pass 通过 / $fail 失败（分母 $((pass + fail)) 派生自实跑计数） ====="
   rm -rf "$h" "$mc"
   [ "$fail" -eq 0 ]
@@ -86,6 +120,17 @@ fi
 SPEC="$MC/记忆蓝图/03_开发规范/Skill架构规范"
 GATE="$MC/脚本中心/守卫/spec_gate.py"
 STAMP="$HOME/.cache/spec_gate/last_ok"
+
+# ── 目标存在性守卫（2026-12-17·2.2.39 Loop K6 根治）───────────────────────
+#   案：本钩在 qoderdesktop 端在册，而安装器只投 `<MC>/记忆蓝图/04_系统文件设计/` 两件，
+#   装机态根本不存在 `03_开发规范/Skill架构规范` ⇒ 绿标缺失即跑闸 → 内核不存在判红 →
+#   红不写绿标 → 用户每次 Stop 都吃 🔴 且被告知去跑一个救不了它的命令（永久噪音）。
+#   哲学同头注「零变更零开销/零噪音」：无待闸之物 = 无判定对象 ⇒ 静默放行，
+#   ⛔不把作者侧规范目录的内部契约（根 CHANGELOG / manifest）强加给未采纳该目录的用户。
+if [ ! -d "$SPEC" ] || [ ! -f "$GATE" ]; then
+  exit 0
+fi
+
 mkdir -p "$(dirname "$STAMP")" 2>/dev/null || true
 
 run=0
@@ -96,7 +141,15 @@ elif find "$SPEC" -type f \( -name '*.md' -o -name '*.json' \) -newer "$STAMP" 2
 fi
 [ "$run" -eq 0 ] && exit 0
 
-out=$("${PYTHON:-python3}" "$GATE" --check 2>&1); rc=$?
+# ── 页表指纹装机态自愈（2026-12-17·K6 同批）─────────────────────────────
+#   manifest.json 存的是**页体 sha256**，属装机态派生件：跨机投影必漂（脱敏改页字节 ⇒
+#   作者侧指纹在用户机 7 处恒红实证）⇒ 包面不再随包该件，缺失时本机重算一次；
+#   在位则不重算（⛔每次 Stop 重写用户目录）。
+if [ ! -f "$SPEC/pages/manifest.json" ]; then
+  "${PYTHON:-python3}" "$GATE" --root "$SPEC" --write-manifest >/dev/null 2>&1 || true
+fi
+
+out=$("${PYTHON:-python3}" "$GATE" --root "$SPEC" --check 2>&1); rc=$?
 if [ "$rc" -eq 0 ]; then
   touch "$STAMP" 2>/dev/null || true
   lines=$(wc -l < "$SPEC/Skill架构规范.md" 2>/dev/null | tr -d ' ')

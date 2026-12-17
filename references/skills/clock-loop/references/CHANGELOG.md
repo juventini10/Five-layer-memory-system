@@ -1,3 +1,9 @@
+### v4.23.9 — 2026-12-16 14:xx（Loop 规则标准增三条·端用户反馈根治批反哺·Qoder Desktop）
+
+- **动因**：2.2.38 端用户反馈续批实证——规则层升级误判 CONFLICT（C7 拿新模板当旧基线）／.pkg-new sidecar×35 假绿（写侧保护读侧不知）／{{OBSIDIAN_VAULT}} 占位符无填充器残留 29 处。共同点是「比较参照系错位」「写侧偏离不进气」「占位符登记缺一面」。
+- **改**：`references/pkg-checkup.md` 增三条 Loop 步骤——**B1.5w 升级判据须锚定上次装机基线**（⛔拿新模板旧比·双向夹具）／**B1.5x 写侧保护偏离⇄读数面同账闸**（sidecar 进 degrade·verify 红黄分级）／**B1.5y 占位符三面闭合闸**（登记表=填充器=残留检测 同源）。
+- **配套已落（同轮）**：install_scripts `_fill_text` 补 {{OBSIDIAN_VAULT}}/{{EBOOK_DIR}} 填充器＋`_ph_residue` 同表；install 回执 sidecar→--degrade；verify_deployed 内容对账红黄分级（both/sidecar=红·mine/theirs=黄）。
+
 ### v4.23.8 — 2026-12-06 23:5x（G 路径补出包窗口锁检查·Qoder Desktop）
 
 - **动因**：2.2.37 出包三撞另一端中间态（三镜像部分同步→安装同名冲突闸中止）。G 路径全包扫描与 generate 同属读包面，同样受并发改写影响。

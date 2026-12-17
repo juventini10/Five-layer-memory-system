@@ -78,6 +78,23 @@ LOGGED_RECORD_TIME_FROM = "2026-12-04"   # 本闸生效日：此日后 Logged �
 # 判据＝条目 ID 里的日期（写入时生成）必须等于 Logged 的日期。
 # ⛔不用文件 mtime：归档会被后续追加改写 mtime，先写的条目会被判成"距写入超容差"＝假红。
 # ⛔不用"生效日祖父化 + 过去日期"：负例（Logged 填过去日期）必然落生效日之外被跳过＝闸恒绿。
+BACKFILL_DECL_RE = re.compile(r"发生日期[^\d]{0,8}(\d{4}-\d{2}-\d{2})")
+
+
+def logged_state(id_date, logged_date, block):
+    """Logged↔ID 日期三态判别（纯判据·⛔掺文案/⛔掺打印·v2.6.0 拆出的可变异位）。
+
+    ok        Logged 日期 ≡ ID 日期
+    misuse    Logged 早于 ID 日期 → 把发生时间当记入时刻（本闸原目标·硬红）
+    backfill  Logged 晚于 ID 日期且正文未声明发生日期 → 跨日补记·未核（🟡 显形·不判红）
+    verified  Logged 晚于 ID 日期且正文 `发生日期` ≡ ID 日期 → 已核补记（✅）
+    """
+    if logged_date == id_date:
+        return "ok"
+    if logged_date < id_date:
+        return "misuse"
+    m = BACKFILL_DECL_RE.search(block)
+    return "verified" if (m and m.group(1) == id_date) else "backfill"
 # 用 ID 日期：ID 是写入时生成的，Logged 若是记入时刻两者必然同日；填发生时间则不同日。
 
 
@@ -425,7 +442,11 @@ def check_learnings(path, text):
     # ── v2.5.0（2026-12-04·皮叔令「彻彻底底根治」）：Logged 记入时刻语义闸 ──
     # 断言：Logged≥生效日的条目，其日期须等于条目 ID 里的日期（ID 写入时生成）。
     # ⛔不查存量（Logged<生效日）：历史不改写，祖父化保留。
-    lt_bad = []
+    # v2.6.0（2026-12-14·Qoder Desktop·§十四 写侧闸边界态出口第 8 例·实例账见规范 ⑧）：原判据把「不等」一律判红，
+    #   而 Logged>ID 是**跨日补记**的合法形态（发生 12-07、次日 12-08 记入·成长箱 ERROR 常态），
+    #   闸无出口 ⇒ 唯一消红路径＝把 Logged 回改成发生日（＝亲手制造本闸要拦的语义误用）
+    #   或回改 ID（历史键·INDEX/追溯链连锁）。现按方向拆三态：误用判红，补记显形不判红。
+    lt_bad, lt_note, lt_ok = [], [], 0
     for b in recs:
         m_id = re.search(r"\[([A-Z]{2,5})-(\d{4})(\d{2})(\d{2})-\d{3}\]", b)
         if not m_id:
@@ -440,9 +461,22 @@ def check_learnings(path, text):
         if not m_lt:
             continue
         logged_date = m_lt.group(1)
-        if logged_date != id_date:
-            title = b.splitlines()[0].strip()[:60]
+        state = logged_state(id_date, logged_date, b)
+        if state == "ok":
+            continue
+        title = b.splitlines()[0].strip()[:60]
+        if state == "misuse":
             lt_bad.append(f"{title}… ID 日期={id_date} 但 Logged={logged_date}")
+        elif state == "verified":
+            lt_ok += 1
+        else:
+            lt_note.append(f"{title}… ID 日期={id_date} 但 Logged={logged_date}")
+    if lt_ok:
+        print(f"   ✅ 已核跨日补记 {lt_ok} 条（正文声明发生日期 ≡ ID 日期）")
+    if lt_note:
+        print(f"🟡 跨日补记未核 {len(lt_note)} 条（记入晚于 ID 日期＝补记常态·不判红）: " + " | ".join(lt_note))
+        print("   → 消显形：条目正文补一行 `**发生日期**: <ID 日期>`（供人核对，Logged 原样不动）")
+        print("   → ⛔勿为消红把 Logged 回改成发生日——那正是本闸要拦的语义误用；⛔勿回改 ID（历史键）")
     if lt_bad:
         print(f"❌ Logged 记入时刻语义非法 {len(lt_bad)} 条: " + " | ".join(lt_bad))
         print("   → Logged 须填**记入时刻**（date 实取），事件发生时间写进 Details 事实段")
@@ -635,7 +669,88 @@ d
 e
 ### How to apply
 f
-""", 3)]
+""", 3),
+             # ── v2.6.0 Logged↔ID 三态夹具（判据本体有日期 ID 才进本闸·L1-L9 的 QCN-T-00N 无日期全被跳过）──
+             ("L10 Logged≡ID 日期·合规→0", "lz_ok_errors.md", """## [ERR-20261214-101] 记入日与 ID 同日
+
+**Logged**: 2026-12-14 10:00
+**Priority**: medium
+**Status**: pending
+**Area**: 验证
+**认知象限**: 已知未知（收集中）
+### Summary
+a
+### Details
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 0),
+             ("L11 Logged<ID 日期·语义误用→3", "lz_bad_errors.md", """## [ERR-20261214-102] 把发生时间当记入时刻
+
+**Logged**: 2026-12-13 08:33
+**Priority**: medium
+**Status**: pending
+**Area**: 验证
+**认知象限**: 已知未知（收集中）
+### Summary
+a
+### Details
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 3),
+             ("L12 Logged>ID 日期·补记未核→0（🟡显形）", "lz_note_errors.md", """## [ERR-20261214-103] 次日上午补记未声明发生日
+
+**Logged**: 2026-12-15 09:00
+**Priority**: medium
+**Status**: pending
+**Area**: 验证
+**认知象限**: 已知未知（收集中）
+### Summary
+a
+### Details
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 0),
+             ("L13 Logged>ID 日期·声明发生日已核→0（✅）", "lz_ver_errors.md", """## [ERR-20261214-104] 补记并声明发生日
+
+**Logged**: 2026-12-15 09:00
+**Priority**: medium
+**Status**: pending
+**Area**: 验证
+**认知象限**: 已知未知（收集中）
+### Summary
+a
+### Details
+事实：**发生日期**: 2026-12-14，当日 08:33 被你纠正三轮。
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 0)]
     _d = _tf.mkdtemp(prefix="gb_self_L_")
     for _nm, _fn, _body, _want in _lfix:
         _p = os.path.join(_d, _fn)
@@ -669,6 +784,58 @@ f
     print("  %s L7 零记录＋expect=1 → 必红(%s)" % ("✅" if _g6 == 1 else "❌", _g6))
     if _g6 != 1:
         ok = False
+    # ── v2.6.0 Logged↔ID 三态：状态显形＋变异检验（rc=0 不区分「已核/未核」⇒ 必须验输出行本体）──
+    _lg_n = [0]
+
+    def _run_lg(_body):
+        _lg_n[0] += 1
+        _pp = os.path.join(_d, "lz_state%d_errors.md" % _lg_n[0])
+        io.open(_pp, "w", encoding="utf-8").write(_body)
+        _bb = io.StringIO()
+        _oo = sys.stdout
+        try:
+            sys.stdout = _bb
+            _rcc = check_learnings(_pp, _body)
+        finally:
+            sys.stdout = _oo
+        return _rcc, _bb.getvalue()
+
+    _rc11, _out11 = _run_lg(_lfix[8][2])    # L11 语义误用
+    _rc12, _out12 = _run_lg(_lfix[9][2])    # L12 补记未核
+    _rc13, _out13 = _run_lg(_lfix[10][2])   # L13 补记已声明发生日
+    for _lbl, _cond, _det in (
+            ("LG1 未核补记显形 🟡（让行不静默）", "🟡 跨日补记未核" in _out12, _rc12),
+            ("LG2 已核补记显 ✅·不再显 🟡", ("✅ 已核跨日补记" in _out13) and ("🟡 跨日补记未核" not in _out13), _rc13),
+            ("LG3 误用判红且不走补记态", ("❌ Logged 记入时刻语义非法" in _out11) and ("🟡 跨日补记未核" not in _out11), _rc11)):
+        print("  %s %s（实物 rc=%s）" % ("✅" if _cond else "❌", _lbl, _det))
+        if not _cond:
+            ok = False
+    # MUT4a 变异·删除补记分档（不等即红）→ 未核补记夹具必由 0 误判成 3（证明分档是承重墙非装饰）
+    _k_ls = globals()["logged_state"]
+    globals()["logged_state"] = lambda i, l, b: ("ok" if l == i else "misuse")
+    _rcm = _run_lg(_lfix[9][2])[0]
+    globals()["logged_state"] = _k_ls
+    print("  %s MUT4a 变异·拆档删后补记夹具必误判红（变异 rc=%s vs 实物 rc=%s）" % ("✅" if _rcm == 3 else "❌", _rcm, _rc12))
+    if _rcm != 3:
+        ok = False
+    # MUT4b 变异·两向不等全归补记（红侧判据短路）→ 误用夹具必由 3 漏成 0
+    _k_ls2 = globals()["logged_state"]
+    globals()["logged_state"] = lambda i, l, b: ("ok" if l == i else "backfill")
+    _rcm2 = _run_lg(_lfix[8][2])[0]
+    globals()["logged_state"] = _k_ls2
+    print("  %s MUT4b 变异·红侧短路后误用夹具必漏红（变异 rc=%s vs 实物 rc=%s）" % ("✅" if _rcm2 == 0 else "❌", _rcm2, _rc11))
+    if _rcm2 != 0:
+        ok = False
+    # 变异串真实命中断言：灯只认「被替换的那段判据在实物里真实存在」，否则变异是空操作假绿。
+    #   锚串用拼接写字面：逐字写出来时本行自身即命中，生产行被删也照样绿（对齐「锚串撞自身定义行⇒变异 no-op 假绿」）
+    _self_src = io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "growth_box_schema_check.py"), encoding="utf-8").read()
+    for _tag, _needle in (("MUT4a", "state = logged_" + "state(id_date, logged_date, b)"),
+                          ("MUT4b", "if logged_" + "date < id_date:")):
+        _hit = _self_src.count(_needle)
+        print("  %s %s 变异锚在实物源码命中 %d 次（==1 才有辨别力）" % ("✅" if _hit == 1 else "❌", _tag, _hit))
+        if _hit != 1:
+            ok = False
     # MUT3 变异：把生效日提前 → 存量缺字段条目必红（证明逐条断言有牙·非恒绿）
     _kS = STRICT_FROM
     globals()["STRICT_FROM"] = "2026-01-01"
@@ -686,7 +853,7 @@ f
     return 0 if ok else 1
 
 
-__version__ = "2.5.0"   # v2.5.0（2026-12-04·皮叔令「符合愿景最优解彻彻底底根治」）：新增 Logged 记入时刻语义闸——Logged 一物两用拆解（模板原写「错误发生时间」而 TSL L7-1 用它判本回合新增，发生时间早于记录时间是常态⇒按模板填必落窗口外＝L7-1 假红；且填发生时间必是推填，违铁律-026）。判据＝条目 ID 日期必须等于 Logged 日期（ID 写入时生成；⛔不用文件 mtime——归档被后续追加改写 mtime 会致先写条目假红；⛔不按 Logged 祖父化——会让「Logged 填过去日期」的负例必然落生效日外被跳过＝闸恒绿测不出牙）。祖父化按 ID 日期≥2026-12-04。实测：负例 rc=3／正例 rc=0／LEARNINGS 485 条与 qoder_errors 63 条存量零假红／--self-test 全过。前值 v2.4.1
+__version__ = "2.6.0"   # v2.6.0（2026-12-14·Qoder Desktop·§十四 写侧闸边界态出口第 8 例·实例账见规范 ⑧）：Logged↔ID 日期判据从「不等即红」拆为三态——misuse（Logged<ID·发生时间当记入时刻）保留 exit 3；backfill（Logged>ID·跨日补记）改为 🟡 显形不判红，出口＝条目正文声明 `发生日期`（≡ID）转 ✅ 已核。立项理由：v2.5.0 的判据对补记这一合法常态无出口，而点名文案（「Logged 须填记入时刻」）唯一的消红路径＝把 Logged 回改成发生日＝亲手造出本闸要拦的语义误用（或回改 ID 破历史键）。实测：--self-test 全过（L10-L13 四夹具＋LG1-LG3 状态显形＋MUT4a/4b 双向变异＋变异串命中断言）；活体 ERRORS.md 由 exit 3 转 🟡1 条（ERR-20261207-006·WorkBuddy 12-07 事件 12-08 记入·他端账本端不代改）。前值 v2.5.0：新增 Logged 记入时刻语义闸——Logged 一物两用拆解（模板原写「错误发生时间」而 TSL L7-1 用它判本回合新增，发生时间早于记录时间是常态⇒按模板填必落窗口外＝L7-1 假红；且填发生时间必是推填，违铁律-026）。判据＝条目 ID 日期必须等于 Logged 日期（ID 写入时生成；⛔不用文件 mtime——归档被后续追加改写 mtime 会致先写条目假红；⛔不按 Logged 祖父化——会让「Logged 填过去日期」的负例必然落生效日外被跳过＝闸恒绿测不出牙）。祖父化按 ID 日期≥2026-12-04。实测：负例 rc=3／正例 rc=0／LEARNINGS 485 条与 qoder_errors 63 条存量零假红／--self-test 全过。前值 v2.4.1
                # v2.4.0（2026-11-01·WB反哺 FB-20261101-001 根治）：结论枚举按门禁分支——CONCLUSION_ENUM_E（E3.5 反哺三值·原语义不动）/CONCLUSION_ENUM_C（C3.5 蒸馏四值：晋升/合并/保持/进知识层·flow-C §C3.5 官方词表）；C3.5 成行=三子步骤已过·签名须✅（新联动腿）；self-test 补 N11/N12 负例\n               # v2.3.4（2026-10-13）：纠正 v2.3.3 误改——祖父化闸门落在 check_learnings（v2.3.3 的 replace 命中了 check_distill_report 的同名行，给那里塞进未定义变量 strict，因 `illegal and strict` 短路而未即时爆雷·已复原）；并移除 v2.3.2 遗留的 `if not strict: pass` 空分支\n               # v2.3.3（2026-10-13）：整文件枚举粗筛也加 grandfather 闸门（FEATURE_REQUESTS.md 三条 2026-03 存量记录自有 Area 词表被误判 exit 3）\n               # v2.3.2（2026-10-13）：①零记录文件显形后直接返回（不再跑存在性层制造纯假红）②整文件存在性层加 grandfather 闸门——只在含新条目时生效（实测旧行为使 learnings 目录 27/34 文件常红·红到失效）\n               # v2.3.1（2026-10-13·v2.3.0b）：零记录由 exit 1 降为强制显形 ⚠️＋可选 --expect-records 硬约束（实测 learnings 目录含 12 个说明/复核型 .md，判红=假红风暴淹没真警报）；self-test 补 L1-L7 五夹具＋MUT3 变异检验\n               # v2.3.0（2026-10-13·反哺 R-20261013-03 落地）：learnings 模式加①方言兼容（三种字段/小节写法）②记录切分含 `### [`（工具专属条目此前整族不进断言域）③新条目逐条断言（Logged≥2026-10-13，存量祖父化但计数显形）④作用域自证行＋解析 0 条判 exit 1（⛔零记录打全绿）
                # v2.2.2（2026-10-12·Loop 成长箱 R3 双路审查 P-12/P-14 承接）：①--distill 模板占位行只认首格 [编号]（原整行子串＝真行可转白）②反哺模式堵"缺 📅 日期行即整条零校验"后门（含门禁痕而无日期＝按缺痕拦）
                # v2.2.1（同日）：dreds 判据=状态开头🔴（contains 会误杀✅带注记）·表侧扫描面=全文件🔴行（待整合队列节实证漏网面）·配对键=ID交集∪标题子串双通道   # v2.2.0（2026-10-12·皮叔令「做；」）：+pair_audit 表↔详情双向配对断言（exit 4）——治"改详情漏改表/表🔴无详情"双形态（2026-10-12 三行滞后全绿溜过实证）；只对🔴集合断言·✅📌不回溯；失配显式点名不自动改表（强度上限如实）

@@ -55,6 +55,7 @@ def _resolve_engine():
 ENGINE = _resolve_engine()
 AUDIT_SCRIPT = os.path.join(ENGINE, "audit_search_kb.py")
 FEEDBACK_SCRIPT = os.path.join(ENGINE, "feedback_detect.py")
+TRIGGER_SCRIPT = os.path.join(ENGINE, "record_card_trigger.py")
 # ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
 # 装包时安装器生成本机实况的 path_override.py，把上面这些
 # **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
@@ -158,10 +159,14 @@ def main() -> int:
         sys.stderr.write(f"无 transcript（session {session_id} 无消息或 db 不可读）\n")
         return 0  # 失败放行
     try:
+        extra_env = None
         if mode == "audit":
             script = AUDIT_SCRIPT
         elif mode == "feedback":
             script = FEEDBACK_SCRIPT
+        elif mode == "trigger":
+            script = TRIGGER_SCRIPT
+            extra_env = {**os.environ, "TRIGGER_HOST": "hermes"}
         elif mode == "format":
             # ⑥死字面批：reply_format_guard 本体 08-26 已全系统删除（退回 SOUL 软约束，
             # 见 coverage_audit_scanner L145 在册）——退役桩保 rc=0 失败放行语义
@@ -184,6 +189,7 @@ def main() -> int:
             capture_output=True,
             text=True,
             timeout=120,
+            env=extra_env,
         )
         sys.stdout.write(proc.stdout)
         sys.stderr.write(proc.stderr)

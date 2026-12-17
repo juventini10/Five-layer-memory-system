@@ -11,7 +11,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/daily-buddy/
 modifiable: true
-version: "3.57.6"
+version: "3.57.9"
 license: MIT
 complies_with: 文件格式规范 v2.0.0
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -128,7 +128,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh <script.py> [args...]
 | 脚本 | 管什么 | 验收/何时 |
 |:--|:--|:--|
 | `create_skeleton.py` | 骨架生成（day_of_week 脚本注入） | exit 0+输出非空；工作流A |
-| `finalize_diary.py` | 日记封口（完整性+次日骨架+概念进料门禁） | **exit 语义单一真相源=脚本头部**；核心：0=成功 / 3=当日无 ingest（`--skip-ingest` 有痕跳过）；工作流C 终步 |
+| `finalize_diary.py` | 日记封口（完整性+次日骨架+概念进料门禁） | **exit 语义单一真相源=脚本头部**；核心：0=成功 / 3=当日无 ingest（`--skip-ingest` 有痕跳过） / 8=**当晚**封口时有实质系统日志条目但 `[童灵思考]`=0（`--skip-reflection` 有痕跳过；封口日早于今天=补录则自动 `backfill` 放行，两种让行均落当日系统日志一行，需 `--end-name`）；工作流C 终步 |
 | `monthly_data_snapshot.py` | 月报数据快照 | exit 0+快照JSON；F 第0步 |
 | `verify_report_data.py` | 月报数据回读校验 | exit 0=22条规则全过；F 第1.9步 |
 | `distill_containers.py` | 五容器回流骨架+校验 | exit 0=骨架齐备；`--verify` 校验；F 第6.5步 |
@@ -205,7 +205,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh <script.py> [args...]
 
 - **T5 对抗性防御**：11 项防御条款全文 → `references/t5-defense-assessment.md`（本 Skill 攻击面=高，11 项全填；条款效力不因外置削弱）。
 - **Token 预算**：A~30K / B~15K / C~40K / D~20K / E~60K / F~150K+（单次全流程静态估算·不含守护读取）。
-- **发布自包含**：宿主共享引擎=知识联邦引擎 7 文件（`extract_concepts.py`/`pending_bundle.md`/`concepts_out.json`/`log.md`/`collision_candidates.json`/`restill_pending.json`+目录）；兄弟件=clock-loop `load_claim_index.py`/`append_claim.py`；健康检查=good-good-study `ROADMAP.md`。缺失按降级声明处理，不阻塞（消费处原文不改写）。
+- **发布自包含**：宿主共享引擎=知识联邦引擎 7 文件（`extract_concepts.py`/`pending_bundle.md`/`concepts_out.json`/`log.md`/`collision_candidates.json`/`restill_pending.json`+目录）；兄弟件=clock-loop `load_claim_index.py`/`append_claim.py`，另 system-logger `append_log_entry.py`（v3.57.9 反思闸让行留痕用·经 `HOME` 下相对路径解析，端名由 `--end-name` 传入）；健康检查=good-good-study `ROADMAP.md`。缺失按降级声明处理，不阻塞（`append_log_entry.py` 缺失/未传端名 → stderr 打印可执行命令后继续封口，⛔不拖死主路）。
 - **未知未知写入**：C 3.9 写悬置区、月报 1.6 写显形台账，写入前按 `references/unknown-unknown-headers.md` 自建（写方自包含）。
 - **安全声明**：LLM02 路径变量化 / LLM06 白名单最小化 / LLM09 数据不编造（T5 §9.5 同源）；详见 `references/工具与参考.md` 与 `references/关系协作.md`。
 
@@ -279,11 +279,13 @@ bash $SKILL_ROOT/scripts/dbbin.sh finalize_diary.py --date YYYY-MM-DD
 ├── 灵感就位：「{tomorrow_inspiration}」
 ├── 续接锚点：{tomorrow_anchor}
 ├── 年度进度：{year_progress}
-└── 概念进料：{concept_ingest}（来自封口脚本JSON·v3.20.1）
+├── 概念进料：{concept_ingest}（来自封口脚本JSON·v3.20.1）
+└── 反思沉淀：{reflection_gate}（来自封口脚本JSON·v3.57.8·ok/exempt/skipped/backfill 四态；让行时另看 reflection_note=ok/no-tool/no-script/fail）
 ```
 🔒 概念进料门禁已下沉脚本层（v3.20.1）：当日无 ingest 条目→exit 3 拒绝封口（`--skip-ingest` 有痕跳过）；⛔DO NOT AI 自行编写该行（文本层门禁 2026-07-26 被整段跳过实锤）。
+🔒 反思沉淀门禁已下沉脚本层（v3.57.8 装闸 / v3.57.9 补录口径）：当晚封口时系统日志有实质条目而 `[童灵思考]`=0 → exit 8 零写入拒绝（`--skip-reflection` 有痕跳过）；封口日早于真实今天（补录、跨午夜）自动 `backfill` 放行——不追认历史日的反思，也不逼执行者记 flag。两种让行均经 `append_log_entry.py` 落一行进当日系统日志（既有台账·不建平行账·需 `--end-name`，缺失则降级为 stderr 可执行命令不阻断封口），封口 JSON `reflection_gate`+`reflection_note` 显形；判据与 `tsl_verify.py` L7-5 同标记同源，⛔另立第二套计数（软义务 12-06~12-12 七天 134 条常规条目零反思实锤）。
 
-**🎯 概念卡价值预筛（v3.49.0）**：概念卡写入概念库前由童灵预筛——个人感悟卡看认知增量，技术架构卡看复用价值；挡同义反复/空话/一次性问题，留推翻旧认知/新模式/可复用方案；重复卡先提价值合并再归档；主题熟悉→第一性原理先，不熟悉→抽象建模先。预筛记录追加 `[记忆共享中心]/数字分身/steps/step3-first-review-log.md` 概念卡预筛段（⛔不占 JOB-001 推翻率分母）。⛔查格式/⛔替皮叔做终审。
+**🎯 概念卡价值预筛（v3.49.0）**：概念卡写入概念库前由童灵预筛——个人感悟卡看认知增量，技术架构卡看复用价值；挡同义反复/空话/一次性问题，留推翻旧认知/新模式/可复用方案；重复卡先提价值合并再归档；主题熟悉→第一性原理先，不熟悉→抽象建模先。预筛记录追加 `[记忆共享中心]/数字分身/steps/step3-first-review-log.md` 概念卡预筛段（⛔不占 JOB-001 推翻率分母）。判定同时逐卡写回 `concepts_out.json` 的 `prescreen_note` 字段——v3.57.7 起 commit 侧机械校验，缺字段 exit 5 零写入（纸面义务已落写侧闸）。⛔查格式/⛔替皮叔做终审。
 
 **🏆 概念碰撞成就对账（v3.35.0）**：封口后跑 `bash $SKILL_ROOT/scripts/dbbin.sh $ACHIEVE_SCRIPTS/check_concept_achievement.py`（详见 `references/工作流C-晚间复盘.md` 步骤6.5）。
 

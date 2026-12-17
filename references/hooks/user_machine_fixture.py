@@ -63,7 +63,7 @@ if not os.path.isfile(os.path.join(PKG, "install_scripts.py")):
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "runtime_paths.py"))
     _rp = il.module_from_spec(_spec_rp)
     _spec_rp.loader.exec_module(_rp)
-    PKG = os.path.join(_rp.rp("archive_root"), "发布库/五层记忆系统/布洛陀-全平台安装包")
+    PKG = os.path.join(_rp.rp("archive_root"), "发布库/五层记忆系统/布洛陀-多平台安装包")
 PLUG = os.path.expanduser("~/.hermes/plugins")
 
 

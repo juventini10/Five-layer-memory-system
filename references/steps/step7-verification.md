@@ -391,7 +391,7 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
 
    CORE.md / SHADOW.md / 动态状态快照 直接从数据提取生成，不使用模板。
 
-   > 🔒 **SHADOW.md 生成契约（V2.2.38·端机 G-01 根治·⛔不可省）**：无论走哪条生成路径，
+   > 🔒 **SHADOW.md 生成契约（端机 G-01 根治·⛔不可省）**：无论走哪条生成路径，
    > 产出的 SHADOW.md **必须含二级标题段 `## 📋 日报联动⚠️记录`**（前缀 `## 📋 日报联动` 即可命中）。
    > 判据源＝`数字分身/devtools/shadow_append.py` 的 `ANCHOR_PREFIX`：该件是 daily-buddy
    > 机械睡眠闸明载必走的唯一 SHADOW 写入口，缺该段即 exit 3 拒写、潜意识层写入管线静默停摆。
@@ -464,7 +464,7 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
 | Agent B 盲审 | ✅ 独立通过 |
 | 总体状态 | ✅ 就绪 |
 
-> 记忆系统名称：五层记忆系统 布洛陀 2.2.38
+> 记忆系统名称：五层记忆系统 布洛陀 2.2.40
 > 安装时间：YYYY-MM-DD
 
 ---

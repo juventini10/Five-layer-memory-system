@@ -15,7 +15,7 @@ author: 皮叔
 source: self-built  
 upstream: [记忆共享中心]/技能配置/triwich/  
 modifiable: true  
-version: "4.12.39"
+version: "4.12.40"
 cured_snapshot:  
   consumer: clock-loop  
   reference: 技能配置/clock-loop/references/triwich-integration.md  

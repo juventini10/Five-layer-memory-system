@@ -135,7 +135,7 @@ def test_04_ghost_path_ref_is_red(tmp_path):
 
 
 def test_05_bare_filename_is_skipped_but_counted(tmp_path):
-    """裸文件名（外部规范）应跳过，但跳过数必须上屏，不能静默。"""
+    """裸文件名（白名单已登记的外部规范）应跳过，但跳过数必须上屏，不能静默。"""
     sk = _copy_skill(tmp_path)
     p = sk / "references/dual-mode.md"
     p.write_text(p.read_text(encoding="utf-8").replace(
@@ -145,6 +145,19 @@ def test_05_bare_filename_is_skipped_but_counted(tmp_path):
     r = _run(sk, "scripts/check_refs_integrity.py")
     assert r.returncode == 0, r.stdout
     assert "裸文件名跳过" in r.stdout, "跳过必须可观测，不得静默"
+
+
+def test_05b_bare_filename_unregistered_is_red(tmp_path):
+    """未登记的裸文件名必须判红（v8.5.6 端用户反馈⑭：裸名须显式白名单，⛔不许「可能是外部规范」静默跳过）。"""
+    sk = _copy_skill(tmp_path)
+    p = sk / "references/dual-mode.md"
+    p.write_text(p.read_text(encoding="utf-8").replace(
+        "# 双模式执行手册（轻量 1 步 / 全量 3 步）",
+        "# 双模式执行手册（轻量 1 步 / 全量 3 步）\n\n> 探针：ghost_external_spec.md §1.1",
+        1), encoding="utf-8")
+    r = _run(sk, "scripts/check_refs_integrity.py")
+    assert r.returncode == 1, r.stdout
+    assert "裸文件名未登记" in r.stdout
 
 
 def test_06_missing_file_dep_is_red(tmp_path):

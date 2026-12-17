@@ -101,7 +101,7 @@ hooks_surface:
     - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, src: references/digital-twin/devtools, component: twin, matcher: Skill, env: "DOENGLINGZ_CONFIG_DIR=<CFG> DOENGLINGZ_SRC=qoderdesktop"}
     # —— SessionStart（1）——
     - {script: crossend_guard.py, event: SessionStart, src: references/scripts}
-    # —— Stop（17·与作者机逐件同构）——
+    # —— Stop（18·与作者机逐件同构）——
     - {script: route_unknown_unknown.py, event: Stop, src: references/hooks}
     - {script: audit_search_kb.py, event: Stop, src: references/scripts}
     - {script: route_audit.py, event: Stop, src: references/scripts, args: "--src qoderdesktop"}
@@ -119,6 +119,7 @@ hooks_surface:
     - {script: suspend_candidate_scan.py, event: Stop, src: references/scripts}
     - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
     - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
+    - {script: record_card_trigger.py, event: Stop, src: references/scripts, env: "TRIGGER_HOST=qoderdesktop"}
   gaps:
     - {script: qoderdesktop_hook_probe.py, event: PermissionRequest, note: 端事件派发探针·作者侧取证工具·不入包为设计内}
     - {script: qoderdesktop_hook_probe.py, event: PermissionDenied, note: 同上（作者机因此为 6 事件 22 条，包内为 4 事件 20 条）}

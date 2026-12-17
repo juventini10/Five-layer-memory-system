@@ -32,7 +32,7 @@ def _detect_pkg_root():
     if os.path.isfile(os.path.join(cand, "install_scripts.py")):
         return cand
     default = os.path.expanduser(
-        "[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+        "[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包")
     if os.path.isfile(os.path.join(default, "install_scripts.py")):
         return default
     return None

@@ -729,6 +729,13 @@ def check_dsh(fix=False):
     """
     mounted = dsh_actual_mounted()
     if mounted is None:
+        # G4 根治（2026-12-17）：DSH_PLUGIN 是作者侧 devtool 装载位，端用户机本就不存在；
+        #   旧逻辑把「文件不存在」也报 [BROKEN] ⇒ 面板假缺。两态分开：不存在＝未装载（N/A 显形·
+        #   不计缺），存在却读不出＝真缺（沿用原报警牙·镜像被清理场景仍红）。
+        if not os.path.exists(DSH_PLUGIN):
+            _na = "[N/A] dsh 插件未装载（作者侧 devtool 装载位在本机不存在）＝不计缺：%s" % DSH_PLUGIN
+            print(_na); log_line(_na)
+            return 0
         return report_source_missing("dsh", "插件 index.js", DSH_PLUGIN)
     # DSH 专属合法停用排除（对齐哲学文件分母口径 ①排除分母：⛔合法停用+N/A·各平台自查自己列）
     DSH_EXCLUDED = {"crossend_guard.py", "reply_format_guard.py"}

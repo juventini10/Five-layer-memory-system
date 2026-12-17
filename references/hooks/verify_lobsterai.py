@@ -41,7 +41,7 @@ import time
 
 HOME = os.path.expanduser("~")
 MC = os.path.expanduser("[记忆共享中心]")
-PKG = os.path.join(MC, "发布库", "五层记忆系统", "布洛陀-全平台安装包")
+PKG = os.path.join(MC, "发布库", "五层记忆系统", "布洛陀-多平台安装包")
 GATE_SRC = os.path.join(MC, "脚本中心", "守卫", "skill_write_gate_guard.py")
 GATE_RUN = os.path.join(MC, "脚本中心", "skill_write_gate_guard.py")
 SKILLS_DIR = os.path.join(HOME, "Library", "Application Support",
@@ -212,7 +212,7 @@ def check_domain_c():
                 lp = os.path.join(dp, d)
                 if os.path.islink(lp):
                     tgt = os.readlink(lp)
-                    if "布洛陀-全平台安装包" in tgt:
+                    if "布洛陀-多平台安装包" in tgt:
                         bad.append(lp)
                     dn.remove(d)
     rec("C", "腿A 主源→包 违例", "PASS" if not bad else "FAIL",
@@ -239,7 +239,7 @@ def check_domain_c():
             continue
         tgt = os.readlink(lp)
         good = ("技能配置" in tgt or os.path.isdir(tgt)) and \
-               "布洛陀-全平台安装包" not in tgt
+               "布洛陀-多平台安装包" not in tgt
         ok += good
     rec("C", "十兄弟软链落生产树", "PASS" if ok == len(BULUO10) else "FAIL",
         "%d/%d" % (ok, len(BULUO10)))

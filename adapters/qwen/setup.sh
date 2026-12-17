@@ -87,7 +87,7 @@ render_entity() {
   elif [ -e "$dst" ]; then
     echo -e "  ${YELLOW}[keep] $nm 已是实体文件，未覆盖（本机真身优先）${NC}"; return 0
   fi
-  [ -f "$src" ] || { echo -e "  ${RED}[X] 包内模板件缺失: $nm（$src）${NC}"; FAIL=$((FAIL+1)); return 1; }
+  [ -f "$src" ] || { echo -e "  ${RED}[X] 包内模板件缺失: ${nm}（${src}）${NC}"; FAIL=$((FAIL+1)); return 1; }
   "$PY" - "$src" "$dst" "$MC" <<'PY'
 import sys, pathlib
 src, dst, mc = sys.argv[1], sys.argv[2], sys.argv[3]

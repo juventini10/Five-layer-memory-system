@@ -27,7 +27,7 @@ import time
 HOME = os.path.expanduser("~")
 MC = os.path.expanduser("[记忆共享中心]")
 SC = os.path.join(MC, "脚本中心")
-PKG = os.path.join(MC, "发布库/五层记忆系统/布洛陀-全平台安装包")
+PKG = os.path.join(MC, "发布库/五层记忆系统/布洛陀-多平台安装包")
 REFS = os.path.join(PKG, "references/scripts")
 PLUG = os.path.join(HOME, ".hermes/plugins/buluotuo-readonly-guards/__init__.py")
 

@@ -29,7 +29,7 @@ source: self-built
 upstream: self(主源·本目录)
 modifiable: true
 requires_twin_on_duty: true
-version: "4.23.8"
+version: "4.23.9"
 license: MIT
 complies_with: 文件格式规范(⛔本处不写版本号·以源 frontmatter 为唯一真相源=#142·2026-09-05批5清零#2148滞后:曾写v2.0.0而源实盘v2.4.0)
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -329,10 +329,10 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 - [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-铁律版.md
 - [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-详解存档.md
 - [记忆共享中心]/脚本中心/assets/rules-curation/用户基本规则-$n.md
-- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/install_scripts.py
-- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills
-- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/scripts/path_integrity_check.py
-- [记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/(发布产物本体·含 references/scripts/;privacy_check.py 默认包根)
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包/install_scripts.py
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包/references/skills
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包/references/scripts/path_integrity_check.py
+- [记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包/(发布产物本体·含 references/scripts/;privacy_check.py 默认包根)
 
 **兄弟 Skill 固化引用源**(仅版本核对用--固化副本本地可执行,缺失→版本核对降级"无法核对",不阻塞):
 

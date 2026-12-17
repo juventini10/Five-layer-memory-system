@@ -106,17 +106,30 @@ function Write-AtomicText([string]$dst, [string]$text) {
   }
 }
 
+
+function Get-Sha256Hex([string]$p) {
+  # 2026-12-12 根修（18 报告）：内置哈希 cmdlet 依赖 PSModulePath 模块解析——pwsh7→python→powershell5.1
+  # 委派链继承 pwsh 的 PSModulePath（不含 System32\WindowsPowerShell\v1.0\Modules）⇒ 内置 cmdlet 不识别。
+  # 改纯 .NET SHA256：零模块解析依赖，任意宿主/环境下原子复制读回可靠。
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try {
+    $fs = [System.IO.File]::OpenRead($p)
+    try { return ([System.BitConverter]::ToString($sha.ComputeHash($fs)) -replace '-', '').ToLowerInvariant() }
+    finally { $fs.Dispose() }
+  } finally { $sha.Dispose() }
+}
+
 function Copy-AtomicFile([string]$src, [string]$dst) {
   $parent = Split-Path -Parent $dst
   $leaf = Split-Path -Leaf $dst
   $tmp = Join-Path $parent (".$leaf.$PID.$([guid]::NewGuid().ToString('N')).tmp")
   try {
     if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    $srcHash = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash
+    $srcHash = Get-Sha256Hex $src
     Copy-Item -LiteralPath $src -Destination $tmp -Force
-    if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -cne $srcHash) { throw "临时副本读回不一致" }
+    if ((Get-Sha256Hex $tmp) -cne $srcHash) { throw "临时副本读回不一致" }
     Move-AtomicFile $tmp $dst
-    if ((Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash -cne $srcHash) { throw "目标副本读回不一致" }
+    if ((Get-Sha256Hex $dst) -cne $srcHash) { throw "目标副本读回不一致" }
     return $true
   } catch {
     Write-Err "$leaf 原子复制/读回失败: $($_.Exception.Message)"

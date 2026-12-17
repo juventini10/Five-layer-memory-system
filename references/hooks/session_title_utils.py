@@ -22,6 +22,7 @@
     classify(prompt)         -> 类型名
     extract_theme(prompt)    -> 主题
     make_title(prompt, ms)   -> 完整标题
+    is_hook_title(title)     -> 是否为本产线标题形状（v0.6·形状判据唯一真源）
 新增能力一律走**可选参数带默认值**，保证 v0.3 及更早的调用方零改动可用。
 
 ## v0.4 修的三类硬伤（2026-10-02 · 作者机 6 例实测坐实）
@@ -89,7 +90,7 @@ PERIOD_TYPES = [
     ("月报", ["月报", "月总结", "月度总结", "月复盘"]),
 ]
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 DEFAULT_TYPE = "探索"
 THEME_MAX = 20
@@ -239,6 +240,18 @@ def make_title(prompt: str, created_ms: int) -> str:
             f"{extract_theme(prompt)}")
 
 
+_HOOK_TITLE_RE = re.compile(r"^\d{6}\s*\|\s*[^|]+\|\s*\S")
+
+
+def is_hook_title(title: str) -> bool:
+    """标题是否为本产线 `make_title` 的形状（`YYMMDD | 类型 | 主题`）。
+
+    v0.6（2026-12-17）：形状判据上收为唯一真源——各端适配器 ⛔ 自带正则副本，
+    一份判据两处定义 = 改一处漂一处（Antigravity 复核 E 项实证）。
+    """
+    return bool(_HOOK_TITLE_RE.match((title or "").strip()))
+
+
 if __name__ == "__main__":
     import sys
 
@@ -286,4 +299,17 @@ if __name__ == "__main__":
             if len(got) > THEME_MAX:
                 flag, bad = "LONG", bad + 1
             print(f"  {flag} [{got_t}] {got}")
+        # v0.6 形状判据（is_hook_title）：正例=本产线产物，负例=宿主摘要/用户手写
+        SHAPE = [
+            ("260101 | 研究 | 月报·SOP审计", True),
+            ("261217|设计|适配器分层", True),
+            ("宿主自动生成的摘要标题", False),
+            ("客户会议纪要（我手改的）", False),
+            ("260101 | 研究 |", False),
+            ("", False),
+        ]
+        shape_bad = [t for t, want in SHAPE if is_hook_title(t) != want]
+        for t, want in SHAPE:
+            print(f"  {'OK ' if is_hook_title(t) == want else 'SHAPE'} [{want}] {t!r}")
+        bad += len(shape_bad)
         print("SELF-TEST:", "OK" if bad == 0 else f"FAIL({bad})")

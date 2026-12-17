@@ -142,7 +142,7 @@ def main():
             # 不在包内（如在脚本中心独立跑）⇒ 自溯不成立·报清晰错⛔不拿None糊弄
             print("❌ --package 未指定且自溯失败（本脚本不在包内 references/scripts/）")
             print("   自溯到的路径不含 component-versions.json：%s" % pkg)
-            print("   显式指定：--package <布洛陀-全平台安装包绝对路径>")
+            print("   显式指定：--package <布洛陀-多平台安装包绝对路径>")
             return 2
     user_snap = _read_json(os.path.join(a.mc, ".install", "versions.json"))
     pkg_cv = _read_json(os.path.join(pkg, "references", "component-versions.json"))

@@ -391,12 +391,17 @@ def upsert_file_body(
     do_backup: bool = True,
     backup_dir: Optional[str] = None,
     dry: bool = False,
+    official_upgrade: bool = False,
 ) -> Tuple[bool, str, str]:
     """带 frontmatter 的整file增量写。返回 (ok, status, msg)。
 
     `inject_exempt_re`（C14）：step5 注入位占位格的行模式（如摘要版 `[Qn·答案待注入]`）。
     给出时，「纯注入差异」不判用户手改（UNCHANGED 预期态·⛔ 覆盖注入内容）；
     仅在包正文与模板一致（重装无升级）时生效——包升级撞上已注入格=真冲突照报，交人工。
+
+    `official_upgrade`（2026-12-15 端用户反馈根治）：调用方已核实 old_section 是
+    官方旧版本（装机基线快照相符 / 无基线老装机按版本行判定）——跳过 C7 CONFLICT
+    放行段内升级（仍走 splice/备份/C2 自检）。默认 False ⇒ 行为与旧版一致。
 
     形态：**frontmatter 留在文件首位（用户已有则保留用户的）· 正文走标记段**。
 
@@ -438,11 +443,12 @@ def upsert_file_body(
                                                 __import__("re").compile(inject_exempt_re))):
                 return True, STATUS_UNCHANGED, (
                     "段 %r 为 step5 注入预期态（占位格已填·纯注入差分）·幂等不写·⛔ 覆盖注入内容" % (sid,))
-            return (
-                False,
-                STATUS_CONFLICT,
-                "段 %r 已被用户修改（现内容 ≠ 包模板）·拒绝自动覆盖·请人工裁决" % (sid,),
-            )
+            if not official_upgrade:
+                return (
+                    False,
+                    STATUS_CONFLICT,
+                    "段 %r 已被用户修改（现内容 ≠ 包模板）·拒绝自动覆盖·请人工裁决" % (sid,),
+                )
 
     # ── 幂等
     if old_section is not None and _cmp_norm(old_section) == _cmp_norm(pkg_body):

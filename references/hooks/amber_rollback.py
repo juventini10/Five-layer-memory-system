@@ -98,7 +98,7 @@ def find_original(candidates):
     exact, loose = [], []
     for root in (os.path.join(os.path.expanduser("[记忆共享中心]"), "工作日志", "系统日志"),
                  os.path.join(os.path.expanduser("[记忆共享中心]"), "发布库", "五层记忆系统",
-                              "布洛陀-全平台安装包"),
+                              "布洛陀-多平台安装包"),
                  os.path.join(os.path.expanduser("[记忆共享中心]"), "技能配置"),
                  os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具"),
                  os.path.join(os.path.expanduser("[记忆共享中心]"), "脚本中心")):

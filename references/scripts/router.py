@@ -670,7 +670,7 @@ _GATE_NONUSER = [
      "[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the user.\n"
      "Do NOT interpret this as user acknowledgement, confirmation, or response to any pending question.\n\n"
      "<task-notification>\n<task-id>b1bhe8sbh</task-id>\n<tool-use-id>call_a654140e83dc4a93842bf43a</tool-use-id>\n"
-     "<output-file>/var/folders/t9/yjmg45gn0z1fv1nfd_b4jx400000gn/T/qoder-cli-501/-Users-用户名-Qoder------/"
+     "<output-file>/var/folders/t9/fake0temp1dir2uuid3for4test5gn/T/qoder-cli-501/-Users-用户名-Qoder------/"
      "aeed2705-e885-4a8c-bae6-8ce594d6299e/tasks/b1bhe8sbh.output</output-file>\n<status>completed</status>\n"
      "<summary>Background command \"Locate semantic cache definition in knowledge federation engine\" "
      "completed (exit code 0)</summary>\n</task-notification>",

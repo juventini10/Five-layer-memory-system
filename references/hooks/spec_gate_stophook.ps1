@@ -15,6 +15,10 @@ if (-not $mc) {
 $spec = Join-Path $mc "记忆蓝图\03_开发规范\Skill架构规范"
 $gate = Join-Path $mc "脚本中心\守卫\spec_gate.py"
 $stamp = Join-Path $HOME ".cache\spec_gate\last_ok"
+# ── 目标存在性守卫（2026-12-17·2.2.39 Loop K6 根治·与 .sh 同源对等）───────
+#   装机态默认不存在 03_开发规范/Skill架构规范（安装器只投 04_系统文件设计 两件）：
+#   无待闸之物 ⇒ 静默放行，⛔把作者侧规范目录契约判给用户会造成每次 Stop 恒红。
+if (-not (Test-Path -LiteralPath $spec) -or -not (Test-Path -LiteralPath $gate)) { exit 0 }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $stamp) | Out-Null
 $run = $false
 if (-not (Test-Path -LiteralPath $stamp)) {
@@ -28,7 +32,14 @@ if (-not (Test-Path -LiteralPath $stamp)) {
 }
 if (-not $run) { exit 0 }
 $py = if ($env:PYTHON) { $env:PYTHON } else { "python" }
-& $py $gate --check 2>&1 | Out-String | Write-Output
+# ── 页表指纹装机态自愈（2026-12-17·K6 同批·与 .sh 同源对等）──────────────
+#   pages/manifest.json 存页体 sha256＝装机态派生件，跨机投影必漂（脱敏改页字节 ⇒
+#   作者侧指纹在用户机恒红）⇒ 包面不随包该件；缺失时本机重算一次，在位则不重算。
+$mfg = Join-Path $spec "pages\manifest.json"
+if (-not (Test-Path -LiteralPath $mfg)) {
+    try { & $py $gate --root $spec --write-manifest 2>&1 | Out-Null } catch { }
+}
+& $py $gate --root $spec --check 2>&1 | Out-String | Write-Output
 if ($LASTEXITCODE -eq 0) {
     New-Item -ItemType File -Force -Path $stamp | Out-Null
     $lines = (Get-Content -LiteralPath (Join-Path $spec "Skill架构规范.md") | Measure-Object -Line).Lines

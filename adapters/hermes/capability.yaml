@@ -209,7 +209,7 @@ hooks_validator: "install_scripts.py --verify --platform hermes"
 # ─── 自适配状态（2026-09-22）───
 # 自适配已完成：~/.hermes/SOUL.md 包含执行准则 1-9（含 8+9 补），签名 Hermès 🪶
 # 本 adapter 仅登记参考路径；规则内容已在本地 SOUL.md，不在 adapter 内重复（防双本账）
-# 脱敏评估：~/<记忆中心>/发布库/五层记忆系统/布洛陀-全平台安装包/execution-guidelines-脱敏评估.md
+# 脱敏评估：~/<记忆中心>/发布库/五层记忆系统/布洛陀-多平台安装包/execution-guidelines-脱敏评估.md
 
 post_install_message: |
   ═══════════════════════════════════════════════════════════════

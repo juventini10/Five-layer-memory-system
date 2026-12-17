@@ -239,6 +239,7 @@ ENTRIES = [
     ("Stop", None, pycmd("doenglingz_level_declare_guard.py", "", DZ + " TSL_INJECT_STATE=%s" % os.path.join(cfg, "doenglingz_inject_state.json"))),
     ("Stop", None, wrapped("tsl_closeout_guard.py", "", DZ + " " + TSLENV)),
     ("Stop", None, pycmd("tsl_tree_hook.py", "", DZ + " " + TSLENV)),
+    ("Stop", None, wrapped("record_card_trigger.py", "--host traecn")),
 ]
 
 data = {"version": 1, "hooks": {}}

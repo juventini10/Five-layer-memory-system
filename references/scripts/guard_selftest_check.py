@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""guard_selftest_check.py v0.3.10b — 守卫家族自测聚合元守卫（检测退化·报告制+差集检测+[D]包面副本）
+"""guard_selftest_check.py v0.3.10c — 守卫家族自测聚合元守卫（检测退化·报告制+差集检测+[D]包面副本）
 
 v0.3.10（2026-12-03·Qoder Desktop·面执行污染闸）：本批全量 [D] 跑完在包内凭空留下 6 件运行时
   件（`references/*/[记忆共享中心]/脚本中心/logs/` 下 persona_base_missing.log ×3＋prompts_hook.jsonl ×3），
@@ -246,7 +246,7 @@ TIMEOUT_DEFAULT = 300   # 2026-11-13 由 60 上调：发现面补宽 `脚本中�
                         # path_landing_truth_guard --self-test 24/24 全过却耗 203s → 被 60s
                         # 上限判 ❌超时。上限只兜"挂死拖垮调用方"，不该把"慢而全绿"制造成
                         # 假红（假红仪器的代价是所有人从此不信红灯）。
-SELF_VERSION = "v0.3.10b"  # 打印位唯一真源（与 docstring 首行同源·⛔不在 print 里另写死）
+SELF_VERSION = "v0.3.10c"  # 打印位唯一真源（与 docstring 首行同源·⛔不在 print 里另写死）
 
 # v0.3.6（2026-11-03·注册表§12.4 三分支落地补做）：--only <名> 单件收窄——
 #   registry v1.2.216 声称「聚合器 v0.3.0(--only)+zcode v0.3 三分支」已落地，实查主文件/.bak/发布库镜像
@@ -476,7 +476,10 @@ def discover():
             with open(p, encoding="utf-8", errors="ignore") as f:
                 # 整文件读取：Python 守卫的 --self-test 注册在 main()（文件尾部），
                 # 原先只读头 20000 字节 ⇒ 有夹具却被判"无自测"（实锤 guard_doc_consistency.py 17 例）。
-                text = f.read(400000)
+                # 读窗根治（2026-12-13 A/B）：400000 只是把同一缺陷推远到 1.28× 余量——
+                # 在册最大件 312552 字节（skill_eval.py，持续增长），越线后"有夹具却判无自测"复发。
+                # 存在性判据全集＝整件（守卫规范 §十五 律一①），且本件已整读，窗未省任何 IO。
+                text = f.read()
         except Exception:
             continue
         if not SELFTEST_RE.search(text):
@@ -679,7 +682,9 @@ def _discover_d(items, stat=None, fresh_h=None, pairs=None, slow_s=None):
             try:
                 age_h = (time.time() - os.path.getmtime(face)) / 3600.0
                 with open(face, encoding="utf-8", errors="ignore") as f:
-                    text = f.read(400000)
+                    # 同上（2026-12-13 读窗 A/B 根治）：判的是「该面夹具是否注册」＝存在性命题，
+                    # 上限窗只把假绿推迟到文件超 400KB 那天（实测最大 312552·余量 1.28×）。
+                    text = f.read()
             except OSError:
                 stat["noobj"] += 1
                 continue
@@ -1160,13 +1165,30 @@ def main():
                 skip += 1
                 details.append(f"⏭️ [{t}] {rel} SKIP(rc=77·环境不具备) :: {tail}")
             elif rc == 0:
-                ok += 1
-                details.append(f"✅ [{t}] {rel} :: {tail}")
+                # P0-1 三真律④ MUT 对账（2026-12-13·§3.9j）：stdout 含 MUT:FAIL ⇒ 即便 rc=0 判红
+                #  （假绿防线·§3.9j ④「MUT:FAIL 供聚合器对账」）；无 MUT 行=⚪ 存量过渡（§3.9j 落地后
+                #  新写回归钉逐步带标记·⛔存量无标记守卫一刀红=假红爆炸·v0.3.10b 分档同训）。
+                #  MUT-REAL-HISTORY 标记（变异串=事故原文）同帧抓取供报告显形。
+                if "MUT:FAIL" in out:
+                    bad += 1
+                    details.append(f"❌ [{t}] {rel} MUT 对账红：stdout 含 MUT:FAIL（rc=0 不可顶替·§3.9j 三真律④）")
+                elif "MUT-REAL-HISTORY" in out:
+                    ok += 1
+                    _mh = next((l for l in out.splitlines() if "MUT-REAL-HISTORY" in l), "")[:80]
+                    details.append(f"✅ [{t}] {rel} :: {tail} ｜ {_mh}")
+                else:
+                    ok += 1
+                    details.append(f"✅ [{t}] {rel} :: {tail}")
             else:
                 bad += 1
                 err = (errb or out).strip().splitlines()
                 errtail = err[-1][:120] if err else ""
+                # P1-7 三分诊字段显形（2026-12-13·22 报告）：失败项报告必须带两对照字段——
+                #   control_old_sha=旧件同机对照 / fill_state_rc=装机填充态对照；缺对照=「未定性」⛔结案「不是 bug」。
                 details.append(f"❌ [{t}] {rel} rc={rc} :: {errtail}")
+                details.append(
+                    f"   ⚠️ 三分诊字段 [P1-7·§3.9j 同族纪律] {rel}: control_old_sha=未对照 fill_state_rc=未对照 "
+                    "⇒ 定性=未定性（⛔「不是 bug」结案须补两对照证据）")
         except subprocess.TimeoutExpired:
             bad += 1
             details.append(f"❌ [{t}] {rel} 超时(>{args.timeout}s)")

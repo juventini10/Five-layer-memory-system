@@ -3,6 +3,7 @@
 # TRUTH_OF: 脚本中心/search_kb.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """
+search_kb.py v0.3.31（2026-12-13）联邦检索 COMBO1 落地（任务卡「联邦检索卡种挤占与宏观效用」§五·隔离 A/B 定稿组合 A+B2+C1+D1）：①纯向量补偿按源收窄——仅 src=="Skill" 保留 3.0（VEC_ONLY_BOOST_SKILL·价值锚=跨源 Skill 语义召回），其余源统一 1.5（原 VEC_ONLY_BOOST_CROSS=3.0 令 BM25 零命中的纯向量蓝图卡单路反超双命中卡、霸占自然前三）；②_NONCARD_EXCLUDE["AILIB_DIR"] 补 2 个非卡工作文件（跨类型碰撞候选-概念卡↔立场卡.md / 冲突判定台账.md·物理文件不动）；③pool_books 硬插上限按桶分档：写作/文案桶 6 席不变、非写作桶（工程桶）降 2 席（原 6 席占走 Top-10 六成席位、自然竞争位仅剩第 2-4）；④缓存 schema 11→12 强制重建（读校验+两处写入三处同步）；⑤内置兜底 ROUTE_TABLE 方法/学习桶 ["NOTES","CONCEPT","POOL"]→["CONCEPT","AILIB","POOL"]（NOTES 2026-10-30 已停用 0 篇、首源×3 路由加权空转）。外部 route_table.json 同步改；发布包副本走 mirror-sync.py 脱敏同步；隔离 A/B 读数：gate0 精确集 15/21(0.559)→16/21(0.635)、模糊集 4/15→8/15、Eval24 23/24 零退化；回滚点=记忆琥珀/联邦检索COMBO1落地-20261213/）
 search_kb.py v0.3.30（2026-12-02）个人资料判断层入索：新增周期索引卡检索源（PERIOD_INDEX_DIR→知识库/周期索引卡·布局回落 2-知识库/11-周期索引卡；type 白名单 period-card；SRC_MAP 加 PERIOD、_CARD_SOURCES 加周期索引卡）；背景=月报/周报/蒸馏周期件只落人读面，检索面七源皆判断型卡，个人资料无载体（实测搜「决策命中率」Top10 零命中月报）；判据承 v0.3.25 非卡族出索（流水不索、判断建卡入索）；缓存 schema 10→11 强制重建；回滚点=记忆琥珀/长期记忆链路-20261202/pre/）（search_kb.py v0.3.29（2026-11-04）呈现收紧＋「」包裹：card_line 分隔符 · 去两侧空格＋锚点整段「」包裹（⚙ 工具行同规则·皮叔令「「」加上·更显眼」）；纯渲染层⛔动 title/text/id·缓存与 schema 不涉（仍 10）；test_display_contract 断言同步收紧形态 27/27；回滚点=记忆琥珀/哲学回写-20261104/
 search_kb.py v0.3.28（2026-11-03）run 路径修复：coding 声明移第 2 行（原第 3 行=PEP263 无效位被忽略⇒python3.9 直跑伪报 Non-UTF-8·cookie/split 双夹具实证·零逻辑改动·承接 v0.3.27）
 search_kb.py v0.3.27 — 知识沉淀自动检索（v0.3.27·2026-11-02 缓存根隔离口（任务卡「压测夹具污染生产缓存」·你令按卡面施工）：新增 _doc_cache_path() 使用处求值＋KB_CACHE_DIR 覆盖缓存根，parts 与 .rebuild.lock 随 dirname 派生，一个口把「主缓存+分片+重建锁」三件一起隔离；判据形态直接承 #C0313（⛔模块级 X = os.environ.get(...) 冻结：import 先于 setenv 令隔离口永远无效⇒夹具静默回到生产缓存）；默认态逐字节不变（env 未设即原路径，schema 仍 10、⛔动检索面，weekly_miss_digest 的字符串替换耦合位保留有效）；配套 test_atomicparts_fixture 改在 tempfile 里从空缓存重建（⛔改名生产缓存⛔os.remove 旧底）并撤掉 GUARD-SKIP 回链内自动跑；同批新增 KB_NO_SERVE=1 隔离閘（实测抓出：CLI 快通道走 kb_serve daemon 不触 build_docs，夹具读者空返回假绿，閘后才是真冷路径并发重建；对 daemon 零影响）；夹具 10 项断言含「生产缓存 mtime+size 零触碰」兼作隔离口回归钉；回滚点=记忆琥珀/压测夹具隔离-20261102/）（v0.3.26·2026-11-02 锁定统一呈现（皮叔令「做」）：新增 card_line() 单一渲染器＋_card_id()／_disp() 取卡内真源字段作编号与展示标题（kb_no/concept_id/card_id＋title/topic/concept_name，⛔文件名抠号），类型词退役（#S384：代号统一后标记字段可退役；实测五字母与目录双射）、路径行退出人读层（对人零增量）、得分/命中转 KB_VERBOSE 调试档；读书卡归属段>12字整段不显、缺全局号显 — 不静默；--drill 新增认 #编号（resolve_id_arg，⛔断旧路径用法）；kb_serve 透传新字段、kb_inject_prompt 改共用同一渲染器（两出口同形）；⛔动 title/text——呈现与检索面解耦，召回零影响（id 也⛔入检索面，守 C-261）；schema 9→10；夹具 test_display_contract 16 条先红（API 不存在）后绿；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.25·2026-11-02 入库类型契约（皮叔令「符合愿景、符合检索准确率的最优解执行」）：知识池非卡四族全出索（note 99／source-checklist 47／quiz-bank 16／ledger 4），判据首次采纳 守卫/kb_index_guard.sh 既有的「穷举清单/精华摘要=非卡」定义（之前只有 INDEX 侧采纳＝规范与机制脱钩）；新增 _type_gate 三态＋未知型不静默（知识池未知＝入面＋告警，蓝图未知＝排除＋告警，经 _log_degrade corpus_unknown_type 显形）；蓝图分支改走同一契约消除双写；schema 8→9；题库与归并表在 5629 条历史查询里零命中、穷举清单 88 次命中里 55 次落尾部且前列多为对话碎片带出的噪音（逐条判后出索）；夹具转正 scripts/test_pool_type_contract.py 并首次接入 eval_health_guard 自动跑；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.24·2026-11-02 精华摘要出索：知识池入库判据加 type:note 跳过（皮叔令「精华摘要不能入检索」），note 99 件含已出索的 8 件、本批净减 91；判据选 type 字段⛔文件名后缀（后缀两套并存=命名不统一实证，且真卡名含「精华」字样会被粗匹配误伤）；承当日 QCN-20261102-002 新律——改入库判据同批升 schema 7→8 强制重建；用例 tmp-note-exclude-test 七条先红后绿（含反误伤/回归钉）；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.23·2026-11-02 文章卡片目录级出索：新增 _POOL_EXCLUDE_DIRS（判据=知识池下一层目录名，⛔source_type—article 149 张含毛选 128 张，按字段会误伤）+物理文件不动（承 C-2 归属与位置解耦纪律）+同批修 5 条 source 错指针（4 条多插一层 05-知识池/、1 条指 Downloads）并将原文《第 1 集-第一性原理》搬进 03-零碎知识；gate0 语义态同口径对照零退化；回滚点=记忆琥珀/文章卡出索-20261102/（皮叔令「文章卡片里面的卡片没有必要留，作废就是不检索」））（v0.3.22·2026-10-28 条件式 cross-encoder 重排接入 search() 出口（默认关·KB_RERANK=1 可开/--rerank 双开关·7s 硬预算·失败回退基线·gate0 18/36 逐位不变·任务卡§十六接线·版本串归正补记本次头串曾滞后 v0.3.19））（v0.3.21·2026-10-27 蓝图卡分支 text 补 title+source_files·区分型字段入检索面）（v0.3.20·2026-10-27 点名卡地板分1e-4强制入池 + type 白名单加 blueprint-card）（v0.3.19·2026-10-27 卡号可检索三刀：title编号token入text·点名并入标题保底通道·点名卡强制入池(地板分1e-4)·schema4→5强制重建·真尺14/21与改前版逐位相同零退化·生产 kb_serve 已重启验证）（v0.3.18·2026-10-22 Win反馈单V2 N-1：目录名形态归一兜底 _norm_layout_walk·候选链全miss后按 normalize(空格→-) 逐段扫描+漂移显形，根治历史空格形态实盘检索源静默不可达·配套实现 --status 真分支（原死接口被当查询词吃·E-1 状态头机检取）·负例夹具N1五测+E1三测·回滚点=记忆琥珀/fbkV2-fix-20261022/）（v0.3.17·2026-10-17 模块C库容治理：C-2 非卡入库排除表(_NONCARD_EXCLUDE)+缓存schema4·C-5 成长箱纯元块结构过滤(_is_meta_block·标题黑名单弃用改物理判据)·gate0 71%/0.638 前后对照零退化·回滚点=记忆琥珀/模块C-白名单-bak-20261017/）（v0.3.16·2026-10-16 门3换参 K_RRF 60→30·NDCG+3.5pp零Recall代价·标题保底floor机理·真尺n=21验证·回滚点=记忆琥珀search_kb_v0.3.15_K60_改前·母卡§八门3节）（v0.3.15·2026-10-13 技能卡专属分支·任务卡T3 判据预注册见工单§8）（v0.3.14·2026-10-07 CLI实跑落trail·原则17机械锚补全）（前值 v0.3.13·2026-10-05 布局+引擎根双自适应·P2 G4 检索面修复）（第二刀·BM25式+路由加权+ bge 向量 RRF 融合；v0.3 实体直通+单一真源）
@@ -682,8 +683,12 @@ VEC_TOPN = 30  # B''：向量全库召回并入候选的条数（v1.4·知识库
 #    正式回归锚点=eval_set 内你自建 Skill 样本（写视频文案→daily-buddy、口播稿→scriyore/lidan-writing-framework、构建Skill→skill-forge）。
 #    humanizer 仅为 B''（2026-08-11）历史失败样本留下的代理测试用例，不是价值主体——
 #    它恰好被点名只因当年是翻车实证；其 anti-slop 能力你已内联进 scriyore（2026-07-28 系统日志实证），本 Skill 无独立使用价值。
-VEC_ONLY_BOOST = 1.5          # 知识池纯向量项（防量大的内容库霸屏压路由源）
-VEC_ONLY_BOOST_CROSS = 3.0    # 其余源纯向量项（保跨源 Skill/概念卡语义召回）
+# v0.3.31 COMBO1 再校准（2026-12-13·任务卡「联邦检索卡种挤占与宏观效用」）：
+#   3.0 全跨源档 → 仅 Skill 保留 3.0；其余源（知识池/蓝图索引卡/概念卡/立场卡/周期索引卡）统一 1.5。
+#   实测病根：BM25 零命中、向量仅 #10/#15/#19 的蓝图卡吃 3.0/(30+r)（叠 trust ×1.1）飙到 0.0825/0.0733/0.0674，
+#   反超 BM25#1 双命中项（≈0.0645）近 2 倍、霸占自然前三；降 1.5 后 gate0 精确集 15/21→16/21 (NDCG 0.559→0.635)。
+VEC_ONLY_BOOST = 1.5          # 非 Skill 源纯向量项（知识池/蓝图/概念卡/立场卡/周期卡统一档·防大量源霸屏压路由源）
+VEC_ONLY_BOOST_SKILL = 3.0    # 仅 Skill 源纯向量项（保跨源 Skill 语义召回·B'' 价值锚）
 
 
 def rank_mixed(scores, task, entity_docs=None, docs=None, allowed=None):
@@ -782,12 +787,12 @@ def rank_mixed(scores, task, entity_docs=None, docs=None, allowed=None):
     for p, r in vec_rank.items():  # v3 新增：向量召回、BM25 未命中的文档并入候选（标准 RRF + 纯向量补偿）
         if p in seen or docs is None:
             continue
-        # 2026-08-13 A/B 校准 v2：纯向量项按源量分档——知识池（量 567 卡）低档防霸屏压路由源；
-        # 其余源高档保跨源语义召回（humanizer/book-writer/daily-buddy 类）。
+        # 2026-08-13 A/B 校准 v2 → v0.3.31 COMBO1 收窄（2026-12-13）：纯向量项仅 Skill 源吃 3.0 高档，
+        # 其余源一律 1.5——原「其余源全高档」令纯向量蓝图卡单路反超双命中近 2 倍（债①实盘）。
         # ⛔ 判据不能是 allowed：跨桶样本（写作+工程）allowed 含 Skill，Skill 被误判路由源内降档；
         #    评估桶 allowed=立场卡，知识池卡被误判跨源升档霸屏（第一版双档实测双败）。
         src = docs[p].get("src", "")
-        bst = VEC_ONLY_BOOST if src == "知识池" else VEC_ONLY_BOOST_CROSS
+        bst = VEC_ONLY_BOOST_SKILL if src == "Skill" else VEC_ONLY_BOOST
         s2 = bst / (K_RRF + r)  # 补偿：纯向量项只拿 1 份 RRF，乘系数追平双命中项
         if entity_docs and p in entity_docs:
             s2 *= 3.0
@@ -859,7 +864,7 @@ ROUTE_TABLE = [
     {
         "name": "方法/学习",
         "keywords": ["学习", "方法", "记忆", "笔记", "概念", "掌握", "练习", "理解", "读书", "认知", "刻意"],
-        "sources": ["NOTES", "CONCEPT", "POOL"],
+        "sources": ["CONCEPT", "AILIB", "POOL"],  # v0.3.31：去 NOTES（2026-10-30 停用 0 篇·首源×3 空转）改 AILIB
     },
     {
         "name": "健康/复盘",
@@ -1018,7 +1023,8 @@ def _corpus_paths():
 # 台账型源（成长箱 learnings/）B级存疑件本期不排：该源设计定位=台账可检，排出误伤"该中的中"（卡面存证备你复核）。
 _NONCARD_EXCLUDE = {
     "AILIB_DIR": {"合并台账.md", "引用台账.md", "技能卡候选台账.md", "碰撞卡多视角评测.md",
-                  "触发台账.md", "跨类型碰撞候选-蓝图索引卡↔立场卡.md"},
+                  "触发台账.md", "跨类型碰撞候选-蓝图索引卡↔立场卡.md",
+                  "跨类型碰撞候选-概念卡↔立场卡.md", "冲突判定台账.md"},
     "BLUEPRINT_INDEX_DIR": {"00-蓝图索引卡格式规范.md", "蓝图索引卡-.bak-20260923-acregistry.md"},
     "GROWTH_DIR": {"批量归属复核表-2026-09-26.md"},  # C-5 终判（2026-10-17 广授权）：一次性复核交付物=历史档案，非可检经验
 }
@@ -1111,7 +1117,7 @@ def build_docs():
         try:
             if os.path.isfile(_cache_file):
                 c = json.load(open(_cache_file, encoding="utf-8"))
-                if c.get("schema") == 11 and c.get("fingerprint") == fp and isinstance(c.get("docs"), dict):
+                if c.get("schema") == 12 and c.get("fingerprint") == fp and isinstance(c.get("docs"), dict):
                     return c["docs"]
         except Exception:
             pass  # 缓存损坏=视作未命中，走全量重建
@@ -1161,7 +1167,7 @@ def build_docs():
                     break
                 docs.update(json.load(open(partf, encoding="utf-8")))
             if _ok and docs:
-                _atomic_write_json(_cache_file, {"schema": 11, "fingerprint": fp, "docs": docs})
+                _atomic_write_json(_cache_file, {"schema": 12, "fingerprint": fp, "docs": docs})
                 for _old in glob.glob(os.path.join(parts_dir, "part_*.json")):
                     _stem = os.path.basename(_old)
                     try:
@@ -1180,7 +1186,7 @@ def build_docs():
     docs = _build_docs_full()
     try:
         os.makedirs(os.path.dirname(_cache_file), exist_ok=True)
-        _atomic_write_json(_cache_file, {"schema": 11, "fingerprint": fp, "docs": docs})
+        _atomic_write_json(_cache_file, {"schema": 12, "fingerprint": fp, "docs": docs})
     except Exception:
         pass  # 缓存写失败不阻断检索主流程（下次重建即可）
     return docs
@@ -1526,14 +1532,19 @@ def search(task, k=K, rerank=None):
     allowed = set()
     boost_srcs = set()
     for b, _ in buckets:
-        allowed.update(SRC_MAP[x] for x in b["sources"])
+        # 2026-12-14 根治（2.2.38 Win反馈#1）：外部 route_table.sources 带 SRC_MAP 未登记的源（如 PERIOD）时，
+        #   直查 SRC_MAP[x] 必 KeyError 崩 --build。改 .get(x, x) 兜底——未知源以代号入 allowed（下游按中文名匹配不中→自然排除，零误召）。
+        allowed.update(SRC_MAP.get(x, x) for x in b["sources"])
         if b["name"] != "写作/文案" and b["sources"]:
-            boost_srcs.update(SRC_MAP[x] for x in b["sources"][:1])  # 第一优先级知识源
+            boost_srcs.update(SRC_MAP.get(x, x) for x in b["sources"][:1])  # 第一优先级知识源
     boosted = set()
     for b, _ in buckets:
         if b.get("pool_books"):  # B*：保底与桶名解耦——任意含 pool_books 的桶都触发钦定书保底
             for book in b["pool_books"]:
                 boosted.add(book)
+    # v0.3.31 COMBO1：硬插席位按桶分档——写作/文案桶 6 席不动；非写作桶（工程桶）降 2 席
+    # （原 6 席把工程桶 Top-10 的六成席位塞给保底书、自然竞争位仅剩第 2-4）。
+    has_writing_pool = any(b["name"] == "写作/文案" and b.get("pool_books") for b, _ in buckets)
 
     scores = []
     for p, d in docs.items():
@@ -1572,8 +1583,10 @@ def search(task, k=K, rerank=None):
     #   ③ 默认 K=5 截断，保底卡升入 Top-10~12 仍被切
     # B* 修复：保底与桶路由解耦（内容意图即触发 + ROUTE_TABLE 补全你内容词）+
     #          零命中池卡强制入池（line 446 地板分）+ 硬抬升可见区底（不依赖 AI 记触发词）
-    # 防霸屏（继承 Agent B 修正）：总保底位上限 POOL_BOOK_MAX，保底卡贴可见 Top-K 底部、低于自然高相关卡
-    POOL_BOOK_MAX = 6           # 总保底位上限（防霸屏；覆盖更多钦定书单）
+    # 防霸屏（继承 Agent B 修正）：总保底位上限按桶分档（v0.3.31），保底卡贴可见 Top-K 底部、低于自然高相关卡
+    POOL_BOOK_MAX_WRITING = 6   # 写作/文案桶保底位上限（防霸屏；覆盖更多钦定书单）
+    POOL_BOOK_MAX_OTHER = 2     # 非写作桶（工程桶）保底位上限（v0.3.31 COMBO1：6→2，归还自然竞争席位）
+    pool_cap = POOL_BOOK_MAX_WRITING if has_writing_pool else POOL_BOOK_MAX_OTHER
     pool_guaranteed = []        # 保底卡收集（rank 插入在最终排序后执行·2026-09-11）
     if boosted:
         # 收集每本钦定书单在候选池内的最高分卡（含 line 446 强制入池的零命中卡）
@@ -1590,7 +1603,7 @@ def search(task, k=K, rerank=None):
                     break
         in_topk = {d.get("title", "") for _, _, d, _ in scores[:K]}
         for book, (s, p, d, matched) in sorted(by_book.items(), key=lambda kv: -kv[1][0]):
-            if len(pool_guaranteed) >= POOL_BOOK_MAX:
+            if len(pool_guaranteed) >= pool_cap:
                 break
             if d.get("title", "") in in_topk:
                 continue  # 已在 Top-K 出场，不浪费保底名额
@@ -1638,7 +1651,7 @@ def search(task, k=K, rerank=None):
     # 向量降级纯 BM25 模式下自然卡分数悬殊（立场卡 603 vs 书卡 11.9），anchor+1e-3 完全不够，
     # 保底卡被自然高分卡碾压掉出 Top-K（实证：注入 pool_books 后 0 张进 Top-12）。
     # 改 rank 插入：保底卡置入可见区底部 n 位（Top-K 最后 n 位），任何分数尺度下稳定出场；
-    # 不高于自然高相关卡（保底卡居后）、防霸屏不变（POOL_BOOK_MAX 上限 + 已在 Top-K 不占名额）。
+    # 不高于自然高相关卡（保底卡居后）、防霸屏不变（pool_cap 上限 + 已在 Top-K 不占名额）。
     if pool_guaranteed:
         gpaths = {x[1] for x in pool_guaranteed}
         rest = [x for x in scores if x[1] not in gpaths]

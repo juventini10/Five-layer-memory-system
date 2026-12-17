@@ -109,7 +109,7 @@ def product_audited(path: str) -> bool:
             return True
         mod = il.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        pkg_root = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+        pkg_root = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包")
         roots = mod.generated_artifact_roots(pkg_root)   # 取不到会抛(FileNotFoundError)
     except Exception:
         return True                                  # 判据缺席 ⇒ 不报红
@@ -256,7 +256,7 @@ def self_test() -> int:
             changed_paths=[ok_py], final_response="✅ 已修复完成",
             tools_used=[]), "continue"),
         ("正例3 改产物 → 应 continue", dict(
-            changed_paths=[os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包"
+            changed_paths=[os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包"
                 "/references/skills/restore-my-skills.sh")],
             final_response="改了", tools_used=["terminal"]), "continue"),
         ("负例1 语法好+有实跑+无完成声明 → 应 pass", dict(

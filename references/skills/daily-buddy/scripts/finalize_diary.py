@@ -19,6 +19,9 @@ finalize_diary.py — 日记封口脚本（物理约束·模型无关）
   4 = 评级门禁阻断（rating 为待评定/非法值 或 rating_reason 为空·v3.22.0 无跳过选项）
   5 = 参数错误（argparse 缺参/未知参数；日期格式非法归 exit 1·2026-09-01 实测复核）
   6 = 格式门禁阻断（v4.1.0 全模块格式校验不过：速读层/含金量/睡眠紧凑/心情/伙伴建议/来源/有才显示/结尾/年度进度条·2026-08-07 认可"格式合规从AI自律下沉为物理校验"）
+  8 = 反思沉淀门禁阻断（当日封口且系统日志有实质条目但 [童灵思考]=0 且未显式 --skip-reflection·
+      v3.57.8 装闸 / v3.57.9 加补录豁免；封口日早于真实今天 → 自动 backfill 放行并落系统日志留痕，
+      不再要求人工带 flag；7 已退役不复用）
   9 = 环境自检失败（沙箱假python/假HOME·2026-09-03 从 exit 2 拆出后曾记 7，2026-10-23 与实现统一为 9；7 不再使用）
 
   ⚠️ 版本命名空间注：上方 v4.1.0 = finalize_diary 内置格式校验模块自身的版本号，
@@ -46,6 +49,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -176,6 +180,122 @@ def read_concept_cards(ingest_date: datetime.date) -> list:
             "derived_date": get("derived_date"),
         })
     return cards
+
+
+# === 反思沉淀门禁（v3.57.8 新增·日级动作位） ===
+# 病根（2026-12-13 实测）：[童灵思考] 通道自 v3.10.15 起在 system-logger 侧只是 ☑SHOULD，
+# 写侧无动作位——12-04=23、12-05=13 条由当天那批装闸/TSL 自查活动驱动；活动一停，
+# 12-06~12-12 七天 0 条，同期系统日志照写 134 条（通道没坏，是没人走）。
+# 判据同源声明：本闸与 `脚本中心/分身/tsl_verify.py` 的 L7-5 读同一个标记（`### ... [童灵思考]`），
+# 差异只在口径——tsl_verify=窗口级且做时刻配对（标题后 12 行内「完成：HH:MM」≥since），
+# 本闸=日级有无（≥1）且落在每日封口的必经动作位。⛔不新建标记、不新建字段；
+# 让行留痕（v3.57.9）复用既有台账=当日系统日志，经 append_log_entry.py 唯一合法通道写入。
+REFLECTION_MARKER = "[童灵思考]"
+# 排除集按 2026-12-13 实盘 `- **类型**` 取值分布定（12-08：巡检4/告警3；12-11：巡检2/告警1/工程9）。
+# 失效方向有意选在"更严"一侧：他端若改用别的类型标签，命中不到本集合 → 计为实质条目 → 闸显形，
+# ⛔不会静默免检（静默免检＝把闸做成纸面）。
+MECHANICAL_TYPES = {"巡检+自愈", "告警"}
+
+
+def read_twin_reflection(date: datetime.date):
+    """统计当日系统日志的反思标记与实质条目。
+
+    返回 (status, n_refl, n_sub, n_mech, path_str)：
+      ok       当日 ≥1 条 [童灵思考]
+      exempt   当日无实质条目（零条目 / 仅机械巡检 / 无日志文件与目录）——免检但必须显形
+      missing  有实质条目且 [童灵思考]=0 → 门禁阻断
+    """
+    syslog_dir = dbenv.HOME / "[记忆共享中心]" / "工作日志" / "系统日志"
+    path = syslog_dir / f"系统日志_{date.isoformat()}.md"
+    if not syslog_dir.is_dir() or not path.is_file():
+        return "exempt", 0, 0, 0, str(path)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return "exempt", 0, 0, 0, str(path)
+
+    n_refl = n_sub = n_mech = 0
+    cur_type = None
+    in_entry = False
+
+    def _flush():
+        nonlocal n_sub, n_mech
+        if not in_entry:
+            return
+        if (cur_type or "").strip() in MECHANICAL_TYPES:
+            n_mech += 1
+        else:
+            n_sub += 1
+
+    for ln in lines:
+        if ln.startswith("### "):
+            _flush()
+            in_entry = True
+            cur_type = None
+            if REFLECTION_MARKER in ln:
+                n_refl += 1
+        elif ln.startswith("## "):
+            _flush()
+            in_entry = False
+            cur_type = None
+        elif in_entry and cur_type is None:
+            m = re.match(r"^\s*-\s*\*\*类型\*\*\s*[:：]\s*(.+)$", ln)
+            if m:
+                cur_type = m.group(1)
+    _flush()
+
+    if n_refl >= 1:
+        return "ok", n_refl, n_sub, n_mech, str(path)
+    if n_sub == 0:
+        return "exempt", n_refl, n_sub, n_mech, str(path)
+    return "missing", n_refl, n_sub, n_mech, str(path)
+
+
+APPEND_LOG = "技能配置/system-logger/scripts/append_log_entry.py"
+
+
+def append_reflection_note(gate, sealed, n_sub, n_mech, end_name):
+    """把"反思闸被让过"记一行进当日系统日志（既有台账·不建平行账）。
+
+    走 append_log_entry.py 唯一合法通道（时间锚由脚本捕获，AI 碰不到时间值）。
+    失败/未给端名/跨件缺失一律降级为 stderr 提示＋可执行命令，⛔不阻断封口——
+    封口是主路，留痕是副路；副路故障不得拖死主路。
+    """
+    script = dbenv.HOME / APPEND_LOG
+    cmd_hint = ("printf '%%s' \"$NOTE_BODY\" | python3 %s --tool \"%s\""
+                % (script, end_name or "<端名>"))
+    if not end_name:
+        print("⚠️ 反思闸留痕未落账（未传 --end-name）——请手动补一行：", file=sys.stderr)
+        print("   %s" % cmd_hint, file=sys.stderr)
+        return "no-tool"
+    if not script.is_file():
+        print("⚠️ 反思闸留痕跳过：本机无 %s（端用户未装 system-logger？）" % APPEND_LOG, file=sys.stderr)
+        return "no-script"
+    body = "\n".join([
+        "### 反思闸让行（封口日期 %s · %s）" % (sealed, gate),
+        "- **工具**：%s" % end_name,
+        "- **完成**：<NOW>",
+        "- **类型**：系统建设",
+        "- **结论**：封口 %s 时反思沉淀门禁未满足（当日实质条目 %d 条、%s=0、机械巡检 %d 条），"
+        "以 %s 放行；反思义务不追认历史日，本行为可抽检留痕。" % (
+            sealed, n_sub, REFLECTION_MARKER, n_mech, gate),
+        "- **来源**：🟢验证（finalize_diary.py Step 1.55 判据读数）",
+        "- **置信度**：🟢A",
+    ])
+    cmd = [dbenv.real_python_cmd(), str(script), "--tool", end_name,
+           "--logdir", str(dbenv.HOME / "[记忆共享中心]" / "工作日志" / "系统日志")]
+    try:
+        r = subprocess.run(cmd, input=body, capture_output=True, text=True, timeout=60)
+    except Exception as e:
+        print("⚠️ 反思闸留痕调用异常：%s——请手动补一行：%s" % (e, cmd_hint), file=sys.stderr)
+        return "error"
+    if r.returncode != 0:
+        print("⚠️ 反思闸留痕写入失败（rc=%s）：%s" % (
+            r.returncode, (r.stderr or r.stdout or "").strip()[:200]), file=sys.stderr)
+        print("   手动补：%s" % cmd_hint, file=sys.stderr)
+        return "fail"
+    print("✅ 反思闸让行已落当日系统日志一行（rc=0·seal 见下）", file=sys.stderr)
+    return "ok"
 
 
 def read_diary(date: datetime.date) -> str:
@@ -429,6 +549,11 @@ def main():
     parser.add_argument('--date', required=True, help='当天日期，格式 YYYY-MM-DD')
     parser.add_argument('--skip-ingest', action='store_true',
                         help='显式跳过概念进料门禁（有痕跳过·封口块将如实标注未跑）')
+    parser.add_argument('--skip-reflection', action='store_true',
+                        help='显式跳过反思沉淀门禁（仅当日封口适用；早于今天的封口自动走 backfill·均落系统日志留痕）')
+    parser.add_argument('--end-name', default=None,
+                        help='执行封口的端名（须为 system-logger 工具白名单值，如 "Qoder Desktop"）'
+                             '——反思闸让行时用它经 append_log_entry.py 落一行台账；未传则降级为 stderr 提示+可执行命令')
     parser.add_argument('--ingest-date', default=None,
                         help='概念进料查询日期（补录场景：ingest 记在实际抽取日，默认=--date）')
     parser.add_argument('--check-advice', action='store_true',
@@ -488,6 +613,44 @@ def main():
         sys.exit(3)
     if ingest_status == "missing" and args.skip_ingest:
         ingest_text = "⚠️ 概念抽取未跑（--skip-ingest 显式跳过）"
+
+    # v3.57.9 变更注记：①补录豁免——封口日早于真实今天时 missing 不再 exit 8，改记 backfill
+    #   （历史日的反思不可追认，且不能逼执行者记 flag）；②skipped/backfill 均经
+    #   append_log_entry.py 落一行进当日系统日志（既有台账），端名由 --end-name 显式传入，
+    #   缺失或写入失败一律降级为 stderr 提示＋可执行命令，不阻断封口。
+    # === Step 1.55: 反思沉淀门禁（v3.57.8 物理阻断·有痕跳过） ===
+    # 落点选择理由：反思的natural cadence 是"当天收口"，而封口是每日必经动作位；
+    # 装在 append_log_entry.py 会把每条普通日志都变成需配套反思（噪音税），故不装那侧。
+    refl_status, n_refl, n_sub, n_mech, refl_path = read_twin_reflection(today)
+    # 补录判定（v3.57.9）：封口日期早于真实今天 ⇒ 当晚的反思时机已过，补写历史日
+    # =把今天的认知记成那天的认知（假顿悟同型），故不硬红、改记 backfill 留痕。
+    # ⚠️代价如实声明：跨午夜封昨日业务日（铁律-008 跨午夜场景）也落 backfill 而非红——
+    #   这是免假红的代价，但每次 backfill 都进系统日志，一周内频次本身成为审计对象。
+    is_backfill = (today < datetime.date.today())
+    refl_note = "not-needed"  # 让行留痕落账状态：ok/no-tool/no-script/fail/error/not-needed
+    if refl_status == "missing" and not is_backfill and not args.skip_reflection:
+        print("❌ 反思沉淀门禁：当日系统日志有 %d 条实质条目，%s 为 0。" % (n_sub, REFLECTION_MARKER), file=sys.stderr)
+        print("   明细：%s（机械巡检类另计 %d 条，不计入门槛）" % (refl_path, n_mech), file=sys.stderr)
+        print("   补一条（唯一合法通道，⛔手写标题——手写=标记与内容不符，蒸馏分流即失真）：", file=sys.stderr)
+        print("     printf '%s' \"$ENTRY_BODY\" | python3 [记忆共享中心]/技能配置/system-logger/scripts/append_log_entry.py --tool <端名> --reflection", file=sys.stderr)
+        print("   确需跳过：加 --skip-reflection（封口 JSON 将如实标注 reflection_gate=skipped，不静默放行）", file=sys.stderr)
+        sys.exit(8)
+    if refl_status == "exempt":
+        print("ℹ️ 反思闸免检：当日无实质条目（机械巡检 %d 条·实质 0 条·反思 %d 条）；判据源 %s"
+              % (n_mech, n_refl, refl_path), file=sys.stderr)
+    refl_gate = {"missing": "blocked", "exempt": "exempt", "ok": "ok"}[refl_status]
+    if refl_status == "missing" and is_backfill:
+        refl_gate = "backfill"
+        print("⚠️ 反思闸按补录放行：封口日 %s 早于今天，当日实质条目 %d 条、%s=0"
+              "（reflection_gate=backfill·封口块须原样呈现·让行留痕见下）"
+              % (today.isoformat(), n_sub, REFLECTION_MARKER), file=sys.stderr)
+        refl_note = append_reflection_note("backfill", today.isoformat(), n_sub, n_mech, args.end_name)
+    if refl_status == "missing" and not is_backfill and args.skip_reflection:
+        refl_gate = "skipped"
+        print("⚠️ 反思闸显式跳过：当日实质条目 %d 条、%s=0（封口 JSON reflection_gate=skipped·封口块须原样呈现·让行留痕见下）"
+              % (n_sub, REFLECTION_MARKER), file=sys.stderr)
+        refl_note = append_reflection_note("skipped", today.isoformat(), n_sub, n_mech, args.end_name)
+
 
     # 漏洞3 修复：把真实卡数据下发给 AI，模块6 由数据驱动（非记忆驱动·压缩场景不再丢）
     concept_cards = read_concept_cards(ingest_lookup) if ingest_status == "ok" else []
@@ -577,6 +740,10 @@ def main():
         "concept_ingest": ingest_text,
         "concept_module_required": concept_module_required,
         "concept_cards": concept_cards,
+        "reflection_gate": refl_gate,
+        "reflection_note": refl_note,
+        "reflection_counts": {"reflections": n_refl, "substantive": n_sub,
+                              "mechanical": n_mech, "source": refl_path},
     }
 
     # stdout 输出 JSON — AI 必须从此处取数据填入封口确认块
