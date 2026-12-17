@@ -72,11 +72,31 @@ def _arm_deadline():
     try:
         signal.signal(signal.SIGALRM, _h)
         signal.setitimer(signal.ITIMER_REAL, HOOK_DEADLINE)
+        return
+    except Exception:
+        pass
+    # 2026-12-14 根治（2.2.38 Win反馈）：Windows 无 SIGALRM/setitimer（Unix-only），
+    #   上方 except 静默 → 8s 软截止失效，冷加载进 search() 后无法中途熔断。
+    #   改用可移植看门狗线程：到点 set 标志，阶段边界 _tick() 检标志抛 _Deadline。
+    #   ⚠️ 无法中断已进入的 search()（Python 线程无法强杀），但能在冷跑前后阶段边界熔断，
+    #      把「白等 12-15s 再超时」收敛为「超预算即放行」，配合适配器超时回收避免丢结果。
+    try:
+        import threading
+        def _watchdog():
+            time.sleep(HOOK_DEADLINE)
+            _DEADLINE_FLAG["set"] = True
+        _t = threading.Thread(target=_watchdog, daemon=True)
+        _t.start()
+        _DEADLINE_FLAG["timer"] = _t
     except Exception:
         pass
 
 
+_DEADLINE_FLAG = {"set": False, "timer": None}
+
+
 def _disarm_deadline():
+    _DEADLINE_FLAG["set"] = False
     try:
         signal.setitimer(signal.ITIMER_REAL, 0)
     except Exception:
@@ -86,7 +106,7 @@ def _disarm_deadline():
 def _tick(stage=""):
     """阶段边界显式复检（补一次性闹钟的窟窿）：闹钟是 one-shot，
     若在 socket recv 里被打断，后续阶段将裸奔——故每进下一阶段先验预算。"""
-    if HOOK_DEADLINE > 0 and (time.time() - _T0) > HOOK_DEADLINE:
+    if HOOK_DEADLINE > 0 and (_DEADLINE_FLAG["set"] or (time.time() - _T0) > HOOK_DEADLINE):
         raise _Deadline(stage)
 
 # ── 2026-09-10 修复：回退通道自我 re-exec 进 .venv-st（保证回退=完整语义检索而非纯 BM25）──
@@ -209,6 +229,10 @@ def _serve_search(task, rerank=None):
     未命中知识场景返回 ([], [])；引擎不可达/任何异常返回 None → 回退本地冷跑。"""
     try:
         import socket
+        # 2026-12-14 根治（2.2.38 Win反馈）：Windows 无 AF_UNIX（且未随包分发 kb_serve daemon），
+        #   直建 AF_UNIX socket 触发 AttributeError→回退冷跑。此处显式早退，避免每次快通道徒劳试错。
+        if not hasattr(socket, "AF_UNIX"):
+            return None
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # 服务端单次检索实测 7~21s（2701 文档全库 + bge 向量 RRF），5s 超时必触发回退冷跑→偶发破 60s 钩子上限。
         # 拉到 50s：> P100 实测响应且 < WorkBuddy 60s 钩子硬上限，快通道稳定命中不再回退。

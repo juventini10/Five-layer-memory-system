@@ -20,7 +20,7 @@ except Exception:
     pass
 
 
-DEFAULT_PKG = Path.home() / "记忆共享中心/发布库/五层记忆系统/布洛陀-全平台安装包"
+DEFAULT_PKG = Path.home() / "记忆共享中心/发布库/五层记忆系统/布洛陀-多平台安装包"
 
 
 def _safe_rglob(root):

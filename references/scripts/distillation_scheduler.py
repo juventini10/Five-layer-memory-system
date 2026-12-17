@@ -118,10 +118,13 @@ DISTILLATION_TYPES = {
     #   ⛔不进蒸馏中心账——概念管道无月段账行，探针直读状态文件）。端侧实证：last_batch_date
     #   停 2026-10-09、63 天无新批次、log.md 末条 skipped: no sources 静默——月度到期扫描补的就是
     #   「无到期提醒」这一层（⛔再出现静默 skipped）。
-    "🧲 概念管道月检": {
-        "trigger": "启动概念管道月检",
-        "skill": "童灵D3（跑 知识联邦引擎/scripts/extract_concepts.py：prepare 收料→AI 抽概念→commit 入库；超期批次按月补跑）",
-        "match": "概念管道月检",
+    # 用户屏名对齐开屏说明用词（2026-12-16 运营裁决：「概念管道/批次/未解析」是作者侧黑话，
+    #   装机第一天就在待做表挂一条读不懂的红色"超期"＝问题本身；键名改「概念蒸馏月检」，
+    #   与 INSTALL 开屏句「概念蒸馏…」同源。改键名同轮必改 verify_concept_pipeline_alert.py 的 NOTE_KEY）
+    "🧲 概念蒸馏月检": {
+        "trigger": "启动概念蒸馏月检",
+        "skill": "童灵D3（跑 知识联邦引擎/scripts/extract_concepts.py：prepare 收料→AI 抽概念→commit 入库；超期按月补跑）",
+        "match": "概念蒸馏月检",
     },
 }
 
@@ -258,35 +261,52 @@ def _concept_state_path():
     return None
 
 
-def check_concept_pipeline_due(state_path=None, today=None):
-    """概念管道月度到期探针（WB端反馈#6·寄生月拍）。
+def check_concept_pipeline_state(state_path=None, today=None):
+    """概念管道月度到期探针·四态版（2026-12-16 运营裁决：装机第一天≠超期）。
 
-    读 .batch_state.json 的 last_batch_date；距今 ≥CONCEPT_DUE_DAYS 天（或状态文件
-    缺失=管道从未跑过）→ (True, 到期日YYYY-MM-DD, 详情)；正常 → (False, "", "")。
-    state_path 可注入 → 供隔离夹具（⛔探针不写生产台账·与 check_candidate_backlog 同纪律）。
-    读失败/格式错 = 视为 due（显形优先于静默——「守卫失明」家族·F01 同型），
-    但详情注明「状态不可读」。"""
+    返回 (kind, due, due_date, detail)：
+      "guide"    管道装好但第一批没跑过（状态文件未生成 / last_batch_date 为空）
+                 → due=False：不进 ⏳待执行 表（欠账≠没开张），改在「近日到期」区显形一句引导
+      "due"      距上次跑批 ≥CONCEPT_DUE_DAYS 天 → due=True（🔴 点名）
+      "blind"    状态读不到/格式异常/路径未解析 → due=True（⛔静默·守卫失明家族 F01 同型）
+      "ok"       正常滚动 → due=False 零噪声
+    state_path 可注入 → 供隔离夹具（⛔探针不写生产台账·与 check_candidate_backlog 同纪律）。"""
     if today is None:
         today = date.today()
     _p = Path(state_path) if state_path else _concept_state_path()
-    if _p is None or not _p.exists():
-        return True, today.isoformat(), "概念管道状态文件缺失（从未跑过批次）——路径=%s" % (_p or "未解析")
+    if _p is None:
+        return ("blind", True, today.isoformat(),
+                "概念蒸馏状态文件在哪没声明（装机面缺 kb_engine 路径，候选链也无命中）——按到期显形·⛔静默")
+    if not _p.exists():
+        return ("guide", False, "",
+                "概念蒸馏第一批还没跑过（状态文件还没生成）——不算超期；跑过一次之后每 %d 天没跑会点名提醒" % CONCEPT_DUE_DAYS)
     try:
         st = json.loads(_p.read_text(encoding="utf-8"))
         last = str(st.get("last_batch_date") or "").strip()
     except Exception as _e:
-        return True, today.isoformat(), "概念管道状态不可读（%s: %s）——按到期显形·⛔静默" % (type(_e).__name__, _e)
+        return ("blind", True, today.isoformat(),
+                "概念蒸馏状态不可读（%s: %s）——按到期显形·⛔静默" % (type(_e).__name__, _e))
     if not last:
-        return True, today.isoformat(), "last_batch_date 为空（管道已装但从未跑批次）"
+        return ("guide", False, "",
+                "概念蒸馏第一批还没跑过（状态文件在，但没记过跑批日期）——不算超期；跑过一次之后每 %d 天没跑会点名提醒" % CONCEPT_DUE_DAYS)
     try:
         last_d = datetime.strptime(last[:10], "%Y-%m-%d").date()
     except ValueError:
-        return True, today.isoformat(), "last_batch_date 格式异常（%r）——按到期显形" % last
+        return ("blind", True, today.isoformat(),
+                "概念蒸馏跑批日期格式异常（%r）——按到期显形" % last)
     due_d = last_d.fromordinal(last_d.toordinal() + CONCEPT_DUE_DAYS)
     days = (today - due_d).days
     if days >= 0:
-        return True, due_d.isoformat(), "上次批次 %s（距今 %d 天·阈值 %d 天）" % (last, (today - last_d).days, CONCEPT_DUE_DAYS)
-    return False, "", ""
+        return ("due", True, due_d.isoformat(),
+                "上次跑批 %s（距今 %d 天·%d 天节拍到点）" % (last, (today - last_d).days, CONCEPT_DUE_DAYS))
+    return ("ok", False, "", "")
+
+
+def check_concept_pipeline_due(state_path=None, today=None):
+    """三值兼容外壳（历史消费者：verify_concept_pipeline_alert.py 判据单源）——
+    语义真相在 check_concept_pipeline_state，本壳只裁掉 kind，⛔不另写判据（防第二本账）。"""
+    _k, _due, _dd, _det = check_concept_pipeline_state(state_path=state_path, today=today)
+    return _due, _dd, _det
 
 
 def check_candidate_backlog() -> int:
@@ -360,10 +380,12 @@ def generate_todo_section(overdue: list, today_str: str, upcoming: list = None) 
 
     # 候选积压特注（2026-10-26 皮叔令「补，不能留空」·五环节环消费点烟雾报警器）：
     # 达阈值才现身（不达=零噪声）；账权不变——候选处置走看板/一屏两键，不进蒸馏流程
+    _note_no = 6  # 特注序号连续化：条件出现的三条⛔硬编码 7/8/9（全新装机 7/8 不触发→用户屏 6. 跳 9.）
     backlog = check_candidate_backlog()
     if backlog >= CAND_BACKLOG_THRESHOLD:
+        _note_no += 1
         lines.append(
-            f"7. ⚠️ 候选积压特注：待确认候选未处置 **{backlog} 条**（阈值{CAND_BACKLOG_THRESHOLD}）"
+            f"{_note_no}. ⚠️ 候选积压特注：待确认候选未处置 **{backlog} 条**（阈值{CAND_BACKLOG_THRESHOLD}）"
             "——消费面（看板hero/一屏两键）疑似停摆，请扫 未知未知/待确认候选.md 处置；"
             "本特注为只读探针（distillation_scheduler 每日档自动），⛔非第六蒸馏项，月报1.6兜底不受影响"
         )
@@ -372,25 +394,36 @@ def generate_todo_section(overdue: list, today_str: str, upcoming: list = None) 
         dlog = str(Path(rp("twin", "scripts", "drift_check_remind.log")))
         fm = re.findall(r'距你最近一次复核 (\d{4}-\d{2}-\d{2}) 已 (\d+) 天', open(dlog, encoding="utf-8").read())
         if fm and int(fm[-1][1]) >= 14:
+            _note_no += 1
             lines.append(
-                f"8. 🔴 飞轮断链特注：距你最近复核 {fm[-1][0]} 已 {fm[-1][1]} 天（阈值14）"
+                f"{_note_no}. 🔴 飞轮断链特注：距你最近复核 {fm[-1][0]} 已 {fm[-1][1]} 天（阈值14）"
                 "——抽检包在 steps/抽检包-*.md 待勾（10张≈10分钟·✅认可/❌推翻+理由），复核到账本行即自清；"
                 "本探针=日频主动面，补'提醒面不扩'四层的月度盲区（02§三断链兜底·禁止静默停转）"
             )
     except Exception as e:
-        lines.append("8. ⚠️ 飞轮探针读取异常（%s）——探针自身失明的显形位" % type(e).__name__)
-    # 概念管道月度到期特注（2026-12-12 WB端反馈#6·寄生月拍⛔不新建调度件）：超期才现身（不达=零噪声）；
-    #   正常批次滚动态零输出——⛔再出现静默 skipped: no sources 挂月度节拍（可见/可抽检）。
+        _note_no += 1
+        lines.append("%d. ⚠️ 飞轮探针读取异常（%s）——探针自身失明的显形位" % (_note_no, type(e).__name__))
+    # 概念蒸馏月度到期特注（2026-12-12 WB端反馈#6·寄生月拍⛔不新建调度件；2026-12-16 运营裁决拆两态）：
+    #   到点/失明才现身（不达=零噪声·⛔再出现静默 skipped: no sources）；
+    #   第一批没跑过＝引导行，⛔不与"超期"混装同一张红表（#C0450 三态分账）。
     try:
-        _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_due()
+        _cp_kind, _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_state()
         if _cp_due:
+            _note_no += 1
             lines.append(
-                f"9. 🔴 概念管道月检特注：{_cp_detail}——"
+                f"{_note_no}. 🔴 概念蒸馏月检特注：{_cp_detail}——"
                 "管道停摆≥一个整月（端侧实证 63 天静默 skipped: no sources 形态）；"
-                "童灵说「启动概念管道月检」跑 prepare→AI抽概念→commit 补批次；本探针只读 .batch_state.json（⛔不写卡）"
+                "童灵说「启动概念蒸馏月检」跑 prepare→AI抽概念→commit 补上；本探针只读 .batch_state.json（⛔不写卡）"
+            )
+        elif _cp_kind == "guide":
+            _note_no += 1
+            lines.append(
+                f"{_note_no}. 🟢 概念蒸馏首批引导：{_cp_detail}——"
+                "童灵说「启动概念蒸馏月检」或直接丢一本书说「蒸馏这本书」即可开跑；本探针只读 .batch_state.json（⛔不写卡）"
             )
     except Exception as e:
-        lines.append("9. ⚠️ 概念管道探针读取异常（%s）——探针自身失明的显形位" % type(e).__name__)
+        _note_no += 1
+        lines.append("%d. ⚠️ 概念蒸馏探针读取异常（%s）——探针自身失明的显形位" % (_note_no, type(e).__name__))
     lines.extend([
         "",
         END_MARKER,
@@ -529,18 +562,27 @@ def main():
 
     # 检查逾期
     overdue = check_overdue(expected_dates)
-    # 概念管道月度到期探针（WB端反馈#6·寄生月拍）：超期折入 overdue——
+    # 概念蒸馏月度到期探针（WB端反馈#6·寄生月拍）：到点/失明折入 overdue——
     #   走与蒸馏类型同一张 ⏳待执行 表 + 同一签名去重的系统日志提醒面（可见/可抽检/不静默）。
-    _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_due()
+    #   第一批没跑过（全新装机 day-1）走 🟢 引导：进「近日到期」显形块，⛔进逾期表
+    #   ——2026-12-16 运营裁决：新用户第一屏挂一条红色"超期"＋作者黑话，本身就是问题。
+    _cp_kind, _cp_due, _cp_due_date, _cp_detail = check_concept_pipeline_state()
+    _cp_guide = None
     if _cp_due:
-        overdue.append(("🧲 概念管道月检", _cp_due_date))
-        print(f"  🔴 🧲 概念管道月检: {_cp_detail}")
+        overdue.append(("🧲 概念蒸馏月检", _cp_due_date))
+        print(f"  🔴 🧲 概念蒸馏月检: {_cp_detail}")
+    elif _cp_kind == "guide":
+        _cp_guide = ("🧲 概念蒸馏月检", "未开跑", "第一批还没跑过·说「蒸馏这本书」就能开跑")
+        print(f"  🟢 🧲 概念蒸馏月检: {_cp_detail}")
     print(f"⏳ 逾期 {len(overdue)} 项")
     for dtype, expected in overdue:
         print(f"  🔴 {dtype}: 预期 {expected}")
 
     # 生成待做区域
-    todo_section = generate_todo_section(overdue, today_str, check_upcoming(expected_dates))
+    _upcoming = check_upcoming(expected_dates)
+    if _cp_guide:
+        _upcoming.append(_cp_guide)
+    todo_section = generate_todo_section(overdue, today_str, _upcoming)
 
     # 更新蒸馏中心
     new_content = update_distillation_center(content, todo_section)
@@ -610,7 +652,7 @@ def run_self_test():
     cases.append(("S5 状态文件不可读→放行提醒（回落律·不换成假静默）",
                   reminder_is_new(sig1, os.path.join(d, "nope", "s.json"))[0] is True))
 
-    # ── 概念管道月检探针夹具（WB端反馈#6·三向：超期必红/正常零噪/不可读显形）──
+    # ── 概念蒸馏月检探针夹具（WB端反馈#6·四态：超期必红/首批未跑=引导零噪/正常零噪/不可读显形）──
     import json as _json
     _today = date(2026, 12, 12)
     _st_due = os.path.join(d, "bs_due.json")
@@ -623,8 +665,8 @@ def run_self_test():
     _due2, _ddate2, _detail2 = check_concept_pipeline_due(_st_ok, today=_today)
     cases.append(("C2 正常滚动（12-01·距今天11天<31）→ due=False 零噪声", _due2 is False and _ddate2 == ""))
     _due3, _ddate3, _detail3 = check_concept_pipeline_due(os.path.join(d, "不存在.json"), today=_today)
-    cases.append(("C3 状态文件缺失→ due=True 显形（⛔静默·F01同型）",
-                  _due3 is True and "缺失" in _detail3))
+    cases.append(("C3 首批没跑过（状态文件未生成）→ due=False 引导态（⛔不进逾期表·2026-12-16 运营裁决）",
+                  _due3 is False and _ddate3 == "" and "第一批" in _detail3))
     _st_bad = os.path.join(d, "bs_bad.json")
     open(_st_bad, "w", encoding="utf-8").write("{not-json")
     _due4, _ddate4, _detail4 = check_concept_pipeline_due(_st_bad, today=_today)
@@ -635,6 +677,21 @@ def run_self_test():
     _json.dump({"last_batch_date": "2026-11-13"}, open(_st_edge, "w", encoding="utf-8"))  # 恰30天前→due日=12-14 未到
     _due5, _, _ = check_concept_pipeline_due(_st_edge, today=_today)
     cases.append(("C5 阈值边界（恰30天<31）→ due=False（阈值承重·非恒红）", _due5 is False))
+    # C6 状态文件在但没记过跑批日期 → 与"未生成"同归引导态（管道装了没开张，⛔算超期）
+    _st_empty = os.path.join(d, "bs_empty.json")
+    _json.dump({"last_batch_date": ""}, open(_st_empty, "w", encoding="utf-8"))
+    _k6, _due6, _dd6, _det6 = check_concept_pipeline_state(_st_empty, today=_today)
+    cases.append(("C6 last_batch_date 为空 → kind=guide 且 due=False", _k6 == "guide" and _due6 is False))
+    # C7 路径解析不出（装机面没声明 kb_engine·候选链全空）→ 仍属失明，必须 due=True 显形
+    #   ⛔与 C3 混态：C3 是"知道在哪但文件没生过"=引导；C7 是"连在哪都不知道"=异常
+    _keep_fn = _concept_state_path
+    try:
+        globals()["_concept_state_path"] = lambda: None
+        _k7, _due7, _dd7, _det7 = check_concept_pipeline_state(today=_today)
+    finally:
+        globals()["_concept_state_path"] = _keep_fn
+    cases.append(("C7 路径未解析 → kind=blind 且 due=True（⛔与首批未跑混态）",
+                  _k7 == "blind" and _due7 is True and "没声明" in _det7))
     for name, ok in cases:
         print(f"  夹具 {name}：{'✅' if ok else '❌'}")
         rc = rc or (0 if ok else 1)

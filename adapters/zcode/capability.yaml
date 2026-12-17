@@ -74,6 +74,7 @@ hooks_surface:
     - {script: manifest_registrar.py,        event: Stop,              src: references/scripts, seg: "5c/8", note: 端专属}
     - {script: triwich_closeout_guard.py,    event: Stop,  src: references/hooks, seg: "5c/8"}
     - {script: systemlog_stophook_check.py,  event: Stop,  src: references/hooks, seg: "5c/8"}
+    - {script: record_card_trigger.py,       event: Stop,  src: references/scripts, seg: "5c/8", note: "判断卡触发与产出物绑定引用闭环"}
   gaps: []                    # 2026-10-03 用户授权根治：twin 2 件（裁决台账/规格书漂移守卫=分身治理本体件·与 guard_zcode 职责正交）纳管 [5b/8]→30 件全对齐
   endogenous:                 # endogenous guards: built on this end, NOT shipped (T0 2026-10-04~05, rule33)
     - {script: grep_sandbox_guard.py,          event: PreToolUse,  note: endogenous}

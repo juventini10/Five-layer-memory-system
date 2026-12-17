@@ -413,6 +413,7 @@ PLAN = {
         ("manifest_registrar.py", "--apply --quiet", ""),
         ("triwich_closeout_guard.py", "", ""),
         ("systemlog_stophook_check.py", "", ""),
+        ("record_card_trigger.py", "--host zcode", ""),
     ],
 }
 for evt, items in PLAN.items():

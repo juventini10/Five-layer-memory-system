@@ -16,7 +16,7 @@ post_change_guard.py — 改后同步守卫（防PAT-023：改后同步遗漏）
 - 对象：guard（守卫）
 
 作者：皮叔
-版本：v0.4（--self-test 补全·§3.0·5 自测纪律·2026-08-24）
+版本：v0.5（extract_version 二段式读根治头窗失明·18 件实证·守卫编写规范 §十四 法一/法三）
 日期：2026-08-24
 来源：成长箱 PAT-023（改后同步遗漏/执行链末端断裂）晋升第一性原理分析最优解（方案C Stop钩子+自修复）
 
@@ -36,6 +36,7 @@ except Exception: pass
 
 import json
 import os
+import re
 import sys
 import shutil
 import tempfile
@@ -201,36 +202,70 @@ def verify_version_consistency(file_a, file_b):
         return True  # 解析失败→放行（Hook纪律：失败默认exit 0）
 
 
+VER_HEAD_WINDOW = 5000  # 头窗（命中即返，省 IO）
+VER_FM_CAP = 2_000_000  # frontmatter 头块补读上限（触顶=头块未闭合 → 显形不判定）
+_FM_TRUNC_VERSION = []  # 头块超上限仍未闭合的件——不可判必显形账
+_TAIL_HIT_VERSION = []  # 头窗未命中、靠全量兜底才取到版本的文件——兜底成本显形账
+# 键位锚定 + 只取版本号：本库 frontmatter 的 version 值常带整段沿革散文
+# （实证 06-跨端适配规范.md = `version: v1.203（2026-11-30·Qwen Work 端·**UPS 注入族接入**：…）`），
+# 原 `"version:" in hline` + 整行取值会把 `# 前值 version: v1.197（…）` 注释行误当版本，
+# 也会把散文当版本号返回 → 与对端干净号比对必不等 = 假红。
+VER_KEY_RE = re.compile(
+    r'^[ \t]*(?:[-*][ \t]*)?["\']?version["\']?[ \t]*[:：][ \t]*["\']?[vV]?(\d+(?:\.\d+)*)',
+    re.M)
+
+
+def _version_in(content):
+    """头窗内取值（v0.4 原语义）：frontmatter version 键 → 正文 H2（`## v0.10.2 · …`）。取不到 None。"""
+    # 1. 优先读frontmatter version（键位锚定，注释/散文行不算）
+    if "---\n" in content:
+        lines = content.split("\n")
+        for i, line in enumerate(lines[1:], 1):
+            if line.strip() == "---":
+                m = VER_KEY_RE.search("\n".join(lines[1:i]))
+                if m:
+                    return m.group(1)
+                break
+
+    # 2. fallback: 读正文 H2 行中的版本号
+    h2_match = re.search(r'^##\s+v?([\d]+\.[\d]+\.[\d]+)', content, re.MULTILINE)
+    return h2_match.group(1) if h2_match else None
+
+
 def extract_version(filepath):
-    """从 Markdown frontmatter 提取 version 字段（fallback到正文H2）"""
+    """从 Markdown 提取版本号（frontmatter 优先，正文 H2 兜底）
+
+    v0.5 两处根治，各自独立夹具（真源=守卫编写规范 §十四）：
+    ① 补读到 frontmatter **边界**而非读整本：旧实现只读头 5000 字符，规范类文档的
+       frontmatter 头块本身就能超窗（06-跨端适配规范.md 头块 24538 字符），版本整段落窗外
+       → None → verify_version_consistency 走「缺少版本信息（非阻塞）」分支恒 True
+       = 版本对账对这批件失明（2026-12-13 实测 18 件）。
+    ② 正文 H2 兜底**仍只在头窗内找**：放开到全文会把 CHANGELOG 深处的旧条目当顶条——
+       实测凭空造 6 条假红（system-logger/daily-buddy 的 references/CHANGELOG.md 首行是
+       `### v3.20.5`，H2 只出现在旧区段），当日分诊记录在此，⛔再放开。
+    """
     try:
         with open(filepath, "r", encoding="utf-8") as f:
-            content = f.read(5000)  # 扩到大5KB以覆盖正文
-        
-        # 1. 优先读frontmatter version
-        if "---\n" in content:
-            lines = content.split("\n")
-            for i, line in enumerate(lines[1:], 1):
-                if line.strip() == "---":
-                    header = "\n".join(lines[1:i])
-                    for hline in header.split("\n"):
-                        if "version:" in hline:
-                            ver_str = hline.split("version:")[1].strip()
-                            # 去除引号（"v1.2.3"或'v1.2.3'或v1.2.3）
-                            ver_str = ver_str.strip('"').strip("'")
-                            return ver_str
-                    break
-        
-        # 2. fallback: 读正文 H2 行中的版本号（如 `## v0.10.2 · 2026-08-21`）
-        import re
-        h2_match = re.search(r'^##\s+v?([\d]+\.[\d]+\.[\d]+)', content, re.MULTILINE)
-        if h2_match:
-            return h2_match.group(1)
-    
-    except:
-        pass
-    
-    return None
+            head = f.read(VER_HEAD_WINDOW)
+    except Exception:
+        return None
+    # frontmatter 头块在头窗内未闭合 → 补读到闭合线（上限内），只在头块里取值
+    if head.startswith("---\n") and "\n---" not in head[3:]:
+        try:
+            with open(filepath, "r", encoding="utf-8") as f:
+                whole = f.read(VER_FM_CAP + 1)
+        except Exception:
+            return None
+        body = whole[3:]
+        idx = body.find("\n---")
+        if idx < 0:
+            # 触顶=头块没闭合，判不了 → 显形，⛔把半截文本的结论当真结论输出
+            _FM_TRUNC_VERSION.append(filepath)
+            return None
+        _TAIL_HIT_VERSION.append(filepath)
+        m = VER_KEY_RE.search(body[:idx])
+        return m.group(1) if m else None
+    return _version_in(head)
 
 
 # ─── auto_heal 模块─────────────────────────────────────────────────────────────
@@ -413,6 +448,37 @@ def self_test():
 
         # T5 失败放行：不可读文件版本提取返回 None 不崩（Hook 纪律2）
         case("T5 坏文件提取不崩", extract_version(os.path.join(tmp, "不存在.md")) is None)
+
+        # T6 头窗外版本必取到（v0.5 二段式读专属夹具·只有全量兜底能拦）：
+        #    frontmatter 头块被超长 summary 撑到 5000 字符之外，旧 read(5000) 返回 None
+        big = os.path.join(tmp, "long_fm.md")
+        with open(big, "w", encoding="utf-8") as f:
+            f.write("---\nsummary: \"" + "链" * (VER_HEAD_WINDOW + 50) + "\"\nversion: 1.2.359\n---\n\n# 正文\n")
+        case("T6 头窗外 frontmatter 版本必取到", extract_version(big) == "1.2.359",
+             f"实得 {extract_version(big)}（=二段式兜底失效，头窗失明复发）")
+        case("T6b 兜底命中计入显形账", big in _TAIL_HIT_VERSION, f"账内 {len(_TAIL_HIT_VERSION)} 件")
+        # T6c 反向：短文件走头窗即返，不进兜底账（证明没把省 IO 的快路改坏）
+        quick = os.path.join(tmp, "short_fm.md")
+        with open(quick, "w", encoding="utf-8") as f:
+            f.write("---\nversion: 2.0.0\n---\n# S\n")
+        _n = len(_TAIL_HIT_VERSION)
+        case("T6c 头窗命中不进兜底账", extract_version(quick) == "2.0.0" and len(_TAIL_HIT_VERSION) == _n)
+
+        # T7 键位锚定＋只取号（专属夹具·只有锚定正则能拦）：散文版值 + 前值注释行
+        nar = os.path.join(tmp, "narrative_ver.md")
+        with open(nar, "w", encoding="utf-8") as f:
+            f.write("---\nsummary: \"链\"\n# 前值 version: v9.9.9（干扰项·注释行不算版本）\n"
+                    "version: v1.203（2026-12-13·**UPS 注入族接入**：§2.2 端清单 v1.9.0→v1.10.0）\n---\n\n# 正文\n")
+        case("T7 版值取号不取散文·注释行不误取", extract_version(nar) == "1.203",
+             f"实得 {extract_version(nar)!r}")
+
+        # T8 H2 兜底不得越出头窗（专属夹具·只有守住边界能拦）：无 version 键 + 窗外旧条目 H2
+        old = os.path.join(tmp, "no_ver_h2_far.md")
+        with open(old, "w", encoding="utf-8") as f:
+            f.write("---\ntitle: CHANGELOG 形态\n---\n\n" + "垫" * (VER_HEAD_WINDOW + 30)
+                    + "\n## 9.9.9（旧区段条目，非顶条）\n")
+        case("T8 窗外 H2 不得冒充版本", extract_version(old) is None,
+             f"实得 {extract_version(old)!r}（=H2 兜底被放开到全文，会凭空造假红）")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)  # 自清理（家族纪律）
         print()  # 隔离 auto_heal 内部 print

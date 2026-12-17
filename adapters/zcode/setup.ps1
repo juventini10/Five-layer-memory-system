@@ -448,7 +448,7 @@ PLAN = {
         ("audit_search_kb.py", "", ""), ("route_audit.py", "--src zcode", ""), ("route_guard_audit.py", "", ""),
         ("card_id_guard.py", "hook", ""), ("feedback_detect.py", "", ""), ("rule_three_layer_guard.py", "--deliver", ""),
         ("zcode_config_guard.py", "hook", ""), ("delivery_boundary_guard.py", "Stop", ""),
-        ("manifest_registrar.py", "--apply --quiet", ""),
+        ("manifest_registrar.py", "--apply --quiet", ""), ("record_card_trigger.py", "--host zcode", ""),
     ],
 }
 for evt, items in PLAN.items():

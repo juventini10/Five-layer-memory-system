@@ -98,7 +98,7 @@ if [[ "$dead" =~ ^[0-9]+$ ]] && [[ "$dead" -gt 0 ]]; then
       wcls=$(label_write_class "$label")
       if [[ "$wcls" != "CLEAN" ]]; then
         if [[ "$wcls" == "WRITE" ]]; then _why="带写副作用参数"; else _why="写面无法判定·按最严"; fi
-        kickstart_results+="🔇$label 死形态·$_why·仅报不踢; "
+        kickstart_results+="🔇$label 死形态·${_why}·仅报不踢; "
         mkdir -p "$(dirname "$HEALTH_LEDGER")" 2>/dev/null || true
         printf '%s | %s | SKIP_KICK %s（死形态自愈跳过，仅报不踢）\n' \
           "$(date '+%Y-%m-%d %H:%M:%S')" "$label" "$wcls" >> "$HEALTH_LEDGER" 2>/dev/null || true

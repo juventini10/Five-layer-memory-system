@@ -139,7 +139,7 @@ def _run_kb_audit(session_id: str) -> None:
         return
     log_dir = rp("worklog")
     os.makedirs(log_dir, exist_ok=True)
-    for mode in ("audit", "feedback"):
+    for mode in ("audit", "feedback", "trigger"):
         try:
             proc = subprocess.run(
                 ["python3", _KB_ADAPTER, session_id, mode],

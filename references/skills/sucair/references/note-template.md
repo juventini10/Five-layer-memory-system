@@ -48,7 +48,7 @@ version: v1.0.0
 date: YYYY-MM-DD          # 创建日（ISO），禁用 date_created
 summary: 《书名》核心观点与知识关联   # ≤40字
 source: 输入PDF路径 或 生成器标识
-author: 用户                # 笔记维护者（非书作者）
+author: 你                # 笔记维护者（非书作者）
 book: 书名
 book_author: 作者         # 书作者，独立于 author
 publisher: 出版社
@@ -166,7 +166,7 @@ complies_with: 笔记schema v1.0.0
 ## 🔗 知识网络
 
 ### 本书定位
-[在用户认知体系中的位置：底层/应用/工具]
+[在你认知体系中的位置：底层/应用/工具]
 
 ### 核心互补书（N本，已有笔记）
 | 书籍 | 核心价值 | 组合场景 | 应用目标 |
@@ -259,7 +259,7 @@ version: v1.0.0
 date: YYYY-MM-DD          # 创建日（ISO），禁用 date_created
 summary: 《书名》核心观点与知识关联   # ≤40字
 source: 输入PDF路径 或 生成器标识
-author: 用户                # 笔记维护者（非书作者）
+author: 你                # 笔记维护者（非书作者）
 book: 书名
 book_author: 作者         # 书作者，独立于 author
 publisher: 出版社

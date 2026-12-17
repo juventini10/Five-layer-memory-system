@@ -69,9 +69,10 @@ def _rules_root(src="unknown"):
     src 为空/unknown（自测/作者态）时保留 QCN 历史回落——⛔ src 明确却无锚时报
     「本端无此锚」(⚪)，不再拿他端文件顶账。
     """
-    root = os.path.join(_cfg_root(src), "rules")
-    if os.path.isfile(os.path.join(root, "doenglingz-core.md")):
-        return root
+    for sub in ("rules", os.path.join("config", "rules")):
+        root = os.path.join(_cfg_root(src), sub)
+        if os.path.isfile(os.path.join(root, "doenglingz-core.md")):
+            return root
     if (not src or src == "unknown") and os.path.isfile(
             os.path.join(QCN_RULES, "doenglingz-core.md")):
         return QCN_RULES

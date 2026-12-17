@@ -1,6 +1,7 @@
 #!/bin/bash
 # package_lock.sh —— 安装包写入串行闸（mkdir 原子锁）· v2.0 自愈版
-# 协议详见同目录 PACKAGE-LOCK.md。用法:
+# 协议自足于本文件（mkdir 原子锁串行写：acquire → 编辑+自验 → commit → release）。用法:
+#   完整设计文档 PACKAGE-LOCK.md 属作者侧工程档案·不随包分发（包内无此件＝设计如此，非缺失）。
 #   bash package_lock.sh acquire <端名>    # 写前获取（他端持锁<6h=拒绝·半残锁>60s=自愈后获取）
 #   bash package_lock.sh release <端名>    # 写完释放（持锁>6h=僵尸锁可强释）
 #   bash package_lock.sh status            # 查看当前锁（含半残态显形）

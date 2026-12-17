@@ -24,7 +24,7 @@ v0.2（2026-09-22 童灵 D3 根治）：适配产品 Stop 真实 transcript=`ses
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import sys, os, re, json
+import sys, os, re, json, subprocess
 # 🆕 2026-10-03 跨平台根治：fcntl 是 Unix-only，Windows 无此模块 ⇒ 原
 #   `import ..., fcntl` 在 Windows 上 **ImportError 直接崩**（platform_compat
 #   「Unix-only导入无守卫」P1 项实锤）。按包内既有范式改可降级导入：
@@ -44,6 +44,7 @@ except ImportError:              # Windows
         _msvcrt = None
 else:
     _msvcrt = None
+import argparse
 from collections import Counter
 from datetime import datetime
 sys.path.insert(0, os.path.expanduser("[记忆共享中心]/脚本中心"))
@@ -51,11 +52,34 @@ import transcript_reader as _tr  # 跨端解析·单一真源（2026-09-23 童�
 
 LEDGER = os.environ.get("TRIGGER_LEDGER",
     os.path.expanduser("~/[日记仓库]/2-知识库/09-AI学习库/触发台账.md"))  # 2026-10-13 C''波次2迁移后路径同步·旧位 [记忆共享中心]/知识库/AI学习库/ 已退役
+EVENT_LEDGER = os.environ.get("JUDGMENT_SHIFT_EVENTS", "")  # 留空时动态落到 LEDGER 同目录 .judgment_shift_events.jsonl（§二·六十三 不落缓存）
 # 2026-10-13 Qoder CN 扩面（皮叔令「凡引用皆引用」·水台缺口修复）：+技能卡K +概念卡C
 #   (?<![A-Za-z0-9-]) 防连字符/复合词误抓（TS-123/WS456 不是卡）；Y=蓝图索引卡（2026-10-13你定·编号批已落#Y001-047）；Z族待知识卡路线裁决后接入
-CARD_RE = re.compile(r"(?<![A-Za-z0-9-])(?:立场卡#|技能卡#|概念卡#|蓝图索引卡#|#)?(S\d{3,4}|K\d{3,4}|C-?\d{2,4}|Y\d{3})")
+CARD_RE = re.compile(r"(?<![A-Za-z0-9-])(?:立场卡#|技能卡#|概念卡#|蓝图索引卡#|#)?(S\d{3,4}|K\d{3,4}|C-?\d{2,4}|Y\d{3}|Z\d{4})")
 KEY_RE = re.compile(r"#(?:S\d{3,4}|K\d{3,4}|C-?\d{2,4}|Y\d{3}|Z\d{4})")  # Z须在册否则归一出的#Z行幂等防不住（2026-10-13 self_test 7行实锤）
 INJECT_MARK = "【知识库激活·确定性注入】"
+_JUDGMENT_HEADER_RE = re.compile(r"【📇\s*本轮真改判断的卡】")
+_TAIL_STOP_RE = re.compile(r"^(?:\[|——\s*(?:你的|AI)|```|【(?!📇)|🔖)")
+_SYSLOG_SEAL_RE = re.compile(r"🔖\s*流程完成令牌[：:]\s*([0-9a-f]{8})")
+_WRITE_TOOLS = frozenset({
+    "write_file", "edit_file", "apply_edits",
+    "Write", "Edit", "MultiEdit", "NotebookEdit",
+    "create_file", "replace_file_content", "multi_replace_file_content",
+})
+_HOST_ALIASES = {
+    "qodercn": "qoder-cn",
+    "qoderdesktop": "qoder-desktop",
+    "traecn": "trae-cn",
+    "trae-cn": "trae-cn",
+    "workbuddyai": "workbuddyai",
+    "antigravity": "antigravity",
+    "qwenwork": "qwenwork",
+    "qoder-cn": "qoder-cn",
+    "qoder-desktop": "qoder-desktop",
+    "workbuddy": "workbuddy",
+    "zcode": "zcode",
+    "hermes": "hermes",
+}
 # 任务C打通第一件（2026-10-13 皮叔令「我要打通」）：书名提及→kb_no 归一（Z族入台账）
 KB_MAP = os.environ.get("KB_NO_MAP",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "kb_no_map.json"))  # v2.2.38 remediation：本件邻位（端中立·与 kb_no_map.py OUT 同构）
@@ -105,9 +129,14 @@ def _warn_kbmap():
 # 端识别（2026-09-23 童灵·跨端累计诉求）：按 transcript 路径片段判端——
 # 端专属路径是唯一可靠来源（session 名格式会漂）。台账因此看得见"哪端贡献"。
 HOST_FRAGMENTS = [
+    ("workbuddyai", "/.workbuddy-ai/"),
     ("workbuddy", "/.workbuddy/"),
     ("qoder-cn", "/.qoder-cn/"),
     ("qoder-desktop", "/.qoder/"),
+    ("antigravity", "/.gemini/"),
+    ("trae-cn", "/Trae记忆/"),
+    ("trae-cn", "/.trae-cn/"),
+    ("qwenwork", "/.qwenworkcn/"),
     ("zcode", "/.zcode/"),
     ("autoclaw", "/.openclaw-autoclaw/"),
     ("lobsterai", "/LobsterAI/"),
@@ -142,12 +171,183 @@ def _ledger_path():
     return path
 
 
+def _event_ledger_path():
+    raw = os.environ.get("JUDGMENT_SHIFT_EVENTS") or EVENT_LEDGER
+    if raw:
+        return os.path.expanduser(os.path.expandvars(str(raw)))
+    return os.path.join(os.path.dirname(_ledger_path()), ".judgment_shift_events.jsonl")
+
+
+def _normalize_host(raw):
+    key = (raw or "").strip().lower()
+    if not key:
+        return ""
+    return _HOST_ALIASES.get(key, key)
+
+
 def detect_host(transcript_path):
-    p = str(transcript_path or "")
+    p = str(transcript_path or "").replace("\\", "/")
     for host, frag in HOST_FRAGMENTS:
         if frag in p:
             return host
     return "unknown"
+
+
+def _resolve_host(transcript_path, host_hint=""):
+    explicit = _normalize_host(host_hint or os.environ.get("TRIGGER_HOST") or "")
+    if explicit:
+        return explicit
+    detected = detect_host(transcript_path)
+    if detected != "unknown":
+        return detected
+    fallback = _normalize_host(os.environ.get("DOENGLINGZ_SRC") or "")
+    return fallback or "unknown"
+
+
+def _locked_append_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        if _fcntl is not None:
+            _fcntl.flock(f, _fcntl.LOCK_EX)
+        elif _msvcrt is not None:
+            try:
+                _msvcrt.locking(f.fileno(), _msvcrt.LK_LOCK, 1)
+            except OSError:
+                pass
+        f.write(text)
+        f.flush()
+        if _fcntl is not None:
+            _fcntl.flock(f, _fcntl.LOCK_UN)
+        elif _msvcrt is not None:
+            try:
+                _msvcrt.locking(f.fileno(), _msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+
+
+_LEAD_CARD_RE = re.compile(r"^\s*(?:[-*•]\s*)?(?:[「『【\[]\s*)?(?:立场卡#|技能卡#|概念卡#|蓝图索引卡#|#)(S\d{3,4}|K\d{3,4}|C-?\d{2,4}|Y\d{3}|Z\d{4})")
+
+
+def extract_judgment_shifts(messages):
+    """从 assistant 回复列表提取【📇 本轮真改判断的卡】真实改判卡号与说明。
+    返回 {card_id: reason}，自动跳过「本轮无卡改变判断」、占位模板、「未采用」与说明句中顺带提及的对比卡。
+    """
+    shifts = {}
+    for msg in messages:
+        clean = strip_inject(msg or "")
+        lines = clean.splitlines()
+        i = 0
+        while i < len(lines):
+            if not _JUDGMENT_HEADER_RE.search(lines[i]):
+                i += 1
+                continue
+            block_lines = []
+            # 同一行冒号后若有内容也保留
+            after = _JUDGMENT_HEADER_RE.split(lines[i], maxsplit=1)[-1].strip(" ：:")
+            if after:
+                block_lines.append(after)
+            i += 1
+            while i < len(lines):
+                ln = lines[i].strip()
+                if not ln:
+                    if block_lines:
+                        break
+                    i += 1
+                    continue
+                if _TAIL_STOP_RE.match(ln):
+                    break
+                block_lines.append(ln)
+                i += 1
+            block_text = "\n".join(block_lines)
+            if not block_text or "本轮无卡改变判断" in block_text:
+                continue
+            for idx_b, ln in enumerate(block_lines):
+                if any(skip in ln for skip in ("未采用", "#编号", "模板", "占位")):
+                    continue
+                nxt = block_lines[idx_b + 1] if idx_b + 1 < len(block_lines) else ""
+                if nxt and "未采用" in nxt:
+                    continue
+                m_lead = _LEAD_CARD_RE.match(ln)
+                if not m_lead:
+                    continue
+                cid = "#" + m_lead.group(1)
+                # 若本行只有「#编号·标题」，拼接紧邻下一行非卡号说明
+                reason = ln
+                if nxt and not _LEAD_CARD_RE.match(nxt) and "本轮无卡改变判断" not in nxt:
+                    reason = f"{ln} {nxt}"
+                reason = re.sub(r"\s+", " ", reason).strip()[:160]
+                shifts[cid] = reason
+    return shifts
+
+
+def _detect_deliverables(transcript_path):
+    """基于 transcript_reader.tool_calls() 检测真实写/改文件产出物（排除临时/探针/自检路径）。"""
+    written = []
+    try:
+        calls = _tr.tool_calls(transcript_path)
+    except Exception:
+        calls = []
+    for call in calls:
+        name = str(call.get("tool") or "")
+        if name not in _WRITE_TOOLS:
+            continue
+        inp = call.get("input") or {}
+        if not isinstance(inp, dict):
+            continue
+        candidates = []
+        for key in ("Path", "path", "file_path", "TargetFile", "target_file"):
+            v = inp.get(key)
+            if isinstance(v, str) and v.strip():
+                candidates.append(v.strip().strip('"'))
+        if isinstance(inp.get("edits"), list):
+            for ed in inp["edits"]:
+                if isinstance(ed, dict) and isinstance(ed.get("path"), str) and ed["path"].strip():
+                    candidates.append(ed["path"].strip().strip('"'))
+        if not candidates and name in _WRITE_TOOLS:
+            written.append(f"<{name}>")
+            continue
+        for p in candidates:
+            low = p.lower()
+            if any(skip in low for skip in ("/tmp/", "/var/folders/", "selftest", "hookargs-probe", "probe")):
+                continue
+            if p not in written:
+                written.append(p)
+    return written[:10]
+
+
+def _extract_syslog_seals(body):
+    """提取本会话 assistant 正文中继的 append_log_entry.py 流程完成令牌（跳过引用块行）。"""
+    seals = []
+    for ln in (body or "").splitlines():
+        if ln.lstrip().startswith(">"):
+            continue
+        for tok in _SYSLOG_SEAL_RE.findall(ln):
+            if tok not in seals:
+                seals.append(tok)
+    return seals[:10]
+
+
+def _load_event_keys(path):
+    """返回 {(card, date, session): bool(已具产出物背书)}，支持同会话后续轮次从无证补升有证。"""
+    keys = {}
+    if not os.path.isfile(path):
+        return keys
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = json.loads(line)
+                    k = (str(d.get("card") or ""), str(d.get("date") or ""), str(d.get("session") or ""))
+                    proven = bool(d.get("has_write_tool") and d.get("written_files")) or bool(d.get("syslog_seals"))
+                    keys[k] = keys.get(k, False) or proven
+                except Exception:
+                    continue
+    except Exception:
+        pass
+    return keys
 
 
 def strip_inject(text):
@@ -188,15 +388,19 @@ def load_keys(path=None):
     return keys
 
 
-def run(transcript_path, session_hint=""):
+def run(transcript_path, session_hint="", host_hint=""):
     if not transcript_path or not os.path.isfile(transcript_path):
         return 0
-    body = strip_inject(read_assistant_text(transcript_path))
+    raw_text = read_assistant_text(transcript_path)
+    body = strip_inject(raw_text)
     if not body:
         return 0
     date = datetime.now().strftime("%Y-%m-%d")
     session = session_hint or os.path.splitext(os.path.basename(transcript_path))[0][:16]
     cnt = Counter("#" + c for c in CARD_RE.findall(body))
+    judgment_shifts = extract_judgment_shifts([body])
+    for jc in judgment_shifts:
+        cnt.setdefault(jc, 1)
     _kb = _load_kbmap()
     if _kb is None and BOOK_RE.search(body):
         _warn_kbmap()  # v1.x·WB端反馈#14：有书名提及但映射不可用 → 显式自报+本轮降级不归一（⛔静默）
@@ -212,32 +416,74 @@ def run(transcript_path, session_hint=""):
     ledger = _ledger_path()
     keys = load_keys(ledger)
     new = [(card, n) for card, n in cnt.items() if (card, date, session) not in keys]
-    if not new:
-        return 0
-    host = detect_host(transcript_path)
-    os.makedirs(os.path.dirname(ledger), exist_ok=True)
-    with open(ledger, "a", encoding="utf-8") as f:
-        if _fcntl is not None:
-            _fcntl.flock(f, _fcntl.LOCK_EX)
-        elif _msvcrt is not None:                 # Windows 等价锁
-            try:
-                _msvcrt.locking(f.fileno(), _msvcrt.LK_LOCK, 1)
-            except OSError:
-                pass                              # ⛔ 锁失败不阻断（fail-open）
+    host = _resolve_host(transcript_path, host_hint=host_hint)
+    if new:
         # v2.2.38 remediation P2-4：多卡行内存拼成单字符串一次 write（与 #9 声明对齐——
         #   fcntl/msvcrt 皆缺的平台下【单次 write】原子性成立；多行循环写=穿插风险）。
-        f.write("".join(
-            "| {} | {} | {} | {} | 输出提及 | {} |\n".format(card, date, session, n, host)
-            for card, n in new))
-        f.flush()
-        if _fcntl is not None:
-            _fcntl.flock(f, _fcntl.LOCK_UN)
-        elif _msvcrt is not None:
-            try:
-                _msvcrt.locking(f.fileno(), _msvcrt.LK_UNLCK, 1)
-            except OSError:
-                pass
+        rows_text = "".join(
+            "| {} | {} | {} | {} | {} | {} |\n".format(
+                card, date, session, n,
+                "判断卡改判" if card in judgment_shifts else "输出提及",
+                host,
+            )
+            for card, n in new
+        )
+        _locked_append_text(ledger, rows_text)
+    if judgment_shifts:
+        ev_path = _event_ledger_path()
+        ev_keys = _load_event_keys(ev_path)
+        written = _detect_deliverables(transcript_path)
+        seals = _extract_syslog_seals(body)
+        has_proof_now = bool(written) or bool(seals)
+        ev_new = [
+            (c, r) for c, r in judgment_shifts.items()
+            if (c, date, session) not in ev_keys or (not ev_keys[(c, date, session)] and has_proof_now)
+        ]
+        if ev_new:
+            ts = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            lines = "".join(
+                json.dumps({
+                    "ts": ts,
+                    "date": date,
+                    "session": session,
+                    "host": host,
+                    "card": c,
+                    "reason": r,
+                    "has_write_tool": bool(written),
+                    "written_files": written,
+                    "syslog_seals": seals,
+                    "transcript_path": str(transcript_path),
+                }, ensure_ascii=False) + "\n"
+                for c, r in ev_new
+            )
+            _locked_append_text(ev_path, lines)
+            _maybe_promote(date, ev_path, session)
     return 0
+
+
+def _maybe_promote(date_str, ev_path, session):
+    """Stop 落盘改判事件后即时尝试一次轻量闭环（只扫当日+跳过全库依据链，fail-open <1s）。"""
+    if os.environ.get("PROMOTE_ON_TRIGGER") == "0" or os.environ.get("HOOK_PROTOCOL_TEST") == "1":
+        return
+    if "selftest" in (session or "").lower():
+        return
+    low_ev = (ev_path or "").lower()
+    if any(t in low_ev for t in ("/tmp/", "/var/folders/", "selftest")):
+        return
+    promote_script = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "知识联邦引擎", "scripts", "promote_card_citations.py"
+    )
+    if not os.path.isfile(promote_script):
+        return
+    try:
+        env = os.environ.copy()
+        env["JUDGMENT_SHIFT_EVENTS"] = ev_path
+        subprocess.run(
+            [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str],
+            capture_output=True, text=True, timeout=8, env=env,
+        )
+    except Exception:
+        pass
 
 
 def self_test():
@@ -376,11 +622,80 @@ def self_test():
         globals()["KB_MAP"] = _real_map
         globals()["LEDGER"] = os.path.join(d, "t.md")
     print("[PASS] self-test OK\n" + txt)
+    # ── v1.1 扩展断言：【📇 本轮真改判断的卡】提取 + 新端 host 识别 + 产出物检测 ──
+    assert detect_host("/x/.gemini/cache/a.jsonl") == "antigravity"
+    assert detect_host("/x/Trae记忆/transcripts/a.jsonl") == "trae-cn"
+    assert detect_host("/x/.qwenworkcn/s.jsonl") == "qwenwork"
+    _tp_js = os.path.join(d, "sess_judgment.jsonl")
+    with open(_tp_js, "w", encoding="utf-8") as _fj:
+        _fj.write(json.dumps({"role": "assistant", "content": [
+            {"type": "tool_use", "name": "edit_file", "input": {"Path": "/work/project/demo.md"}},
+            {"type": "text", "text": "正文提到 S001。\n\n【📇 本轮真改判断的卡】\n#S1122·时间陌生化与隔夜复核（2026-12-13 · 实践）\n在定稿前强制拉长隔夜复核窗口，推翻当天直接发布。\n#S002\n未采用\n\n[🔧 | 测试 | 2026-12-14 09:00]\n"}
+        ]}, ensure_ascii=False) + "\n")
+        _fj.write(json.dumps({"role": "assistant", "content": "第二轮补充\n\n【📇 本轮真改判断的卡】\n本轮无卡改变判断\n"}, ensure_ascii=False) + "\n")
+    _js_ledger = os.path.join(d, "t_js.md")
+    _js_events = os.path.join(d, "ev_js.jsonl")
+    _real_ev = globals()["EVENT_LEDGER"]
+    _real_prom = os.environ.get("PROMOTE_ON_TRIGGER")
+    globals()["LEDGER"] = _js_ledger
+    globals()["EVENT_LEDGER"] = _js_events
+    os.environ["PROMOTE_ON_TRIGGER"] = "0"
+    try:
+        run(_tp_js, "selftest-js", host_hint="antigravity")
+        run(_tp_js, "selftest-js", host_hint="antigravity")  # 幂等
+        _jtxt = open(_js_ledger, encoding="utf-8").read()
+        _evlines = [json.loads(x) for x in open(_js_events, encoding="utf-8").read().splitlines() if x.strip()]
+        assert "| #S1122 |" in _jtxt and "判断卡改判" in _jtxt and "| antigravity |" in _jtxt
+        assert "| #S001 |" in _jtxt and "输出提及" in _jtxt
+        assert len(_evlines) == 1 and _evlines[0]["card"] == "#S1122" and _evlines[0]["has_write_tool"] is True
+        # 多轮升级与 syslog_seals 提取（跳过引用行 >）
+        _tp_seal = os.path.join(d, "sess_seal.jsonl")
+        with open(_tp_seal, "w", encoding="utf-8") as _fs:
+            _fs.write(json.dumps({"role": "assistant", "content": "> 🔖 流程完成令牌：00000000\n\n【📇 本轮真改判断的卡】\n#S999·先论后做\n首轮纯讨论改判。\n"}, ensure_ascii=False) + "\n")
+        run(_tp_seal, "selftest-seal", host_hint="qoder-desktop")
+        with open(_tp_seal, "a", encoding="utf-8") as _fs:
+            _fs.write(json.dumps({"role": "assistant", "content": "已补系统日志。\n```diff\n🔖 流程完成令牌：abcd1234\n```\n"}, ensure_ascii=False) + "\n")
+        run(_tp_seal, "selftest-seal", host_hint="qoder-desktop")
+        run(_tp_seal, "selftest-seal", host_hint="qoder-desktop")  # 已具 seal 证后重跑必须幂等
+        _seal_evs = [json.loads(x) for x in open(_js_events, encoding="utf-8").read().splitlines() if "selftest-seal" in x]
+        assert len(_seal_evs) == 2 and _seal_evs[0]["syslog_seals"] == [] and _seal_evs[1]["syslog_seals"] == ["abcd1234"]
+    finally:
+        if _real_prom is None:
+            os.environ.pop("PROMOTE_ON_TRIGGER", None)
+        else:
+            os.environ["PROMOTE_ON_TRIGGER"] = _real_prom
+        globals()["EVENT_LEDGER"] = _real_ev
+        globals()["LEDGER"] = os.path.join(d, "t.md")
+    print("  ✅ JUDGMENT:【📇 本轮真改判断的卡】提取 + 幂等 + 产出物绑定通过")
     return 0 if _caught else 1
 
 
+def _host_mounted(host, cfg_path, cfg_txt):
+    """检查宿主配置及其间接聚合器/适配器是否实挂 record_card_trigger。"""
+    if "record_card_trigger" in cfg_txt:
+        return True
+    extra_probes = {
+        "qoder-cn": [os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json")],
+        "workbuddy": [os.path.expanduser("~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json")],
+        "qoder-desktop": [os.path.expanduser("~/.qoder/stop_chain_manifest.json")],
+        "antigravity": [os.path.expanduser("[记忆共享中心]/脚本中心/antigravity_hook_adapter.py")],
+        "hermes": [
+            os.path.expanduser("~/.hermes/plugins/route-audit-hook/__init__.py"),
+            os.path.expanduser("[记忆共享中心]/脚本中心/知识联邦引擎/scripts/_hermes_transcript_adapter.py"),
+        ],
+    }
+    for ep in extra_probes.get(host, []):
+        if os.path.isfile(ep):
+            try:
+                if "record_card_trigger" in open(ep, encoding="utf-8", errors="ignore").read():
+                    return True
+            except Exception:
+                pass
+    return False
+
+
 def doctor():
-    """端覆盖度自检（2026-09-23 童灵根治·防「挂着却空转」复发）。
+    """端覆盖度自检（2026-09-23 童灵根治·防「挂着却空转」复发·v1.1 支持聚合器/适配器穿透识别）。
 
     ① 各端运行时配置是否挂了本钩子 ② 台账里各端贡献行数
     ③ 已挂但零贡献 → 显形提示（advisory·不阻断）
@@ -402,7 +717,7 @@ def doctor():
         except Exception:
             missing_file.append(host)      # 本机未装该端 → 非缺陷，如实分类
             continue
-        (mounted if "record_card_trigger" in txt else absent).append(host)
+        (mounted if _host_mounted(host, path, txt) else absent).append(host)
     print("  已挂本钩子:", ", ".join(mounted) or "(无)")
     print("  已装未挂:", ", ".join(absent) or "(无)")
     print("  本机无此端:", ", ".join(missing_file) or "(无)")
@@ -412,7 +727,7 @@ def doctor():
     if os.path.exists(ledger):
         with open(ledger, encoding="utf-8") as f:
             for line in f:
-                if line.startswith("|") and "#S" in line:
+                if line.startswith("|") and ("#S" in line or "#K" in line or "#C" in line or "#Y" in line):
                     cells = [c.strip() for c in line.strip().strip("|").split("|")]
                     dist[cells[5] if len(cells) > 5 else "未标注端(QCN旧行)"] += 1
     # 旧行（本列引入前的历史行）无端列 → 按 session 命名推断（task-* 为 Qoder CN 会话名）
@@ -431,20 +746,25 @@ def doctor():
 
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Stop 钩子：立场卡/技能卡/概念卡触发事件与改判声明自动采集")
+    ap.add_argument("--self-test", action="store_true", help="运行隔离自测与变异测试")
+    ap.add_argument("--doctor", action="store_true", help="跨端覆盖度与台账贡献自检")
+    ap.add_argument("--host", default="", help="显式指定端名（覆盖路径探测）")
+    args, _ = ap.parse_known_args()
+    if args.self_test:
+        sys.exit(self_test())
+    if args.doctor:
+        sys.exit(doctor())
     try:
-        if "--self-test" in sys.argv:
-            sys.exit(self_test())
-        if "--doctor" in sys.argv:
-            sys.exit(doctor())
         if hasattr(sys.stdin, "reconfigure"): sys.stdin.reconfigure(encoding="utf-8", errors="replace")
-        raw = sys.stdin.read()
+        raw = "" if sys.stdin.isatty() else sys.stdin.read()
         try:
             payload = json.loads(raw) if raw.strip() else {}
         except json.JSONDecodeError:
             payload = {}
         tp = payload.get("transcript_path") or payload.get("transcriptPath") or ""
-        sid = str(payload.get("session_id") or "")
-        sys.exit(run(tp, sid[:16]))
+        sid = str(payload.get("session_id") or payload.get("conversationId") or "")
+        sys.exit(run(tp, sid[:16], host_hint=args.host))
     except LedgerPathError as e:
         sys.stderr.write("record_card_trigger path-error: %s\n" % e)
         sys.exit(2)

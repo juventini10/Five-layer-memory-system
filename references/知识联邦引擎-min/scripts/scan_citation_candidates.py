@@ -33,8 +33,8 @@ if "--days" in sys.argv:
     DAYS = int(sys.argv[sys.argv.index("--days") + 1])
 ALL = "--all" in sys.argv
 
-# 引用模式：S后跟3位数字（立场卡#SXXX / 技能卡#KXXX 的引用）
-CARD_RE = re.compile(r"(?:立场卡#|#)?([SK]\d{3})")
+# 引用模式：S/K后跟3-4位数字（立场卡#SXXX/#SXXXX / 技能卡#KXXX/#KXXXX）
+CARD_RE = re.compile(r"(?:立场卡#|技能卡#|#)?([SK]\d{3,4})")
 # 排除模式：涉及文件行（路径列表）、INDEX、派生脚本输出等
 EXCLUDE_CTX = ("涉及文件", "INDEX", "派生", "regen", "derive", "lint")
 
@@ -66,11 +66,35 @@ def scan():
                 if any(x in line for x in EXCLUDE_CTX):
                     continue
                 for cid in CARD_RE.findall(line):
-                    if cid.startswith("S") and int(cid[1:]) > 800:
-                        continue  # 超出实际卡号范围的噪声
                     hits.setdefault(cid, []).append((date, line.strip()[:100]))
 
-    print(f"📚 扫描日志: {DAYS if not ALL else '全部'} 天 | 引用命中: {len(hits)} 张卡")
+    shift_path = os.path.expanduser(
+        os.environ.get("JUDGMENT_SHIFT_EVENTS")
+        or "~/[日记仓库]/2-知识库/09-AI学习库/.judgment_shift_events.jsonl"
+    )
+    if os.path.isfile(shift_path):
+        import json as _json
+        for line in open(shift_path, encoding="utf-8", errors="replace"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = _json.loads(line)
+            except Exception:
+                continue
+            d_str = str(ev.get("date") or "")
+            if not ALL and d_str:
+                try:
+                    if datetime.strptime(d_str, "%Y-%m-%d") < cutoff:
+                        continue
+                except ValueError:
+                    pass
+            cid = str(ev.get("card") or "").lstrip("#")
+            if re.match(r"^[SK]\d{3,4}$", cid):
+                tag = "已绑产出" if ev.get("has_write_tool") else "仅对话改判(待人工)"
+                hits.setdefault(cid, []).append((d_str, f"[{tag} · {ev.get('host','')}] {str(ev.get('reason',''))[:80]}"))
+
+    print(f"📚 扫描日志+改判事件: {DAYS if not ALL else '全部'} 天 | 引用命中: {len(hits)} 张卡")
     print()
     for cid in sorted(hits, key=lambda c: (-len(hits[c]), c)):
         events = hits[cid]

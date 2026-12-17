@@ -90,7 +90,7 @@ def parse_review(path):
         review = cells[-1] if cells else ""
         is_parallel = "平行校验" in section
         human = ("认可" in review) or ("已质证" in review) or ("亲裁" in review)
-        pending = "待你抽检" in review
+        pending = "待你抽检" in review  # v1.2(2026-12-13 反灌根治)：台账真值=待你抽检，原"待你"恒False⇒pending判定全废
         if human and not pending:
             out["human_judged"] += 1
             out["human_approved"] += 1

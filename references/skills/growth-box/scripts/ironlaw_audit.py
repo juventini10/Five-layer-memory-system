@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: v1.0
+# version: v1.1
 """ironlaw_audit.py — 铁律到期审计只读清单（成长箱月度蒸馏并行轨）
 
 判据源 = [记忆共享中心]/记忆规则/用户基本规则-铁律版.md（SSOT），只读，不改规则文件。
@@ -9,12 +9,19 @@
   python3 ironlaw_audit.py --check          # 有任何已过期 -> exit 1
   python3 ironlaw_audit.py --selftest
 退出码：0=查询成功/无过期；1=--check 有已过期；2=判据源缺失或格式异常。
+
+v1.1（2026-12-14·Qoder Desktop）：自测断言由「当日读数快照」改为「判据性质＋确定性夹具」——
+  原 L3 用 `date(2026, 11, 30)` 当锚（写死开发日）再断言「铁律-003/020/021/022 ∈ due」，
+  而 12 月那四条陆续续期 ⇒ 12-14 实跑 rc=1。时钟每走一天，自测就离真值更远一步，
+  这不是回归而是自测自身腐烂（PAT-092 亚型：把一次活体读数当恒真判据写进断言）。
+  根治：窗口判据抽成纯函数 in_window() 供夹具与变异钉下钻；活体只断言结构不变量
+  （parser≡源·ttl/due 一致·窗口单调·占位识别），确定性判据一律走固定 anchor 夹具。
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-__version__ = "v1.0"
+__version__ = "v1.1"
 
 import argparse
 import os
@@ -78,6 +85,16 @@ def scan_hits(days=90):
     return counts
 
 
+def in_window(due, anchor, days):
+    """到期日是否落在 anchor→anchor+days 窗口内（已过期算在窗内）。v1.1 抽出的纯判据位。
+
+    无戳（due=None）恒在窗内——它是「补 TTL 戳」动作的对象，⛔被天数窗口裁掉；
+    窗口只裁「还有多少天」这一维，两语义不混（一字段一语义律）。"""
+    if due is None:
+        return True
+    return (due - anchor).days <= days
+
+
 def table(laws, today, days, hits):
     rows = []
     for law in laws:
@@ -89,7 +106,7 @@ def table(laws, today, days, hits):
         else:
             left = (law["due"] - today).days
             tag = "%s" % law["due"]
-        if left is not None and left > days:
+        if not in_window(law["due"], today, days):
             continue
         exec_s = "有" if law["exec"] else "无（行为面）"
         h = hits.get(law["id"], 0)
@@ -135,14 +152,63 @@ def main():
         return 2
     if a.selftest:
         ok = 0
+        total = 7
+        _src = Path(__file__).read_text(encoding="utf-8")
+
+        def chk(name, cond):
+            nonlocal ok
+            if cond:
+                ok += 1
+                print("  ✅ %s" % name)
+            else:
+                print("  ❌ %s" % name)
+
+        today = date.today()
         no_ttl = [x["id"] for x in laws if x["due"] is None]
-        assert len(laws) == 45, len(laws); ok += 1
-        assert no_ttl == ["铁律-009"], no_ttl; ok += 1
-        due = {x["id"] for x in laws if x["due"] and (x["due"] - date(2026, 11, 30)).days <= 30}
-        assert {"铁律-003", "铁律-020", "铁律-021", "铁律-022"} <= due, due; ok += 1
-        assert any(x["exec"] for x in laws if x["id"] == "铁律-021"); ok += 1
-        print("SELFTEST:OK %d/4" % ok)
-        return 0
+        # L1 结构不变量：解析条数有下限（新增铁律不该红·解析崩了才该红）
+        chk("L1 活体解析 %d 条（≥44 下限·⛔写死条数）" % len(laws), len(laws) >= 44)
+        # L2 不变量：ttl 计数与 due 互证（解析器自相矛盾才咬人）
+        chk("L2 ttl/due 一致（无戳=%d 条·铁律-009 系占位）" % len(no_ttl),
+            all((x["ttl"] == 0) == (x["due"] is None) for x in laws)
+            and any(x["placeholder"] for x in laws if x["id"] == "铁律-009"))
+        # L3 窗口单调性（活体）：days 越大集合不减——方向性判据，⛔不断言具体成员
+        w0 = {x["id"] for x in laws if not x["placeholder"] and in_window(x["due"], today, 0)}
+        w30 = {x["id"] for x in laws if not x["placeholder"] and in_window(x["due"], today, 30)}
+        wall = {x["id"] for x in laws if not x["placeholder"]}
+        chk("L3 窗口单调（过期⊆30天⊆全集·现 %d⊆%d⊆%d）" % (len(w0), len(w30), len(wall)),
+            w0 <= w30 <= wall)
+        # L4 确定性夹具：固定锚，窗口成员用精确集合判（自测的判据不随日历漂移）
+        ax = date(2026, 1, 15)
+        fx = {"A": date(2025, 12, 1), "B": date(2026, 1, 30),
+              "C": date(2026, 2, 14), "D": date(2026, 6, 1), "E": None}
+        got30 = {k for k, d in fx.items() if in_window(d, ax, 30)}
+        got0 = {k for k, d in fx.items() if in_window(d, ax, 0)}
+        #   C=锚+30 为边界日（<= 收 / < 拒）·D=锚+137 远端应被裁·E 无戳不被天数裁
+        chk("L4 夹具精确集合（30天窗={A,B,C,E}·0天窗={A,E}）",
+            got30 == {"A", "B", "C", "E"} and got0 == {"A", "E"})
+        # L5 判别力：窗口确能区分远近（⛔恒真判据·集合不随日历漂移故可精确断言）
+        chk("L5 判别力（D 远端被 30 天窗排除·E 无戳不被裁）",
+            "D" not in got30 and "E" in got30)
+        # L6 变异钉：把 <= 改 < 后边界日 C 必须翻出窗外（证明 L4 有牙而非恒绿）
+        orig = globals()["in_window"]
+        globals()["in_window"] = lambda d, an, n: True if d is None else (d - an).days < n
+        mut30 = {k for k, d in fx.items() if in_window(d, ax, 30)}
+        globals()["in_window"] = orig
+        chk("L6 变异<=→< 后边界日 C 翻出窗外（实物=%s 变异=%s）" % (sorted(got30), sorted(mut30)),
+            mut30 == got30 - {"C"})
+        # L7 判据唯一住所＋历史坏串归零（防本类腐烂回潮）
+        #   针须避开说明性散文：v1.0 原串在头注里是被解释的对象，字面针会自撞计数虚高
+        _needle1 = "(due - " + "anchor).days <= "
+        _bad1 = 'x["due"] - ' + "date("   # v1.0 活体快照断言形态：due 直减硬编码日期
+        chk("L7 窗口比较式源内唯一（%d）且硬编码锚形态零命中（%d）"
+            % (_src.count(_needle1), _src.count(_bad1)),
+            _src.count(_needle1) == 1 and _src.count(_bad1) == 0)
+        print("ironlaw_audit --selftest 断言命中数：%d/%d" % (ok, total))
+        if ok == total:
+            print("SELFTEST:OK %d/%d" % (ok, total))
+            return 0
+        sys.stderr.write("SELFTEST:FAIL %d/%d\n" % (ok, total))
+        return 1
     today = date.today()
     if a.check:
         ov = [x for x in laws if x["due"] and x["due"] < today]

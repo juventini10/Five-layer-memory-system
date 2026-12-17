@@ -162,6 +162,8 @@ BASELINE = {
         "triwich_closeout_guard.py",
         # 2026-10-04 补录（B3·Skill生态健康守卫·公共原语薄适配器·报告制）
         "zcode_skill_health_guard.py",
+        # 2026-12-14 补录（跨端触发台账全量补齐·Stop自动记录触发与改判事件）
+        "record_card_trigger.py",
     ],
     # 2026-10-04 补录（C1 轮·防丢面扩展：SS/Post 此前不在名册·客户端重写丢这两类无告警）
     "SessionStart": [

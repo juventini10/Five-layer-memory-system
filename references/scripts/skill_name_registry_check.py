@@ -41,7 +41,7 @@ HOME = Path(os.path.expanduser("~"))
 REPO = HOME / "[记忆共享中心]"
 SKILLS_SRC = REPO / "技能配置"
 REGISTRY_SRC = SKILLS_SRC / "SKILL名册.md"
-PKG_ROOT = REPO / "发布库" / "五层记忆系统" / "布洛陀-全平台安装包"
+PKG_ROOT = REPO / "发布库" / "五层记忆系统" / "布洛陀-多平台安装包"
 PKG_SKILLS = PKG_ROOT / "references" / "skills"
 REGISTRY_PKG = PKG_SKILLS / "名册.md"
 

@@ -217,6 +217,28 @@ def validate(c):
             errs.append(f"owner与进料路不一致:{c['source_owner']} vs 路={sorted(lanes)}（二类制：日记感悟→我/系统日志→AI）")
     return errs
 
+# ── 5.5c 价值预筛硬闸（2026-12-13 皮叔令"最小形态"·写侧动作位）──────────────
+# 病根：5.5c 原为纯文本义务，commit 侧零校验（实测 grep 童灵/预筛/5.5c = 0 命中），
+#       结果 33 个入库日中 14 日（2026-10-12~10-31）在 step3 查无预筛留痕且无告警。
+# 判据：每张卡须带非空 prescreen_note（童灵逐卡价值判定语）。缺失=预筛未跑 → exit 5。
+# 边界：本闸只保证"有判定在场"，不保证判定质量——质量走 step3 留痕 + 你终审抽检。
+PRESCREEN_FIELD = "prescreen_note"
+PRESCREEN_MIN_LEN = 4  # 短于此判为占位符（防"保留"式空批·真账最短合法判定语≥6字）
+
+
+def prescreen_gate(concepts):
+    """返回 [(卡名, 拒因)]；空列表 = 全过。不写任何文件，纯输入形状判定。"""
+    bad = []
+    for c in concepts:
+        name = str(c.get("concept_name") or "(无名卡)").strip()
+        note = c.get(PRESCREEN_FIELD)
+        if not isinstance(note, str) or not note.strip():
+            bad.append((name, f"缺{PRESCREEN_FIELD}（5.5c 未跑）"))
+        elif len(note.strip()) < PRESCREEN_MIN_LEN:
+            bad.append((name, f"{PRESCREEN_FIELD}过短（<{PRESCREEN_MIN_LEN}字）=占位符"))
+    return bad
+
+
 def bundle_source_dates():
     """本次 bundle 的源日期集合（日级·从 SOURCES 行抽 YYYY-MM-DD）。无 bundle → set()。"""
     if not BUNDLE_FILE or not os.path.exists(BUNDLE_FILE):
@@ -356,6 +378,16 @@ def cmd_commit(json_path):
     else:
         concepts = raw
         meta = None
+    # 5.5c 硬闸：先于任何写动作与覆盖率校验（缺判定语时不产生半成品）
+    bad = prescreen_gate(concepts)
+    if bad:
+        print(f"❌ 5.5c 价值预筛硬闸：{len(bad)}/{len(concepts)} 张卡无 {PRESCREEN_FIELD}，commit 拒绝（零写入）：", file=sys.stderr)
+        for n, why in bad:
+            print(f"   - {n}：{why}", file=sys.stderr)
+        print("   处理：按 工作流C §5.5c 由童灵逐卡出价值判定（保留/挡掉+一句理由），把结论写进本文件"
+              f"每张卡的 {PRESCREEN_FIELD} 字段，同步在 数字分身/steps/step3-first-review-log.md "
+              "概念卡预筛段留痕，再重跑 commit。", file=sys.stderr)
+        sys.exit(5)
     # v2026-08-15 根治·源段漏抽（8/14系统日志漏抽·8/12晚写根治未覆盖第二失败模式）：
     # bundle 源段覆盖率机械校验——每个源段必须被至少一张卡引用（source_cards前缀匹配），
     # 否则拒绝（exit 4）。AI 判定某源段确无概念可抽时，须在 JSON 显式声明 skipped_sources。
@@ -409,6 +441,7 @@ def cmd_commit(json_path):
                     hash_block +
                     f"source_owner: {c['source_owner']}\ndomain: \"{c['domain']}\"\n"
                     f"usage: \"{_qfix(c.get('usage',''))}\"\n"
+                    f"{PRESCREEN_FIELD}: \"{_qfix(c.get(PRESCREEN_FIELD, ''))}\"\n"
                     f"derived_date: {today().isoformat()}\nstatus: active\n---\n")
             open(os.path.join(CONCEPTS_DIR, f"{cid}-{name}.md"), "w").write(card)
             written.append(f"{cid}:{name}")

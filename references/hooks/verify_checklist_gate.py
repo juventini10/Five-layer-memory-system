@@ -79,7 +79,10 @@ APPROVED_STATES = {"REVIEWED", "BACKFILLED", "COMPLIANT"}
 PENDING_STATES = {"TODO", "BLOCKED"}
 
 # pending 措辞：approved 态卡内出现即违规（含 reading_status / 4子项 / 反例）
-PENDING_TAIL = re.compile(r"待你\s*(抽[验检]|质证|确认|复核)|待你.{0,8}?抽[验检]")
+# v1.2（2026-12-13 称呼反灌根治轮）：主形态改「待你」——卡面真值已统一回你口径，
+#   原「待你」形态对真库恒不命中 ⇒ approved 态残留 pending 措辞的违规检测全程失效（功能性失明）。
+#   ⛔ 仍保留「待你」分支：卡面出现该形态即证明脱敏副本反灌了生产位，本就该判违规（闸宽召回，非双本账）。
+PENDING_TAIL = re.compile(r"待[你你]\s*(抽[验检]|质证|确认|复核)|待[你你].{0,8}?抽[验检]")
 TAIL_PATTERN = PENDING_TAIL  # v1.1 命名兼容别名
 
 # 卡 ID 提取：文件名或表格卡名列 → S819 / K001

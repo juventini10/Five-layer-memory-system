@@ -2,7 +2,18 @@
 
 > 本文件记录当前版本之外的历史变更。当前版本信息在 SKILL.md 头部。
 
-### v4.12.39 补丁 — 2026-12-02 19:1x（closeout v1.9·阶段戳不再回写已封口键文件·Qoder Desktop）
+### v4.12.40 — 2026-12-14（L3 Agent A 增量落盘＋复核面封顶＋推理预算熔断·根治「穷尽复核烧穿回合预算→链尾落盘够不着→三文件全丢」·Qoder Desktop）
+
+**触发**：你报「Agent A 在穷尽复核上烧穿了回合预算没落盘」，令「必须根治」。实读 flow-agent-a.md 取证——旧 §落盘硬约束（v3.0.5）的 5 步表是**链尾一次性**写 3 文件（Step0→Step1→Step2→G1 全走完才 Write）。Agent A 推理/复核阶段烧穿预算时链尾那步永远够不着 ⇒ 已推推导全蒸发 ⇒ Agent B 无输入 ⇒ L3 结构不成立。eval-set #24 防的是"主观跳过落盘"，防不住"预算饿死式落盘"（starvation，非 choice）。
+**根因（结构不对称）**：F1 复测封顶（reviewer-protocol.md v1.4·2026-10-21）只收敛了**审查方 Agent B** 的复测面（≤8 项），**生产方 Agent A 裸奔**——无复核面封顶、无回合预算熔断；而 A 的落盘恰是 B 的唯一输入源，源头饿死则下游封顶再严也是无米之炊（flow-agent-a.md 第78行自警的应验）。
+**修法（三件·治标兼治本·锚 #Z1550）**：
+- ① **增量落盘**（治标·扑火）：flow-agent-a.md §Agent A 增量落盘——落盘前置到每个 Step 末尾（Step0→user_question；Step1/2/G1→追加 reasoning；G1→output），链尾 5 步表保留为最终确认闸。烧穿中断时已落部分保磁盘，最低底线 user_question＋agent_a_output 在场即 Agent B 可盲审。
+- ② **复核面封顶**（治本·减烧穿）：flow-agent-a.md §Agent A 复核面封顶——对称 B 的 F1，承重主张 ≤8 项穷尽展开，其余标「已核对未展开」，reasoning 必含 `## 未展开清单` 段（缺段=流程轴❌）。
+- ③ **推理预算熔断**（退出路径·锚 #C0287「无熔断=无退出路径」）：full-flow.md §Agent A 推理预算熔断——按 Skill标准规范 §4.3 熔断器（简量三字段）＋ §3「Token主动停止机制」，接近预算→停展开→补落盘→结论块标「⚠️预算收口·未穷尽」→签名按实际⛔签✅。
+**回归钉（牙·feedback-gate-needs-teeth）**：eval-set.md 新增 #69（增量落盘锁·三文件全缺=违规）／#70（复核面封顶锁·缺未展开清单=流程轴❌）／#71（推理预算熔断·绕熔断硬撑=违规）。
+**联动债**：SKILL.md frontmatter version 4.12.39→4.12.40；cured_snapshot sync_rule 要求 clock-loop 固化文件版本同步（见本批待办·check_cured_snapshot.py 须复跑）。
+
+### v4.12.39 — 2026-12-02 19:1x（closeout v1.9·阶段戳不再回写已封口键文件·Qoder Desktop）
 
 **触发**：母卡 2026-12-02 长期记忆链路 rev1 复测轮实测——同一轮键封口后 linkcheck 恒 FAIL「封口后被改动」，三例（164847／171611／171109）全红。
 **根因**：F7-a 在 seal 记录键哈希**之后**把阶段戳 append 回键文件；closeout 自己打印「键链回读(linkcheck OK)」是在改文件之前完成的，故当场绿、事后红＝恒红判据。恒红的代价不是噪音，是把 K4 类**真篡改报警**淹掉。

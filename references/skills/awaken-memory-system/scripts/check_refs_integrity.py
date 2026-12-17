@@ -8,7 +8,8 @@
 
 检查四类（任一 FAIL → exit 1）：
   V1 文件可达：带目录前缀的 `xxx.md` 引用（references/、./、xxx/），目标必须存在；
-              裸文件名（无目录前缀）可能是外部规范（如 Skill标准规范.md），跳过但**计数上屏**
+              裸文件名（无目录前缀）须在 refs-bare-whitelist.json 显式登记才跳过（外部规范/
+              通用文件名/运行期文件），未登记一律判红（v8.5.6：原「可能是外部规范」静默跳过=无判据）
               （v8.5.2：原实现把"找不到"与"外部引用"合并 continue，V1 从未真正判红）
   V2 节名可达：引用带 `§N` 时，目标文件须有同号标题（`## §N` / `### §N`）
   V3 索引齐：SKILL.md「全部顶层文件登记」段须覆盖 references/*.md 实存全集
@@ -31,6 +32,19 @@ SKILL = BASE / "SKILL.md"
 
 REF_PAT = re.compile(r"([A-Za-z0-9_-]+\.md)(?:\s*§([0-9]+(?:\.[0-9]+)?))?")
 HEAD_PAT = re.compile(r"^#{2,4}\s*§?\s*([0-9]+(?:\.[0-9]+)?)")
+BARE_WHITELIST = Path(__file__).resolve().parent / "refs-bare-whitelist.json"
+
+
+def load_bare_whitelist():
+    """裸文件名白名单（v8.5.6·端用户反馈⑭根治）：references/ 无此件且无 references/ 前缀的
+    裸 .md 引用，必须在本文件显式登记才跳过；白名单缺失=空集（全部裸名判红·fail-closed）。"""
+    import json
+    if not BARE_WHITELIST.is_file():
+        return {}
+    try:
+        return json.loads(BARE_WHITELIST.read_text(encoding="utf-8")).get("entries", {})
+    except ValueError:
+        return {}
 
 
 def md_files():
@@ -70,6 +84,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     fails = []
+    bare_whitelist = load_bare_whitelist()
     scan = [SKILL] + md_files()
     head_cache = {}
     n_checked = 0
@@ -87,8 +102,11 @@ def main(argv=None):
                 n_checked += 1
                 if is_path:
                     fails.append(f"V1 文件不可达: {path.name} → references/{target}（带路径前缀却不存在）")
-                else:
+                elif target in bare_whitelist:
                     n_bare_skipped += 1
+                else:
+                    fails.append(f"V1 裸文件名未登记: {path.name} → {target}"
+                                 f"（references/ 无此件；进 references/ 或登记 scripts/refs-bare-whitelist.json）")
                 continue
             n_checked += 1
             if sec:
@@ -98,7 +116,7 @@ def main(argv=None):
                     fails.append(f"V2 节名不可达: {path.name} → {target} §{sec}")
     if not args.quiet:
         print(f"V1 文件可达: 扫描 {len(scan)} 个 md / {n_checked} 条 .md 引用；"
-              f"裸文件名跳过 {n_bare_skipped} 条（可能是外部规范）")
+              f"裸文件名跳过 {n_bare_skipped} 条（白名单已登记·外部规范/通用文件名）")
 
     # V3 索引齐
     skill_text = SKILL.read_text(encoding="utf-8")

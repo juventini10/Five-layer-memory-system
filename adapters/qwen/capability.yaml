@@ -123,7 +123,7 @@ hooks_surface:
     # —— SessionStart（2）——
     - {script: qwenwork_session_start_inject.py, event: SessionStart, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", note: "恒驻核主路·⛔bare 路由不一定触发→UPS 侧每会话首轮兜底"}
     - {script: crossend_guard.py, event: SessionStart, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
-    # —— Stop（10·与作者机逐件同构）——
+    # —— Stop（11·与作者机逐件同构）——
     - {script: route_unknown_unknown.py, event: Stop, src: references/hooks}
     - {script: audit_search_kb.py, event: Stop, src: references/scripts}
     - {script: route_audit.py, event: Stop, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--src qwenwork"}
@@ -134,6 +134,7 @@ hooks_surface:
     - {script: doenglingz_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>", args: "--check --src qwenwork", note: "⛔用 .py 形态不用 .sh：.sh 用 $(dirname $0)/../../脚本中心/ 相对定位 MC 根 ⇒ 落 <配置根>/hooks/（深度1）会拼出不存在的路径⇒守卫 hard fail 哑火；.py 走 env 定位·无深度脆弱·且 --src 决定端台账/W1 水位线分键（缺 --src 会回落 qodercn＝签名串端）"}
     - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
     - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG>"}
+    - {script: record_card_trigger.py, event: Stop, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG> TRIGGER_HOST=qwenwork"}
   gaps:
     - {script: tsl_echo_hook.py, event: UserPromptSubmit, note: "TSL 清单注入层·作者机未挂载（按 gap 显形·⛔不谎称已支持）"}
     - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, note: "PreToolUse 岗位触达·作者机未挂载（按 gap 显形）"}

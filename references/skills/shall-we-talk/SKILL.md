@@ -11,7 +11,8 @@ upstream: [记忆共享中心]/技能配置/shall-we-talk/
 modifiable: true
 license: Proprietary
 version: "1.7.9"
-dependencies: [scripts/flow_read_gate.py, scripts/safety_gate_check.py, scripts/anchor_reach_check.py, scripts/eval_anchor_check.py, scripts/sandbox_check.py, scripts/orchestration_check.sh, scripts/run.sh]
+dependencies: [scripts/flow_read_gate.py, scripts/safety_gate_check.py, scripts/anchor_reach_check.py, scripts/eval_anchor_check.py, scripts/sandbox_check.py]
+# ⚠️ 作者侧 QA 件不进 dependencies（2026-12-14 端用户反馈⑨根治·声明面≡分发面）：run.sh / orchestration_check.sh 属作者侧施工质检件，未随安装包分发（登记表 author-qa-exclude.json），正文 L382 归属声明已点名——端用户按 dependencies 跑依赖检查不会再撞缺件。
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ReservedCode2: 'b8eeac86-60cc-4895-84e6-8760c83d30b0'

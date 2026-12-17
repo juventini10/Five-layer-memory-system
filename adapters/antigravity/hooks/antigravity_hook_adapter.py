@@ -164,7 +164,7 @@ def _configure_runtime() -> None:
     """按当前环境重算路径；供导入与 --selftest 临时隔离共用同一入口。"""
     global CFG_ROOT, AGY_CFG_DIR, AGY_CACHE_DIR, TRANSCRIPT_CACHE_DIR
     global PRE_STATE_PATH, ADAPTER_LOG_PATH, UPS_LEDGER_PATH, _DLZ_DIR
-    global STOP_FINDINGS_PATH, STOP_FINDINGS_CURSOR_PATH, HOOK_PROTOCOL_PATH
+    global STOP_FINDINGS_PATH, STOP_FINDINGS_CURSOR_PATH, HOOK_PROTOCOL_PATH, TITLE_RESULT_DIR, TITLE_STATE_PATH
     global MC_ROOT, MC_ROOT_ERROR, CORE_ANCHORS, SESSION_ANCHORS, BULUOTUO_SKILLS_DIR
     global CROSSEND_HOOK, TITLE_NAMER, SKILL_PROMOTE_SCRIPT, PRE_HOOKS, STOP_HOOKS
 
@@ -179,6 +179,8 @@ def _configure_runtime() -> None:
     UPS_LEDGER_PATH = os.path.join(CFG_ROOT, "ups_aggregator_ledger.jsonl")
     STOP_FINDINGS_PATH = os.path.join(AGY_CACHE_DIR, "agy_stop_findings.jsonl")
     STOP_FINDINGS_CURSOR_PATH = os.path.join(AGY_CACHE_DIR, "agy_stop_findings_cursor.json")
+    TITLE_RESULT_DIR = os.path.join(AGY_CACHE_DIR, "agy_title_results")
+    TITLE_STATE_PATH = os.path.join(AGY_CACHE_DIR, "agy_title_state.json")
     _DLZ_DIR = CFG_ROOT
 
     MC_ROOT, MC_ROOT_ERROR = _resolve_memory_center(CFG_ROOT)
@@ -214,6 +216,11 @@ def _configure_runtime() -> None:
         ("doenglingz_level_declare_guard", [sys.executable, _resolve_script("doenglingz_level_declare_guard.py", "分身"), "--check"], None),
         ("tsl_closeout_guard", [sys.executable, _resolve_script("tsl_closeout_guard.py", "分身")], None),
         ("tsl_tree_hook", [sys.executable, _resolve_script("tsl_tree_hook.py", "分身")], None),
+        ("record_card_trigger", [sys.executable, _resolve_script("record_card_trigger.py")], {
+            "TRIGGER_HOST": "antigravity",
+            **({"TRIGGER_LEDGER": os.path.join(AGY_CACHE_DIR, "_selftest_trigger_ledger.md")}
+               if os.environ.get("HOOK_PROTOCOL_TEST") == "1" else {}),
+        }),
     ]
 
 
@@ -241,16 +248,40 @@ def _append_log(record: dict) -> None:
         pass
 
 
-def _run_child(cmd: list[str], stdin_data: str, extra_env: dict | None = None, timeout: int = CHILD_TIMEOUT) -> tuple[int, str, str, int]:
-    t0 = time.time()
-    if not MC_ROOT:
-        return 1, "", MC_ROOT_ERROR, 0
+def _log_kb_delivery_failure(child: str, rc: int, nbytes: int, ms: int) -> None:
+    """2026-12-14 根治（2.2.38 Win反馈·假绿）：知识钩子（kb_inject_prompt）交付失败
+    （rc=124 超时 / rc≠0 / 空输出）时，往 kb_degrade.jsonl 记一条 hook_deadline_exceeded，
+    让 Stop 审计能把「trail 有记录但宿主没收到」降级为 computed_not_delivered，而非假绿 injected=True。
+    与钩子自身 _log_degrade 同落点（引擎根/logs/kb_degrade.jsonl·MC_ROOT/脚本中心/知识联邦引擎）。"""
+    try:
+        if not MC_ROOT:
+            return
+        _log_dir = os.path.join(MC_ROOT, "脚本中心", "知识联邦引擎", "logs")
+        os.makedirs(_log_dir, exist_ok=True)
+        rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+               "event": "hook_deadline_exceeded",
+               "detail": "adapter_delivery_failure child=%s rc=%s bytes=%d ms=%d" % (child, rc, nbytes, ms)}
+        with open(os.path.join(_log_dir, "kb_degrade.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def _build_child_env(extra_env: dict | None = None) -> dict:
     env = os.environ.copy()
     env.update(_dlz_env())
     env["BULUOTUO_MEMORY_CENTER"] = MC_ROOT
     env["BULUOTUO_SKILLS_DIR"] = BULUOTUO_SKILLS_DIR
     if extra_env:
         env.update(extra_env)
+    return env
+
+
+def _run_child(cmd: list[str], stdin_data: str, extra_env: dict | None = None, timeout: int = CHILD_TIMEOUT) -> tuple[int, str, str, int]:
+    t0 = time.time()
+    if not MC_ROOT:
+        return 1, "", MC_ROOT_ERROR, 0
+    env = _build_child_env(extra_env)
     try:
         p = subprocess.run(
             cmd,
@@ -268,6 +299,62 @@ def _run_child(cmd: list[str], stdin_data: str, extra_env: dict | None = None, t
         return 124, "", "timeout", int((time.time() - t0) * 1000)
     except Exception as exc:
         return 1, "", str(exc), int((time.time() - t0) * 1000)
+
+
+# 2026-12-17 v1.53 命名腿移出 PreInvocation 阻塞墙：barrier 收集是 max(子进程)，
+# 命名器不产出注入内容（stats 无 bytes）却能在 LS 冷调时把墙拉到 11s+，故改 detached + 台账认领。
+_DETACH_KW = ({"creationflags": 0x00000008 | 0x00000200}
+              if os.name == "nt" else {"start_new_session": True})
+_TITLE_CONV_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _spawn_detached(cmd: list[str], stdin_data: str, extra_env: dict | None = None) -> tuple[int | None, str]:
+    if not MC_ROOT:
+        return None, "no-mc-root"
+    try:
+        p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env=_build_child_env(extra_env),
+            **_DETACH_KW,
+        )
+    except Exception as exc:
+        return None, f"spawn-err:{type(exc).__name__}"
+    try:
+        p.stdin.write(stdin_data.encode("utf-8"))
+        p.stdin.close()
+    except Exception as exc:
+        return p.pid, f"stdin-err:{type(exc).__name__}"
+    return p.pid, ""
+
+
+def _drain_title_results() -> list[dict]:
+    """上一轮 detached 命名器的结果台账：整目录改名认领，在写者只会重建目录不会抢文件。"""
+    if not os.path.isdir(TITLE_RESULT_DIR):
+        return []
+    claim = TITLE_RESULT_DIR + ".claim"
+    shutil.rmtree(claim, ignore_errors=True)
+    try:
+        os.replace(TITLE_RESULT_DIR, claim)
+    except OSError:
+        return []
+    records = []
+    try:
+        for name in sorted(os.listdir(claim)):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(claim, name), "r", encoding="utf-8") as f:
+                    rec = json.load(f)
+            except Exception:
+                continue
+            if isinstance(rec, dict):
+                records.append(rec)
+    finally:
+        shutil.rmtree(claim, ignore_errors=True)
+    return records
 
 
 def _extract_context_from_child_stdout(out: str) -> str:
@@ -493,29 +580,26 @@ def handle_pre_invocation(payload: dict) -> dict:
     title_exists = os.path.exists(TITLE_NAMER)
     results_map: dict[str, tuple[int, str, str, int]] = {}
 
-    # 并发执行只读注入器与标题命名器，最后按 PRE_HOOKS 既定顺序拼装。
-    max_workers = max(1, min(6, len(runnable) + (1 if title_exists else 0)))
+    # 并发执行只读注入器；命名器 detached 起跑（与注入腿并行，但不占 barrier）。
+    max_workers = max(1, min(6, len(runnable)))
+    title_pid, title_spawn_err = (None, "not-mounted")
+    if title_exists:
+        title_pid, title_spawn_err = _spawn_detached(
+            [sys.executable, TITLE_NAMER],
+            json.dumps(payload, ensure_ascii=False),
+            extra_env={"ANTIGRAVITY_TITLE_RESULT_DIR": TITLE_RESULT_DIR,
+                       "ANTIGRAVITY_TITLE_STATE": TITLE_STATE_PATH},
+        )
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
         fut_map = {
             pool.submit(_run_child, cmd, child_stdin, extra_env=env_extra): name
             for name, cmd, env_extra in runnable
         }
-        title_fut = (
-            pool.submit(_run_child, [sys.executable, TITLE_NAMER], json.dumps(payload, ensure_ascii=False), timeout=3)
-            if title_exists else None
-        )
         for fut, name in fut_map.items():
             try:
                 results_map[name] = fut.result()
             except Exception as exc:
                 results_map[name] = (1, "", str(exc), 0)
-        if title_fut is not None:
-            try:
-                rc_t, _out_t, _err_t, ms_t = title_fut.result()
-            except Exception:
-                rc_t, ms_t = 1, 0
-        else:
-            rc_t, ms_t = None, None
 
     blocks = []
     stats = []
@@ -530,10 +614,21 @@ def handle_pre_invocation(payload: dict) -> dict:
             degraded.append(name)
         if ctx:
             blocks.append(ctx)
+        # 2026-12-14 根治（假绿）：知识钩子未交付（超时/空输出）→ 记 degrade，供 Stop 审计交叉核对
+        if name == "kb_inject_prompt" and not ctx:
+            _log_kb_delivery_failure(name, rc, len(ctx), ms)
         stats.append({"child": name, "rc": rc, "bytes": len(ctx), "ms": ms})
 
-    if title_exists and rc_t is not None:
-        stats.append({"child": "antigravity_title_namer", "rc": rc_t, "ms": ms_t})
+    if title_exists:
+        if title_pid is not None:
+            stats.append({"child": "antigravity_title_namer", "spawned": title_pid})
+        elif title_spawn_err:
+            stats.append({"child": "antigravity_title_namer", "rc": 1, "reason": title_spawn_err})
+        # 只回显状态，⛔把标题文本写进日志（标题已住 agy_title_state.json，别造第二本账）
+        for rec in _drain_title_results():
+            stats.append({"child": "antigravity_title_namer", "rc": rec.get("rc"),
+                          "ms": rec.get("ms"), "reason": rec.get("reason"),
+                          "conv": rec.get("conv", "")})
 
     prompt_sha1 = hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
     ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -677,6 +772,16 @@ def convert_transcript_to_cc(src_path: str, conv_id: str) -> tuple[str, int, str
                 records.append(rec)
                 if role == "assistant":
                     last_asst = text
+            if isinstance(obj.get("tool_calls"), list):
+                for tc in obj["tool_calls"]:
+                    if isinstance(tc, dict) and tc.get("name"):
+                        args_val = tc.get("args") if "args" in tc else tc.get("arguments")
+                        records.append({
+                            "type": "function_call",
+                            "name": str(tc["name"]),
+                            "arguments": json.dumps(args_val, ensure_ascii=False)
+                            if isinstance(args_val, (dict, list)) else str(args_val or "{}"),
+                        })
 
     with open(lock_path, "a", encoding="utf-8") as lf:
         if fcntl:

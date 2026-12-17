@@ -14,7 +14,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/awaken-memory-system/
 modifiable: true
-version: "8.5.5"
+version: "8.5.6"
 license: Proprietary
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"

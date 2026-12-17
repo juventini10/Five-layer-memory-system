@@ -35,7 +35,26 @@ import subprocess
 HOME = os.path.expanduser("~")
 TIELU_FILE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆规则", "用户基本规则-铁律版.md")
 YAML_FILE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "记忆规则", "rule_triggers.yaml")
-GUARD_FILE = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "守卫", "rule_three_layer_guard.py")
+
+
+def _resolve_guard_file():
+    """2026-12-14 根治（2.2.38 Win反馈#3）：原写死开发态路径 [记忆共享中心]/脚本中心/，
+    端用户机上不存在 → --write 后 subprocess 报 can't open file，门禁无法自验。
+    改多候选探测：本脚本同目录(装机包 references/scripts|hooks) → 开发态守卫目录 → 记忆共享中心。
+    都探不到 → 返回 ""，调用方降级为「跳过门禁+显式告警」而非崩溃。"""
+    _here = os.path.dirname(os.path.abspath(__file__))
+    cands = [
+        os.path.join(_here, "rule_three_layer_guard.py"),               # 同目录（装机包三副本布局）
+        os.path.join(os.path.expanduser("[记忆共享中心]"), "脚本中心", "守卫", "rule_three_layer_guard.py"),  # 开发态
+        os.path.join(HOME, "[记忆共享中心]", "脚本中心", "守卫", "rule_three_layer_guard.py"),
+    ]
+    for c in cands:
+        if c and os.path.isfile(c):
+            return c
+    return ""
+
+
+GUARD_FILE = _resolve_guard_file()
 
 TABLE_RE = re.compile(r"^\|\s*(\d{3})\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$")
 RESIDENT_RE = re.compile(r"已通过.*强启动|已常驻|已合并入")
@@ -195,6 +214,11 @@ def main():
     with open(YAML_FILE, "w", encoding="utf-8") as f:
         f.write(yaml_text)
     print(f"✅ 已编译写盘: {YAML_FILE}（{len(rows)} 条）")
+    if not GUARD_FILE:
+        print("— ⑥门禁复验 —")
+        print("  ⚠️ rule_three_layer_guard.py 未找到（端用户机无开发态守卫）→ 跳过门禁复验。")
+        print("     写盘已成功；门禁为可选自验步骤，缺失不判失败。")
+        return 0
     r = subprocess.run([sys.executable, GUARD_FILE], capture_output=True, text=True)
     tail = (r.stdout or r.stderr).strip().splitlines()[-3:]
     print("— ⑥门禁复验 —")

@@ -249,7 +249,7 @@ def self_test():
     put(ctr, "install_script_center.py", 'x="install_ledger"')
     put(os.path.join(ctr, "守卫"), "脚本体系收口闸.py", 'y="install_ledger"') if os.makedirs(os.path.join(ctr, "守卫"), exist_ok=True) is None else None
     put(os.path.join(arc, "开发工具", "buluotuo-release-sync"), "generate_release.py", "install_ledger_reconcile --check") if os.makedirs(os.path.join(arc, "开发工具", "buluotuo-release-sync"), exist_ok=True) is None else None
-    pkg_dir = os.path.join(arc, "发布库", "五层记忆系统", "布洛陀-全平台安装包")
+    pkg_dir = os.path.join(arc, "发布库", "五层记忆系统", "布洛陀-多平台安装包")
     os.makedirs(pkg_dir, exist_ok=True)
     put(pkg_dir, "install_scripts.py", "import version_diff as _vd")
     os.environ["QCN_RECON_HISTORY"] = os.path.join(base, "hist.jsonl")
@@ -313,7 +313,7 @@ def selfdiag(counts, H, arc, ctr):
             reds.append("CONSUMERS(%d<2)" % consumers)
         pkg_imp = 0
         for pkg_scripts in (os.path.join(arc, "发布库", "五层记忆系统",
-                                         "布洛陀-全平台安装包", "install_scripts.py"),):
+                                         "布洛陀-多平台安装包", "install_scripts.py"),):
             try:
                 pkg_imp = 1 if "import version_diff" in open(pkg_scripts, encoding="utf-8", errors="replace").read() else 0
             except Exception:

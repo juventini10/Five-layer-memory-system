@@ -22,7 +22,7 @@ H = os.path.expanduser("~")
 P = f"{H}/个人AI档案"
 GGS = f"{P}/技能配置/good-good-study"
 CL = f"{P}/技能配置/good-good-study".replace("good-good-study", "clock-loop")
-PKG = f"{P}/发布库/五层记忆系统/布洛陀-全平台安装包"
+PKG = f"{P}/发布库/五层记忆系统/布洛陀-多平台安装包"
 GB = f"{P}/技能配置/growth-box"
 
 # ── 口径登记表：每条 = (口径名, 判据类型, 目标集合) ─────────────────────────

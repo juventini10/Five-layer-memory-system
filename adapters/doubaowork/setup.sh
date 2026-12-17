@@ -199,7 +199,7 @@ else
     | sed -e 's/^### /#### /' -e 's/^## /### /' > "$DERIVE_BLK"
   _blk_lines=$(wc -l < "$DERIVE_BLK" | tr -d ' ')
   if [ "${_blk_lines:-0}" -lt 40 ]; then
-    echo -e "${RED}[X] 派生块异常（仅 ${_blk_lines:-0} 行·源 $DERIVE_SRC）——⛔ 拒绝写残件${NC}"; rm -f "$DERIVE_BLK"; exit 2
+    echo -e "${RED}[X] 派生块异常（仅 ${_blk_lines:-0} 行·源 ${DERIVE_SRC}）——⛔ 拒绝写残件${NC}"; rm -f "$DERIVE_BLK"; exit 2
   fi
   awk -v blk="$DERIVE_BLK" '
     FNR==NR { b = b $0 "\n"; next }

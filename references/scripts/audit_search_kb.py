@@ -207,6 +207,60 @@ def _resolve_trail_path():
 _TRAIL_PATH = _resolve_trail_path()
 
 
+def _resolve_degrade_path():
+    """kb_degrade.jsonl 路径（与 _TRAIL_PATH 同源：引擎根/logs/）。
+    2026-12-14 根治（2.2.38 Win反馈·假绿）：Stop 审计需读钩子的 hook_deadline_exceeded
+    标记，区分「检索算出了结果(trail 有记录)」与「钩子超预算未交付(rc=124)」。读不到 → None（fail-open）。"""
+    try:
+        import search_kb as _SKd
+        _ed = getattr(_SKd, "_ENGINE_DIR", "")
+        if _ed:
+            _p = os.path.join(_ed, "logs", "kb_degrade.jsonl")
+            if os.path.isfile(_p):
+                return _p
+    except Exception:
+        pass
+    for _c in [_resolve_trail_path()]:
+        if _c:
+            _p = os.path.join(os.path.dirname(_c), "kb_degrade.jsonl")
+            if os.path.isfile(_p):
+                return _p
+    return None
+
+
+_DEGRADE_PATH = _resolve_degrade_path()
+
+
+def _deadline_tasks_since(since_ts, limit=800):
+    """近段 kb_degrade.jsonl 里 event==hook_deadline_exceeded 的 task 归一键集合。
+    since_ts: "%Y-%m-%d %H:%M" 或 None（None→取末尾 limit 行全部）。读不到 → None（fail-open）。
+    注：钩子 _log_degrade 记录仅含 ts/event/detail（无 task 字段），故 deadline 事件按「窗口内有无」判定，
+        不逐 task 归因——保守口径：窗口内有 deadline 即视为存在未交付风险，injected 降级为 computed_not_delivered。"""
+    try:
+        if not _DEGRADE_PATH or not os.path.isfile(_DEGRADE_PATH):
+            return None
+        with open(_DEGRADE_PATH, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()[-limit:]
+        found = False
+        for line in lines:
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            if d.get("event") != "hook_deadline_exceeded":
+                continue
+            if since_ts is None:
+                found = True
+                break
+            ts = d.get("ts", "")
+            if ts[:16] >= since_ts:  # 粗粒度窗口比对（分钟级）
+                found = True
+                break
+        return found
+    except Exception:
+        return None
+
+
 def strip_meta(text):
     """剥离元内容——与 strip_inject 分工：它剥注入块，我剥系统/工具注入的伪任务"""
     if not text:
@@ -922,14 +976,23 @@ def audit(transcript_path):
     # 修复①：trail 才是"已注入"的真源（注入走 additionalContext，不进 transcript）
     tkeys = _trail_recent_keys()
     injected = bool(tkeys) and norm_task(task) in tkeys
+    # 2026-12-14 根治（2.2.38 Win反馈·假绿）：trail 有记录≠宿主真收到注入。
+    #   Windows 上钩子 os.execv 换身+10s 超时→rc=124/bytes=0（算力花了、结果算了、stdout 被丢），
+    #   但 kb_query_trail 已落 3 条候选 → 旧判据仍记 injected=True（假绿掩盖真实漏推）。
+    #   交叉 kb_degrade 的 hook_deadline_exceeded：窗口内有超预算事件即降级为 computed_not_delivered。
+    _deadline_hit = _deadline_tasks_since(entry_ts) if injected else False
+    if injected and _deadline_hit:
+        injected = False
     # 可归因字段（验收线"miss 率可解释"）：⛔再不让"判据自身失效"与"确实没注入"
     #   共用一个 False——本次病灶正是二者不可分，导致 53% 这个数字本身不可信。
     inject_evidence = ("trail_hit" if injected else
-                       ("trail_unresolved" if tkeys is None else "trail_miss"))
+                       ("computed_not_delivered" if _deadline_hit else
+                        ("trail_unresolved" if tkeys is None else "trail_miss")))
     real = _real_run(transcript_path, scene_start)   # v0.3(P5)：被推送≠实跑，分字段独立取证
     corr = _corroboration(transcript_path, scene_start)   # v0.4.4：产物面只作读数，不进回合判定
+    entry_ts = datetime.now().strftime("%Y-%m-%d %H:%M")
     entry = {
-        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "ts": entry_ts,
         "task": task[:100],
         "type": " / ".join(b for b, _ in hits),
         "buckets": [b for b, _ in hits],

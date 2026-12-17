@@ -46,7 +46,7 @@ CFG = os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.join(HOME, ".hermes")
 PLUGDIR = os.path.join(CFG, "plugins")
 AGENT_SRC = os.environ.get("HERMES_AGENT_ROOT") or os.path.join(CFG, "hermes-agent")
 CONFIG_YAML = os.path.join(CFG, "config.yaml")
-PKG = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+PKG = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包")
 
 # 钩子事件面 = 官方 `VALID_HOOKS` 真源（hermes_cli/plugins.py:109）
 #

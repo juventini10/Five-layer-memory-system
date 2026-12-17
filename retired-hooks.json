@@ -15,7 +15,7 @@
       "form": "exit0_stub",
       "allowed_paths": [
         "[记忆共享中心]/技能配置/triwich/scripts/",
-        "[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包/references/skills/triwich/scripts/",
+        "[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包/references/skills/triwich/scripts/",
         "[记忆共享中心]/发布库/五层记忆系统/存档包/",
         "[记忆共享中心]/脚本中心/l3_conclusion_guard_tests/",
         "[记忆共享中心]/自定义层/记忆系统skill-Github发布版/references/skills/triwich/scripts/",

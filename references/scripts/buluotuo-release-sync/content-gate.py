@@ -52,7 +52,7 @@ except Exception:
 THIS_DIR = Path(__file__).resolve().parent
 DEFAULT_SIGNATURES = THIS_DIR / "contamination-signatures.json"
 DEFAULT_PACKAGE = Path(os.path.expanduser(
-    os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+    os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-多平台安装包")
 ))  # 2026-09-30 退役断线：手跑默认扫唯一发布线（generate_release 显式传参优先）
 
 

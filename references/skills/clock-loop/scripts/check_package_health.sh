@@ -13,6 +13,7 @@ SIM_ROOT_MAC="/Users/${SIM_USER}/个人AI档案"
 SIM_ROOT_WIN="C:/Users/${SIM_USER}/个人AI档案"
 
 FAILS=0
+NEVARS=0  # not-evaluable 项数（未覆盖≠通过·汇总行显形·2026-12-14 端用户反馈⑩根治）
 echo "=== 布洛陀包源质检 ==="
 echo "包路径: $PKG"
 echo ""
@@ -44,22 +45,31 @@ if [ -f "$CHLOG" ]; then
   else
   PKG_VER_ESC=$(printf '%s' "$PKG_VER" | sed 's/\./\\./g')
   CURRENT=$(sed -n "/^## \[$PKG_VER_ESC\]/,/^## \[/p" "$CHLOG")
+  # 2026-12-14 ②误报收敛：自标「假引用/占位化」语境里的令牌（如 foo_guard.py 示例文件名）
+  #   不是存在性声称——同行出现即豁免（豁免口径=上下文显式声明该件本就不存在）
+  FAKE_TOKENS=$(echo "$CURRENT" | grep -E '假引用|占位化' | grep -o '`[^`]*`' | tr -d '`' | sort -u)
   while IFS= read -r token; do
     token=$(echo "$token" | tr -d '`')
     # 只查看起来像包内文件的（有.扩展名且不是网址）
     [[ "$token" =~ ^http ]] && continue
     [[ "$token" =~ ^~ ]] && continue
     [[ "$token" =~ \.(sh|ps1|py|md|html|plist)[[:space:]]*$ ]] || continue
+    # 2026-12-14：假引用语境令牌跳过（见上方 FAKE_TOKENS）
+    if [ -n "$FAKE_TOKENS" ] && echo "$FAKE_TOKENS" | grep -qxF "$token"; then continue; fi
+    # 2026-12-14：token 含 / 时（CHANGELOG 写路径形态如 scripts/X/scripts/y.py），
+    #   find -name 只匹配 basename、永不含路径段 ⇒ 原兜底对路径 token 全空转＝假红。
+    #   改为按 basename 兜（精确路径 -f 与泛名后缀兜底逻辑不变；裸文件名 basename≡token 行为不回退）。
+    TOK_BASE=$(basename "$token")
     # 2026-09-20：含空格的 token=命令串（如 `bash verify.sh`）非文件名——跳过
     [[ "$token" == *\ * ]] && continue
-    # 跳过完全匹配"已删/废弃/移除"的条目（v3.50.1 #34：token含.须转义后入正则·防误匹配任意字符）
+    # 2026-09-20：跳过完全匹配"已删/废弃/移除"的条目（v3.50.1 #34：token含.须转义后入正则·防误匹配任意字符）
     TOKEN_ESC=$(printf '%s' "$token" | sed 's/\./\\./g')
     [[ "$CURRENT" =~ 删除.*$TOKEN_ESC|废弃.*$TOKEN_ESC|移除.*$TOKEN_ESC ]] && continue
     # 2026-09-20：裸文件名 token 允许命中包内任意子目录（references/scripts/ 等落位）——
     #   原只查包根=CHANGELOG 写裸名即误报"声称但不存在"（v1.6 铁律硬墙五件实锤）
     # 2026-10-24：令牌可为泛名后缀（如 `install-task.ps1` 实为 *-install-task.ps1）——精确未中再按后缀兜一次
-    if [ ! -f "$PKG/$token" ] && ! find "$PKG" -name "$token" ! -path "*/.git/*" -print -quit 2>/dev/null | grep -q . \
-       && ! find "$PKG" -name "*$token" ! -path "*/.git/*" -print -quit 2>/dev/null | grep -q .; then
+    if [ ! -f "$PKG/$token" ] && ! find "$PKG" -name "$TOK_BASE" ! -path "*/.git/*" -print -quit 2>/dev/null | grep -q . \
+       && ! find "$PKG" -name "*$TOK_BASE" ! -path "*/.git/*" -print -quit 2>/dev/null | grep -q .; then
       ISSUES="$ISSUES\n  声称但不存在: $token"
     fi
   done < <(echo "$CURRENT" | grep -o '`[^`]*`')
@@ -210,6 +220,7 @@ if [ "$N_CODE" -gt 0 ]; then
   FAILS=$((FAILS+1))
 elif [ "$N_DOC" -gt 0 ]; then
   echo "⚠️ not-evaluable (仅文档类 ${N_DOC} 处·不计FAIL·需人工判是否属规则说明)"
+  NEVARS=$((NEVARS+1))
   printf '%s\n' "$HARD_DOC" | head -10 | while read -r line; do echo "   $line"; done
 else
   echo "OK (0处·已豁免 CHANGELOG 历史记载与规则说明文件)"
@@ -250,6 +261,7 @@ while IFS= read -r ps1; do
 done < <(find "$PKG" -name "setup.ps1" ! -path "*/.git/*" 2>/dev/null)
 if [ "$BOM_N" -eq 0 ]; then
   echo "not-evaluable (包内 0 个 setup.ps1·检查没跑到对象，不算通过)"
+  NEVARS=$((NEVARS+1))
 elif [ -s "$BOM_TMP" ]; then
   echo "FAIL"
   cat "$BOM_TMP"
@@ -276,8 +288,13 @@ if [ -f "$RPC" ] && command -v python3 >/dev/null 2>&1; then
   fi
 else
   echo "not-evaluable (缺 python3 或 references/scripts/reference_path_check.py)"
+  NEVARS=$((NEVARS+1))
 fi
 
 echo ""
-echo "=== 结果: $FAILS 项 FAIL ==="
+if [ "$NEVARS" -gt 0 ]; then
+  echo "=== 结果: $FAILS 项 FAIL · $NEVARS 项 not-evaluable（未覆盖·⛔不计为通过·见上各行）==="
+else
+  echo "=== 结果: $FAILS 项 FAIL ==="
+fi
 exit $FAILS

@@ -1,0 +1,57 @@
+{
+  "_meta": {
+    "purpose": "check_refs_integrity.py V1 裸文件名白名单（端用户反馈⑭根治·v8.5.6）：references/ 无此件且无 references/ 前缀的裸 .md 引用须在此显式登记才跳过，未登记一律判红（V1 裸文件名未登记）",
+    "rule": "新增裸文件名引用 → 要么把目标件放进 references/，要么在此登记并写清 reason（外部规范 / 通用文件名 / 运行期文件）；白名单缺失或损坏=空集（fail-closed）",
+    "as_of": "2026-12-15"
+  },
+  "entries": {
+    "Skill标准规范.md": {
+      "kind": "external-spec",
+      "reason": "Skill 架构规范同级规范（记忆蓝图/03_开发规范/Skill标准规范.md·包内 references/templates/记忆蓝图/03_开发规范/）"
+    },
+    "07-feedback-rules.md": {
+      "kind": "external-spec",
+      "reason": "Skill 架构规范 pages/07-feedback-rules.md（包内 references/templates/记忆蓝图/03_开发规范/Skill架构规范/pages/）"
+    },
+    "CORE.md": {
+      "kind": "runtime-memory-file",
+      "reason": "记忆中心五层根文件（L1 CORE）·安装骨架/运行期存在（包内 references/templates/ 下模板）"
+    },
+    "SOUL.md": {
+      "kind": "runtime-memory-file",
+      "reason": "记忆中心五层根文件（SOUL）·安装骨架/运行期存在（包内 references/templates/ 下模板）"
+    },
+    "SHADOW.md": {
+      "kind": "runtime-memory-file",
+      "reason": "记忆中心 L5 潜意识文件（SHADOW）·运行期存在"
+    },
+    "USER.md": {
+      "kind": "runtime-memory-file",
+      "reason": "记忆中心用户画像文件（USER）·安装骨架/运行期存在"
+    },
+    "SKILL.md": {
+      "kind": "generic-filename",
+      "reason": "通用文件名（本 Skill 自身 SKILL.md / 生态通用约定·非 external 文件引用）"
+    },
+    "INSTALL.md": {
+      "kind": "package-doc",
+      "reason": "安装包根 INSTALL.md（随包文档·不在 references/ 下）"
+    },
+    "insight-report.md": {
+      "kind": "runtime-generated",
+      "reason": "TTL 注册表行内的运行期产物名（自画像/洞察报告·用户机运行期生成）"
+    },
+    "2026-08.md": {
+      "kind": "example",
+      "reason": "示例文件名（最伟大的我/自画像/YYYY-MM.md 形态·非真实引用）"
+    },
+    "-CORE.md": {
+      "kind": "prose-artifact",
+      "reason": "中文行文「全量-CORE.md」被 REF_PAT 截出的残片（非引用）"
+    },
+    "-.md": {
+      "kind": "prose-artifact",
+      "reason": "中文行文「全量-.mdc」被 REF_PAT 截出的残片（非引用）"
+    }
+  }
+}

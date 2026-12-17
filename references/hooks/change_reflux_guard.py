@@ -186,6 +186,11 @@ def _selftest():
         else:
             print(f"  FAIL {note} want={want} got={got}")
     print(f"reflux self-test {ok}/{total} " + ("PASS" if ok == total else "FAIL"))
+    # P0-1 三真律④（2026-12-13·§3.9j）：MUT 对账标记——变异腿=真实历史坍缩串
+    #   [记忆共享中心]/脚本中心/变更回流映射表.md（来源=06 行 21-25/07 行 14-31 事故原文·MUT-REAL-HISTORY），
+    #   断言严格（⛔or 宽兜底·07 实证 or "记忆" 让旧坏形态通过）。聚合器 guard_selftest_check 对账。
+    print("MUT:OK" if ok == total else "MUT:FAIL")
+    print("MUT-REAL-HISTORY: [记忆共享中心]/脚本中心/变更回流映射表.md（来源 06/07 P1-1 事故原文全形）")
     return 0 if ok == total else 1
 
 

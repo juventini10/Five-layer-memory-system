@@ -50,8 +50,12 @@ def _cfg_root():
 
 def _skill_roots():
     """端中立扫描根：①本端 config/skills（settings 挂载端实体层）②技能配置唯一真源（软链家）。
-    SKILL_ROOTS_EXTRA（冒号分隔）供特殊布局端显式追加；⛔不写死单端名。"""
-    extra = [os.path.expanduser(x) for x in os.environ.get("SKILL_ROOTS_EXTRA", "").split(":") if x]
+    SKILL_ROOTS_EXTRA（os.pathsep 分隔·POSIX `:` / Windows `;`）供特殊布局端显式追加；⛔不写死单端名。
+    2026-12-12 Windows 根治（18 报告）：原硬编码 `split(":")` 把 Windows 盘符路径
+    `C:\\…\\技能配置` 被盘符冒号切碎（`C` + `\\Users\\…`）——runner TEMP(C:) 与工作区(D:) 跨盘
+    ⇒ `\…` 落当前盘根不存在 ⇒ promote 判 undeclared 不写 skill_start 行 ⇒ adapter selftest :957 红
+    （public ci-matrix 自 2026-11-28 起持续红·macOS 路径无冒号恒绿实证）。改 os.pathsep=平台分隔语义。"""
+    extra = [os.path.expanduser(x) for x in os.environ.get("SKILL_ROOTS_EXTRA", "").split(os.pathsep) if x]
     return extra + [os.path.join(_cfg_root(), "skills"),
                     os.path.expanduser("[记忆共享中心]/技能配置")]
 

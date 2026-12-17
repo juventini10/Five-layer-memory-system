@@ -66,6 +66,44 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8", errors="ignore")
 
 
+def _live_text(p: Path) -> str:
+    """取「活文本」（会参与执行/生成的字符串）——剔除注释与 docstring。
+
+    FP 收敛（2026-12-15）：路径字样只出现在说明性文字里（注释/docstring）不是可执行引用——
+    旧版全文 regex 把 install_scripts.py 的 docstring 示例误报成断头引用（⑪ 唯一命中即此）。
+    .py 用 tokenize 只留 STRING token 并剔除 ast 认出的 docstring 区段；.sh/.ps1 逐行去整行注释；
+    解析失败退回全文（宁可多扫不漏扫）。
+    """
+    src = _read(p)
+    if p.suffix.lower() != ".py":
+        return "\n".join(ln for ln in src.splitlines() if not ln.lstrip().startswith("#"))
+    import ast
+    import io
+    import tokenize
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return src
+    doc_lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = getattr(node, "body", [])
+            if (body and isinstance(body[0], ast.Expr)
+                    and isinstance(getattr(body[0], "value", None), ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                d = body[0]
+                for ln in range(d.lineno, getattr(d, "end_lineno", d.lineno) + 1):
+                    doc_lines.add(ln)
+    out = []
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+            if tok.type == tokenize.STRING and tok.start[0] not in doc_lines:
+                out.append(tok.string)
+    except (tokenize.TokenError, IndentationError):
+        return src
+    return "\n".join(out)
+
+
 def collect_refs(pkg_root: Path):
     """扫包内代码类文件，抽 (rel_file, 引用相对路径) 集合。"""
     refs = set()
@@ -87,7 +125,7 @@ def collect_refs(pkg_root: Path):
                 continue                              # 自身 docstring 示例豁免（pkg_cleanliness 同款手法）
             if "/tests/" in str(p).replace(os.sep, "/"):
                 continue                              # 测试 fixture 字符串（抗体正则样本·不执行·非真引用）
-            text = _read(p)
+            text = _live_text(p)
             for m in REF_RE.finditer(text):
                 rel = m.group(1).strip().rstrip("/")
                 # 动态/示例形态跳过：变量插值/glob/花括号/中文标点说明尾——静态无法判定或非真引用

@@ -55,7 +55,7 @@ system_file_paths:
   MEMORY.md: "config/rules/core-memory.md"
   自定义指令: "GEMINI.md"
 
-# ─── 条文33 · 端交付面映射（统一适配器 4 事件承载 19 项能力）──────────────
+# ─── 条文33 · 端交付面映射（统一适配器 4 事件承载 20 项能力）──────────────
 #   口径：delivered = 经 antigravity_hook_adapter.py 统一调度的包内可交付脚本
 #   适配器本体位于 adapters/antigravity/hooks/，装机时随 setup 落位 <CFG>/hooks/ 或 <MC>/脚本中心/adapters/
 hooks_surface:
@@ -71,7 +71,7 @@ hooks_surface:
     - {script: antigravity_title_namer.py, event: PreInvocation, src: adapters/antigravity/hooks, wrapper: antigravity_hook_adapter.py, note: 端专属·会话标题命名}
     # —— PostToolUse（matcher: read_file|view_file · 1 条·0<EndLine<=35 纯头部审计节流）——
     - {script: doenglingz_skill_onduty_tier_promote.py, event: PostToolUse, src: references/digital-twin/devtools, component: twin, matcher: "read_file|view_file", wrapper: antigravity_hook_adapter.py}
-    # —— Stop（11-hook 链：7 共享 + 分身 4 守护）——
+    # —— Stop（12-hook 链：7 共享 + 分身 4 守护 + 引用闭环 1）——
     - {script: route_unknown_unknown.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
     - {script: audit_search_kb.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
     - {script: route_audit.py, event: Stop, src: references/hooks, wrapper: antigravity_hook_adapter.py}
@@ -83,6 +83,7 @@ hooks_surface:
     - {script: doenglingz_level_declare_guard.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
     - {script: tsl_closeout_guard.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
     - {script: tsl_tree_hook.py, event: Stop, src: references/hooks, component: twin, wrapper: antigravity_hook_adapter.py}
+    - {script: record_card_trigger.py, event: Stop, src: references/hooks, env: "TRIGGER_HOST=antigravity", wrapper: antigravity_hook_adapter.py, note: "判断卡触发与产出物绑定引用闭环"}
   gaps: []
 
 extra_hooks:
@@ -103,8 +104,8 @@ twin_surface:
     - {what: 岗位触达事件腿, hook: "doenglingz_skill_onduty_tier_promote.py（PostToolUse matcher=read_file|view_file，0<EndLine<=35 节流）"}
   tsl:
     - {what: TSL 唯一产树, note: "D3 上岗回合统一调用 tsl_emit.py 产出唯一 text 代码框"}
-    - {what: TSL 树只验不产, hook: "tsl_tree_hook.py（Stop 11-hook 链内实挂·v1.8 只验不产）"}
-    - {what: TSL 收口守卫, hook: "tsl_closeout_guard.py（Stop 11-hook 链内实挂）"}
+    - {what: TSL 树只验不产, hook: "tsl_tree_hook.py（Stop 12-hook 链内实挂·v1.8 只验不产）"}
+    - {what: TSL 收口守卫, hook: "tsl_closeout_guard.py（Stop 12-hook 链内实挂）"}
   gaps: []
 
 hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"

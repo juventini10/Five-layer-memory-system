@@ -39,7 +39,26 @@ import subprocess
 import sys
 from datetime import datetime
 
-LOGDIR_DEFAULT = os.path.expanduser("[记忆共享中心]/工作日志/系统日志")
+def _resolve_logdir():
+    """⑮根治（2026-12-14·端用户反馈）：系统日志目录运行期探测，⛔作者态字面量当默认值。
+    三段序（与 check_cured_snapshot._archive_root 同款）：env 声明 → 家目录一层结构指纹
+    探测（认 记忆规则/用户基本规则-铁律版.md，⛔不认目录名）→ None（调用侧 fail-loud）。
+    旧默认值是写死的作者机路径：端用户机 expanduser 解析出他人 HOME 或直接 FileNotFoundError，
+    系统日志正门每轮写失败（TSL L7-4 常红根因）。"""
+    for _k in ("SYSLOG_MC", "BULUOTUO_MC", "MEMORY_CENTER", "DOENGLINGZ_MC"):
+        _v = os.environ.get(_k)
+        if _v:
+            _p = os.path.expanduser(_v)
+            if os.path.isdir(_p):
+                return os.path.join(_p, "工作日志", "系统日志")
+    _mark = os.path.join("记忆规则", "用户基本规则-铁律版.md")
+    try:
+        for _e in os.scandir(os.path.expanduser("~")):
+            if _e.is_dir() and os.path.isfile(os.path.join(_e.path, _mark)):
+                return os.path.join(_e.path, "工作日志", "系统日志")
+    except OSError:
+        pass
+    return None
 
 # v3.12.0(2026-09-02·愿景①根治回复呈现层漂移): `--guard-line` 把 changelog_guard
 # 检测值写入此缓存，写入路径的验证块读取它填 `📋 变更日志检测` 行——避免每次写入
@@ -379,7 +398,8 @@ def repair_orphans_mode(logdir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=False, help="tool name (normalized allowlist value)")
-    ap.add_argument("--logdir", default=LOGDIR_DEFAULT)
+    ap.add_argument("--logdir", default=None,
+                    help="系统日志目录。缺省时运行期探测：env(SYSLOG_MC/BULUOTUO_MC/MEMORY_CENTER/DOENGLINGZ_MC) → 结构指纹扫描；探不到即报错（⑮根治·⛔不回落作者态字面量）")
     ap.add_argument("--allow-dup", action="store_true",
                     help="v3.19.1: 显式放行同标题短窗重复追加（默认拒写防双签发·反模式13 触发源闸）")
     ap.add_argument("--reflection", action="store_true",
@@ -407,6 +427,19 @@ def main():
 
     if args.verify_reply:
         return verify_reply_token(args.verify_reply, require_fence=not args.allow_raw)
+    if not args.logdir:
+        args.logdir = _resolve_logdir()
+        if not args.logdir:
+            print("error: 记忆中心根探测失败（env SYSLOG_MC/BULUOTUO_MC/MEMORY_CENTER/DOENGLINGZ_MC 均未声明，"
+                  "家目录一层扫描无结构指纹）——请显式传 --logdir <系统日志目录>，"
+                  "⛔拒绝回落作者态路径（⑮根治·fail-loud）", file=sys.stderr)
+            return 2
+    if not os.path.isdir(args.logdir):
+        try:
+            os.makedirs(args.logdir, exist_ok=True)
+        except OSError as _e:
+            print("error: 无法创建系统日志目录 %s：%s ——请检查权限或显式指定 --logdir" % (args.logdir, _e), file=sys.stderr)
+            return 2
     if args.repair_orphans:
         return repair_orphans_mode(args.logdir)
     if not args.tool:

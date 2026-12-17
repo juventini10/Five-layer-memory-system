@@ -1,7 +1,7 @@
 ---
 name: flow-read
 description: 读书助手执行本体＋蓝图卡分支（SKILL.md 执行流程/自检清单的逐字迁移件·装载纪律见 SKILL.md 熔断器）
-version: v1.0.1
+version: v1.0.2
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
 
@@ -62,7 +62,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ├─ 失败处理：中止
 ├─ 可修正参数：源文件路径/URL → 检查格式(书:PDF/EPUB/TXT·文章:MD/TXT/HTML/URL)和拼写
 ├─ 重试次数：1
-└─ 降级方案：报告源不可用，建议用户检查格式；URL 抓取失败→请用户存成本地文件；扫描件结构闸异常页 >5% 或抽检连续 2 批不过→停下报告用户（⛔不硬凑）
+└─ 降级方案：报告源不可用，建议用户检查格式；URL 抓取失败→请用户存成本地文件；扫描件结构闸异常页 >5% 或抽检连续 2 批不过→停下报告你（⛔不硬凑）
 
 > 路径配置、质量阈值和 **source_type 分档表**见 `references/config.yaml`。启动时 Read 一次——输出路径、卡片数量、精华 per-element 结构护栏均以此为准（精华字数/题库数量由内容涌现，无总字/总题硬上限）。
 
@@ -108,7 +108,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
    b2. 分批视觉转写 → 落盘，保留 `[页 N]` 分页标记
 
    **0.1.9 共用收尾（A/A2/B 三路都必做）**
-   - **抽检闸**：随机抽 3 页与原图逐字对照，硬项=人名/地名/数字/年份 + `references/ocr-corrections.json` 的 `proper_nouns_watch` 清单——硬项全对→通过；有实质错字→该批重做；连续 2 批失败→停下报告用户
+   - **抽检闸**：随机抽 3 页与原图逐字对照，硬项=人名/地名/数字/年份 + `references/ocr-corrections.json` 的 `proper_nouns_watch` 清单——硬项全对→通过；有实质错字→该批重做；连续 2 批失败→停下报告你
    - **溯源锚**一律用 PDF 页码；书内印刷页码 = PDF 页码 − 偏移量（偏移量由目录页实测确定，写进 C1 清单首部）
 
    0.2 **降级路径（A/A2/B 三路都不可用时才启用）**：无多模态读图能力 **且** 无 OCR 引擎时，才用 `tesseract <图> <输出> -l chi_sim` 或人工誊抄 → **必须留痕**：卡片 frontmatter 加 `ocr_quality: degraded`，精华摘要顶部加一行降级声明。⛔DO NOT 降级后不标——降级不是错，假装没降级才是。
@@ -162,7 +162,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 保存路径按源类型分流：**书** → `{{OBSIDIAN_VAULT}}/2-知识库/05-知识池/{书名}/{书名}-精华摘要.md`（书文件夹·与卡片同夹平铺；文件名保留书名前缀与卡片/题库同规·自包含标识；文件夹名=清洗后书名，去《》去非法字符；frontmatter `book:` 保留原书全名冗余锚）；**文章/论文/推文串** → `{{OBSIDIAN_VAULT}}/2-知识库/05-知识池/文章卡片/{源标题}-精华.md`（与文章卡片同夹平铺，与 Step 3 路径一致）
 
 > **frontmatter 合规**：精华摘要按《笔记schema》(type: note) 填——模板见 SKILL.md「蒸馏输出模板」（终位呈现合同），⛔DO NOT 退回旧式 `date/author:作者/reading_status:AI已提炼`。**v4.10.0 起 builder 全覆盖（清零批#10）**：精华 frontmatter ✅DO 走 `build_note_frontmatter(title=..., source=...)` + `dump_frontmatter(...)`，⛔手写（与永久卡片同规）。
-> **⚔️主要矛盾站第一屏（v3.2.8）**：次序=⚔️→📖→🎯→⚡→🗺️。原因：精华定位=认知入口，首要使命是让用户抓住主要矛盾（Adler检视阅读必做动作=找出书在回答什么问题；另有 Ausubel 先行组织者/SQ3R Survey 背书，见改造文件§12.3）。
+> **⚔️主要矛盾站第一屏（v3.2.8）**：次序=⚔️→📖→🎯→⚡→🗺️。原因：精华定位=认知入口，首要使命是让你抓住主要矛盾（Adler检视阅读必做动作=找出书在回答什么问题；另有 Ausubel 先行组织者/SQ3R Survey 背书，见改造文件§12.3）。
 
 > **5分钟精华模板**见 SKILL.md `## 📦 蒸馏输出模板`（终位呈现合同·⛔本文件不重复定义）。
 
@@ -193,7 +193,7 @@ version: v1.0.0
 date: YYYY-MM-DD          # 创建日（ISO），禁用 date_created
 summary: [卡片标题核心内容]   # ≤40字
 source: 原文出处——书:第X章/原句定位·文章:段落定位 or URL  # 100%基于原文的物理载体
-author: 用户                # 卡片维护者（非源作者）
+author: 你                # 卡片维护者（非源作者）
 source_type: book/paper/article-long/article-short/thread   # 必填·Step1判定
 source_title: 《书名》或文章标题   # 必填
 source_author: 作者（未知填 未署名）   # 必填
@@ -239,7 +239,7 @@ complies_with: 读书卡片schema v1.3.4
 | 信号 | 追加 | 字段 |
 |:---:|------|:---:|
 | ① 本卡被日记引用/Shall We Talk 匹配 1 次 | 浅立场 #1-3 | stance_main_contradiction / stance_position / stance_overturned |
-| ② 再被引用 / collision_scan 碰撞命中 / 用户手动标"值立场" | 深立场 #4-9 | stance_evidence_chain / stance_yield_condition / stance_red_line / stance_cynefin / stance_steelman / stance_evidence_levels；碰撞触发时加 stance_source_cards |
+| ② 再被引用 / collision_scan 碰撞命中 / 你手动标"值立场" | 深立场 #4-9 | stance_evidence_chain / stance_yield_condition / stance_red_line / stance_cynefin / stance_steelman / stance_evidence_levels；碰撞触发时加 stance_source_cards |
 | ③ 立场被新卡反证推翻 | 回溯修改 | 原 stance_position 标 `[已推翻]`，追加 stance_overturned_by |
 | ④ 任一时机追加了任一立场字段 | 标记 | 设 has_stance: true + 按完整度填 stance_completeness (shallow/deep) |
 
@@ -390,7 +390,7 @@ question_count: N
 输出：
 > **Step 4 完成确认模板**见 SKILL.md `## 📦 蒸馏输出模板`（终位呈现合同·⛔本文件不重复定义）。
 
-✅DO 确认前核对 INDEX（2026-08-12 反哺·用户确认）：`ls {书目录} | grep 卡片 | wc -l` 与 INDEX.md 书目录索引行数一致 + master 行卡片数一致——不一致 → 回 Step 3 补 INDEX 更新后再确认。原因是穷查理宝典补卡后 INDEX 滞后 4 天+ 实证（SKILL-20260812-001）：索引滞后=新卡静默失 recall，与去重门同逻辑——召不回=没写。
+✅DO 确认前核对 INDEX（2026-08-12 反哺·皮叔确认）：`ls {书目录} | grep 卡片 | wc -l` 与 INDEX.md 书目录索引行数一致 + master 行卡片数一致——不一致 → 回 Step 3 补 INDEX 更新后再确认。原因是穷查理宝典补卡后 INDEX 滞后 4 天+ 实证（SKILL-20260812-001）：索引滞后=新卡静默失 recall，与去重门同逻辑——召不回=没写。
 
 🔌 熔断器
 ├─ 成功条件：三件套产出物落盘+INDEX 更新+确认摘要输出
@@ -401,4 +401,4 @@ question_count: N
 
 ⏭️ 下一步：你可以在日记里开始记录读这本书的进度——写"读了《X》第1章"，Shall We Talk 会自动启动。
 
-🔎 **可选·会话内即时自检（轻量·不抢控制权）**：完成确认后可主动 OFFER「用题库里的 2-3 题当场测一下记忆？」（用户可跳过）。⛔DO NOT 强制、⛔DO NOT 主动弹出"该复习了"——复习由日记驱动的 Shall We Talk 触发，本Skill不抢控制权；此处仅提供"当场尝鲜"选项。✅DO 若用户选择，从 `{书名}-题库.md` 抽 2-3 道（优先 `due<=今天` 或随机）现场问、当场给答案；⛔DO NOT 回写间隔参数（回写归 SWT 复习模式）。
+🔎 **可选·会话内即时自检（轻量·不抢控制权）**：完成确认后可主动 OFFER「用题库里的 2-3 题当场测一下记忆？」（你可跳过）。⛔DO NOT 强制、⛔DO NOT 主动弹出"该复习了"——复习由日记驱动的 Shall We Talk 触发，本Skill不抢控制权；此处仅提供"当场尝鲜"选项。✅DO 若你选择，从 `{书名}-题库.md` 抽 2-3 道（优先 `due<=今天` 或随机）现场问、当场给答案；⛔DO NOT 回写间隔参数（回写归 SWT 复习模式）。

@@ -20,6 +20,24 @@ except Exception: pass
 #        + core域（2026-12-12 A2·WB端反馈#11补）：脚本中心/ 记忆蓝图/ 记忆规则/
 # Exempt: guard自身 / append_log_entry.py / growth-box scripts/（Skill自有引擎）
 #         + EXEMPT_PATHS（2026-12-12 A2·路径级合法自动写豁免·每条带写入方证据，见证据文件）
+# version: v0.16（2026-12-17 真机 Windows 二次红根治·2.2.39 Loop K1·CI run 50046373064）：
+#   ①Win模拟组留痕根出沙盒根治：本组曾设 MARKER_DIR="C:\\Users\\u\\.cache\\skill_gate\\"，
+#     POSIX 下它是 cwd 相对字面名（困在 tmp 里），真机 Windows 下它是真实盘路径——夹具种的
+#     core.active 因此跨副本存活：第一份副本 rc=0，第二份副本 W3（core 域）读到留痕即放行
+#     → 41/42 唯一红（三份随包实体 sha256 全等 68930d3f057cd412…，排除副本漂移与判据差异）。
+#     修：留痕根改宿主无关形状（".cache\\skill_gate\\" + cwd=tmp），种与读同侧，⛔不写宿主绝对路径。
+#   ②补外溢闸 W10/MUT3：W10 断言夹具生效中的留痕根 realpath 后仍在本轮 tmp 沙盒内
+#     （真机侧旧形状必红·Mac 侧恒绿，边界如实声明）；MUT3 把留痕根指到沙盒外证明该闸
+#     有分辨力（防 W10 沦为恒真腿）。守卫运行态判据零改动——本轮红是仪器沙盒，不是拦截面。
+# version: v0.15（2026-12-17 真机 Windows 自测红根治·2.2.39 Loop K1）：
+#   ①P7c 跨端口径修正：原判据 `LOGS/… → 必拦` 把 POSIX 大小写敏感写成通用期望，真机
+#     Windows（normcase 折叠）同形状落进豁免子树返回放行 → 39/40 唯一红。折叠平台上二者是
+#     同一物理目录，放才是正确语义，原判据等于验收"误拦"。改为按 normcase 语义分支断言。
+#   ②补折叠语义负例 W9/P7d：W9（ntpath 模拟·拉丁管辖根 .WORKBUDDY\hooks\ → 拦）经牙齿探针实测
+#     ——把 _is_within 的 normcase 摘掉即失去归属（None→放行形），证明该钉有分辨力、非恒真；
+#     P7d（真实夹具 WORKBUDDY↔workbuddy）按折叠与否分支，把"折叠平台必拦/敏感平台必放"钉成
+#     两侧各唯一的期望。首版候选「脚本中心/SEARCH_KB.PY 恒拦」探针证伪（中文目录名摘掉 normcase
+#     照样绿＝构造性绿·A1 同款病）→ 撤销不占验收位。折叠分支的真机验收落在 Win CI 腿（Mac 侧不可达）。
 # version: v0.13（2026-12-12 WB端2.2.36反馈#11/#12根治·guards阶段）：
 #   ①跨端前缀判据根治：hit_scope 原判据 `ap.startswith(pre + "/")` 在 Windows 恒假
 #     （os.path.realpath 出反斜杠 vs 硬拼正斜杠）⇒ 写入门卫对管辖目录内写入自装机起
@@ -51,7 +69,7 @@ except Exception: pass
 #   + 变异自证（marker_fresh 整路置真 → N1 同形状必须翻绿=绿来自判据非恒真·§3.9）。
 #   夹具全临时目录隔离（SCOPES/MARKER_DIR/PKG_* 重指·finally 还原），⛔不碰真管辖目录；
 #   入口接 --selftest（探针词保持无连字形）与 --self-test 双拼写。
-# version: v0.10（2026-10-17 Qoder CN端·包面写门禁：写 布洛陀-全平台安装包/ 需锁周期认领·FREE硬拦引导acquire·release目睹清账·--claim-package-lock·负例夹具8/8·LRN-20261017-01机制化）
+# version: v0.10（2026-10-17 Qoder CN端·包面写门禁：写 布洛陀-多平台安装包/ 需锁周期认领·FREE硬拦引导acquire·release目睹清账·--claim-package-lock·负例夹具8/8·LRN-20261017-01机制化）
 #   ⚠️ 上行「负例夹具 8/8」宣称与实态不符（2026-10-26 tiger5325 issue#7 实证=pass 空桩）——
 #   v0.11 已补真实夹具，宣称面与代码一致；历史行保留作教训锚（注释宣称的覆盖面必须与代码一致）。
 #   原 v0.9.1（2026-10-10 Qoder CN端·heredoc 假红根治：WRITE_FEATURES 剔 `<<`——
@@ -188,10 +206,10 @@ def _exempt_subtrees():
 
 # ── v0.10 包面写门禁（2026-10-17·LRN-20261017-01 机制化·小卡=待完成工作/包面写门禁-session认领机制）──
 # 病根：release marker 全局共享（touch 一次 4h 内任何同端窗可写包）——10:44 撞锁案的机制面缺口。
-# 判据：写 布洛陀-全平台安装包/ 必须「锁周期认领」——当前 holder ts ∈ claimed 账本。
+# 判据：写 布洛陀-多平台安装包/ 必须「锁周期认领」——当前 holder ts ∈ claimed 账本。
 # 认领=python3 <本件> --claim-package-lock（FREE 拒绝并转述 acquire 引导；同端二次 acquire=REFUSED→闯入窗物理劝退·排队）。
 # release 被目睹→清账（锁周期闭合下轮重认领）。acquire/release 命令本身恒放行（⛔不拦锁操作防自锁）。
-PKG_ROOT = os.path.join(_MC, "发布库", "五层记忆系统", "布洛陀-全平台安装包")
+PKG_ROOT = os.path.join(_MC, "发布库", "五层记忆系统", "布洛陀-多平台安装包")
 PKG_HOLDER = os.path.join(PKG_ROOT, ".package-lock", "holder")
 PKG_CLAIMED = os.path.join(MARKER_DIR, "pkg_lock_claimed.json")
 
@@ -653,8 +671,14 @@ def self_test():
         case("P7b [P2-1] 正例：logs/子目录/a.log 直写→放（豁免子树含子层）",
              run(wp(os.path.join(_logs_sub, "a.log")))[0] == 0)
         _upper = os.path.join(core_dirs["脚本中心"], "LOGS", "runtime", "u.log")
-        case("P7c [P2-1] POSIX 大小写敏感：LOGS/… 与豁免子树不同目录→正常拦（防 UPPER 侧信道）",
-             run(wp(_upper))[0] == 2)  # Windows normcase 小写语义的可用性验证=真机验收（ntpath 形态）
+        # v0.15（真机 Windows run#80 唯一红 39/40）：原判据把「LOGS≠logs」写死成跨平台通用期望，
+        #   但 normcase 折叠的平台上二者是同一物理目录，落进豁免子树→放行才是正确语义，
+        #   断言必拦＝把误拦当验收。期望按 normcase 语义分支，两侧各自唯一（⛔不写"或"兜底）。
+        _case_folds = os.path.normcase("A") != "A"
+        case("P7c [P2-1·v0.15] 大小写变异豁免目录：折叠平台→放（同一物理目录，⛔误拦）/ 恒等平台→拦",
+             run(wp(_upper))[0] == (0 if _case_folds else 2))
+        case("P7d [v0.15] 大小写变异管辖根 WORKBUDDY↔workbuddy：折叠平台→拦（同一物理目录，⛔侧信道）/ 恒等平台→放（确属不同目录）",
+             run(wp(os.path.join(tmp, "WORKBUDDY", "hooks", "z.py")))[0] == (2 if _case_folds else 0))
         # ── v0.14 P1-2：overlay 用户补丁位路径级豁免（cfg 根=HOME/.workbuddy 形态）──
         globals()["HOME"] = scopes["workbuddy"]  # W7/W8：豁免子树 HOME 随夹具重指
         _ovlay = os.path.join(scopes["workbuddy"], "doenglingz", "overlay", "MC", "脚本中心")
@@ -732,7 +756,12 @@ def self_test():
                 ("C:\\Users\\u\\MC\\记忆规则", "core"),
                 ("C:\\Users\\u\\MC\\发布库", "release"),
             ]
-            globals()["MARKER_DIR"] = "C:\\Users\\u\\.cache\\skill_gate\\"
+            # v0.16 沙盒收口（真机 Windows 泄漏案根治）：原写假绝对根
+            #   "C:\\Users\\u\\.cache\\skill_gate\\"——POSIX 下 getmtime 把它当 cwd 相对的字面名
+            #   （沙盒内），真机 Windows 下它是**真实盘路径**，夹具与上一份副本留下的
+            #   core.active 会被下一份读到 → W3（core 域）由「拦」翻「放」=同字节两副本一绿一红。
+            #   改相对形状：ntpath/posixpath 两侧都落 cwd(=tmp) 内，宿主无关。
+            globals()["MARKER_DIR"] = ".cache\\skill_gate\\"
             w_write = run(wp("C:\\Users\\u\\.workbuddy\\hooks\\x.py"))
             case("W1 [Win模拟] Write 直写 .workbuddy\\hooks\\ → 拦（旧判据恒放行的负例·反馈#11主病灶）",
                  w_write[0] == 2)
@@ -744,10 +773,16 @@ def self_test():
                  run(bp("cp C:\\tmp\\x.py C:\\Users\\u\\.workbuddy\\hooks\\y.py"))[0] == 2)
             case("W5 [Win模拟] Bash cp 引号内 C:/ 正斜杠盘符路径 → 拦",
                  run(bp('cp "C:/tmp/x.py" "C:\\Users\\u\\.workbuddy\\hooks\\y2.py"'))[0] == 2)
-            # 留痕放行：真实文件落在 cwd（=tmp）下字面名 "C:\Users\u\.cache\..."（macOS 合法文件名）
-            _mk = os.path.join(tmp, "C:\\Users\\u\\.cache\\skill_gate")
-            os.makedirs(_mk, exist_ok=True)
-            open(os.path.join(_mk, "core.active"), "w").close()
+            # v0.15：折叠语义的侧信道负例——管辖根写成大小写变异（.WORKBUDDY）必须仍拦，
+            #   否则"normcase 归一"只给放行面开门、不给拦截面开门＝不对称漏洞（真机同形状由 CI 腿验）
+            case("W9 [v0.15 Win模拟] 大小写变异管辖根 .WORKBUDDY\\hooks\\z.py → 拦（折叠不并拦截面）",
+                 run(wp("C:\\Users\\u\\.WORKBUDDY\\hooks\\z.py"))[0] == 2)
+            # 留痕放行（v0.16 宿主无关）：标记串与 MARKER_DIR 同形状，落点用**真宿主** os.path 拼，
+            #   POSIX=tmp 下一个含反斜杠的字面文件名 / Windows=tmp\.cache\skill_gate\core.active；
+            #   ⛔用组内 ntpath 拼盘符绝对路径（真机上会写到沙盒外，跨副本泄漏）。
+            _mfull = _old_path.join(tmp, ".cache\\skill_gate\\core.active")
+            os.makedirs(_old_path.dirname(_mfull), exist_ok=True)
+            open(_mfull, "w").close()
             case("W6 [Win模拟] core.active 留痕后同路径 → 放（留痕通道跨端有效）",
                  run(wp("C:\\Users\\u\\MC\\脚本中心\\search_kb.py"))[0] == 0)
             # MUT2：hit_scope 退回旧 `startswith(pre + "/")` 判据 ⇒ W1 同形状必须翻绿
@@ -767,6 +802,19 @@ def self_test():
             globals()["hit_scope"] = _old_hit
             case("MUT2 hit_scope 退回旧 startswith(pre+\"/\") 判据→W1 同形状翻绿（旧判据负例可复现·修复承重）",
                  w_mut[0] == 0)
+            # ── v0.16 沙盒不外溢闸（真机 Windows 泄漏案根治·同字节两副本一绿一红）──
+            # 病根：本组曾把 MARKER_DIR 写成宿主绝对路径 "C:\\Users\\u\\..."。POSIX 下它是 cwd 相对的
+            #   字面名（困在沙盒里），真机 Windows 下它是真实盘路径 ⇒ 夹具种的 core.active 跨副本存活，
+            #   下一份副本的 W3（core 域）读到留痕即放行＝判据翻空（CI run 50046373064 实锤 41/42）。
+            # 闸：夹具生效中的留痕根解析后必须落在本轮 tmp 沙盒内（realpath 防软链伪装）。
+            def _marker_in_sandbox(mdir):
+                ap = _old_path.realpath(_old_path.join(os.getcwd(), mdir.replace("\\", "/")))
+                root = _old_path.realpath(tmp)
+                return ap == root or ap.startswith(root + _old_path.sep)
+            case("W10 [v0.16] Win模拟组留痕根解析后仍在 tmp 沙盒内（不外溢·真机泄漏负例锚）",
+                 _marker_in_sandbox(globals()["MARKER_DIR"]))
+            case("MUT3 留痕根指到沙盒外→W10 同判据翻红（外溢检测有分辨力·非恒真）",
+                 not _marker_in_sandbox(_old_path.dirname(tmp)))
         finally:
             os.path = _old_path
             os.chdir(_old_cwd)

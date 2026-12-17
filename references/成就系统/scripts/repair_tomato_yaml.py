@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# version: v0.1
 """
 修复日记YAML中的tomato字段：从正文重新提取每日番茄数，写回YAML
 解决回填脚本v1错误覆盖tomato=0的问题
@@ -46,7 +47,11 @@ def extract_daily_tomato(content, fname):
     if m:
         val = float(m.group(1))
         # 检测里程碑/Phase关键词，标记可疑
-        if re.search(r'里程碑|Phase\s*\d|阶段\d|累计完成', content[:500]):
+        # 2026-12-13 读窗普查 A/B 根治：原 content[:500] 与本函数 P1~P4 的全量检索不同源——
+        # 里程碑标记在 500 字节外时防护静默失效，累计值被当成当日值写回 YAML（实测
+        # 2026-03-22.md：标记@771、总实际=41🍅＝盘点累计值，重跑即污染该日成就数据）。
+        # 防护判据的全集必须与被防护的取值判据同域（守卫规范 §十五 律一①）。
+        if re.search(r'里程碑|Phase\s*\d|阶段\d|累计完成', content):
             if val > 20:
                 print(f"  ⚠️ {fname}: 总实际={val}但检测到里程碑标记，设为0")
                 return 0, "MILESTONE_SKIP"

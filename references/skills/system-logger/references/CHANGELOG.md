@@ -1,3 +1,16 @@
+### v3.20.5 — 2026-12-13 18:42（消费者口径backfill·本件无代码改动）
+
+- **背景**：你定「按符合愿景的最优解处理」补录撞闸问题。daily-buddy v3.57.9 把反思闸口径收窄为"当晚封口才硬红"，封口日早于真实今天（补录整周日记、跨午夜封昨日业务日）自动 `backfill` 放行，且 skipped/backfill 两类让行都经本件 `append_log_entry.py` 落一行进当日系统日志。
+- **改**：仅 `references/flow-write.md`「脚本承接时间戳」段的消费者句同步该口径，并补一条红线：⛔回改历史日日志伪造 `[童灵思考]` 追认当天的思考——台账记行动，不追认认知。本件脚本零改动（`append_log_entry.py` 仍不提供 `--date`，正是"回填无合法通道"这一事实支撑了 backfill 而非补写的选择）。
+- **验证**：六例沙箱读数见 daily-buddy CHANGELOG v3.57.9；本件侧实测＝沙箱内 `--tool "Qoder Desktop" --logdir <沙箱>` 写入 rc=0、`完成` 时刻由脚本捕获、真 `~/.cache/systemlogger/seal_ledger.log` mtime 未被测试触碰（仍 17:45）。
+
+### v3.20.4 — 2026-12-13 17:35（`--reflection` 由 ☑SHOULD 升 ✅DO·补写侧消费者）
+
+- **病**：`references/flow-write.md`「脚本承接时间戳」段把自我思考类条目的 `--reflection` 标为 ☑SHOULD，全链路无写侧动作位也无消费者。soft 措辞的实际运行方式＝依赖当天恰好有自审活动带动：12-04=23、12-05=13 条，12-06~12-12 七天 134 条常规条目而反思=0，零告警。
+- **改**：该条升为 ✅DO，并补「消费者」小节——`daily-buddy/scripts/finalize_diary.py` v3.57.8 起在当晚封口前读当日系统日志计数，有实质条目而 `[童灵思考]`=0 → **exit 8 零写入**，确需跳过加 `--skip-reflection` 显式留痕。标注升档理由与 12-06~12-12 实案，⛔留成无闸的口号条文。
+- **验证**：本 Skill 写入主流程与 `append_log_entry.py` 零代码改动（闸在消费侧 daily-buddy）；五例沙箱读数见 daily-buddy CHANGELOG v3.57.8 条目。标记字面 `[童灵思考]` 三处同源：`append_log_entry.py --reflection`（写）／`finalize_diary.py REFLECTION_MARKER`（日级闸）／`tsl_verify.py` L7-5（回合级配对）。
+- **回滚**：`记忆琥珀/反思沉淀写侧闸-bak-261213_1731/system-logger/`（外层＝git `d31bcc021` 基线）。
+
 ### v3.20.2 — 2026-11-29（端用户不可达路径声明根治）
 
 - **病根**：v3.20.1 在发布自包含依赖节补登 `changelog_guard.sh` 等作者侧工具路径，却未在同节声明“未随包分发／端用户 N/A”，被 `platform_compat` 正确判为两条端用户不可达承诺。

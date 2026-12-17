@@ -9,6 +9,13 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 > 本文件记录版本变更历史（最新条目=当前版本，与 SKILL.md frontmatter 对齐·v8.1.3修正自述与实盘矛盾）。历史叙述以本文件为准。
 
+### v8.5.6 — 2026-12-15（端用户反馈⑭根治：裸文件名引用白名单化）
+
+- **驱动**：端用户反馈⑭——`check_refs_integrity.py` 的 V1 对「references/ 无此件且无 references/ 前缀的裸 .md 引用」一律跳过，只计数「裸文件名跳过 44 条（可能是外部规范）」：「可能是」三个字等于没有判据，约三分之一引用面在账外。
+- **改动**：新增 `scripts/refs-bare-whitelist.json` 显式白名单（12 名：外部规范 2 / 记忆中心五层根文件 4 / 通用文件名与包根文档 2 / 运行期产物与示例 2 / 正则残片 2）；V1 改为 **白名单内才跳过、未登记一律判红**（`V1 裸文件名未登记`）；白名单缺失=空集 fail-closed。
+- **验收**：`test_acceptance.py` 新增 `test_05b_bare_filename_unregistered_is_red`（未登记裸名必红·变异有牙）；既有 test_05（白名单内裸名跳过+计数上屏）保持绿。
+- **版本**：SKILL.md 8.5.5→8.5.6；`tests/trigger-positive.md` 与 `tests/trigger-negative.md` 版本头同步 8.5.6。
+
 ### v8.5.5 — 2026-11-29（自包含依赖声明补全）
 
 - **驱动**：Skill 自包含体检只读 `SKILL.md` 的依赖/自包含节，旧版把真实宿主依赖仅写在外置 `references/sources.md`，导致 2 处漏登误报。
