@@ -1005,6 +1005,29 @@ def _write_text(path):
     return open(path, "w", encoding="utf-8", newline="")
 
 
+def _relkey(*parts):
+    """台账/字典键的唯一合法形态：相对路径，恒用 "/" 连接（跨 OS 稳定）。
+
+    Windows 上 os.path.join/normpath/relpath 产出 "\\trich\\pages\\p.md"，而本文件另一批
+    键位（_dir_file_md5s / LEDGER_PROTECT / derived-face.json）是 "/" 形态——两种约定共存
+    时，任何跨约定比对结构上永不成立。2026-12-18 Windows 真机 CI 实证：deploy_skills 的
+    rp 走 normpath（反斜杠），派生件台账键走 "/"，`derived.get(rp)` 恒 None ⇒ 零改动二次装
+    仍报 (5, 77, 5)；同一行 `rp in LEDGER_PROTECT` 也恒 False——**用户运行台账的保护失效**。
+    Mac/Linux 因 os.sep == "/" 而两形态相同，本机自测必绿。
+    "/" 形态的相对路径在 Windows 上同样可直接用于 os.path.join，故取 "/" 为唯一约定。"""
+    out = "/".join(p for p in parts if p and p != ".")
+    return out.replace("\\", "/").replace(os.sep, "/") if out else out
+
+
+def _rekey_ledger(data):
+    """读侧归一：旧 Windows 装机写进 JSON 台账的键是反斜杠形态，按 "/" 查必失配
+    （失配＝基线视为"无记录"＝把包侧更新误计为本机改动并白刷备份）。加载即归一，
+    使修复后的读侧对老用户同样有效（一轮自愈，无需迁移脚本）。"""
+    if not isinstance(data, dict):
+        return {}
+    return {(_relkey(k) if isinstance(k, str) else k): v for k, v in data.items()}
+
+
 def _md5(p):
     try:
         return hashlib.md5(p.read_bytes()).hexdigest()
@@ -1070,7 +1093,7 @@ def write_hook_fingerprints(deployed, dry=False):
     if os.path.isfile(fp):
         try:
             with open(fp, encoding="utf-8") as f:
-                data = json.load(f)
+                data = _rekey_ledger(json.load(f))
         except Exception:
             data = {}
     index = globals().get("_LANDED_INDEX")
@@ -1079,14 +1102,14 @@ def write_hook_fingerprints(deployed, dry=False):
         for rel, srcdir in index:
             landing = os.path.join(HOOKS_ROOT, rel)
             src = os.path.join(PKG, srcdir, os.path.basename(rel))
-            data[rel] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
+            data[_relkey(rel)] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
                          "srcdir": srcdir}
     else:
         for ev, subpath, srcdir, _m in deployed:
             bname = os.path.basename(subpath)
             landing = os.path.join(HOOKS_ROOT, subpath)
             src = os.path.join(PKG, srcdir, bname)
-            data[subpath] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
+            data[_relkey(subpath)] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
                              "srcdir": srcdir}
     tmp = fp + ".tmp"
     try:
@@ -1114,7 +1137,7 @@ def report_hook_three_state():
         return {}
     try:
         with open(fp, encoding="utf-8") as f:
-            data = json.load(f)
+            data = _rekey_ledger(json.load(f))
     except Exception:
         print("⚠️ 指纹基线不可读（不阻断核验）")
         return {}
@@ -1160,7 +1183,7 @@ def report_script_center_three_state(mc=None):
         return {}
     try:
         with open(p, encoding="utf-8") as f:
-            data = json.load(f)
+            data = _rekey_ledger(json.load(f))
     except Exception:
         print("⚠️ 脚本中心指纹基线不可读（不阻断核验）")
         return {}
@@ -1258,7 +1281,7 @@ def _read_derived_ledger(mc):
             d = json.load(f)
     except Exception:
         return {}
-    return d if isinstance(d, dict) else {}
+    return {} if not isinstance(d, dict) else _rekey_ledger(d)
 
 
 def _write_derived_ledger(mc, entries):
@@ -1280,7 +1303,7 @@ def _dir_file_md5s(root):
     for cur, _dirs, files in os.walk(root):
         for fn in files:
             p = os.path.join(cur, fn)
-            key = os.path.relpath(p, root).replace(os.sep, "/")
+            key = _relkey(os.path.relpath(p, root))
             out[key] = _md5(pathlib.Path(p))
     return out
 
@@ -1397,7 +1420,8 @@ def deploy_skills(mc, dry=False, only=None):
             rel = os.path.relpath(cur, s_dir)
             for fn in files:
                 sp = os.path.join(cur, fn)
-                rp = os.path.normpath(os.path.join(name, rel, fn)) if rel != "." else os.path.join(name, fn)
+                # 键位走唯一约定 "/"（⛔normpath：Win 下产反斜杠键，与台账/保护名单形态结构上永不相等）
+                rp = _relkey(name, rel, fn)
                 dp = os.path.join(dst_root, rp)
                 body = None
                 try:
@@ -1503,7 +1527,7 @@ def _load_deploy_fp(mc):
     if os.path.isfile(p):
         try:
             with open(p, encoding="utf-8") as f:
-                return json.load(f)
+                return _rekey_ledger(json.load(f))
         except Exception:
             print("⚠️ deploy_fingerprints.json 不可解析——本轮回退无基线行为"
                   "（改件无跳过保护·仍备份+留痕）")
@@ -1520,6 +1544,7 @@ def _deploy_ctx(mc, dry=False):
 
 
 def _guarded_copy(src, dst, mc, rel, dry, ctx):
+    rel = _relkey(rel)   # 键位归一：基线/保护/损失/landed 全用 "/" 形态（见 _relkey docstring）
     """走保护原语的落件。返回 True=已落件（或 dry 拟落），False=本机改动被保护跳过。"""
     # 本轮已写过的同一落点不再过保护判据：脚本中心由三个源目录平铺到同一 dst，
     # 第二三次落件时盘上件是本轮自己刚写的（且尚未占位符替换），与上轮基线必然不等，
@@ -1578,7 +1603,7 @@ def _deploy_closeout(mc, ctx, scope, dry=False):
         for _landed in ctx["landed"]:
             rel, dst, pkg_sha = _landed[0], _landed[1], _landed[2]
             _srcdir = _landed[3] if len(_landed) > 3 else "references/scripts"  # P2-3：旧调用兼容
-            data[rel] = {"pkg_sha8": pkg_sha, "installed_sha8": _sha8(dst), "srcdir": _srcdir}
+            data[_relkey(rel)] = {"pkg_sha8": pkg_sha, "installed_sha8": _sha8(dst), "srcdir": _srcdir}
         p = _deploy_fp_path(mc)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         tmp = p + ".tmp-deployfp"
@@ -2415,7 +2440,7 @@ def deploy_hooks(dry=False):
     if os.path.isfile(fp):
         try:
             with open(fp, encoding="utf-8") as f:
-                base = json.load(f)
+                base = _rekey_ledger(json.load(f))
         except Exception as e:
             try:
                 shutil.copy2(fp, fp + ".bad")
