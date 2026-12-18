@@ -26,9 +26,13 @@ hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀�
 #   ③UserPromptSubmit 链经 ups_aggregator.py 派发→真身=其源内 PROVIDERS 名册。
 #   直读 settings.json 逐件名=19 条错位假红（2026-11-13 实测·见 verify.sh 同名注）——
 #   故注册面声明为三文件并集，§1.6 按名在任一声明面命中即判注册。
-#   端用户机注：②③两件为作者侧设施自然缺席（verify isfile 跳过·幂等），
-#   端用户机直挂面=①settings.json（安装器 write_hooks 直写）——两形态都被本声明覆盖。
-hooks_register_face: "<CFG>/settings.json, ~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json, ~/个人AI档案/脚本中心/内容创作/ups_aggregator.py"
+#   端用户机注（2026-12-18 K8b 修正·原注释「②③为作者侧设施自然缺席」经读 install_scripts.py:2727 证伪）：
+#   装机态 Stop 链真身 = `<CFG>/stop_hooks_registry.json`（安装器写在 SETTINGS 同目录），
+#   UPS 链真身 = `<MC>/脚本中心/ups_aggregator.py`（references/{hooks,scripts} 平铺落点）——
+#   旧声明只指作者生产路径，装机端这两面恒读不到＝§1.6 对装机聚合链失明（K8 同族：开发态绿≠交付态绿）。
+#   现声明=装机面 + 作者面并集（isfile 跳过·两端各自命中）；`~/WorkBuddy/开发/...` 为作者生产件，
+#   作者机 `~/.workbuddy/stop_hooks_registry.json` 实测不存在（2026-12-18 ls 实证）⇒ 摘除即造作者机假红，故保留。
+hooks_register_face: "<CFG>/settings.json, <CFG>/stop_hooks_registry.json, ~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json, <MC>/脚本中心/ups_aggregator.py, <MC>/脚本中心/内容创作/ups_aggregator.py"
 
 # ─── 条文33扩展 · 装机基线对称（2026-10-06 你令"按符合愿景的最优解处理"裁决落地）──
 # guard_baseline_seed=py → 安装器 write_guard_baseline 装机期按 deploy_hooks 全量推导

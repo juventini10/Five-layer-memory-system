@@ -135,7 +135,7 @@ log_line "$ST" "$ENGINE" "$HITS" "$RC" "$@"
 # drill 失败自解释：避免"路径不存在"被当成引擎故障
 if [ "$RC" -ne 0 ] && [ "${1:-}" = "--drill" ]; then
   echo "" >&2
-  echo "💡 --drill 只吃「相对 个人AI档案 的路径」，且必须是 search_kb 输出里那条真实路径（卡文件按型号分目录：立场卡在 AI学习库/，概念卡另有池目录）。" >&2
-  echo "   拿不准就先搜：bash ~/个人AI档案/脚本中心/kbask \"#编号 或 关键词\"，从命中行的路径照抄。" >&2
+  echo "💡 --drill 只吃「相对 HOME（用户主目录）的路径」，且必须是 search_kb 输出里那条真实路径（卡文件按型号分目录：立场卡在 AI学习库/，概念卡另有池目录）。" >&2
+  echo "   拿不准就先搜：bash ${SELF_DIR}/$(basename "${BASH_SOURCE[0]:-$0}") \"#编号 或 关键词\"，从命中行的路径照抄。" >&2
 fi
 exit "$RC"

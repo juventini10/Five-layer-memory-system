@@ -45,12 +45,40 @@ HOME = Path.home()
 SESSIONS_DIR = HOME / "Library/Application Support/LobsterAI/openclaw/state/agents/main/sessions"
 OPENCLAW_JSON = HOME / "Library/Application Support/LobsterAI/openclaw/state/openclaw.json"
 EXT_DIR = HOME / "Library/Application Support/LobsterAI/third-party-extensions"
-PATROL_DIR = HOME / "[记忆共享中心]/脚本中心/.patrol"
+
+
+def _mc_root() -> Path:
+    """记忆共享中心根（2026-12-18 K8b 面修）。
+
+    旧写法 `HOME / "/Users/<user>/个人AI档案/…"` 把作者绝对路径当相对段拼进去
+    （pathlib 遇绝对段直接替换），后果=装机态五个落点全指作者机器且随包出厂。
+    取序（先近后远，⛔ 不引入第二套配置）：① 自身位置自推导（上溯找含「技能配置」或
+    「自定义层」的祖先）② 装机声明 archive_root ③ 默认 ~/个人AI档案。
+    """
+    here = Path(os.path.dirname(os.path.abspath(__file__)))
+    for d in [here] + list(here.parents):
+        if (d / "技能配置").is_dir() or (d / "自定义层").is_dir():
+            return d
+    for cfg in (os.environ.get("DOENGLINGZ_CONFIG_DIR"), "~/.workbuddy", "~/.hermes"):
+        if not cfg:
+            continue
+        f = Path(os.path.expanduser(cfg)) / "doenglingz" / "runtime_paths.json"
+        try:
+            root = json.loads(f.read_text(encoding="utf-8")).get("archive_root")
+            if root and Path(root).is_dir():
+                return Path(root)
+        except Exception:
+            continue
+    return Path('[记忆共享中心]')
+
+
+MC = _mc_root()
+PATROL_DIR = MC / "自定义层/待完成工作/路由家族/.patrol"  # 与同包巡逻账归一（旧 脚本中心/.patrol 自 traework 退役后为死账）
 STATE_FILE = PATROL_DIR / "audit_state_lobsterai.json"
 ALERT_FILE = PATROL_DIR / "lobsterai_anomaly_alert.txt"
-ROUTE_INJECT_PY = HOME / "[记忆共享中心]/脚本中心/route_inject_prompt.py"
-KB_INJECT_PY = HOME / "[记忆共享中心]/脚本中心/kb_inject_prompt.py"
-MISS_CANDIDATES = HOME / "[记忆共享中心]/脚本中心/.guard/miss_candidates.txt"
+ROUTE_INJECT_PY = MC / "脚本中心/route_inject_prompt.py"
+KB_INJECT_PY = MC / "脚本中心/kb_inject_prompt.py"
+MISS_CANDIDATES = MC / "脚本中心/.guard/miss_candidates.txt"
 
 PLUGINS = ["lobsterai-route-inject", "lobsterai-kb-inject"]
 WINDOW_HOURS = 24

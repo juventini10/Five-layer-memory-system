@@ -4298,6 +4298,30 @@ def build_runtime_paths(archive_root, cap=None, exists_check=True):
     return out
 
 
+def blt_is_sandbox_root(p):
+    """路径是否落在**系统临时区**（沙箱装/夹具装的指纹）。
+
+    ⛔ 不判"是不是 /tmp 字面"——macOS 的 TMPDIR 在 `/var/folders/…/T/`，
+    只认 /tmp 会放过一半沙箱。走 realpath 再比前缀（/tmp → /private/tmp 同源）。
+    """
+    import tempfile
+    try:
+        rp = os.path.realpath(os.path.abspath(os.path.expanduser(p)))
+    except Exception:
+        return False
+    cand = [tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
+    for t in cand:
+        if not t:
+            continue
+        t = os.path.realpath(t) if os.path.isabs(t) else t
+        base = t.rstrip(os.sep)
+        if not base:
+            continue
+        if rp == base or rp.startswith(base + os.sep):
+            return True
+    return False
+
+
 def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     """生成 `<配置根>/doenglingz/runtime_paths.json`（**安装器唯一写入口**）。"""
     import importlib.util as _il
@@ -4310,6 +4334,24 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     mod = _il.module_from_spec(spec)
     spec.loader.exec_module(mod)
     target_cfg = cfg_root or _CFG_ROOT_ABS
+    # 🔴 K9b（2026-12-18 实证根治·沙箱装污染真配置根）：
+    #   病形 —— 隔离装只换了 `--mc`（记忆中心指到 /tmp/osmeta_live.XXXX/mc），
+    #   却**没换 --cfg-root** ⇒ 声明仍写进真机 `<HOME>/.workbuddy/doenglingz/`，
+    #   把用户/作者机的 14 键运行路径整体替换成已删除的临时目录（12-17 12:35 实案：
+    #   archive_root=/tmp/osmeta_live.2PvUOq/mc，该目录早已不存在）。
+    #   为什么严重 —— runtime_paths 是 16 个插件与全部守卫的**唯一取路径入口**，
+    #   键还在、值全死 ⇒ 不报错、只空转 = 静默失效（比缺键更坏，缺键会抛 PathKeyMissing）。
+    #   修法 —— 沙箱 MC × 真配置根 = 组合本身就不成立，当场硬失败并给出处置口；
+    #   ⛔ 不静默改道（改道=装错地方还不说）。逃生阀 BLT_ALLOW_MIXED_ROOTS=1 仅供有意混装留痕。
+    if not dry:
+        _tcfg_abs = os.path.abspath(os.path.expanduser(target_cfg))
+        if blt_is_sandbox_root(archive_root) and not blt_is_sandbox_root(_tcfg_abs) \
+                and not os.environ.get("BLT_ALLOW_MIXED_ROOTS"):
+            raise RuntimeError(
+                "拒绝写入：记忆中心在临时区（%s）而配置根在真机（%s）——"
+                "隔离装必须同时传 --cfg-root <临时目录>，否则会把本机运行路径声明污染成死路径。"
+                "确属有意混装则设 BLT_ALLOW_MIXED_ROOTS=1。"
+                % (os.path.abspath(os.path.expanduser(archive_root)), _tcfg_abs))
     mod.reset_cache()
     os.environ["BULUOTUO_RUNTIME_PATHS"] = os.path.join(
         os.path.expanduser(target_cfg), "doenglingz", "runtime_paths.json")
@@ -4387,19 +4429,29 @@ C29 根治（2026-10-15）：第五件旧协议名 customPrompt.md≠条文32 �
 # ⚠️ 端名**只出现在这张表里**（端差异的唯一声明处·cross-platform 单一真源）。
 #    公共件 ⛔ 不出现端名；安装器只照单执行。
 #
-# 三种覆盖策略（⛔ 不可混为一谈——首版全塞成"端家目录"是范畴错误）：
+# 四种覆盖策略（⛔ 不可混为一谈——首版全塞成"端家目录"是范畴错误）：
 #   ("sentinel",)          作者专属资产·**恒指哨兵**（用户机上本就没有）
 #   ("self",)              **包自身落点**（用户把包装哪就指哪）
+#   ("mc", "<MC 相对路径>") 安装器**自己交付进记忆中心**的件（K9·2026-12-18）：
+#                            件在 → 指真身（尺才量得到本包交付的那一端）；
+#                            件不在 → 哨兵（原有 exists 防御照常生效·不恒真）。
+#                            ⛔ 用 ("sentinel",) 覆盖本包已交付的件＝把尺子蒙起来
+#                            还宣称"该端未接入"＝假阴性（装机态对本包唯一端恒盲）。
 #   ("end", "<家目录名>")  预留：仅当某常量真的是「某端的**配置**落点」时用
 #                          ⚠️ ⛔ **不要**用它覆盖「端里的**脚本**路径」——
 #                             脚本在作者侧开发工具里，指向端家目录会让
 #                             `exists()` 返 True 而文件并不在 ⇒ 又一条恒真判据。
 PATH_OVERRIDE_TARGETS = {
-    # ── platform_adaptation_check.py（全部是**作者侧脚本/文档** ⇒ 恒哨兵）──
+    # ── platform_adaptation_check.py ──
+    # ⚠️ 本区**不是一律恒哨兵**（旧注「全部是作者侧脚本/文档 ⇒ 恒哨兵」系不实·K9 2026-12-18 纠）：
+    #    AUTOCLAW/LOBSTERAI/TRAEWORK 三端不随本包交付 ⇒ 恒哨兵（用户机上本就没有）；
+    #    DOUBAOWORK 两件由本包 adapters/doubaowork/setup.sh 实装 ⇒ 必须指真身，
+    #    否则该端接入率尺在装机态恒判"未接入"＝对本包唯一交付端永久假阴性。
     "AUTOCLAW_PATROL":      ("sentinel",),
     "LOBSTERAI_PATROL":     ("sentinel",),
-    "DOUBAOWORK_PATROL":    ("sentinel",),
-    "DOUBAOWORK_HEARTBEAT": ("sentinel",),
+    "TRAEWORK_PATROL":      ("sentinel",),   # K9 补登记：旧表零条目 ⇒ 跑 --src traework 时读到占位符回填路径，判成 [BROKEN]「镜像被清理」＝方向错误的假报警
+    "DOUBAOWORK_PATROL":    ("mc", "脚本中心/Skill路由引擎/scripts/route_doubaowork_patrol.sh"),
+    "DOUBAOWORK_HEARTBEAT": ("mc", "自定义层/待完成工作/路由家族/.patrol/last_run_doubaowork.ts"),
     "DSH_PLUGIN":           ("sentinel",),
     "LOG":                  ("sentinel",),   # 作者侧日志·用户机不需要
     "SSOT":                 ("sentinel",),   # 作者的跨端接入指南文档
@@ -4410,7 +4462,7 @@ PATH_OVERRIDE_TARGETS = {
 }
 
 
-def write_path_override(cfg_root=None, dry=False):
+def write_path_override(cfg_root=None, dry=False, mc=None):
     """生成 `path_override.py`（作者态常量 → 本机实况）。
 
     **为什么要这张表**：`platform_adaptation_check.py` 等把作者态落点写成
@@ -4445,6 +4497,15 @@ def write_path_override(cfg_root=None, dry=False):
         kind = spec[0]
         if kind == "sentinel":
             table[const_name] = mod.sentinel(const_name)
+        elif kind == "mc":
+            # 本包已交付进记忆中心的件：指真身（尺子量得到），件不在才退哨兵。
+            # mc 取用优先级：显式参数 › main() 的 MC_PATH 全局 › 环境变量
+            #（⛔ 直调/早于 main 赋值时读裸全局 = NameError·D3 同族教训）。
+            _base = (mc or globals().get("MC_PATH")
+                     or os.environ.get("BULUOTUO_MEMORY_CENTER") or "")
+            real = os.path.join(_base, spec[1]) if _base else ""
+            table[const_name] = (real if real and os.path.exists(real)
+                                 else mod.sentinel(spec[1]))
         elif kind == "self":
             # ⭐ 包自身落点：用户把包装哪就指哪 ⇒ content-gate 闸门任何位置都真跑
             table[const_name] = PKG
@@ -5335,7 +5396,7 @@ def main():
         #   报错的是调用方。这是"异常信息指向错误对象"的实例：
         #   看 `[path_overlay] ❌` 会误判成"覆盖层生成失败"，实际它已在盘上。
         _ovl_table, _ovl_path = write_path_override(
-            cfg_root=_CFG_ROOT_ABS, dry=a.dry_run)
+            cfg_root=_CFG_ROOT_ABS, dry=a.dry_run, mc=MC_PATH)
         print("[path_overlay] %s" % (_ovl_path or "(dry-run · 表已算 %d 项)"
                                       % len(_ovl_table)))
     except Exception as e:

@@ -2358,6 +2358,17 @@ def main():
     return 0
 
 
+
+# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
+# 装包时安装器生成本机实况的 path_override.py，把上面这些
+# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
+# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
+# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
+try:
+    from path_overlay import apply_override
+    apply_override(globals())
+except ImportError:
+    pass
 if __name__ == "__main__":
     _rc = 0
     # 自测口与钩子口分离（2026-12-06·照 card_id_guard 先例）：下方「检红 rc 归 0」是 Stop 钩子
@@ -2396,14 +2407,3 @@ if __name__ == "__main__":
     finally:
         _guard_log_exit(_rc)
     sys.exit(_rc)
-
-# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
-# 装包时安装器生成本机实况的 path_override.py，把上面这些
-# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
-# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
-# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
-try:
-    from path_overlay import apply_override
-    apply_override(globals())
-except ImportError:
-    pass

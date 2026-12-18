@@ -22,7 +22,12 @@ set -u
 
 MC="[记忆共享中心]"
 SCRIPTS="$MC/脚本中心"
-PATROL_DIR="$MC/脚本中心/.patrol"
+# 台账根=路由家族 .patrol（2026-12-18 K8b 归一·真源判据=盘面实证而非注释）：
+#   同包消费方全指此处——platform_adaptation_check.py 心跳尺、guard_heartbeat_check.py Leg C、
+#   autoclaw_gateway_guard.py 默认 ts、本包 com.buluotuo.doubaowork.patrol.plist 的 stdout/err；
+#   旧值「脚本中心/.patrol」是 2026-10-25 traework 退役后无人再写的死账（作者机实测该目录
+#   last_run_traework.ts 停在 10-25，路由家族账 12-18 当日在写）⇒ 写死账＝心跳永不可见。
+PATROL_DIR="$MC/自定义层/待完成工作/路由家族/.patrol"
 STATE="$PATROL_DIR/audit_state_doubaowork.json"
 LOCK_DIR="$PATROL_DIR/audit_once_doubaowork.lock"
 LOG="$PATROL_DIR/patrol_doubaowork.log"

@@ -17,7 +17,10 @@ PHILO_DIR="[记忆共享中心]/脚本中心"
 KB_PHILO="$PHILO_DIR/知识库设计哲学"
 TWIN_PHILO="$PHILO_DIR/数字分身设计哲学"
 SCRIPT_PHILO="$PHILO_DIR/布洛陀脚本架构设计哲学"
-PATROL_DIR="[记忆共享中心]/脚本中心/.patrol"
+# 台账根=路由家族 .patrol（2026-12-18 K8b 归一）：旧值 脚本中心/.patrol 自 2026-10-25 traework 退役后
+#   已无巡逻写入（last_run_traework.ts 停在 10-25），且本件读的 audit_state.json 实际在路由家族账——
+#   指死账 ⇒ 新鲜度证据恒缺 + 交叉核对 `[ -f ]` 静默跳过（假绿形态）。
+PATROL_DIR="[记忆共享中心]/自定义层/待完成工作/路由家族/.patrol"
 LEDGER="$PATROL_DIR/kb_philo_consistency.jsonl"
 
 now_ts=$(date +%s)

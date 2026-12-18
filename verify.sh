@@ -149,9 +149,10 @@ if [ -s "$MC/核心层/CORE.md" ]; then ok "记忆中心 核心层: CORE.md"; el
 #    ⇒ 旧版对 hermes 恒假红（USER.md/IDENTITY.md 报缺失），而 capability.yaml 早已写对。
 #    这是「声明面改了·门禁面没跟」的同型病：⛔ 别再在本脚本里硬编码任何端落点。
 if [ -n "$PY" ] && [ -f "$PKG_ROOT/adapters/$PLATFORM/capability.yaml" ]; then
-  SYSFILE_OUT="$("$PY" - "$PKG_ROOT" "$CFG_DIR" "$PLATFORM" <<'PYEOF'
+  SYSFILE_OUT="$("$PY" - "$PKG_ROOT" "$CFG_DIR" "$PLATFORM" "$MC" <<'PYEOF'
 import os, sys
 pkg, cfg, plat = sys.argv[1], sys.argv[2], sys.argv[3]
+mc = sys.argv[4] if len(sys.argv) > 4 else ""   # 2026-12-18 K8b：占位符解析需记忆中心真身（⛔把 `[记忆共享中心]` 直接 expanduser＝拼成 ~/字面占位＝装机恒 MISS）
 # 2026-10-03 降级链：WB 自带解释器无 PyYAML（实锤·本段曾恒 SKIP）→ 无 yaml 用内置 mini 解析
 # （只提取 system_file_paths 扁平块·与 install_scripts._mini_yaml 同族思路·零依赖）
 import re as _re
@@ -215,7 +216,7 @@ if plat == "zwork":
     for name, (fp, anchor) in _ANCHORS.items():
         if fp is None:
             print("MERGED\t%s\t%s" % (name, anchor)); continue
-        full = os.path.expanduser(fp)
+        full = os.path.expanduser(fp.replace("<MC>", mc).replace("[记忆共享中心]", mc))
         ok = False
         if os.path.isfile(full) and os.path.getsize(full):
             try:
@@ -346,10 +347,13 @@ else:
     #   ⇒ 本轮只给**已实测干净**的端声明此键（qoderdesktop 16/16、qodercn 26/26）；workbuddy 不声明，
     #     保持 HEAD 行为（其 aggregator 判据失明另立工单，见 记忆蓝图/…附录A参考实践-Qoder Desktop端适配记录.md §八⑥）。
     _rf = re.search(r"^hooks_register_face:\s*[\"']?([^\"'\n#]+?)[\"']?\s*(#.*)?$", cap_text, re.M)
+    def _face_path(_fp):
+        # 占位符解析（与安装器同源·⛔在端声明里硬写作者根）：<CFG>=配置根 argv[4]，<MC>/[记忆共享中心]=记忆中心根 argv[3]
+        return os.path.expanduser(_fp.replace("<CFG>", cfg_dir).replace("<MC>", mc).replace("[记忆共享中心]", mc))
     if _rf:
         _parts = []
         for _fp in [x.strip() for x in _rf.group(1).split(",") if x.strip()]:
-            _full = os.path.expanduser(_fp.replace("<CFG>", cfg_dir))
+            _full = _face_path(_fp)
             if os.path.isfile(_full):
                 try: _parts.append(open(_full, encoding="utf-8", errors="ignore").read())
                 except Exception: pass
@@ -362,7 +366,7 @@ else:
                              ("[记忆共享中心]/AutoClaw/AGENTS.md", "buluotuo:execution-guidelines-v1"),
                              ("[记忆共享中心]/AutoClaw/AGENTS.md", "K2 core_slice 开始"),
                              ("[记忆共享中心]/数字分身/K2切片蒸馏/slices/core_slice.md", "运行时注入声明")):
-            _full = os.path.expanduser(_fp)
+            _full = _face_path(_fp)
             if os.path.isfile(_full):
                 try:
                     if _anchor in open(_full, encoding="utf-8", errors="ignore").read():
