@@ -1239,6 +1239,54 @@ def _sweep_ghost_mc(mc, home, dry=False):
     return 0
 
 
+def rebuild_page_manifests(dst_root, names, dry=False):
+    """装机态页指纹本机重算（2026-12-18·2.2.40 Loop K2 根治·与 K6 同族判据）。
+
+    页指纹（页 frontmatter 声明位 + pages/manifest.json 表内值）是**字节派生物**，
+    而它随包走的路上页体被改过两次：投影脱敏（作者路径→`[记忆共享中心]`）＋
+    本安装器填占位符（→用户机绝对路径）。 ⇒ 随包指纹对用户机真实字节必不成立：
+      · 翻页回执锁只比对两份投影元数据，用户改页体不会翻红（可观测性名存实亡）；
+      · Skill 自带 `make_manifest.py check` 在装机态恒红（用户拿到假红尺）。
+    修法＝落件后调用**包内自带**的 make_manifest.py 在本机重算一次
+    （⛔安装器另写一套指纹算法＝第二本账）。判据通用：凡落盘 Skill 同时具备
+    `scripts/make_manifest.py` 与 `pages/` 即重算，⛔按 Skill 名单硬编码。
+    失败不阻断安装（逐件显形；残留态＝改动前行为，不更差）。
+    返回 (重算件数, 失败清单)。
+    """
+    rebuilt, failed = 0, []
+    import subprocess
+    for name in sorted(names or []):
+        skill = os.path.join(dst_root, name)
+        mm = os.path.join(skill, "scripts", "make_manifest.py")
+        if not (os.path.isfile(mm) and os.path.isdir(os.path.join(skill, "pages"))):
+            continue
+        if dry:
+            print("[dry-run] 装机态页指纹重算: %s" % name)
+            rebuilt += 1
+            continue
+        try:
+            r = subprocess.run([sys.executable, "-B", mm, "build", "--root", skill],
+                               capture_output=True, timeout=180)
+            out = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
+            if r.returncode != 0:
+                failed.append("%s（build rc=%d：%s）" % (name, r.returncode, out.replace("\n", " ")[:120]))
+                continue
+            v = subprocess.run([sys.executable, "-B", mm, "check", "--root", skill],
+                               capture_output=True, timeout=180)
+            vout = (v.stdout + v.stderr).decode("utf-8", "replace").strip()
+            if v.returncode != 0:
+                failed.append("%s（重算后 check 仍红：%s）" % (name, vout.replace("\n", " ")[:120]))
+                continue
+            rebuilt += 1
+            print("🔑 页指纹已按本机字节重算: %s（%s）" % (name, vout.splitlines()[-1][:90]))
+        except Exception as e:
+            failed.append("%s（%r）" % (name, e))
+    for f in failed:
+        print("⚠️ 页指纹重算未成功: %s —— 该机翻页回执锁仍按随包指纹判，建议手动跑 "
+              "`python3 <技能配置>/<skill>/scripts/make_manifest.py build --root <skill>`" % f)
+    return rebuilt, failed
+
+
 def deploy_skills(mc, dry=False, only=None):
     """Skill 面程序化部署腿（2026-10-11 批次8·T16 根因 + D1 收编三件之二）。
 
@@ -1337,6 +1385,7 @@ def deploy_skills(mc, dry=False, only=None):
                                                  "-（见备份）"))
         print("⚠️ [损失清单] 本机改动件 %d 件将被包内版覆盖：.install/upgrade-losses.md（备份 %s）"
               % (len(losses), backup_root))
+    rebuild_page_manifests(dst_root, names, dry=dry)
     return n_deploy, n_skip, len(losses)
 
 
