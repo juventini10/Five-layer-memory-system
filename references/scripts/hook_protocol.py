@@ -699,12 +699,12 @@ def self_test():
     # T21/T22（2026-11-30 Qwen Work 端实证·串端污染负例）：
     #   病根＝指纹扫 prompt 正文 ⇒ 提示词提到别端根路径即被误判成别端（台账 host 串端）。
     #   正例：本端路径字段 ⇒ 判本端；负例：正文含别端根路径 ⇒ **不得**判别端。
-    _p_qwk = {"cwd": "~/开发",
-              "transcript_path": "~/.qwenworkcn/projects/-Users-x/s.jsonl",
+    _p_qwk = {"cwd": "/Users/y/dev",
+              "transcript_path": "/Users/y/.qwenworkcn/projects/-Users-x/s.jsonl",
               "prompt": "顺便看看 ~/.qoder/settings.json 怎么写的"}
     chk("T21 路径字段判本端（正文含他端路径不串端）",
         _text_fingerprint_host(_p_qwk) == "qwenwork")
-    _p_no_path = {"cwd": "~/开发", "prompt": "看 ~/.gemini/config/hooks.json"}
+    _p_no_path = {"cwd": "/Users/y/dev", "prompt": "看 ~/.gemini/config/hooks.json"}
     chk("T22 无路径字段时正文不参与指纹（不得判他端）",
         _text_fingerprint_host(_p_no_path) == "")
     # ── v0.4 信封附加字段（sessionTitle 通道）回归夹具（2026-12-18）────────────

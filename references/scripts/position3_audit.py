@@ -336,7 +336,9 @@ LAUNCH_DIR = os.path.expanduser("~/Library/LaunchAgents")
 OWN_ROOTS = (
     os.path.expanduser("[记忆共享中心]/"),
     os.path.expanduser("~/.qoder-cn/"),
-    os.path.expanduser("~/重要备份/"),
+    # 作者侧备份布局仅作归属探测：目录不存在 ⇒ 前缀恒不命中＝天然降级，
+    # 不影响上两根（⛔不是任何作业的必需根，端用户机无此目录属正常）。
+    os.path.expanduser("~/重要备份/"),  # ratchet:allow-sibling
 )
 JOB_GRACE = 2.5  # 产物最大容忍年龄 = 宣称周期 × 该系数
 # 产物声明表（⚠️双本账风险：plist 不声明业务产物，此处只登记"脚本正文已取证"的落点。
