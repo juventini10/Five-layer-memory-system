@@ -111,6 +111,15 @@
 
 
 
+### 修复（2026-12-17 · 2.2.39 Loop K6 根治：在册 Stop 钩子判一个装机态根本不存在的目录→新用户第一天起恒红 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **病根（四层·逐层实测定位）**：①`references/hooks/spec_gate_stophook.sh` 在 `adapters/qoderdesktop/capability.yaml:112,136-138` 在册为 Stop 钩，但它判的目标 `$MC/记忆蓝图/03_开发规范/Skill架构规范` **安装器从不投**（`install_scripts.py` 的蓝图投递只含 `04_系统文件设计/` 两件）⇒ 绿标缺失即跑闸 → 内核不存在判红 → 红不写绿标 → **新用户每次 Stop 都吃 🔴**；②红讯指挥用户跑 `spec_gate.py --write-manifest` 自救，而该命令依赖同目录 `CHANGELOG.md`（判据 10），当时同样不在包内 ⇒ 承诺不可达；③钩子跑 `--check` 时不传 `--root`，靠闸件 `DEFAULT_ROOT` 兜底——MC 经 `runtime_paths` 解析时两者不同源（作者机恰好相同＝假阴性）；④`mirror-manifest.json` 曾把 `pages/manifest.json`（页体 sha256 指纹）随包投影，而指纹属**装机态派生件**——deident 改页字节 ⇒ 作者侧指纹在用户机恒红。
+- **修法（四件·源侧提交 `6fa4e06f9`）**：①`spec_gate_stophook.sh` v0.0→**v0.1**——`$SPEC`/`$GATE` 缺失即 `exit 0`（放在 `mkdir $HOME/.cache` 之前，⛔无判定对象时仍在用户目录留痕），`--check` 显式传 `--root "$SPEC"`，manifest 缺失时本机 `--write-manifest` 自愈一次（在位则⛔重算，防每次 Stop 重写用户目录）；②`spec_gate_stophook.ps1` 同批补三件对等逻辑（Windows 侧⛔漏腿）；③`generate_release.py` 删除 `MB_SRC_ALIAS` 的 `Skill架构规范/references/CHANGELOG.md` 投影（该形态正是包内固化闸判据 9 明令禁止的），改为镜像直接投根位 `CHANGELOG.md`（manifest 新条目 `templates-blueprint-03-skill-arch-changelog-md`，脱敏后私人称呼 0 处）；④种子内核三处 `references/CHANGELOG.md` 指针改 `CHANGELOG.md`，「配套规范」段的发布流程行改明写「不随包分发」——同时消掉 ⑧ 指针闭合腿的一处命中。
+- **牙测双向实证（本轮真跑·非推演）**：钩件自带夹具由 3 腿扩为 **6 腿**（`bash spec_gate_stophook.sh --self-test` → `6 通过 / 0 失败` rc=0，含「规范目录缺失→静默不调闸」「manifest 缺失→先重算再判闸」「manifest 在位→只判闸不重算」）；**活体变异两测**——把存在性守卫 `if [ ! -d "$SPEC" ]` 掏空 → 对照② 当场 `❌ … out=🔴 spec_gate 红：规范页表/链接/版 调闸=2次` 且 rc=1（证该腿确有承重）；**装机态 Day-1 仿真**——临时 MC 只投 `03_开发规范/` 种子（含兄弟件 `指令编写规范.md`，⛔只投子目录会造 2 处幻影死链），跑自愈后 `spec_gate.py --check` → `{"ok": true, "kernel_lines": 183, "pages": 9}` rc=0；随后向 `pages/05-antipatterns-and-examples.md` 追加一行 → 当场判红点名 `manifest 指纹漂移：pages/05-antipatterns-and-examples.md（改页后未重算 manifest）`＝首日绿、改动有牙。
+- **根治到「类」而不是「这一行」**：`three_way_gate.py` 新增 **⑨ 装机态规范种子自洽腿**——发布前用**包内闸件副本**真跑一次装机态：种子随包 ⇒ 临时位自愈页表指纹后 `--check` 必绿，再改写中间一页 ⇒ 必红（负例内嵌于腿本体，恒绿即判红＝闸没牙不算绿）；种子不随包 ⇒ 包内 `spec_gate_stophook.sh` 真跑必静默（rc=0·零输出·⛔留绿标）。本切实测：`✅ ⑨装机态种子闸：包内 references/hooks/spec_gate.py 真跑 Day-1 绿（自愈后）·变异 05-antipatterns-and-examples.md 必红`。今后任何「钩子在册、目标不随包」形态在同一条链上被拦下，⛔再靠人记得逐个手验。
+- **对用户的影响边界（如实）**：新用户装完第一天起 Stop 不再出现无法消解的 🔴；`Skill架构规范` 的变更账位置从 `references/CHANGELOG.md` 归位到该目录根部 `CHANGELOG.md`（与包内固化闸判据 10 对齐）；包面不再携带 `pages/manifest.json`，改由首次运行时本机重算——⛔跨机指纹继承这条设计决定今后由 ⑨ 腿守，不靠约定。
+
+
 ## [2.2.38] — 2026-12-12
 
 ### 修复（WB 端机反馈 14 项收口·guards/runtime/docs_patch 三阶段·Qoder Desktop）
