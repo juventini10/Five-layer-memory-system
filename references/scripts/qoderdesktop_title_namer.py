@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # TRUTH_OF: 脚本中心/内容创作/qoderdesktop_title_namer.py
-# version: v0.2
+# version: v0.3
+# v0.3（2026-12-18）：取词前先剥宿主注入包装块（`strip_injected_prelude`）——
+#   MCP 委派会话首条 user 消息是 `<qoder_delegated_input_sources>` 说明块，
+#   不剥则标题取到标签名（实证脏值 `261218 | 功能 | <qoder_delegated_inp`）。
 """qoderdesktop_title_namer.py — Qoder Desktop 专属适配器：UserPromptSubmit 钩子新会话首轮自动命名对话标题。
 
 为什么 Qoder CN 能、Qoder Desktop 也能（2026-10-23 实证）:
@@ -67,8 +70,32 @@ def log(msg: str) -> None:
         pass
 
 
+_WRAPPER_BLOCK = re.compile(r"\s*<([A-Za-z][\w:.-]*)\b[^>]*>.*?</\1>", re.S)
+_WRAPPER_INPUT_LIMIT = 20000   # 超长首条（含附件/大段注入）⛔跑正则，退回原文
+
+
+def strip_injected_prelude(text: str) -> str:
+    """剥掉开头成对的宿主注入包装块（如 <qoder_delegated_input_sources>），露出用户那句话。
+
+    2026-12-18 实证：MCP 委派的会话，transcript 首条 user 消息是宿主写的
+    `<qoder_delegated_input_sources>…</…>` 说明块，用户原话在其后 ⇒ 不剥就会产出
+    `261218 | 功能 | <qoder_delegated_inp` 这种拿标签当主题的脏标题。
+    只从**开头**连续剥（最多 3 层）；剥空则回退原文（⛔返回空标题）。
+    """
+    if not text or len(text) > _WRAPPER_INPUT_LIMIT:
+        return text.strip()
+    out = text
+    for _ in range(3):
+        m = _WRAPPER_BLOCK.match(out)
+        if not m:
+            break
+        out = out[m.end():]
+    return out.strip() or text.strip()
+
+
 def clean_prompt(prompt: str) -> str:
-    return re.sub(r"^\s*\d+\s*[、.．,)）]\s*", "", prompt)
+    p = strip_injected_prelude(prompt)
+    return re.sub(r"^\s*\d+\s*[、.．,)）]\s*", "", p)
 
 
 def slug_candidates(cwd: str):

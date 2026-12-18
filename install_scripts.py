@@ -3849,7 +3849,7 @@ def ensure_shadow_frontmatter(mc, dry=False):
         print("[dry-run] 将补 SHADOW frontmatter: %s" % p)
         return 1
     backup = _backup_upgrade_file(mc, p, "潜意识层/SHADOW.md")
-    with open(p, "w", encoding="utf-8", newline="") as f:
+    with _write_text(p) as f:
         f.write("".join(new_lines))
     print("🔁 SHADOW 结构补全：%s（备份 %s）" % (p, backup))
     return 1
@@ -3914,7 +3914,7 @@ def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
             changed += 1
             continue
         backup = _backup_upgrade_file(mc, p, "端系统文件/" + os.path.basename(p))
-        with open(p, "w", encoding="utf-8", newline="") as f:
+        with _write_text(p) as f:
             f.write(new)
         print("🔁 包版本戳迁移：%s（→ %s·%d 行·备份 %s）" % (p, pkgver, _changed_lines, backup))
         changed += 1
