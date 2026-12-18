@@ -1239,6 +1239,44 @@ def _sweep_ghost_mc(mc, home, dry=False):
     return 0
 
 
+def _derived_ledger_path(mc):
+    return os.path.join(mc, ".install", "derived-face.json")
+
+
+def _read_derived_ledger(mc):
+    """读「装机态派生件台账」（缺件/坏件回退空表——退化为改动前行为，不阻断安装）。"""
+    try:
+        with open(_derived_ledger_path(mc), encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _write_derived_ledger(mc, entries):
+    path = _derived_ledger_path(mc)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        merged = _read_derived_ledger(mc)
+        merged.update(entries)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(merged, f, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError as e:
+        print("⚠️ 派生件台账未落盘（下次升级会把重算差异误计为本机改动）: %r" % e)
+
+
+def _dir_file_md5s(root):
+    out = {}
+    for cur, _dirs, files in os.walk(root):
+        for fn in files:
+            p = os.path.join(cur, fn)
+            key = os.path.relpath(p, root).replace(os.sep, "/")
+            out[key] = _md5(pathlib.Path(p))
+    return out
+
+
 def rebuild_page_manifests(dst_root, names, dry=False):
     """装机态页指纹本机重算（2026-12-18·2.2.40 Loop K2 根治·与 K6 同族判据）。
 
@@ -1252,9 +1290,19 @@ def rebuild_page_manifests(dst_root, names, dry=False):
     `scripts/make_manifest.py` 与 `pages/` 即重算，⛔按 Skill 名单硬编码。
     失败不阻断安装（逐件显形；残留态＝改动前行为，不更差）。
     返回 (重算件数, 失败清单)。
+
+    **重算副作用必须登记**（2026-12-18 独立审查 E1 实证·同一 MC 二次装·用户零改动仍报
+    "本机改动件 5 件将被包内版覆盖"并落 5 份备份）：本腿改的是落盘字节，而部署腿判"本机改动"
+    的尺子是「包内填充体 md5 ≠ 盘面 md5」——重算天然制造这个差。不登记＝下次升级的损失清单
+    开始撒谎（把机器派生物算成用户数据），且每次升级白刷一份备份。
+    修法＝重算完成后把**本腿实际改动过的件**（前后 md5 差集，⛔按目录名猜范围）记入
+    `<MC>/.install/derived-face.json`；部署腿只在「盘面 md5 == 台账登记值」时豁免，
+    用户真改过的页面 md5 必然对不上台账 → 仍进损失清单（豁免面不会扩大化）。
     """
     rebuilt, failed = 0, []
+    derived_updates = {}
     import subprocess
+    mc = os.path.dirname(dst_root)
     for name in sorted(names or []):
         skill = os.path.join(dst_root, name)
         mm = os.path.join(skill, "scripts", "make_manifest.py")
@@ -1265,6 +1313,7 @@ def rebuild_page_manifests(dst_root, names, dry=False):
             rebuilt += 1
             continue
         try:
+            before = _dir_file_md5s(skill)
             r = subprocess.run([sys.executable, "-B", mm, "build", "--root", skill],
                                capture_output=True, timeout=180)
             out = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
@@ -1278,9 +1327,16 @@ def rebuild_page_manifests(dst_root, names, dry=False):
                 failed.append("%s（重算后 check 仍红：%s）" % (name, vout.replace("\n", " ")[:120]))
                 continue
             rebuilt += 1
-            print("🔑 页指纹已按本机字节重算: %s（%s）" % (name, vout.splitlines()[-1][:90]))
+            tail = (vout.splitlines() or [""])[-1][:90]   # check 零输出时不炸 IndexError（假红）
+            print("🔑 页指纹已按本机字节重算: %s（%s）" % (name, tail))
+            after = _dir_file_md5s(skill)
+            for rel, md5 in after.items():
+                if before.get(rel) != md5:
+                    derived_updates["%s/%s" % (name, rel)] = md5
         except Exception as e:
             failed.append("%s（%r）" % (name, e))
+    if derived_updates:
+        _write_derived_ledger(mc, derived_updates)
     for f in failed:
         print("⚠️ 页指纹重算未成功: %s —— 该机翻页回执锁仍按随包指纹判，建议手动跑 "
               "`python3 <技能配置>/<skill>/scripts/make_manifest.py build --root <skill>`" % f)
@@ -1300,6 +1356,8 @@ def deploy_skills(mc, dry=False, only=None):
         跑 _fill（含 .ps1/.plist/.template——TEXT_EXT 已扩，见 A2/E3 根治）；
       ②覆盖前逐件比对：目标已存在且 md5 不同 ⇒ 记入 `.install/upgrade-losses.md`
         （路径+双方 md5+备份去向），终端显形条数；⛔不阻断（升级授权在用户），但必须留痕；
+        例外＝装机态重算的派生件（`.install/derived-face.json` 登记过且盘面未再变），
+        那类差异是本安装器自己造的，计入"本机改动"＝损失清单撒谎。
       ③被覆盖件先备份进 <MC>/记忆琥珀/升级前备份_<ts>/<skill>/（命名与 rollback 的
         BACKUP_KINDS 对齐由 rollback 腿负责，本处只写不吞）。
     幂等：内容与包内件一致且无占位符残留 ⇒ 计入"跳过"，不重写不刷 mtime。
@@ -1311,7 +1369,8 @@ def deploy_skills(mc, dry=False, only=None):
         return 0, 0, 0
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_root = os.path.join(mc, "记忆琥珀", "升级前备份_" + ts)
-    losses, n_deploy, n_skip = [], 0, 0
+    losses, n_deploy, n_skip, n_derived = [], 0, 0, 0
+    derived = _read_derived_ledger(mc)   # 装机态重算台账：只有盘面 md5 == 登记值才豁免（见 rebuild_page_manifests）
     # afeng#2（2026-10-26）：升级覆盖保护名单（skill 内相对路径）。
     # triwich decision-room.md = 概念碰撞运行台账，用户数据，升级覆盖=数据灭失。
     LEDGER_PROTECT = ("triwich/references/decision-room.md",)
@@ -1354,14 +1413,20 @@ def deploy_skills(mc, dry=False, only=None):
                     if same:
                         n_skip += 1
                         continue
-                    losses.append(rp)
-                    if not dry:
-                        bp = os.path.join(backup_root, rp)
-                        os.makedirs(os.path.dirname(bp), exist_ok=True)
-                        try:
-                            shutil.copy2(dp, bp)
-                        except OSError:
-                            pass
+                    if derived.get(rp) == _md5(pathlib.Path(dp)):
+                        # 装机态重算产物（页指纹/manifest）：内容可由包体+本机重算复现，
+                        # ⛔不是用户改动 ⇒ 不进损失清单、不占备份；仍按包内新体覆盖，
+                        # 覆盖后由 rebuild_page_manifests 当场重算回来。
+                        n_derived += 1
+                    else:
+                        losses.append(rp)
+                        if not dry:
+                            bp = os.path.join(backup_root, rp)
+                            os.makedirs(os.path.dirname(bp), exist_ok=True)
+                            try:
+                                shutil.copy2(dp, bp)
+                            except OSError:
+                                pass
                 if dry:
                     n_deploy += 1
                     continue
@@ -1385,6 +1450,8 @@ def deploy_skills(mc, dry=False, only=None):
                                                  "-（见备份）"))
         print("⚠️ [损失清单] 本机改动件 %d 件将被包内版覆盖：.install/upgrade-losses.md（备份 %s）"
               % (len(losses), backup_root))
+    if n_derived:
+        print("♻️ [派生件] %d 件为装机态重算差异（非用户改动·不入损失清单·不占备份）" % n_derived)
     rebuild_page_manifests(dst_root, names, dry=dry)
     return n_deploy, n_skip, len(losses)
 
