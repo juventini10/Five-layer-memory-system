@@ -541,7 +541,7 @@ def bootstrap_runtime_state(mc, dry=False):
             continue
         if not dry:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
+            with _write_text(path) as f:
                 f.write(gen())
         report.append("created %s" % rel)
 
@@ -605,7 +605,7 @@ def install_end_rules(dry=False):
         body = f.read()
     # 端路径校正：包内规则默认写 ~/.workbuddy（WB 版），投影到其他端时换成实际配置根
     body = body.replace("~/.workbuddy", _CFG_ROOT_ABS).replace("[配置根]", _CFG_ROOT_ABS)
-    with open(dst, "w", encoding="utf-8") as f:
+    with _write_text(dst) as f:
         f.write(body)
     return "created %s" % dst
 
@@ -911,7 +911,7 @@ def _fill(path, mc, dry=False):
                 _paths = {}
             _FILL_PATHS_CACHE[mc] = _paths
         txt = _fill_text(txt, mc, ext, _paths)
-        with open(path, "w", encoding="utf-8") as f:
+        with _write_text(path) as f:
             f.write(txt)
         if ext in (".py", ".json"):
             _FILL_REPORT.append(path)  # R2 门禁原料（仅语法可判面登记）
@@ -997,6 +997,14 @@ def _copy(src, dst, dry=False):
     return True
 
 
+def _write_text(path):
+    """安装器唯一合法文本落盘通道：显式锁死换行语义。
+    Win 下默认文本模式会把内存中的 \n 翻译成 \r\n 落盘 ⇒ 落盘字节 ≠ 包内字节，
+    下一轮升级 deploy_skills 的字节比对把全部件误判为"本机改动"（虚假损失清单＋整树备份）。
+    2026-12-18 Windows 真机 CI 实证：同一件二次装 (82, 0, 82)，Mac 侧同码为 (5, 77, 0)。"""
+    return open(path, "w", encoding="utf-8", newline="")
+
+
 def _md5(p):
     try:
         return hashlib.md5(p.read_bytes()).hexdigest()
@@ -1037,7 +1045,7 @@ def _write_sidecar(src, dst, mc, dry=False):
         with open(src, "r", encoding="utf-8") as f:
             _txt = _fill_text(f.read(), mc, ext=os.path.splitext(src)[1] or None,
                               paths=_read_install_paths(mc))
-        with open(side, "w", encoding="utf-8") as f:
+        with _write_text(side) as f:
             f.write(_txt)
         _res = _ph_residue(side)
         if _res:
@@ -1087,7 +1095,7 @@ def write_hook_fingerprints(deployed, dry=False):
         #    （脚本中心 322 件已落·端注册面/自检/回执全无）。修法=写前自建目录（幂等·exist_ok）
         #    ＋写失败降级不崩（本安装器既有风格「降级不阻塞·公共资产继续部署」·⛔不静默吞·显形告警）。
         os.makedirs(os.path.dirname(fp), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, fp)
     except OSError as e:
@@ -1260,7 +1268,7 @@ def _write_derived_ledger(mc, entries):
         merged = _read_derived_ledger(mc)
         merged.update(entries)
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(merged, f, ensure_ascii=False, indent=1, sort_keys=True)
         os.replace(tmp, path)
     except OSError as e:
@@ -1357,7 +1365,9 @@ def deploy_skills(mc, dry=False, only=None):
       ②覆盖前逐件比对：目标已存在且 md5 不同 ⇒ 记入 `.install/upgrade-losses.md`
         （路径+双方 md5+备份去向），终端显形条数；⛔不阻断（升级授权在用户），但必须留痕；
         例外＝装机态重算的派生件（`.install/derived-face.json` 登记过且盘面未再变），
-        那类差异是本安装器自己造的，计入"本机改动"＝损失清单撒谎。
+        那类差异是本安装器自己造的，计入"本机改动"＝损失清单撒谎；
+        例外还＝换行等价件（盘面字节只在行尾多 \r，源自 2026-12-18 前旧安装器在
+        Windows 文本模式落盘的换行翻译）——本机内容未变，同样⛔入清单，本次按包内字节改写归一。
       ③被覆盖件先备份进 <MC>/记忆琥珀/升级前备份_<ts>/<skill>/（命名与 rollback 的
         BACKUP_KINDS 对齐由 rollback 腿负责，本处只写不吞）。
     幂等：内容与包内件一致且无占位符残留 ⇒ 计入"跳过"，不重写不刷 mtime。
@@ -1369,7 +1379,7 @@ def deploy_skills(mc, dry=False, only=None):
         return 0, 0, 0
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_root = os.path.join(mc, "记忆琥珀", "升级前备份_" + ts)
-    losses, n_deploy, n_skip, n_derived = [], 0, 0, 0
+    losses, n_deploy, n_skip, n_derived, n_newline = [], 0, 0, 0, 0
     derived = _read_derived_ledger(mc)   # 装机态重算台账：只有盘面 md5 == 登记值才豁免（见 rebuild_page_manifests）
     # afeng#2（2026-10-26）：升级覆盖保护名单（skill 内相对路径）。
     # triwich decision-room.md = 概念碰撞运行台账，用户数据，升级覆盖=数据灭失。
@@ -1413,7 +1423,21 @@ def deploy_skills(mc, dry=False, only=None):
                     if same:
                         n_skip += 1
                         continue
-                    if derived.get(rp) == _md5(pathlib.Path(dp)):
+                    nl_equiv = False
+                    if body is not None and not same:
+                        # 换行等价（2026-12-18 Windows 换行翻译案遗留迁移）：旧安装器在 Win
+                        # 文本模式落盘把 \n 写成 \r\n，用户一个字节没改却与包内字节不等。
+                        # 这类件⛔计入"本机改动"（虚假损失清单+白刷备份），但仍按包内新体覆盖
+                        # ——覆盖后即归一为包内字节，_sha8 三态随之对齐。
+                        try:
+                            _raw = pathlib.Path(dp).read_bytes()
+                            nl_equiv = (hashlib.md5(body.encode("utf-8")).hexdigest()
+                                        == hashlib.md5(_raw.replace(b"\r\n", b"\n")).hexdigest())
+                        except Exception:
+                            nl_equiv = False
+                    if nl_equiv:
+                        n_newline += 1
+                    elif derived.get(rp) == _md5(pathlib.Path(dp)):
                         # 装机态重算产物（页指纹/manifest）：内容可由包体+本机重算复现，
                         # ⛔不是用户改动 ⇒ 不进损失清单、不占备份；仍按包内新体覆盖，
                         # 覆盖后由 rebuild_page_manifests 当场重算回来。
@@ -1435,14 +1459,14 @@ def deploy_skills(mc, dry=False, only=None):
                     shutil.copy2(sp, dp)
                 else:
                     tmp = dp + ".tmp-deployskills"
-                    with open(tmp, "w", encoding="utf-8") as f:
+                    with _write_text(tmp) as f:
                         f.write(body)
                     os.replace(tmp, dp)
                 n_deploy += 1
     if not dry and losses:
         os.makedirs(os.path.join(mc, ".install"), exist_ok=True)
         lp = os.path.join(mc, ".install", "upgrade-losses.md")
-        with open(lp, "w", encoding="utf-8") as f:
+        with _write_text(lp) as f:
             f.write("# 升级将被覆盖的本机改动件（程序化部署腿生成·⛔静默覆盖）\n\n"
                     "备份去向：`%s`\n\n| 件 | 本机 md5 | 包内 md5 |\n|---|---|---|\n" % backup_root)
             for rp in losses:
@@ -1452,6 +1476,9 @@ def deploy_skills(mc, dry=False, only=None):
               % (len(losses), backup_root))
     if n_derived:
         print("♻️ [派生件] %d 件为装机态重算差异（非用户改动·不入损失清单·不占备份）" % n_derived)
+    if n_newline:
+        print("🧷 [换行归一] %d 件本机件仅因旧安装器的 Windows 换行翻译与包内不等"
+              "（非用户改动·不入损失清单·不占备份·本次按包内字节改写）" % n_newline)
     rebuild_page_manifests(dst_root, names, dry=dry)
     return n_deploy, n_skip, len(losses)
 
@@ -1555,7 +1582,7 @@ def _deploy_closeout(mc, ctx, scope, dry=False):
         p = _deploy_fp_path(mc)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         tmp = p + ".tmp-deployfp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, p)
     if ctx["protected"]:
@@ -1574,7 +1601,7 @@ def _deploy_closeout(mc, ctx, scope, dry=False):
     if ctx["losses"]:
         lp = os.path.join(mc, ".install", "upgrade-losses-%s.md" % scope)
         os.makedirs(os.path.dirname(lp), exist_ok=True)
-        with open(lp, "w", encoding="utf-8") as f:
+        with _write_text(lp) as f:
             f.write("# 本次覆盖的已存在件（%s·写侧保护原语生成·⛔静默覆盖）\n\n"
                     "备份去向：`%s`\n\n| 件 | 覆盖前 sha8 | 包内 sha8 |\n|:---|:---|:---|\n"
                     % (scope, ctx["backup_root"]))
@@ -1810,14 +1837,14 @@ def install_rule_data(mc, dry=False):
     if not dry:
         try:
             os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
-            with io.open(_snap_path, "w", encoding="utf-8") as _f:
+            with _write_text(_snap_path) as _f:
                 json.dump(_snap, _f, ensure_ascii=False, indent=1)
         except Exception as _e:
             print("     └ ⚠️ 快照写入失败（SD-1 保护本轮未落·不阻断安装）：%s" % _e)
         if _sd1_conflicts:
             _cp = os.path.join(mc, ".install", "rule-data-conflicts.md")
             try:
-                with io.open(_cp, "w", encoding="utf-8") as _f:
+                with _write_text(_cp) as _f:
                     _f.write("# 规则层本机改动冲突（SD-1 判据跳过生成·⛔静默覆盖的对账回执）\n\n")
                     for _n, _d, _s, _c, _b in _sd1_conflicts:
                         try:
@@ -2180,7 +2207,7 @@ def install_rule_files(mc, dry=False):
         if os.path.isfile(dst) and not dry:
             _cur = open(dst, encoding="utf-8").read()
             if _cur != tpl and _fill_text(_cur, mc) == tpl:
-                with open(dst, "w", encoding="utf-8") as _wf:
+                with _write_text(dst) as _wf:
                     _wf.write(tpl)
                 done.append((name, "LOCALIZED",
                              "裸拷占位符未本地化·已就地填充（良性修复·非用户改动·不判冲突）"))
@@ -2219,7 +2246,7 @@ def install_rule_files(mc, dry=False):
     if _snap_dirty and not dry:
         try:
             os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
-            with io.open(_snap_path, "w", encoding="utf-8") as _sf:
+            with _write_text(_snap_path) as _sf:
                 json.dump(_snap, _sf, ensure_ascii=False, indent=1)
         except Exception as _e:
             print("     └ ⚠️ 规则层基线快照写入失败（不阻断安装·下次升级退化为无基线判定）：%s" % _e)
@@ -2634,7 +2661,7 @@ def write_guard_baseline(deployed, dry=False):
     try:
         # 同 write_hook_fingerprints：写前自建目录（幂等）＋写失败降级不崩（⛔基线缺失不阻断安装）
         os.makedirs(os.path.dirname(fp), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(exp, f, ensure_ascii=False, indent=2)
         os.replace(tmp, fp)
     except OSError as e:
@@ -2699,7 +2726,7 @@ def _write_stop_registry(deployed, dry=False):
         return True
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     tmp = fp + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with _write_text(tmp) as f:
         json.dump(entries, f, ensure_ascii=False, indent=2)
     os.replace(tmp, fp)
     print("🧭 Stop provider 名册已写：%d 条（保留既有 %d）→ %s"
@@ -2900,7 +2927,7 @@ def register_hooks(deployed, dry=False):
     if not dry and (added or migrated or stop_pruned or stale_pruned):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
-        with open(SETTINGS, "w", encoding="utf-8") as f:
+        with _write_text(SETTINGS) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     if migrated:
         print("🔁 旧命令定向迁移：%d 条解释器/参数形态按类型纠正（升级不再锁死历史错写）" % migrated)
@@ -3700,7 +3727,7 @@ def write_user_versions(mc, dry=False):
         _vm = os.path.join(PKG, "version.md")
         _m = re.match(r'^version:\s*["\']?([^"\'\s#]+)', open(_vm, encoding="utf-8").read())
         if _m:
-            with open(os.path.join(dst_dir, "version"), "w", encoding="utf-8") as _vf:
+            with _write_text(os.path.join(dst_dir, "version")) as _vf:
                 _vf.write(_m.group(1) + "\n")
     except Exception as _e:
         print("!! .install/version 写入失败（不阻塞·versions.json 仍在）：%s" % _e)
@@ -3715,7 +3742,7 @@ def write_user_versions(mc, dry=False):
         _v = json.load(open(_vp, encoding="utf-8"))
         _v["platform_installed"] = _PLATFORM_ID
         _v["config_root_installed"] = _CFG_ROOT_ABS
-        json.dump(_v, open(_vp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        json.dump(_v, _write_text(_vp), ensure_ascii=False, indent=2)
     except Exception as _e:
         print("!! 装机归属登记写入失败（不阻塞·版本快照原件仍在）：%s" % _e)
     print("①c 版本快照：组件级版本已写入 %s/versions.json（供升级对比）" % dst_dir)
@@ -4313,7 +4340,7 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
         if os.path.isdir(_mc_scripts):
             _mirror = os.path.join(_mc_scripts, "runtime_paths.json")
             _tmp = _mirror + ".tmp-decl"
-            with open(_tmp, "w", encoding="utf-8") as _mf:
+            with _write_text(_tmp) as _mf:
                 json.dump(data, _mf, ensure_ascii=False, indent=1)
             os.replace(_tmp, _mirror)
             if not written:
@@ -4724,7 +4751,7 @@ def _mc_write_probe(mc):
     probe_file = os.path.join(probe_dir, "p.tmp")
     try:
         os.makedirs(probe_dir, exist_ok=True)
-        with open(probe_file, "w") as f:
+        with _write_text(probe_file) as f:
             f.write("probe")
         os.remove(probe_file)
         os.rmdir(probe_dir)
