@@ -15,16 +15,23 @@
 #
 # 退出码恒 0：结论以 state json 的 verdict 字段为准，避免 launchd 健康巡检误判为失败任务。
 # 创建：2026-11-28 ｜ 对齐 route_doubaowork_patrol.sh / route_traework_patrol.sh 先例
+#
+# ⚠️ 本件是**装机态面**（包根自有件，作者态真身在 脚本中心/Skill路由引擎/scripts/ 且内容不同态）：
+#    心跳目录必须与**同包** route_doubaowork_patrol.sh 的 PATROL_DIR 同根（该件=脚本中心/.patrol），
+#    ⛔ 不得照抄作者态的 自定义层/待完成工作/路由家族/.patrol——2026-12-18 K8 实证：两件各写一份
+#    目录 ⇒ 装机端永远读不到心跳 ⇒ 9:00/21:00 每次 🔴 误报（作者机因两态同根而绿＝开发态绿≠交付态绿）。
+#    根一律走 [记忆共享中心] 占位符（setup.sh 落盘时 sed 替换），⛔ 硬编码「HOME+作者档案目录名」。
 set -u
 
-PATROL_DIR="$HOME/个人AI档案/自定义层/待完成工作/路由家族/.patrol"
+MC="[记忆共享中心]"
+PATROL_DIR="$MC/脚本中心/.patrol"
 HEARTBEAT="$PATROL_DIR/last_run_doubaowork.ts"
 PLATFORM_OUT="$PATROL_DIR/platform_check_doubaowork.out"
 HEALTH_OUT="$PATROL_DIR/doubaowork_skill_health_guard.out"
 REPORT="$PATROL_DIR/reconcile_doubaowork.out"
 STATE="$PATROL_DIR/reconcile_state_doubaowork.json"
 ALERT_LOG="$PATROL_DIR/reconcile_alert_doubaowork.log"
-PATROL_SH="$HOME/个人AI档案/脚本中心/Skill路由引擎/scripts/route_doubaowork_patrol.sh"
+PATROL_SH="$MC/脚本中心/Skill路由引擎/scripts/route_doubaowork_patrol.sh"
 PLIST="$HOME/Library/LaunchAgents/com.buluotuo.doubaowork.patrol.plist"
 TOL_MIN=40
 KEEP_LINES=400

@@ -11,6 +11,11 @@
 DIR="[记忆共享中心]/工作日志/系统日志"
 ENGINE="[记忆共享中心]/技能配置/system-logger/scripts/systemlog_normalize_fix.py"
 LOGFILE="$DIR/.watch.log"
+# 记忆中心根（K8·2026-12-18 根治台账 B20）：⛔ 裸根「HOME+作者档案目录名」直接写进 git -C／
+#   前缀剥离——脱敏投影只吃「根+子路径」形态，裸根形态漏网 ⇒ 装机端用户把记忆中心
+#   放到别处时，塌缩基线与碰撞自愈静默空转（无 AI 在场的守护面·不 hard fail 但必须可达）。
+#   从**已占位化的 DIR** 反推根，两态同字节、不依赖投影补形态。
+MC_ROOT="${DIR%/工作日志/系统日志}"
 
 # 串行化提交（根治"守护提交 vs 手动提交"锁域分裂：与 git_commit_safe.sh 共享 .git-commit.lock）
 # 守护与手动提交统一走同一 flock → 同机跨进程真串行 → 消除 .git/objects 并发写争用（EPERM on tmp_obj）
@@ -26,8 +31,8 @@ gcs_commit() {
     return 1
   fi
   # 兜底（无 git_commit_safe.sh 时保留旧行为）
-  /usr/bin/git -C "$HOME/个人AI档案" add "$f" 2>/dev/null && \
-    /usr/bin/git -C "$HOME/个人AI档案" commit -q --no-verify -m "$msg" -- "$f" 2>/dev/null
+  /usr/bin/git -C "$MC_ROOT" add "$f" 2>/dev/null && \
+    /usr/bin/git -C "$MC_ROOT" commit -q --no-verify -m "$msg" -- "$f" 2>/dev/null
 }
 # fswatch 定位（2026-09-01 Loop评估#1修复）：PATH 优先 + 常见 Homebrew 路径兜底
 # （Apple Silicon 在 /opt/homebrew/bin，Intel 在 /usr/local/bin）——写死单一路径=换机静默失效。
@@ -58,8 +63,8 @@ while true; do
         # 基线 fallback=git HEAD（2026-08-22 负例实测：冷启动无状态时塌缩不可检——
         # 状态未建立+首见学习=塌缩版自己当基线。git 是内容真相源[同 changelog_guard v1.7 哲学]）
         if [ -z "$last" ]; then
-          rel="${f#[记忆共享中心]/}"
-          g=$(/usr/bin/git -C "$HOME/个人AI档案" show "HEAD:$rel" 2>/dev/null | grep -c '^### ')
+          rel="${f#$MC_ROOT/}"
+          g=$(/usr/bin/git -C "$MC_ROOT" show "HEAD:$rel" 2>/dev/null | grep -c '^### ')
           case "$g" in ''|*[!0-9]*) g="";; esac
           [ -n "$g" ] && [ "$g" -gt 0 ] && last="$g"
         fi
@@ -70,8 +75,8 @@ while true; do
           # 不再等人工/git 恢复——直接从 git HEAD（内容真相源·watch 每次合规写入即单文件 commit·HEAD 永远是最后好版本）
           # 恢复好版本；冲突方整文件内容存证到 .collided-* 侧车（零丢失·可回溯）；追加自动恢复说明后单文件 commit 固化。
           # 此分支不跑 normalize（避免给塌缩版盖章），但把"隔离等人工"改为"自动恢复"——全程不依赖人记得。
-          rel="${f#[记忆共享中心]/}"
-          good=$(/usr/bin/git -C "$HOME/个人AI档案" show "HEAD:$rel" 2>/dev/null)
+          rel="${f#$MC_ROOT/}"
+          good=$(/usr/bin/git -C "$MC_ROOT" show "HEAD:$rel" 2>/dev/null)
           if [ -n "$good" ]; then
             cp "$f" "$DIR/${base}.collided-$(date +%Y%m%d%H%M%S)" 2>/dev/null
             printf '%s\n' "$good" > "$f"
