@@ -675,8 +675,10 @@ def _host_mounted(host, cfg_path, cfg_txt):
     if "record_card_trigger" in cfg_txt:
         return True
     extra_probes = {
+        # 作者布局路径仅作「兼容探测」：os.path.isfile 缺失即跳过，doctor() 对该端按未挂载如实显形
+        # （⛔不作为唯一真源，端用户机布局不同也不会误报挂载）。
         "qoder-cn": [os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json")],
-        "workbuddy": [os.path.expanduser("~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json")],
+        "workbuddy": [os.path.expanduser("~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json")],  # ratchet:allow-sibling
         "qoder-desktop": [os.path.expanduser("~/.qoder/stop_chain_manifest.json")],
         "antigravity": [os.path.expanduser("[记忆共享中心]/脚本中心/antigravity_hook_adapter.py")],
         "hermes": [
