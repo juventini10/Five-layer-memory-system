@@ -110,7 +110,7 @@ def _probe_payload():
         "session_id": "probe-inject-form",
         "hook_event_name": UPS,
         "transcript_path": os.path.join(HOME, ".workbuddy", "projects", "probe.jsonl"),
-        "cwd": os.path.dirname(os.path.expanduser("~/WorkBuddy")) or HOME,
+        "cwd": HOME,   # 原写法取作者机某子目录的父级，恒等 HOME；实测同值零行为变化（K8c）
         "prompt": "启动童灵，测试注入形态",
     }, ensure_ascii=False)
 

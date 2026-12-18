@@ -3,13 +3,18 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-# 口径对账表 v1.0 · 2026-10-12（clock-loop GGS Loop R4 产物）
+# 口径对账表 v1.4 · 首建 2026-10-12（clock-loop GGS Loop R4 产物）
+# v1.4（2026-12-18 K8b 面修）：①记忆中心根改自推导（⛔ 写死 ~/个人AI档案——用户改中心名=装机态恒红）
+#                             ②count0 needle 支持 `re:` 前缀（路径无关形态，脱敏腿改不坏）
+#                             ③版本号单源 VER（原 6/211 两行各写一份且停在 v1.0=说谎的双本账）
 # 治什么病：修 A 处只验 A 处 → 同一口径在 活体/发布包/git HEAD/派生产物 多面各存一份，人手必漏第 N+1 处
 #           （R1→R4 四轮实证：每轮新候选多为上一轮修复引入，PAT-084 已 9+）
 # 用法：python3 koujing_audit.py            # 出对账表（只读）
 #       python3 koujing_audit.py --out F   # 同时落文件
 # 设计：口径清单（可增）× 落点面（活体/包/HEAD）三方对账，任一不一致即 exit 1
 import subprocess, os, re, sys, json, hashlib, datetime
+
+VER = "v1.4"   # 唯一版本源（⛔ 注释/横幅各写一份——2026-12-18 前横幅停在 v1.0 就是说谎实证）
 
 import sys as _sys
 for _s in (_sys.stdout, _sys.stderr):
@@ -18,8 +23,37 @@ for _s in (_sys.stdout, _sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-H = os.path.expanduser("~")
-P = f"{H}/个人AI档案"
+def _mc_root():
+    """记忆共享中心根——⛔ 写死 `~/个人AI档案`（K8b 面修·2026-12-18）。
+
+    写死的后果：安装器允许用户给中心起名，一旦改名，本对账器在装机态
+    一个口径文件都找不到 ⇒ 每条判据恒红（交付态消费方要求作者态落点）。
+    取序（先近后远，⛔ 不引入第二套配置）：
+      ① 自身位置自推导——本件恒在 `[MC]/技能配置/<skill>/scripts/` 下，上溯找含「技能配置」的目录
+      ② 装机声明 `<配置根>/doenglingz/runtime_paths.json` 的 `archive_root`
+      ③ 默认 `~/个人AI档案`（作者态/无装机记录）
+    """
+    d = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(6):
+        d = os.path.dirname(d)
+        if os.path.isdir(os.path.join(d, "技能配置")):
+            return d
+        if os.path.dirname(d) == d:
+            break
+    for _cfg in (os.environ.get("DOENGLINGZ_CONFIG_DIR"), "~/.workbuddy", "~/.hermes"):
+        if not _cfg:
+            continue
+        _f = os.path.join(os.path.expanduser(_cfg), "doenglingz", "runtime_paths.json")
+        try:
+            _root = json.load(open(_f, encoding="utf-8")).get("archive_root")
+            if _root and os.path.isdir(_root):
+                return _root
+        except Exception:
+            continue
+    return os.path.join(os.path.expanduser("~"), "[记忆共享中心]")
+
+
+P = _mc_root()
 GGS = f"{P}/技能配置/good-good-study"
 CL = f"{P}/技能配置/good-good-study".replace("good-good-study", "clock-loop")
 PKG = f"{P}/发布库/五层记忆系统/布洛陀-多平台安装包"
@@ -71,7 +105,11 @@ AUTHORITATIVE = {   # uniq 类：允许的唯一真源落点（basename）
 COUNT0_NEEDLES = {  # count0 类判据的 needle（缺省=禁词"安装包不携带该目录"）
     "GB 旧分母裸写·E9.2/16": "成长箱·E9.2/16",
     "GB 旧步号状态行裸写·B3/5": "成长箱·B3/5",
-    "GB 命令位解释器错位裸写·python3跑check.sh": "python3 [记忆共享中心]/技能配置/growth-box/scripts/growth_box_check.sh",
+    # v1.4（2026-12-18 K8b）：needle 改 `re:` 形态——原值是含 `~/个人AI档案` 的字面串，
+    # 脱敏腿会把包面这份改成 `[记忆共享中心]/…`，而用户机装好后落盘文件是**真实路径**
+    # ⇒ needle 永远匹配不到 ⇒ count0 恒 0 = **假绿**（禁词其实还在）。
+    # 绑「解释器 + 脚本名」这一对语义，⛔ 不绑路径（路径是环境事实，不是病灶）。
+    "GB 命令位解释器错位裸写·python3跑check.sh": r"re:python3[^\n\"']*/growth_box_check\.sh",
 }
 NEEDLE_MARK = ["改判前", "历史口径", "已被 C1 改判", "指针", "现行口径见", "现行唯一真源", "史实"]  # v1.1：原词表过窄致已加注的 DP 仍判裸用（第4次探针过窄自捕）
 
@@ -106,7 +144,14 @@ def main():
             ok = len(set(v for v in vals if v != "?")) <= 1 and not missing
         elif kind == "count0":
             nd = COUNT0_NEEDLES.get(name, "安装包不携带该目录")  # v1.2：count0 泛化——原硬编码单 needle，新对象登记必误判
-            vals = [0 if f in missing else open(f, encoding="utf-8", errors="ignore").read().count(nd) for f in files]
+            rx = re.compile(nd[3:]) if nd.startswith("re:") else None   # v1.4：re: 前缀=路径无关正则 needle
+            vals = []
+            for f in files:
+                if f in missing:
+                    vals.append(0)
+                    continue
+                t = open(f, encoding="utf-8", errors="ignore").read()
+                vals.append(len(rx.findall(t)) if rx else t.count(nd))
             ok = sum(vals) == 0
         elif kind == "sync":
             nd = NEEDLES[name]
@@ -168,7 +213,7 @@ def main():
                + ("" if oki else f'  ← regen 重算属引擎域·{TICKET}'))
     bad += 0 if oki else 0
 
-    print("📐 口径对账表 v1.0（只读·可重跑·Loop 每轮开跑前先跑它）")
+    print(f"📐 口径对账表 {VER}（只读·可重跑·Loop 每轮开跑前先跑它）")
     print("\n".join(out))
     print(f"\n结论：{len(KOUJING) + 2} 条口径 · 🔴{bad} 条不同轨")
     rid = _append_run_ledger(len(KOUJING) + 2, bad, out)

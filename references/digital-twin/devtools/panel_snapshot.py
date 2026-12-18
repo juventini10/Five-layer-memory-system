@@ -2335,6 +2335,17 @@ def write_panel_data_js(snap):
     print("[panel_snapshot] 已更新 {}".format(js_path))
     return data
 
+
+# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
+# 装包时安装器生成本机实况的 path_override.py，把上面这些
+# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
+# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
+# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
+try:
+    from path_overlay import apply_override
+    apply_override(globals())
+except ImportError:
+    pass
 if __name__ == "__main__":
     snap = take_snapshot()
     # 总是用最新数据覆盖当日快照（避免陈旧数据残留）
@@ -2372,14 +2383,3 @@ if __name__ == "__main__":
             print("[panel_snapshot] 三轴注入 %s: %s" % (_ax, "✅" if _r.returncode == 0 else "🔴rc=%d %s" % (_r.returncode, (_r.stderr or _r.stdout or "")[-100:])))
         except Exception as _e:
             print("[panel_snapshot] 三轴注入 %s: 🔴异常显形 %s（不阻断生成结果）" % (_ax, _e))
-
-# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
-# 装包时安装器生成本机实况的 path_override.py，把上面这些
-# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
-# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
-# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
-try:
-    from path_overlay import apply_override
-    apply_override(globals())
-except ImportError:
-    pass

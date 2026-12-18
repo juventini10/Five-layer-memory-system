@@ -967,8 +967,6 @@ def main():
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
 
 # ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
 # 装包时安装器生成本机实况的 path_override.py，把上面这些
@@ -980,3 +978,5 @@ try:
     apply_override(globals())
 except ImportError:
     pass
+if __name__ == "__main__":
+    sys.exit(main())
