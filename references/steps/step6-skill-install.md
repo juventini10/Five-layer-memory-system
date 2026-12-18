@@ -107,8 +107,11 @@ fi
 > ```bash
 > python3 install_scripts.py --platform <端ID> --deploy-skills "$MEMORY_CENTER"
 > ```
-> 该腿做三件事：逐件复制并对每个落盘件跑占位符本地化（含 .ps1/.plist/.template）、
+> 该腿做四件事：逐件复制并对每个落盘件跑占位符本地化（含 .ps1/.plist/.template）、
 > 覆盖前把「本机改动件」写进 `<MC>/.install/upgrade-losses.md` 并备份进 `<MC>/记忆琥珀/升级前备份_<ts>/`、
+> 对带 `scripts/make_manifest.py` + `pages/` 的 Skill 按本机字节重算页指纹（装机态派生件，
+> 随包指纹是作者机字节的投影，不重算则该机翻页回执锁失去校验力；重算件登记在
+> `<MC>/.install/derived-face.json`，故不会被误判成"本机改动"）、
 > 幂等（内容一致即跳过，不刷 mtime）。下面的手工段仅作安装器不可用时的兜底核对表。
 
 # 升级用户：覆盖前先备份旧版
@@ -124,6 +127,13 @@ fi
    # 替换所有 .md 和 .py 文件中的路径占位符（同时处理方括号和花括号两种格式）
    find "$MEMORY_CENTER/技能配置/$SKILL_NAME/" \( -name "*.md" -o -name "*.py" \) -exec \
      perl -i -pe "s|\[记忆共享中心\]|$MEMORY_CENTER|g; s|\{记忆共享中心\}|$MEMORY_CENTER|g; s|\[日记仓库\]|$DIARY_VAULT|g; s|\[知识库\]|$KNOWLEDGE_POOL|g; s|\[日记子目录\]|$DIARY_SUBDIR|g" {} \;
+
+   # 页指纹本机重算（⛔漏这步＝该 Skill 的翻页回执锁在这台机上失去校验力·2026-12-18 补）
+   if [ -f "$MEMORY_CENTER/技能配置/$SKILL_NAME/scripts/make_manifest.py" ] && \
+      [ -d "$MEMORY_CENTER/技能配置/$SKILL_NAME/pages" ]; then
+     python3 "$MEMORY_CENTER/技能配置/$SKILL_NAME/scripts/make_manifest.py" build \
+       --root "$MEMORY_CENTER/技能配置/$SKILL_NAME"
+   fi
    ```
 
 3. 重复步骤2，依次安装包内 references/skills/ 下全部 Skill（名单=动态枚举，替换SKILL_NAME变量）
