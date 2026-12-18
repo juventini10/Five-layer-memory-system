@@ -1,6 +1,6 @@
 {
  "package_version": "2.2.40",
- "as_of": "2026-12-16",
+ "as_of": "2026-12-18",
  "components": {
   "system_rules": "v8.64",
   "skills": {
@@ -16,14 +16,14 @@
    "triwich": "4.12.40"
   },
   "script_system": {
-   "files": 329,
+   "files": 299,
    "version": "1.0.0"
   },
   "digital_twin": {
    "as_of": "2026-10-08",
    "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
    "files": {
-    "devtools": 277,
+    "devtools": 248,
     "scripts": 17,
     "gates": 5,
     "k2-slice-generator": 3,
