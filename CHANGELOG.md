@@ -74,6 +74,18 @@
 - **回滚点**：`记忆琥珀/newline-parity-20261218/install_scripts.py`（改前原件，sha256 前 16 位 `e9989788c98591c0`）。
 - **真机待复**：重切后 `win-full` 必复绿，并在 `ci-matrix.yml` 补「落盘文本件不含 `\r\n`」的真机断言腿。
 
+### 修复（2026-12-18 · 2.2.40 Loop K7b：Windows 台账键位分叉根治——跨轮比对的键只允许一种形态 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **谁抓到的**：K7 重切后的 `win-full` 再次当场判红（run `50210604418` / job `win-full` / 分支 `candidate/2.2.40-6bd0d51d`），红句同族＝「K2 E1 真机红：零改动二次装被判成本机改动」，但读数已从 `(82, 0, 82)` 收敛到 **`(5, 77, 5)`**——换行翻译这一类确实根治了（82→5），剩下的 5 件是**另一个病**：装机态重算的派生件在 Windows 上依旧进不了豁免。Mac 侧同码 `(5, 77, 0)` 全绿，⑩/⑪ 两腿都测不出。
+- **病根（键位，不是字节）**：`deploy_skills` 的键走 `rp = os.path.normpath(os.path.join(name, rel, fn))`——Windows 产出 `triwich\pages\p.md`；而派生件台账 `_dir_file_md5s` 的键显式 `.replace(os.sep, "/")` 产出 `triwich/pages/p.md`，`LEDGER_PROTECT` 也是 `/` 字面量。**两种键约定共存 ⇒ 任何跨约定比对结构上永不成立**：`derived.get(rp)` 恒 None（豁免失效＝虚假损失清单＋白刷备份），`rp in LEDGER_PROTECT` 恒 False（**用户运行台账 `triwich/references/decision-room.md` 的保护形同虚设＝可被静默覆盖**）。同一文件的 hooks/脚本中心三态基线（`hook_fingerprints.json` / `deploy_fingerprints.json`）同样混用两种约定，属同类风险面。
+- **影响边界**：仅 Windows 交付态显形（`os.sep == "\"` 才分叉），Mac/Linux 天然同形；已发布的 2.2.38 同病，且老用户盘上台账已按反斜杠键落盘 ⇒ 修法必须含**读侧迁移**，否则修完仍失配。
+- **修法（三层·一次到类）**：①新增 `_relkey(*parts)` 为安装器**唯一**合法键位构造（恒 `/` 连接，输入含 `\` 或 `os.sep` 一律归一；`/` 相对段在 Windows 仍可直接喂 `os.path.join`，故取 `/` 为唯一约定），`rp`、`_dir_file_md5s`、hooks/脚本中心基线的 `data[rel]`/`data[subpath]`（写侧两处）、`_guarded_copy` 入口共 8 个键位站点全部改道，包面 `os.path.normpath` 归零；②新增 `_rekey_ledger()` 在**读侧**归一——派生件台账、hook 指纹基线（3 处加载点）、deploy 指纹基线全部经它，老 Windows 用户一轮自愈，⛔另写迁移脚本；③台账保护/损失清单/备份路径三处消费点随之对齐。
+- **新增发布闸**：`three_way_gate.py` 加 **⑫ 台账键分隔符腿**——A 静态：包面安装器 ⛔残留 `os.path.normpath`，且 `_relkey`/`_rekey_ledger` 定义必在位；B 行为（OS 无关）：`_relkey("triwich\pages\p.md")` 与 `_rekey_ledger({"a\b":…})` 必归一为 `/`——Mac 上同样能证"反斜杠输入被治"，这是本类缺陷唯一可在开发态机械化的尺；C 迁移：真装一次后把台账键改写成反斜杠形态（＝老 Windows 盘面）再装 ⇒ ⛔出损失清单。
+- **变异自证（三面各自必红·活体·还原后复绿）**：摘 `_read_derived_ledger` 的 `_rekey_ledger` → ⑫C 红（虚假损失清单复现）；`rp` 退回裸 `normpath` → ⑫A 红；破坏 `_relkey` 的反斜杠归一 → ⑫B 红（`KEYSEP:FAIL`）。夹具首版自曝一处假红（键位误加 `k\` 前缀＝不是忠实的 Windows 形态键），已修正为纯 `/`→`\` 改写——记此一笔防"尺本身坏了却当产品红"。
+- **真机断言补强**：`ci-matrix.yml` 的 K2 步骤改为**取证先行**——先打印 `DIAG-LOSSLIST`（上一跑只报"5 件"不给件名，逼人再跑一轮才知是谁）与 `DIAG-K7 crlf=`、`DIAG-K7B derivedFaceKeys=N backslash=M`，再做断言；新增 K7b 真机尺＝派生件台账键含 `\` 即红。
+- **取证**：Mac 沙箱 `_relkey`/`_rekey_ledger` 单元三条全过；双装回归 `(82,0,0)` → `(5,77,0)`、损失清单不落盘、台账键全为 `/`；`three_way_gate.py` ①-⑫ 全腿绿（除 ①zip 因包面已改、待重切——正是该闸该红）。
+- **回滚点**：`记忆琥珀/key-parity-20261218/`（`install_scripts.py` 改前原件 sha256 前 16 位 `7b44128b52b2a881`、`three_way_gate.py`、`CHANGELOG.md`）。
+
 ## [2.2.39] — 2026-12-12
 
 ### 同步（2026-12-14 · 引用台账闭环与 6 端触发采集同步·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
