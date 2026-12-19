@@ -779,7 +779,7 @@ with tempfile.TemporaryDirectory(prefix='receipt-win-', dir=sys.argv[2]) as td:
     root = pathlib.Path(td)
     (root / 'pages').mkdir()
     for name in ('p05-assumption-gates.md', 'p0-step0.md'):
-        (root / 'pages' / name).write_text('---\nversion: 1.0\n---\nbody\n', encoding='utf-8')
+        (root / 'pages' / name).write_bytes('---\nversion: 1.0\n---\nbody\n'.encode('utf-8'))
     subprocess.run([sys.executable, '-B', str(scripts / 'make_manifest.py'), 'build', '--root', str(root)], check=True)
     table = {e['path']: e['fingerprint'] for e in json.loads((root / 'pages/manifest.json').read_text(encoding='utf-8'))['pages']}
     key = root / 'step0-determination-20991231_235900.md'
