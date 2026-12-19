@@ -100,6 +100,32 @@ def _cell(val) -> str:
     return "✅" if val else "❌"
 
 
+def _boundary(flags: dict | None) -> tuple[str, str, str]:
+    f = flags or {}
+    event, alternative = f.get("hooks_event"), f.get("hooks_alternative")
+    surfaces, exposure = [], []
+    if event is True:
+        surfaces.append("标准事件（hooks_event=true）")
+        exposure.append("标准事件注册不能证明调用/拒绝生效")
+    if alternative is True:
+        surfaces.append("替代机制（hooks_alternative=true）")
+        exposure.append("替代机制不能证明同步阻断；若采用巡检，则为事后检查，不等价同步阻断")
+    missing = [key for key in ("hooks_event", "hooks_alternative")
+               if f.get(key) is None]
+    if missing:
+        surfaces.append("未声明（%s）" % "、".join(missing))
+        exposure.append("缺少布尔声明，不能推断自动执行或拒绝生效")
+    if flags is None:
+        surfaces.append("无 capability.yaml")
+    validation = "声明不等于实际阻断，需本端真实负例验证"
+    if event is False and alternative is False:
+        surfaces.append("无自动事件（hooks_event=false；hooks_alternative=false）")
+        validation = "无自动事件；提示/手动或巡检不能替代已验证的同步阻断"
+    if event is not True:
+        exposure.append("无 hook 时校验可能不执行")
+    return "；".join(surfaces), validation, "；".join(exposure)
+
+
 # 行定义：(行标题, capability 键)——⛔ 键必须真实存在于 capability.yaml
 ROWS = [
     ("hooks 事件驱动", "hooks_event"),
@@ -196,7 +222,138 @@ def build(pkg: str) -> str:
           ">",
           "> 判红只认两种：① `missing_semantics` 判 `required` 却未装上 ② 组件落点缺失。",
           "> 两者都由 `install_receipt.py` 实测产出 ⛔ 不靠本表推断。", ""]
+
+    L += ["## 四、平台承诺边界", "",
+          "| 端 | 自动承载面（能力声明） | 强校验承诺边界 | 残留暴露 |",
+          "|---|---|---|---|"]
+    for e in ends:
+        surface, validation, exposure = _boundary(data[e]["flags"])
+        L.append("| %s | %s | %s | %s |" % (
+            data[e]["name"], surface, validation, exposure))
+    L.append("")
     return "\n".join(L)
+
+
+def self_test() -> int:
+    import subprocess
+    from tempfile import TemporaryDirectory
+
+    checks = 0
+
+    def verify(condition, message):
+        nonlocal checks
+        if not condition:
+            raise AssertionError(message)
+        checks += 1
+
+    cases = {
+        "event": ({"hooks_event": True, "hooks_alternative": False},
+                  ("标准事件",), ("替代机制", "未声明", "无自动事件")),
+        "alternative": ({"hooks_event": False, "hooks_alternative": True},
+                        ("替代机制",), ("标准事件", "未声明", "无自动事件")),
+        "none": ({"hooks_event": False, "hooks_alternative": False},
+                 ("无自动事件",), ("标准事件", "替代机制", "未声明")),
+        "no-cap": (None, ("未声明", "无 capability.yaml"), ("无自动事件",)),
+        "no-fields": ({"rules_inject": True}, ("未声明",), ("无自动事件",)),
+        "no-event": ({"hooks_alternative": False}, ("未声明", "hooks_event"),
+                     ("无自动事件",)),
+        "no-alternative": ({"hooks_event": False},
+                           ("未声明", "hooks_alternative"), ("无自动事件",)),
+        "event-partial": ({"hooks_event": True},
+                          ("标准事件", "未声明", "hooks_alternative"),
+                          ("无自动事件",)),
+        "alternative-partial": ({"hooks_alternative": True},
+                                ("替代机制", "未声明", "hooks_event"),
+                                ("无自动事件",)),
+        "dual": ({"hooks_event": True, "hooks_alternative": True},
+                 ("标准事件", "替代机制"), ("未声明", "无自动事件")),
+        "non-bool": ({"hooks_event": "unknown", "hooks_alternative": "null"},
+                     ("未声明",), ("无自动事件",)),
+    }
+    with TemporaryDirectory(prefix="capability-matrix-self-test-") as pkg:
+        adir = os.path.join(pkg, "adapters")
+        os.mkdir(adir)
+        for name, (fields, _, _) in cases.items():
+            directory = os.path.join(adir, name)
+            os.mkdir(directory)
+            if fields is not None:
+                text = "display_name: %s\ncapabilities:\n" % name
+                text += "".join("  %s: %s\n" % (
+                    key, str(value).lower()) for key, value in fields.items())
+                with open(os.path.join(directory, "capability.yaml"),
+                          "w", encoding="utf-8") as f:
+                    f.write(text)
+        matrix = build(pkg)
+        verify(matrix == build(pkg), "build must be deterministic")
+        legacy, separator, table = matrix.partition("\n## 四、平台承诺边界\n")
+        verify(bool(separator), "fourth section missing")
+        verify(legacy.count("\n## ") == 3, "original three sections missing")
+        verify(legacy.endswith("\n") and not legacy.endswith("\n\n"),
+               "original trailing newline changed")
+        rows = [line.split(" | ") for line in table.splitlines()
+                if line.startswith("| ")][1:]
+        verify(len(rows) == len(cases), "every adapter must have a boundary row")
+        verify([row[0][2:] for row in rows] == sorted(cases), "adapter order changed")
+        for row in rows:
+            name = row[0][2:]
+            fields, present, absent = cases[name]
+            surface, validation, exposure = row[1], row[2], row[3]
+            verify(all(word in surface for word in present), name + ": surface missing")
+            verify(all(word not in surface for word in absent), name + ": invented surface")
+            if name == "none":
+                verify("提示/手动或巡检不能替代已验证的同步阻断" in validation, name + ": overpromise")
+            else:
+                verify(validation == "声明不等于实际阻断，需本端真实负例验证",
+                       name + ": declaration treated as blocking")
+            if fields and fields.get("hooks_event") is True:
+                verify("标准事件注册不能证明调用/拒绝生效" in exposure,
+                       name + ": event exposure missing")
+            else:
+                verify("无 hook 时校验可能不执行" in exposure,
+                       name + ": missing hook exposure")
+            if fields and fields.get("hooks_alternative") is True:
+                verify("若采用巡检，则为事后检查，不等价同步阻断" in exposure,
+                       name + ": alternative exposure missing")
+            if "未声明" in surface:
+                verify("缺少布尔声明" in exposure, name + ": unknown exposure missing")
+
+        out = os.path.join(pkg, "CAPABILITY-MATRIX.md")
+
+        def cli(*args):
+            return subprocess.run(
+                [sys.executable, "-B", os.path.abspath(__file__),
+                 "--package", pkg, "--out", out, *args],
+                cwd=pkg, capture_output=True, text=True, encoding="utf-8", check=False)
+
+        missing = cli("--check")
+        verify(missing.returncode == 1 and not os.path.exists(out),
+               "--check must reject missing output without writing")
+        generated = cli()
+        verify(generated.returncode == 0, "fixture generation failed: " + generated.stderr)
+        with open(out, encoding="utf-8") as f:
+            verify(f.read() == matrix, "CLI output differs from build")
+        stamp = os.stat(out).st_mtime_ns
+        unchanged = cli()
+        verify(unchanged.returncode == 0 and os.stat(out).st_mtime_ns == stamp,
+               "idempotent CLI must not rewrite output")
+        current = cli("--check")
+        verify(current.returncode == 0 and os.stat(out).st_mtime_ns == stamp,
+               "--check must accept current matrix without writing")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(legacy)
+        stamp = os.stat(out).st_mtime_ns
+        stale = cli("--check")
+        verify(stale.returncode == 1 and os.stat(out).st_mtime_ns == stamp,
+               "--check must reject stale three-section matrix without writing")
+        with open(out, encoding="utf-8") as f:
+            verify(f.read() == legacy, "--check changed stale matrix")
+        os.mkdir(os.path.join(adir, "future-adapter"))
+        expanded = build(pkg).partition("\n## 四、平台承诺边界\n")[2]
+        verify("| future-adapter | 未声明" in expanded, "new adapter not discovered")
+        print("CLI --check current:", current.stdout.strip())
+        print("CLI --check stale:", stale.stdout.strip())
+    print("SELF-TEST PASS (%d assertions)" % checks)
+    return 0
 
 
 def main() -> int:
@@ -204,7 +361,11 @@ def main() -> int:
     ap.add_argument("--package", default=PKG)
     ap.add_argument("--check", action="store_true", help="只验是否最新·不写盘")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--self-test", action="store_true",
+                    help="仅临时夹具自测，忽略 --package/--out，不写生产")
     a = ap.parse_args()
+    if a.self_test:
+        return self_test()
     out = a.out or os.path.join(a.package, "adapters", "CAPABILITY-MATRIX.md")
     new = build(a.package)
     old = ""

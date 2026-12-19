@@ -41,23 +41,93 @@ def fail(code, msg):
     sys.exit(code)
 
 
-def build_block_lines(a):
+def build_block_lines(a, preserve_blocks=False):
+    import re
     lines = []
-    lines.append("### {} {} {} [{}]".format(a.date, a.icon, a.title.strip(), a.source))
-    lines.append("- **认知象限**：{}".format(a.quadrant))
-    lines.append("- **偏差类型**：{}".format(a.type))
-    lines.append("- **事实**：{}".format(a.fact.strip()))
-    lines.append("- **归因**：{}".format(a.attribution.strip()))
-    lines.append("- **自查确认**：{}".format(a.selfcheck.strip()))
+
+    def is_block(value):
+        return ("\n" in value or "\r" in value or value.startswith(("    ", "\t"))
+                or bool(re.match(r"^\s*(?:>|`{3,}|~{3,}|(?:[-+*]|\d+[.)])\s+>)", value)))
+
+    def add(label, value, strip=True):
+        prefix = "- **{}**：".format(label)
+        if preserve_blocks and is_block(value):
+            lines.extend([prefix, "", *value.splitlines(), ""])
+        else:
+            lines.append(prefix + (value.strip() if strip else value))
+
+    if preserve_blocks and any(is_block(v) for v in (a.date, a.icon, a.title, a.source)):
+        lines.append("### 日报联动记录")
+        for label, value in (("日期", a.date), ("图标", a.icon), ("标题", a.title), ("来源端", a.source)):
+            add(label, value)
+    else:
+        lines.append("### {} {} {} [{}]".format(a.date, a.icon, a.title.strip(), a.source))
+    for label, value in (("认知象限", a.quadrant), ("偏差类型", a.type), ("事实", a.fact),
+                         ("归因", a.attribution), ("自查确认", a.selfcheck)):
+        add(label, value, strip=label not in ("认知象限", "偏差类型"))
     if a.cross and a.cross.strip():
-        lines.append("- **交叉验证**：{}".format(a.cross.strip()))
-    lines.append("- **关联模式**：{}".format(a.related.strip()))
-    lines.append("- **连续计数**：{}".format(a.count.strip()))
+        add("交叉验证", a.cross)
+    add("关联模式", a.related)
+    add("连续计数", a.count)
     if a.positive and a.positive.strip():
-        lines.append("- **积极信号**：{}".format(a.positive.strip()))
+        add("积极信号", a.positive)
     if a.note and a.note.strip():
-        lines.append("- **注意**：{}".format(a.note.strip()))
+        add("注意", a.note)
     return lines
+
+
+def _load_memory_instruction_check():
+    import importlib.util
+    import json
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    roots = [here, *list(here.parents)[:6], Path(DEFAULT_TARGET).parent.parent]
+    for key in ("BULUOTUO_PATH_ARCHIVE_ROOT", "BULUOTUO_PATH_DEVTOOLS"):
+        if os.environ.get(key):
+            roots.append(Path(os.path.expanduser(os.environ[key])))
+    declarations = [p / "runtime_paths.json" for p in roots]
+    if os.environ.get("BULUOTUO_RUNTIME_PATHS"):
+        declarations.insert(0, Path(os.path.expanduser(os.environ["BULUOTUO_RUNTIME_PATHS"])))
+    if os.environ.get("DOENGLINGZ_CONFIG_DIR"):
+        cfg = Path(os.path.expanduser(os.environ["DOENGLINGZ_CONFIG_DIR"]))
+        declarations[:0] = [cfg / "doenglingz/runtime_paths.json", cfg / "runtime_paths.json"]
+    for declaration in declarations:
+        try:
+            data = json.loads(declaration.read_text(encoding="utf-8"))
+            roots.extend(Path(os.path.expanduser(data[k])) for k in ("archive_root", "devtools") if data.get(k))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    for root in roots:
+        for relative in ("", "守卫", "scripts", "devtools", "脚本中心/守卫", "脚本中心", "数字分身/devtools", "references/scripts", "references/digital-twin/devtools"):
+            candidate = root / relative / "memory_instruction_check.py"
+            if candidate.is_file():
+                spec = importlib.util.spec_from_file_location("memory_instruction_check", candidate)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    raise ImportError("memory_instruction_check.py 缺失，拒绝目标机器写入")
+
+
+def _check_memory_input(a):
+    names = ("memory.md", "shadow.md", "动态状态快照.md", "00_动态状态快照.md")
+    if not any(str(p).replace("\\", "/").rsplit("/", 1)[-1].casefold() in names
+               for p in (a.target, os.path.realpath(os.path.expanduser(a.target)))):
+        return False
+    try:
+        checker = _load_memory_instruction_check()
+        if not checker.is_target(a.target):
+            return False
+        errors = []
+        for field, value in vars(a).items():
+            if field not in ("target", "dry_run"):
+                findings = checker.check_text(value)
+                if findings:
+                    errors.append(field + ": " + checker.format_findings(findings))
+    except Exception as exc:
+        fail(2, "[拒写] source=machine 检查失败: {}".format(exc))
+    if errors:
+        fail(2, "[拒写] source=machine " + "; ".join(errors))
+    return True
 
 
 def main():
@@ -84,7 +154,8 @@ def main():
     if not (a.date and a.title.strip() and a.type.strip()
             and a.fact.strip() and a.attribution.strip()):
         fail(2, "[拒写] date/title/type/fact/attribution 均不能为空")
-    block_lines = build_block_lines(a)
+    preserve_blocks = _check_memory_input(a)
+    block_lines = build_block_lines(a, preserve_blocks=preserve_blocks)
     block_text = "\n".join(block_lines) + "\n"
     if a.dry_run:
         print("[dry-run] 拟插入块:\n" + block_text)

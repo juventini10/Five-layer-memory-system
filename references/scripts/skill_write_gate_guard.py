@@ -4,6 +4,7 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+# version: v0.17（机器记忆新增文本校验，豁免与留痕不绕过数据层检查）
 # skill_write_gate_guard.py — Skill管辖目录写入门卫（铁律-017物理拦截层）
 # Disease: PAT-014家族新实例（2026-09-20实证）——AI知道要记成长箱，却直接Bash手写
 #   成长箱/drafts/（绕过growth-box Skill）——"用绕过手段记录绕过错误"套娃。
@@ -423,9 +424,56 @@ def marker_fresh(domain):
             pass
     return False
 
+def _load_memory_instruction_check():
+    import importlib.util
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    roots = [here, *list(here.parents)[:6], Path(_MC)]
+    for key in ("BULUOTUO_PATH_ARCHIVE_ROOT", "BULUOTUO_PATH_DEVTOOLS"):
+        if os.environ.get(key):
+            roots.append(Path(os.path.expanduser(os.environ[key])))
+    declarations = [p / "runtime_paths.json" for p in roots]
+    if os.environ.get("BULUOTUO_RUNTIME_PATHS"):
+        declarations.insert(0, Path(os.path.expanduser(os.environ["BULUOTUO_RUNTIME_PATHS"])))
+    if os.environ.get("DOENGLINGZ_CONFIG_DIR"):
+        cfg = Path(os.path.expanduser(os.environ["DOENGLINGZ_CONFIG_DIR"]))
+        declarations[:0] = [cfg / "doenglingz/runtime_paths.json", cfg / "runtime_paths.json"]
+    for declaration in declarations:
+        try:
+            data = json.loads(declaration.read_text(encoding="utf-8"))
+            roots.extend(Path(os.path.expanduser(data[k])) for k in ("archive_root", "devtools") if data.get(k))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    for root in roots:
+        for relative in ("", "守卫", "scripts", "devtools", "脚本中心/守卫", "脚本中心", "数字分身/devtools", "references/scripts", "references/digital-twin/devtools"):
+            candidate = root / relative / "memory_instruction_check.py"
+            if candidate.is_file():
+                spec = importlib.util.spec_from_file_location("memory_instruction_check", candidate)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    raise ImportError("memory_instruction_check.py 缺失，拒绝目标机器写入")
+
+
+def _memory_instruction_error(tool, inp):
+    if tool not in ("Write", "Edit", "MultiEdit"):
+        return None
+    path = inp.get("file_path") or inp.get("path") or ""
+    names = ("memory.md", "shadow.md", "动态状态快照.md", "00_动态状态快照.md")
+    if not any(str(p).replace("\\", "/").rsplit("/", 1)[-1].casefold() in names
+               for p in (path, os.path.realpath(os.path.expanduser(str(path))))):
+        return None
+    try:
+        checker = _load_memory_instruction_check()
+        findings = checker.check_tool_input(tool, inp)
+        if findings:
+            return "source=machine " + checker.format_findings(findings)
+    except Exception as exc:
+        return "source=machine 检查失败: {}".format(exc)
+    return None
+
+
 def main():
-    if os.environ.get("SKILL_GATE_BYPASS") == GUARD_NAME:
-        return  # guard自身写入豁免（防自锁）
     if "--claim-package-lock" in sys.argv:
         sys.exit(_pkg_claim())
     try:
@@ -436,6 +484,14 @@ def main():
         return
     tool, inp = extract_event(obj)
     if tool not in ("Write", "Edit", "Bash", "MultiEdit", "NotebookEdit"):
+        return
+    if not isinstance(inp, dict):
+        return
+    instruction_error = _memory_instruction_error(tool, inp)
+    if instruction_error:
+        print("[memory_instruction_check] 拒写: " + instruction_error, file=sys.stderr)
+        sys.exit(2)
+    if os.environ.get("SKILL_GATE_BYPASS") == GUARD_NAME:
         return
     # v0.10：锁操作命令本身恒放行；release 目睹=清认领账（锁周期闭合）
     _cmd0 = str(inp.get("command", ""))

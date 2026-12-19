@@ -15,7 +15,7 @@ author: 皮叔
 source: self-built  
 upstream: [记忆共享中心]/技能配置/triwich/  
 modifiable: true  
-version: "4.12.40"
+version: "4.12.41"
 cured_snapshot:  
   consumer: clock-loop  
   reference: 技能配置/clock-loop/references/triwich-integration.md  
@@ -196,7 +196,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 ## 📦 生命周期装载表（翻页回执制）
 
-> 设计根:加载粒度=消费粒度;回执=可观测性(能控⇔能观)——没读页就写不出页指纹,伪造=封口对账判红。回执格式:`已读 pages/<页> @<8位指纹>` 落本轮键文件(L1 轮也落此一行)。指纹真源=`pages/manifest.json`(`scripts/make_manifest.py build` 自动重算·⛔手维护;run.sh 常驻对账"表内==声明==重算")。封口时 `triwich_closeout.py` 前置回执闸:缺行/指纹不符→seal 之前判红。
+> 设计根:加载粒度=消费粒度;回执记录所引用的文件版本,不证明模型读过或理解页面。回执格式:`已读 pages/<页> @<8位指纹>` 落本轮键文件(L1 轮也落此一行)。指纹真源=`scripts/make_manifest.py` 的页体算法,`pages/manifest.json` 由 `build` 生成。封口时 `triwich_closeout.py` 前置回执闸复用 `check_manifest`:真实页体/声明/表内值/字节数不一致、页缺失或回执不符→seal 之前判红;检查只读,不通过自动重算掩盖变更。8位指纹用于版本对账,不作来源认证。
 
 | 状态/时机 | 装载 | 回执要求 |
 |:--|:--|:--|

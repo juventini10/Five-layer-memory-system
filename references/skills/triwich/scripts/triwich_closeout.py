@@ -139,9 +139,9 @@ def main():
     else:
         rg = [sys.executable, RECEIPT_GUARD, "--key-file", kf]
         r0 = subprocess.run(rg, capture_output=True, text=True)
-        if r0.returncode == 0 and "RECEIPT:FAIL" not in r0.stdout:
-            vtag = "OK" if "RECEIPT:OK" in r0.stdout else "SKIP-legacy"
-            done.append("回执对账(%s·%s)" % (vtag, note))
+        receipt = re.fullmatch(r"RECEIPT:(OK|SKIP-legacy) [^\r\n]+", r0.stdout.strip())
+        if r0.returncode == 0 and receipt is not None:
+            done.append("回执对账(%s·%s)" % (receipt.group(1), note))
         else:
             fail("回执对账", done, "键文件 %s ｜%s" % (kf, (r0.stderr or r0.stdout)[:220]))
 
