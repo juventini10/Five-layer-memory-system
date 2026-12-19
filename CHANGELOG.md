@@ -33,11 +33,29 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.38 (GitHub release v2.2.38 · 2026-12-12 · tag v2.2.38 · asset Buluotuo-AllPlatform-V2.2.38.zip（11,390,450 B · sha256 375f49771f9451cb99479ff7ad6322e8446571a91b4825be872501ec04f31d81）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.40 (GitHub release v2.2.40 · 2026-12-18 · tag v2.2.40 · asset Buluotuo-AllPlatform-V2.2.40.zip（11,697,750 B · sha256 f416d06a6e72660b331377f9c3b9cded01732ef0ab5a0c913583f999250ca3cd）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.2.41] — 2026-12-19
+
+### 修复
+
+- 三明智封口只读复核真实页体、声明、清单、字节数与页完整性；页面变更、删除、损坏清单及空或矛盾回执均在 seal 前拒绝。安装后的重算仍保留，运行时检查不自动修平漂移。
+- 机器写入 MEMORY、动态状态快照与 SHADOW 时，新增指令型文本在现有写入口拒绝；原话引用按数据保留，调用方自称用户不豁免。此轻量检查不作来源认证，不覆盖任意 Bash 间接写入或无钩子宿主。
+
+### 改进
+
+- 盲审清单补完成边界与独立交接契约；平台能力矩阵由原生成器派生强校验边界和残留暴露，不把能力声明当运行证明。
+- 发布后核验同步检查默认分支真实随包代码与简介；首页指向最新 Release，不再以标题数字代替发布态。
+- 安装说明、回滚工具、验证报告模板与版本登记同步为 2.2.41；安装开屏更新说明保留原内容，仅同步版本数字。
 
 ## [2.2.40] — 2026-12-17
 
-### 修复（2026-12-17 · Antigravity 对话标题命名三层收口 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 发布（2026-12-18 · 2.2.40 对外发布封口）
+
+- **已发布（2026-12-18 23:14 +0800）**：LAST-PUBLISHED 由 2.2.38 上移为 **2.2.40**；GitHub 载体仓 `Five-layer-memory-system` 新建分支 `release/2.2.40` 指向 `9c911cd`（切包链第五腿已证 载体 git 树 ≡ zip 逐件哈希），打 annotated tag **v2.2.40**（tag object `8a9cdb0`），Release 资产 `Buluotuo-AllPlatform-V2.2.40.zip`（1577 件 · 11,697,750 B · sha256 `f416d06a6e72660b331377f9c3b9cded01732ef0ab5a0c913583f999250ca3cd`）与对应 `.sha256`（99 B）；GitHub 侧资产摘要（API `digest`）≡ 本地 zip ≡ `release-manifest-V2.2.40.json` ≡ `.sha256` 四账一致。发布判据面=解包 zip：17 段复钉全绿（🔴0·闸③包身份全程未变）＋十五域自检 14✅/1🟡（发版龄提示）＋ci-matrix run 50322018170 与 win-fallback-4tests run 50322024943 均 completed/success（sha `3d80be8`）。G 路径闭环报告=`工作日志/验收记录/发布包闭环_G_2.2.40-f416d06a_2335.md`。
+- **段头注记同批剥离（封口动作另一半）**：本包 [2.2.40]/[2.2.39] 段内 13 处 「未发布（锚行仍 2.2.38）」段头注随锚行上移一并删除。依据=锚行已 ≡ GitHub 实况，保留即 `content-gate.py` 判据 `version-changelog-stale-mark` 所指「号已发布而段头仍带未发布注」的账实误导形态。回滚点=`记忆琥珀/发布封口-2.2.40-20261218/CHANGELOG.md.pre`。
+
+### 修复（2026-12-17 · Antigravity 对话标题命名三层收口）
 
 - **用户手改标题保护闸门（A/B/C）**：`antigravity_title_namer.py` 三分档——已是本产线形状 → `already-named-hook`；老会话续用（判据＝宿主 `state.summary` 的首轮原话与本轮 prompt 不同源）→ `resumed-skip`；两者均零改动交还用户标题，只有真首轮才夺回宿主自动摘要标题（`named`）。旧令牌 `user-title-exists`（"只要有标题就不动"，会漏掉宿主自动标题）已在运行态面清零。selftest 8/8：第 6 例＝用户手改标题的续用会话存活，第 7 例＝宿主预填同名 summary 的真首轮仍正常改名。
 - **命名腿移出首屏阻塞墙（D）**：`antigravity_hook_adapter.py` v1.53 起把命名器改为 detached 起跑（posix `start_new_session` / Windows `DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP`），不再占 PreInvocation 的并发 barrier——barrier 收集口径是 `max(子进程)`，命名腿不产出注入内容却能在 LS 冷调时把首屏墙拉到 11s+。结论落 `agy_title_results/` 结果台账（原子 temp+rename，conv id 白名单 `^[A-Za-z0-9_-]{1,64}$` 防路径注入），下一轮整目录改名认领并回显进 `stats`。实测：假 LS `GetConversation` 强制 sleep 6s 时首轮墙 571ms/1080ms，台账 `ms=6025 reason=named` 于下一轮显形、标题写入成功（"不等但回报"）。判据源：592 轮 `agy_hook_adapter.jsonl` 里命名腿 critical-path 命中 0 次。
@@ -47,7 +65,7 @@
 - **遗留（本批未做）**：运行态件尚未回写 git 源树（`~/Five-layer-memory-system` 仍在 release/2.2.38 线，2.2.39 增量亦未并入）；tag/push/发布待 Loop 通过＋用户明确授权后执行。归属与实测台账见 `自定义层/待完成工作/2026-12-17-Antigravity标题命名C路线-派单卡.md`（用户 18:30 拍板「1、c；2、40」，20:20 令「进包编40版本」）。
   - **更正（2026-12-18 补·⛔改写上行历史原文）**：上条"尚未回写 git 源树"已过期——源树于 12-17 21:33 回写至 2.2.40（提交 `708076e`+`4fe3abe`，git 树≡zip 1577 件逐件 sha256 且执行位差 0）。"未 push／未打 tag／发布待授权"三段仍为真实现状。
 
-### 修复（2026-12-18 · 2.2.40 Loop K2 根治：页指纹跨机投影 → 用户机自检假红＋翻页回执锁失去校验力 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-18 · 2.2.40 Loop K2 根治：页指纹跨机投影 → 用户机自检假红＋翻页回执锁失去校验力）
 
 - **病根**：Skill 页指纹（页 frontmatter 声明位 + `pages/manifest.json` 表内值）是**字节派生物**，算在作者机上，而页体到用户机路上被改过两次——①投影脱敏把作者绝对路径换成 `[记忆共享中心]`，②安装器填占位符换成用户机真实路径。机械取证：包面 `make_manifest.py check` 4/4 页漂移（如 `p-mechanism.md frontmatter=70dc2fb0 重算=3f7c144a`），源面同命令 **MANIFEST:OK 三方一致** ⇒ 漂移由投影链引入，非源侧带病。与 K6 同族（装机态派生件⛔跨机投影）。
 - **影响分层如实**：随包消费件 `page_receipt_guard.py` 只比对"页声明位 ↔ manifest 表内值"，两侧同为投影旧值 ⇒ **今天不让用户吃红**（非恒红缺陷）。真正失效的是两件事：①用户或端 AI 跑 Skill 自带 `make_manifest.py check` 得到**假红尺**（该 Skill 的自检在装机态永远不绿）；②"没读页就写不出指纹"的回执锁不再校验真实字节——用户机改页体、或指纹与页面对不上，都不翻红，可观测性名存实亡。
@@ -62,7 +80,7 @@
 - **回滚点（E1 批）**：`记忆琥珀/k2e1-派生件误判根治-20261218/`（`install_scripts.py.pre-e1fix` md5 `15295e02…`、`step6-skill-install.md.pre-e1fix`）。
 
 
-### 修复（2026-12-18 · 2.2.40 Loop K7：Windows 落盘换行翻译根治——装机面字节确定性 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-18 · 2.2.40 Loop K7：Windows 落盘换行翻译根治——装机面字节确定性）
 
 - **谁抓到的**：Windows 真机 CI 腿当场判红（run `50203975939` / job `win-full` / 分支 `candidate/2.2.40-424e7ce5`），红句＝「K2 E1 真机红：零改动二次装被判成本机改动（派生件误判·损失清单撒谎）」。Mac 侧同一份码全绿（⑩ 四条断言＋E1 三断言全过）＝典型「开发态测绿≠交付态绿」。
 - **病根**：`install_scripts.py` 的文本落盘全部走 `open(p, "w", encoding="utf-8")`，未锁换行语义。Windows 文本模式会把内存里的 `\n` 翻译成 `\r\n` 写盘 ⇒ **落盘字节 ≠ 包内字节**；而"本机改动"判定、hooks/脚本中心三态、`_sha8` 指纹族清一色是**字节尺**，于是每位 Windows 用户从第二次安装起整树被判为"你的改动将被覆盖"。真机读数：首装 `(82, 0, 0)` → 二次装 `(82, 0, 82)` ＋82 份备份；同码 Mac 为 `(5, 77, 0)`。
@@ -74,7 +92,7 @@
 - **回滚点**：`记忆琥珀/newline-parity-20261218/install_scripts.py`（改前原件，sha256 前 16 位 `e9989788c98591c0`）。
 - **真机待复**：重切后 `win-full` 必复绿，并在 `ci-matrix.yml` 补「落盘文本件不含 `\r\n`」的真机断言腿。
 
-### 修复（2026-12-18 · 2.2.40 Loop K7b：Windows 台账键位分叉根治——跨轮比对的键只允许一种形态 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-18 · 2.2.40 Loop K7b：Windows 台账键位分叉根治——跨轮比对的键只允许一种形态）
 
 - **谁抓到的**：K7 重切后的 `win-full` 再次当场判红（run `50210604418` / job `win-full` / 分支 `candidate/2.2.40-6bd0d51d`），红句同族＝「K2 E1 真机红：零改动二次装被判成本机改动」，但读数已从 `(82, 0, 82)` 收敛到 **`(5, 77, 5)`**——换行翻译这一类确实根治了（82→5），剩下的 5 件是**另一个病**：装机态重算的派生件在 Windows 上依旧进不了豁免。Mac 侧同码 `(5, 77, 0)` 全绿，⑩/⑪ 两腿都测不出。
 - **病根（键位，不是字节）**：`deploy_skills` 的键走 `rp = os.path.normpath(os.path.join(name, rel, fn))`——Windows 产出 `triwich\pages\p.md`；而派生件台账 `_dir_file_md5s` 的键显式 `.replace(os.sep, "/")` 产出 `triwich/pages/p.md`，`LEDGER_PROTECT` 也是 `/` 字面量。**两种键约定共存 ⇒ 任何跨约定比对结构上永不成立**：`derived.get(rp)` 恒 None（豁免失效＝虚假损失清单＋白刷备份），`rp in LEDGER_PROTECT` 恒 False（**用户运行台账 `triwich/references/decision-room.md` 的保护形同虚设＝可被静默覆盖**）。同一文件的 hooks/脚本中心三态基线（`hook_fingerprints.json` / `deploy_fingerprints.json`）同样混用两种约定，属同类风险面。
@@ -86,7 +104,7 @@
 - **取证**：Mac 沙箱 `_relkey`/`_rekey_ledger` 单元三条全过；双装回归 `(82,0,0)` → `(5,77,0)`、损失清单不落盘、台账键全为 `/`；`three_way_gate.py` ①-⑫ 全腿绿（除 ①zip 因包面已改、待重切——正是该闸该红）。
 - **回滚点**：`记忆琥珀/key-parity-20261218/`（`install_scripts.py` 改前原件 sha256 前 16 位 `7b44128b52b2a881`、`three_way_gate.py`、`CHANGELOG.md`）。
 
-### 修复（2026-12-18 · 2.2.40 Loop G 路径悬空承诺根治——投影裁剪要删的是「承诺面」不只是「执行面」 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-18 · 2.2.40 Loop G 路径悬空承诺根治——投影裁剪要删的是「承诺面」不只是「执行面」）
 
 - **谁抓到的**：2.2.40 终切（`22457942…`）复钉后，子 Agent 独立审查对包内 `references/skills/clock-loop/SKILL.md` 逐句读用户视角。该审查的一条红色结论本身是误报（起因＝我给审查的提示语把「Look（录刻视频 Skill）」错写成"Loop capability 不得到达终端用户"，与用户原始指令不符——用户从未要求停止随包分发 clock-loop，2.2.38 已发布版即含该 Skill 同批 58 件，实测本包该目录零 `Look/录刻` 字样）。但同一轮逐句读抓到了**真缺陷**：G 路径（发布包闭环检查）的细则段已被裁剪，而 SKILL.md 其余位置仍以「可用路径」身份对外宣告它。
 - **病根（承诺面 vs 执行面）**：既有裁剪规则 R4/R9/R13/R14 删的是 G 的**执行段·触发行·指针行**，漏掉**指路牌、铁律声明、阶段说明、路径枚举、依赖登记**这五类"承诺形态"。装机用户读到「检查发布包」仍会照说，而包内已无该路径细则 ⇒ **悬空承诺**（≈ 不可达承诺族）。更深一层＝守卫无牙：残留守卫的关键词清单只盯执行段字面，对承诺形态全盲，于是"裁剪 9/9 生效＋守卫仍绿"与"包内继续邀请用户说已删除的话"可以同时成立。
@@ -98,12 +116,12 @@
 
 ## [2.2.39] — 2026-12-12
 
-### 同步（2026-12-14 · 引用台账闭环与 6 端触发采集同步·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 同步（2026-12-14 · 引用台账闭环与 6 端触发采集同步）
 
 - **知识库引用闭环随包同步**：`mirror-manifest.json` 新增 `scripts-promote-card-citations`（映射 `scripts/知识联邦引擎/scripts/promote_card_citations.py` v1.2，按 `has_write_tool` / `sess8` / 本会话中继 `seal8` 做严格会话同一性产出绑定，无证事件入 `.citation_candidate_events.jsonl` 显形），同步 `record_card_trigger.py`（`scripts/`、`hooks/`、`digital-twin/devtools/` 三副本，`--host` 显式区分 6 端、采集 `syslog_seals`、支持多轮无证补升有证并内联触发 `promote_card_citations.py`）、`scan_citation_candidates.py`、`_hermes_transcript_adapter.py` 与 `systemlog_watch.sh`（守望兜底同步调用 `--skip-scan-citations --date`）。
 - **6 端触发采集与守卫对齐**：`adapters/antigravity/`（`antigravity_hook_adapter.py` v1.3 补充 `PLANNER_RESPONSE.tool_calls` 转换、`capability.yaml` 登记 Stop 12-hook + `record_card_trigger.py`）、`adapters/zcode/`（`zcode_config_guard.py` 3 副本升级至 BASELINE 33，`setup.sh`/`setup.ps1`/`capability.yaml` 接入 `--host zcode`）、`adapters/qoderdesktop/capability.yaml`（`--host qoderdesktop`）、`adapters/qwen/capability.yaml`（`--host qwen`）、`adapters/traecn/setup.sh` + `capability.yaml`（`--host traecn`）、`adapters/hermes/plugins/route-audit-hook/__init__.py`（`--host hermes`）。
 
-### 修复（fix_reds 两红立即修·源侧增量·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（fix_reds 两红立即修·源侧增量）
 
 - **public `antigravity-setup` 两层根因（2026-11-28 起持续红·CI run `48979356764` 18 job 全绿实证）**：①`doenglingz_skill_onduty_tier_promote` `_skill_roots` 分隔符 `split(":")`→`split(os.pathsep)`——Windows 盘符冒号把 `SKILL_ROOTS_EXTRA` 路径切碎（runner TEMP(C:)/工作区(D:) 跨盘）⇒ promote 判 undeclared ⇒ adapter selftest :957 红（macOS 路径无冒号=假阴性）；②`adapters/antigravity/setup.ps1` 哈希读回改纯 .NET SHA256——pwsh7→python→powershell5.1 委派链继承 pwsh 的 PSModulePath（不含 System32 5.1 模块目录）⇒ `Get-FileHash` 不识别 ⇒ 主链安装红。
 - **release_preflight D6/D8/D13 存量红清零**：D6 腿C=INSTALL overlay 示例文件名占位化（`foo_guard.py` 假引用）·腿D=`review_ingest` v1.0 登记 mirror-manifest 投影入包（无主副本根治·drift_check_remind 回写命令落位）；D8=布局契约 `--rebaseline` 机械重算（基线 10 条+新落点 6 条·备份记忆琥珀）；D13=T3 用户面相对化 142 处（`过期: 绝对日期`→`安装日+Nd`·N=同行 TTL 提取·零语义重构）+T4 真源例行复审刷戳 2 处（条文零变更）。
@@ -122,7 +140,7 @@
 - **概念蒸馏月检拆四态·全新装机第一天不再误报超期＋卫生断言分档定案（2026-12-17·Qoder Desktop·用户裁定「这两件事按符合运营做优先级处理，目的就是让安装包能够给用户正常安装、正常使用，不要有问题」）**：承上条遗留开口项，两件一并定案。①**行为改动（随包）**：`references/hooks/distillation_scheduler.py` 探针 `check_concept_pipeline_due()` 升为四态 `check_concept_pipeline_state()`（旧三值壳保留，语义只住新函数，⛔第二本账）——`guide`（状态文件不存在／`last_batch_date` 为空＝第一批没跑过→🟢引导态，进「近日到期」区，⛔进逾期表）／`due`（≥31 天→🔴）／`blind`（路径未声明／JSON 不可读／日期格式异常→🔴显形，⛔静默）／`ok`（零噪音）。病根＝「缺失＝到期」是作者机口径（没跑过＝异常），对全新装机用户则是正常态，第一天第一屏挂一条读不懂的红色超期＝问题本身。同步去作者黑话：用户屏项名「🧲 概念管道月检」→「🧲 概念蒸馏月检」，特注串改「概念蒸馏月检特注」并新增🟢「概念蒸馏首批引导」分支；顺带修待做清单条件说明跳号（固定 7/8/9 → `_note_no` 计数器连号，全新装机不再出现 6. 之后直接 9.）。验证＝调度器 `--self-test` **12/12＋E1＋变异 1**（C3 由旧「缺失→due=True」重钉为 `due=False 引导态`，C6 空日期、C7 路径未声明两例新增）rc=0；作者侧核验件 `verify_concept_pipeline_alert.py` 同轮改键名（NOTE_KEY/BROKEN_KEY）并补 T7「🟢首批引导不算告警」＝**7/7**；全新装机仿真（隔离 HOME＋空状态文件直读随包真副本）实测第一屏 `✅ 无逾期` ＋🟢引导行 ＋连号说明条。②**卫生断言分档采纳定案**：撤销上条遗留的「.DS_Store 判红降 ℹ️」待裁状态，采纳——生成源已实测定位为本机 Finder 打开 `发布库` 窗口（`osascript ... every window` 实读），属 macOS 访问行为而非包内脚本；出货面实测 2.2.38／2.2.39 两份 zip 的 `.DS_Store` 条目均 **0**（归档写入侧 `ARCHIVE_EXCLUDE_NAMES` 物理拦下），故「不可能出货的残料」不再占用红讯。③开屏句随之收窄回 31 天口径（行为变了，描述必须跟着变），该退役字面进守卫 `opening_notes_range_check.py` `HIST_FORMS` 第 12 钉，v1.3→**v1.4**（sha8 77b72467）：`--self-test` 19/19、生产树 GREEN rc=0（12 条钉逐查）、活体负例＝临时 pkg-dir 注回退役字面→P11 红点名该串。登记面同步＝manifest v1.4／守卫规范 §四 v1.2.375／家族实例 v1.1.72／脚本看板 v1.261。出包动作仍未做（按用户闸序，Loop 未起跑，12-13 的 zip 不算候选包）。回滚点＝`git show be440552f~1:个人AI档案/脚本中心/记忆蒸馏/distillation_scheduler.py`（改动前源码）＋守卫件单点 revert。
 
 
-### 修复（2026-12-17 · 包根改名收口＋待办落地闸结构记录面根治·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-17 · 包根改名收口＋待办落地闸结构记录面根治）
 
 - **包根改名「全平台→多平台」（提交 `b339acb8e`，收口 `2d98b009b`）**：包根目录名改为 `布洛陀-多平台安装包`，1743 件随目录整体迁移＋78 处源侧承重引用（脚本中心／守卫线名判据／各端安装发布链默认路径）逐件双源核对后随动。**对用户可见的唯一变化＝下载文件名**：归档名由包根派生（`generate_release.py:429` `zip_name = basename(PKG_ROOT)-V<version>.zip`），故发布产物从 `布洛陀-全平台安装包-V*.zip` 变为 `布洛陀-多平台安装包-V*.zip`；包内功能、安装命令、数据落点零变化。同批收口两处改名撞出的真缺陷：①产物名旧硬编码去除（改走包根派生单源）；②装机同名冲突闸排除 OS 残料（`.DS_Store`/`Thumbs.db`/`desktop.ini` 由系统随时重生，拿它判「滞后副本」会把安装整段中止）——夹具 `test_conflict_gate_osmeta.py` 四面 4/4（真内容冲突仍必红必中止／残料不判冲突／残料不落用户件／排除集掏空当场变红证其确有消费者）。英文名 `Buluotuo-AllPlatform` 与 INSTALL 话术本轮按用户令冻结未动。回滚点＝`记忆琥珀/包名迁移-全平台转多平台-20261217/`（改名前全树清单）＋`git revert b339acb8e 2d98b009b`。
 - **童灵注入器 v1.52→v1.53：月拍派发段按「有无到期项」分层显形（`references/{scripts,hooks,digital-twin/devtools}/doenglingz_inject_prompt.py`，真源=作者侧 `脚本中心/分身/`）**：现象＝每次对话注入都刷「ℹ️ 月拍射程尺=…」＋「本周期无到期未落账项」＋「收口必跑 `--seal-check` 并 relay `SEAL:` 行」三件，用户 2026-12-17 质证「几个对话里回复都带这个东西」。根因＝派发清单本身取自 `seal_audit()`，与收口必跑的那把尺**同源**，每轮再跑一次是同一把尺量两次——只产噪音，不产独立性；而噪音每轮被 relay 进回复，把「账面无欠账」这种本该安静的状态摊成显性负担。处置＝呈现分层，⛔削牙：①无到期项且非月初 → 只留一行「本周期账面无欠账（≠蒸馏都做完了）」，义务段与尺子行不派发；②有到期项 → 尺子行／逐项清单／「全部做完义务」段原样全量（2026-12-02「做完即宣布完成」病根的拦截面零弱化）；③每月 1 号（清单多在当日生成、误报高风险日）即便账面空也仍派发「月初复核」＋义务段；④降级告警（蒸馏中心不可读／类型册回落／seal_audit 异常）保持每轮显形，不受本次去噪影响。回归＝新纯函数冒烟 `_smoke_denoise()` 四腿入 `--selfcheck`，含**变异自证**（源码里摘掉两处提前 return＝旧「义务常发」形态，断言必抓住；夹具首轮即因 days 位形态写错被判红，证腿有效）。实跑读数：作者侧与包内副本 `--selfcheck` 均三件冒烟全绿（含 `[去噪 冒烟] ✅`），包内件对 `--prompt 启动童灵` 现形文本核对＝尺子行 0 次／义务段 0 次／「账面无欠账」1 行；`todo_landing_check.py` rc=0（承诺面 42／在位 35／登记 7／无实物 0）、`pkg_cleanliness_check` PASS、隐私门禁 RED=0。⚠️本轮另撞出一处自造污染：在包根目录内直跑包内脚本会让脚本按占位路径在包面写出 `logs/runtime/*.log` 与 `logs/prompts_hook.jsonl`（卫生尺当场判红），已 trash 回收并设复活观察窗——验证包内件须换到包外 cwd。共脚本影响六端注入面（同一真源，各端同享去噪）。回滚点＝`git revert fda42ee8b` ＋ 三条 manifest 条目重投影。
@@ -136,32 +154,32 @@
 
 - **联邦检索引擎 v0.3.31（COMBO1 工程债清偿·任务卡《联邦检索卡种挤占与宏观效用》§五）**：纯向量补偿收窄（仅 Skill 源保 3.0、其余源统一 1.5）、AILIB 入库排除 2 个非卡台账文件、pool_books 硬插按桶分档（写作/文案 6 席、非写作桶 2 席）、方法/学习桶首源去停用 NOTES 改 CONCEPT+AILIB+POOL；缓存 schema 11→12 自动重建。生产验收：gate0 精确集 16/21·NDCG 0.643、模糊集 9/15、Eval24 23/24、五副本指纹守卫 5/5；回滚点=`记忆琥珀/联邦检索COMBO1落地-20261213/`。
 
-### 修复（2026-12-17 · 2.2.39 Loop K1：写入门卫真机 Windows 自测红根治 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-17 · 2.2.39 Loop K1：写入门卫真机 Windows 自测红根治）
 
 - **`skill_write_gate_guard.py` v0.13→v0.15（源侧 `脚本中心/守卫/`，投影三面 `references/hooks`+`references/scripts`+`references/digital-twin/devtools`）**：病根＝`--selftest` 的 P7c 夹具把「`LOGS` ≠ `logs`」这条 **POSIX 大小写敏感语义**写成了跨平台通用期望。真机 Windows（CI run `50035901851`／job `154245325412`）唯一红 39/40——折叠平台上二者是同一物理目录，落进豁免子树返回放行才是正确语义，原断言等于验收"误拦"。改：期望按 `os.path.normcase` 语义分支（折叠→放／恒定→拦，两侧各自唯一，⛔"或"兜底）。
 - **补有牙负例 W9/P7d**：W9（ntpath 模拟·大小写变异管辖根 `.WORKBUDDY\hooks\` → 拦）、P7d（真实夹具 `WORKBUDDY`↔`workbuddy` 按折叠与否分支）。牙齿探针实测——强制折叠变异 ⇒ P7c+P7d 红；摘掉 `normcase` 变异 ⇒ 仅 W9 红（其余 41 条不受扰）⇒ 新钉非恒真。首版候选「`脚本中心/SEARCH_KB.PY` 恒拦」探针证伪（中文目录名摘掉 normcase 照样绿＝构造性绿）已撤销。
 - **对用户的影响边界（如实）**：`--selftest` 不在装机链与 `verify.sh` 判定面内，Windows 端运行态行为零变更（其余 39 条真机全绿，含 W1-W6 与 N15 穿越族）；红只在用户手动跑自测时显形为 39/40。Mac 侧复跑 **42/42 rc=0**（三份包内实体各自跑·该读数为 v0.15 态，v0.16 起为 44/44，见下条）。
 - **v0.15→v0.16 追加根治：自测沙盒外溢（同日起第二层，K1 至此才算闭环）**：第 8 切真机 Windows（CI run `50046373064`）实测**同一份字节的两份包内副本一绿一红**——`references\hooks` rc=0、`references\scripts` rc=1（`41/42`），唯一红 `W3 Write 直写 <记忆中心>\脚本中心\（core）→ 拦`。病根＝`--selftest` 的 Win 模拟组用假绝对根 `C:\Users\u\.cache\skill_gate\` 拼留痕落点，而 `ntpath.join(tmp, "C:\\...")` 见绝对盘符会**丢弃 tmp 前缀**⇒ 留痕文件写在真实盘（沙盒外）；第一份副本跑完在盘上留下 `core.active`，第二份副本读到 TTL 内的新鲜标记 ⇒ 走「留痕放行」分支＝W3 由「拦」翻「放」。机械对照取证：`ntpath.join(tmp,"C:\\Users\\u\\.cache\\skill_gate")` → `C:\Users\u\.cache\skill_gate`（不在 tmp 下），`posixpath.join` 同参 → 拼成沙盒内字面名——**故 Mac 侧 42/42 是宿主假绿，只有真机 Windows 显形**。改＝留痕根改相对形状（两侧都落 `cwd`＝tmp 沙盒内）＋留痕落点改用真宿主 `os.path` 拼；新增容器腿 **W10**（留痕根解析后必须仍在沙盒内）＋ **MUT3** 变异负例（把留痕根指向沙盒外 ⇒ W10 同判据当场翻红，证该腿非恒真）。⛔动运行态判据——本轮红是仪器沙盒，拦截面零改动。Mac 复跑三份包内实体各自 **44/44 rc=0**；同字节双副本真机同 job 复验由 Win CI 腿承担。回滚点＝`记忆琥珀/守卫真机泄漏根治-20261217/skill_write_gate_guard.py.改前`（sha256 前12 `efdce5e97935`，cmp 一致）。
 
-### 修复（2026-12-17 · 2.2.39 Loop K4/G4 根治：出包执行位＋面板假缺 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-17 · 2.2.39 Loop K4/G4 根治：出包执行位＋面板假缺）
 
 - **`.sh` 出包统一置执行位（打包链 `generate_release.py`，非包面件）**：病根＝包树 142 件常规 `.sh` 里 32 件 0644／6 件 0600／9 件 0711（其余 95 件 0755），`zf.write` 原样带出树模式，**绕过安装器直接取包件**的用户 `./x.sh` 必 `Permission denied`。修＝打包唯一出口处按后缀归一 `0755`（软链件不干预，⛔不改树侧模式以免源↔镜像来回拉锯）。验收实测：产物 zip 内 136 条 `.sh` 条目（树 142 − 6 件登记不随包）权限位**全 0755**、非执行位条目 0。
 - **健康面板 dsh 探针假缺根治（`platform_adaptation_check.py`，随包 4 副本）**：病根＝`DSH_PLUGIN` 是作者侧 devtool 装载位（`~/开发/buluotuo-dsh/plugin/index.js`），端用户机本就不存在，旧逻辑"读不出"一律 `[BROKEN]` 报缺 ⇒ 面板长期显示一条用户侧无法消解的假缺。修＝两态分开：**文件不存在＝未装载 → `[N/A]` 显形不计缺（rc 0）**；文件存在却读不出＝真缺（镜像被清理场景）→ 仍走 `report_source_missing` 报警牙保留。
 
-### 修复（2026-12-17 · 2.2.39 Loop K3 根治：包内注释死指针＋出包链新增⑧指针闭合腿 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-17 · 2.2.39 Loop K3 根治：包内注释死指针＋出包链新增⑧指针闭合腿）
 
 - **`package_lock.sh:3` 注释死指针**：原文「协议详见同目录 PACKAGE-LOCK.md」，而 `PACKAGE-LOCK.md` 在 `distribution-exclude.json` 三条登记**有意不随包**（reason=发布前分层隐私审计同类·作者侧工程档案）。用户照注释找文件必然找不到——注释级死引用随包出厂。改＝协议要点自足于脚本头（acquire→编辑+自验→commit→release），并**明写**该文档属作者侧、不随包（包内无此件＝设计如此，非缺失）。
 - **`three_way_gate.py` 新增 ⑧ 包内指针闭合腿（根治到"类"而不是"这一行"）**：判据＝随包件的祈使句指针（`详见/参见/按/依照/见`＋同目录＋`X.ext`）⛔不得指向 `distribution-exclude` 已登记排除的作者侧文档。三闸防恒红：只认动词邻接（散文提及放行）／路径感知（同目录兄弟件·同名件在包内任一形态即视为在位）／`CHANGELOG.md`+`README.md` 记账豁免（记账≠指引）。⛔不做通用引用图分析——实测包内 258 处「见 X」形态里绝大多数指向**装机时才生成**的用户件（`SOUL.md`/`core-soul.md`/`slices/manifest.json`），通用尺必恒红＝125 文件齐红式误伤。
 - **牙测双向实证（本轮真跑）**：夹具 5/5 rc=0（正例必红·兄弟件必放·历史账必放·未登记名必放·散文必放）；**活体负例**拿第 6 切 zip（含改前注释）跑 ⇒ `failures=1 · package_lock.sh:3 → PACKAGE-LOCK.md` 点名命中；**活体正例**拿修后包面跑 ⇒ 包树 323 处／产物 zip 296 处祈使引用，死指针 0、⛔无误红。证据 `工作日志/验收记录/K3_包内指针腿牙测_20261217.md`。
 - **对用户的影响边界（如实）**：包面仅 `package_lock.sh` 头部注释两行变化，无行为变更；⑧ 腿在出包链（作者侧 `three_way_gate.py`）生效，不进 zip、不影响端上运行态。
 
-### 改进（2026-12-17 · 2.2.39 第 9 切起随包：Antigravity 端会话标题自动命名 v1.0→v1.1 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 改进（2026-12-17 · 2.2.39 第 9 切起随包：Antigravity 端会话标题自动命名 v1.0→v1.1）
 
 - **`adapters/antigravity/hooks/antigravity_title_namer.py` v1.1（源侧提交 `e74c36a5f`，作者＝Antigravity 端窗口）**：本切首次携带该件新形态（前八切 zip 为 v1.0 旧字节）。内容＝hub 地址发现、**用户手改标题三分档闸门**（用户在界面上改过的标题不被自动命名覆盖，判据夹具见该件 `_selftest()`）、命名理由入日志、单次 HTTP 调用超时收敛（`_ls_post` 默认 15s）；命名走公共原语 `session_title_utils.make_title`，按 `YYMMDD | 类型 | 主题` 写 `annotations.title`。**失败面（如实）**：无 `ANTIGRAVITY_LS_ADDRESS`/`ANTIGRAVITY_CSRF_TOKEN` 或服务不可达 ⇒ fail-open 静默返回 0，不阻塞对话；非 Antigravity 端零影响（该件只由 `adapters/antigravity/` 钩子链调用）。**本切验收实测（Qoder Desktop·对 zip 内实体而非树）**：抽出件 `python3 -m py_compile` 四件全过，`antigravity_title_namer.py --selftest` **7/7 rc=0**。**⚠️ 该端遗留（挂该端工单，⛔计入本包缺陷）**：钩子以 `pool.submit(..., timeout=18)` 并发跑命名子进程，18s 墙是否构成用户可感等待由该端 592 轮实测继续追踪；命名逻辑下沉真源亦属该端待办。
 
 
 
-### 修复（2026-12-17 · 2.2.39 Loop K6 根治：在册 Stop 钩子判一个装机态根本不存在的目录→新用户第一天起恒红 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+### 修复（2026-12-17 · 2.2.39 Loop K6 根治：在册 Stop 钩子判一个装机态根本不存在的目录→新用户第一天起恒红）
 
 - **病根（四层·逐层实测定位）**：①`references/hooks/spec_gate_stophook.sh` 在 `adapters/qoderdesktop/capability.yaml:112,136-138` 在册为 Stop 钩，但它判的目标 `$MC/记忆蓝图/03_开发规范/Skill架构规范` **安装器从不投**（`install_scripts.py` 的蓝图投递只含 `04_系统文件设计/` 两件）⇒ 绿标缺失即跑闸 → 内核不存在判红 → 红不写绿标 → **新用户每次 Stop 都吃 🔴**；②红讯指挥用户跑 `spec_gate.py --write-manifest` 自救，而该命令依赖同目录 `CHANGELOG.md`（判据 10），当时同样不在包内 ⇒ 承诺不可达；③钩子跑 `--check` 时不传 `--root`，靠闸件 `DEFAULT_ROOT` 兜底——MC 经 `runtime_paths` 解析时两者不同源（作者机恰好相同＝假阴性）；④`mirror-manifest.json` 曾把 `pages/manifest.json`（页体 sha256 指纹）随包投影，而指纹属**装机态派生件**——deident 改页字节 ⇒ 作者侧指纹在用户机恒红。
 - **修法（四件·源侧提交 `6fa4e06f9`）**：①`spec_gate_stophook.sh` v0.0→**v0.1**——`$SPEC`/`$GATE` 缺失即 `exit 0`（放在 `mkdir $HOME/.cache` 之前，⛔无判定对象时仍在用户目录留痕），`--check` 显式传 `--root "$SPEC"`，manifest 缺失时本机 `--write-manifest` 自愈一次（在位则⛔重算，防每次 Stop 重写用户目录）；②`spec_gate_stophook.ps1` 同批补三件对等逻辑（Windows 侧⛔漏腿）；③`generate_release.py` 删除 `MB_SRC_ALIAS` 的 `Skill架构规范/references/CHANGELOG.md` 投影（该形态正是包内固化闸判据 9 明令禁止的），改为镜像直接投根位 `CHANGELOG.md`（manifest 新条目 `templates-blueprint-03-skill-arch-changelog-md`，脱敏后私人称呼 0 处）；④种子内核三处 `references/CHANGELOG.md` 指针改 `CHANGELOG.md`，「配套规范」段的发布流程行改明写「不随包分发」——同时消掉 ⑧ 指针闭合腿的一处命中。

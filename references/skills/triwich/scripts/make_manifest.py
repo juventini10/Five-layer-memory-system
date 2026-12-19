@@ -38,9 +38,13 @@ def body_of(text):
         return text  # 无 frontmatter：全文即页体
     return "".join(lines[idx[1] + 1:])
 
+def fingerprint_text(text):
+    return hashlib.sha256(body_of(text).encode("utf-8")).hexdigest()[:8]
+
+
 def fingerprint(path):
-    with open(path, encoding="utf-8") as f:
-        return hashlib.sha256(body_of(f.read()).encode("utf-8")).hexdigest()[:8]
+    with open(path, encoding="utf-8", newline="") as f:
+        return fingerprint_text(f.read())
 
 def declared_fp(path):
     m = re.search(r"^page_fingerprint:\s*([0-9a-f]{8})\s*$",
@@ -65,6 +69,62 @@ def semantic_blob(manifest):
     否则每轮同步都重写派生文件，git 发布面永远脏，「净0件」对齐信号失效。"""
     return json.dumps({k: v for k, v in manifest.items() if k != "generated_at"},
                       ensure_ascii=False, sort_keys=True)
+
+
+def check_manifest(root):
+    root = os.path.realpath(root)
+    mf_path = os.path.join(root, "pages", "manifest.json")
+    try:
+        with open(mf_path, encoding="utf-8") as f:
+            manifest = json.load(f)
+    except (OSError, ValueError) as exc:
+        return ["manifest 不可读: %s" % exc], {}
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("pages"), list):
+        return ["manifest 格式错误: pages 必须为列表"], {}
+    bad, tab = [], {}
+    for entry in manifest["pages"]:
+        if not isinstance(entry, dict):
+            bad.append("manifest 格式错误: 页条目必须为对象")
+            continue
+        rel = entry.get("path")
+        if (not isinstance(rel, str) or not rel.startswith("pages/")
+                or not rel.endswith(".md") or "\\" in rel
+                or any(part in ("", ".", "..") for part in rel.split("/"))):
+            bad.append("非法页路径: %r" % rel)
+            continue
+        if rel in tab:
+            bad.append("重复页路径: %s" % rel)
+            continue
+        tab[rel] = entry.get("fingerprint")
+        path = os.path.realpath(os.path.join(root, rel))
+        try:
+            within = os.path.commonpath([root, path]) == root
+        except ValueError:
+            within = False
+        if not within:
+            bad.append("非法页路径（越界）: %s" % rel)
+            continue
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                text = f.read()
+        except (OSError, UnicodeError) as exc:
+            bad.append("页丢失或不可读 %s: %s" % (rel, exc))
+            continue
+        fp = fingerprint_text(text)
+        declared = re.search(r"^page_fingerprint:\s*([0-9a-f]{8})\s*$", text, re.M)
+        dcl = declared.group(1) if declared else None
+        if dcl != fp:
+            bad.append("声明漂移 %s: frontmatter=%s 重算=%s" % (rel, dcl or "(缺)", fp))
+        if tab[rel] != fp:
+            bad.append("表内≠重算 %s: manifest=%s 重算=%s" % (rel, tab[rel], fp))
+        if entry.get("bytes") != len(text.encode("utf-8")):
+            bad.append("字节数不符 %s: manifest=%s 重算=%d" %
+                       (rel, entry.get("bytes"), len(text.encode("utf-8"))))
+    for rel in sorted(set(skill_pages(root)) - set(tab)):
+        bad.append("新页未入表 %s" % rel)
+    if not tab:
+        bad.append("manifest 页表为空")
+    return bad, tab
 
 
 # ── 包面行为真跑夹具（2026-11-13 立·Qoder Desktop·皮叔问「这次不对齐，之后我怎么知道要对齐」）──
@@ -212,6 +272,16 @@ def main():
         print("MANIFEST:FAIL 找不到任何页（%s/pages/）" % root, file=sys.stderr)
         return 2
 
+    if a.mode == "check":
+        bad, tab = check_manifest(root)
+        if bad:
+            print("MANIFEST:FAIL %d 处漂移（跑 make_manifest.py build 重算）：" % len(bad), file=sys.stderr)
+            for problem in bad:
+                print("   " + problem, file=sys.stderr)
+            return 1
+        print("MANIFEST:OK 三方一致（表内==声明==重算·%d 页）" % len(tab))
+        return 0
+
     drift = []
     entries = []
     for rel in pages:
@@ -254,32 +324,6 @@ def main():
         for rel, dcl, fp in drift:
             print("   synced %s: %s → %s" % (rel, dcl or "(缺)", fp))
         return 0
-
-    # check：三方一致 = manifest 表内 == 页声明 == 重算
-    if not os.path.isfile(mf_path):
-        print("MANIFEST:FAIL manifest 缺失——先跑 make_manifest.py build", file=sys.stderr)
-        return 2
-    mf = json.load(open(mf_path, encoding="utf-8"))
-    tab = {e["path"]: e["fingerprint"] for e in mf.get("pages", [])}
-    bad = []
-    for rel, dcl, fp in drift:
-        bad.append("声明漂移 %s: frontmatter=%s 重算=%s" % (rel, dcl or "(缺)", fp))
-    for e in mf.get("pages", []):
-        cur = fingerprint(os.path.join(root, e["path"])) if os.path.isfile(os.path.join(root, e["path"])) else None
-        if cur is None:
-            bad.append("页丢失 %s" % e["path"])
-        elif tab.get(e["path"]) != cur:
-            bad.append("表内≠重算 %s: manifest=%s 重算=%s" % (e["path"], tab.get(e["path"]), cur))
-    extra = set(skill_pages(root)) - set(tab)
-    for x in sorted(extra):
-        bad.append("新页未入表 %s" % x)
-    if bad:
-        print("MANIFEST:FAIL %d 处漂移（跑 make_manifest.py build 重算）：" % len(bad), file=sys.stderr)
-        for b in bad:
-            print("   " + b, file=sys.stderr)
-        return 1
-    print("MANIFEST:OK 三方一致（表内==声明==重算·%d 页）" % len(tab))
-    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

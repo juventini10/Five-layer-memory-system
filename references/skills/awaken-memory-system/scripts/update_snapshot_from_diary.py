@@ -369,10 +369,65 @@ def collect_missing_days(existing_dates, today, window_days):
     return missing
 
 
+def _load_memory_instruction_check():
+    import importlib.util
+    import json
+    here = Path(__file__).resolve().parent
+    roots = [here, *list(here.parents)[:6], get_default_paths()[0].parent.parent]
+    for key in ("BULUOTUO_PATH_ARCHIVE_ROOT", "BULUOTUO_PATH_DEVTOOLS"):
+        if os.environ.get(key):
+            roots.append(Path(os.path.expanduser(os.environ[key])))
+    declarations = [p / "runtime_paths.json" for p in roots]
+    if os.environ.get("BULUOTUO_RUNTIME_PATHS"):
+        declarations.insert(0, Path(os.path.expanduser(os.environ["BULUOTUO_RUNTIME_PATHS"])))
+    if os.environ.get("DOENGLINGZ_CONFIG_DIR"):
+        cfg = Path(os.path.expanduser(os.environ["DOENGLINGZ_CONFIG_DIR"]))
+        declarations[:0] = [cfg / "doenglingz/runtime_paths.json", cfg / "runtime_paths.json"]
+    for declaration in declarations:
+        try:
+            data = json.loads(declaration.read_text(encoding="utf-8"))
+            roots.extend(Path(os.path.expanduser(data[k])) for k in ("archive_root", "devtools") if data.get(k))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    for root in roots:
+        for relative in ("", "守卫", "scripts", "devtools", "脚本中心/守卫", "脚本中心", "数字分身/devtools", "references/scripts", "references/digital-twin/devtools"):
+            candidate = root / relative / "memory_instruction_check.py"
+            if candidate.is_file():
+                spec = importlib.util.spec_from_file_location("memory_instruction_check", candidate)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    raise ImportError("memory_instruction_check.py 缺失，拒绝目标机器写入")
+
+
+def _check_new_rows(snapshot_path, new_rows):
+    names = ("memory.md", "shadow.md", "动态状态快照.md", "00_动态状态快照.md")
+    if not any(str(p).replace("\\", "/").rsplit("/", 1)[-1].casefold() in names
+               for p in (snapshot_path, snapshot_path.resolve())):
+        return None
+    try:
+        checker = _load_memory_instruction_check()
+        if not checker.is_target(snapshot_path):
+            return None
+        errors = []
+        for index, (_, row) in enumerate(new_rows, 1):
+            findings = checker.check_text(row)
+            if findings:
+                errors.append("new_rows[{}]: {}".format(index, checker.format_findings(findings)))
+        if errors:
+            return "拒写 source=machine " + "; ".join(errors)
+    except Exception as exc:
+        return "拒写 source=machine 检查失败: {}".format(exc)
+    return None
+
+
 def update_snapshot(snapshot_path, new_rows, today, today_row_idx=None, dry_run=False):
     """更新快照的「最近变更摘要」表格
     new_rows: [(datetime, row_str)] —— 待插入的新行（任意顺序，内部按日期升序插入以保证表内降序）
     today_row_idx: 当日行已存在时的行号（整行替换）"""
+    instruction_error = _check_new_rows(snapshot_path, new_rows)
+    if instruction_error:
+        return False, instruction_error
     if not snapshot_path.exists():
         return False, f"快照文件不存在: {snapshot_path}"
 
@@ -599,9 +654,7 @@ def main():
             print("🧭 表序自愈：非降序，dry-run **未写盘**（实跑将重排 新→旧）")
             snapshot_content = "\n".join(_lines)   # 仅内存内生效，供后续预览
         else:
-            snapshot_path.write_text("\n".join(_lines), encoding="utf-8")
             snapshot_content = "\n".join(_lines)
-            print("🧭 表序自愈：最近变更摘要非降序已自动重排（新→旧）")
 
     existing_dates, n_invalid, n_detached = get_existing_dates(snapshot_content, today)
     # v8.1.4·审查F-7：最新日期改"表首行"口径（与仪表盘 snapshot_status 同源——表序约定=新在上；max()系第三口径已废）
@@ -686,6 +739,13 @@ def main():
     print()
 
     # 5. 更新摘要表格
+    instruction_error = _check_new_rows(snapshot_path, new_rows)
+    if instruction_error:
+        print(instruction_error)
+        sys.exit(1)
+    if _normalized and not args.dry_run:
+        snapshot_path.write_text(snapshot_content, encoding="utf-8")
+        print("🧭 表序自愈：最近变更摘要非降序已自动重排（新→旧）")
     if not new_rows:
         print(f"✅ 无需更新（无缺失可回填日 且 当日行无需变更）")
     else:

@@ -1,23 +1,13 @@
 #!/usr/bin/env python3
 # REG: skip triwich Skill 包内回执对账件（非脚本中心守卫族）·版本纪律走本 Skill CHANGELOG·先例=triwich_scan.py 同口径
 # -*- coding: utf-8 -*-
-"""
-page_receipt_guard.py — 翻页回执对账（V3·回执缺失→封口判红接线·H3 硬条款兑现）
-设计根：回执=可观测性（工程控制论 能控⇔能观）——没读页就写不出页指纹；
-      缺行/错指纹在封口对账处显形，伪造=manifest 重算判红。
-接线：triwich_closeout.py 封口前置调用本件；run.sh 常驻套件（tests/test_page_receipt.py）双向验证。
-判据：
-  · 只对 RECEIPT_SINCE 之后铸造的键文件硬判（存量轮次无此锁——v4.4.15 防"永久红"同构基线纪律）
-  · 必载页：全档 pages/p05-assumption-gates.md（装载表"Step0后·全档位"）；
-            L3 轮追加 pages/p-mechanism.md（十锁全文页）
-  · 回执行：`已读 pages/<页> @<8位指纹>`，指纹必须 == manifest 表内值（改版即漂=判红提示重读）
-退出码：0=OK/SKIP-legacy；1=FAIL（stderr 逐条）；2=输入不可达（键文件/manifest 缺）。
-"""
+"""只读核对真实页版本与装载回执；回执不证明阅读或理解。"""
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import sys, os, re, json, argparse, glob
+import sys, os, re, argparse
+from make_manifest import check_manifest
 
 # M1 分家（内核 47KB+回执制）实落窗口 15:5x；分家前最后一枚真实键=20261021_153149（L2 设计轮）
 RECEIPT_SINCE = "20261021_155500"
@@ -43,10 +33,9 @@ def check(key_file, root):
         return "INPUT", "键文件名无法解析时间戳: %s" % os.path.basename(key_file)
     if ts < RECEIPT_SINCE:
         return "SKIP-legacy", "ts=%s < 接线基线 %s（存量轮不判——防永久红）" % (ts, RECEIPT_SINCE)
-    mf_path = os.path.join(root, "pages", "manifest.json")
-    if not os.path.isfile(mf_path):
-        return "FAIL", "manifest 缺失——先跑 make_manifest.py build（页表真源不在，回执无从对账）"
-    tab = {e["path"]: e["fingerprint"] for e in json.load(open(mf_path, encoding="utf-8"))["pages"]}
+    manifest_errors, tab = check_manifest(root)
+    if manifest_errors:
+        return "FAIL", "真实页校验失败: " + " ｜ ".join(manifest_errors)
     text = open(key_file, encoding="utf-8").read()
     receipts = {m.group(1): m.group(2)
                 for m in re.finditer(r"已读\s+(pages/\S+\.md)\s+@([0-9a-f]{8})", text)}
