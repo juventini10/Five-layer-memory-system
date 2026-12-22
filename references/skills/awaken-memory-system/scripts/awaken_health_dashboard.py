@@ -115,7 +115,7 @@ def distill_status():
         return None, None
     center = Path(os.environ.get("DISTILL_CENTER_PATH") or ddc.DEFAULT_CENTER)
     rows = ddc.parse_center(center)
-    if rows is None:
+    if rows is None or not rows:  # v2.2.42根治:rows=[] 空账行=降级,禁全零冒充健康
         return None, None
     counts = {level: 0 for level in LEVEL_ORDER}
     details = []
@@ -201,8 +201,11 @@ def build_advice(snap_lag, portrait_lag, counts, trend):
         adv.append(f"自画像滞后 {portrait_lag} 月 → 说'补跑自画像'一键补跑")
     if not adv:
         # v8.1.4b·R4-NP-4收口：所有数据源均不可用时不出"健康正常"（逐行已标降级，建议行不得反向造假绿）
-        if isinstance(snap_lag, int) or isinstance(portrait_lag, int) or counts is not None:
+        _avail = [isinstance(snap_lag, int), isinstance(portrait_lag, int), counts is not None]
+        if all(_avail):
             adv.append("记忆健康正常 · 无需紧急动作")
+        elif any(_avail):
+            adv.append("⚠️ 部分数据源降级 · 无法判定全面健康（见各行降级标注）")
         else:
             adv.append("⚠️ 全部数据源不可用 · 无法判定健康（见各行降级标注）")
     return adv

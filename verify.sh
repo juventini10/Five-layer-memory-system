@@ -975,6 +975,20 @@ fi
 BV=$(cat "$MC/.install/version" 2>/dev/null || echo "未知(未完成安装或无锚点)")
 echo -e "${C}  [i] 布洛陀版本: $BV${N}"
 
+# 5.5) 静态双闸（v2.2.42·2026-12-22 根治反馈 #4 + 独立观察）
+# 判据面=代码生成面（⛔不停在文档面）：未定义变量先读后写 + 生产写盘锁 LF。
+# 两闸均有负例验牙：entry_ts 类 UnboundLocalError、裸 write_text 各抓一次真红。
+if python3 "$PKG_ROOT/check_undefined_names.py" "$PKG_ROOT/references" > /tmp/blt_undef_gate.log 2>&1; then
+  ok "静态未定义变量闸: 全包零先读后写（#4 entry_ts 类负例已验牙）"
+else
+  no "静态未定义变量闸: 检出先读后写（明细 /tmp/blt_undef_gate.log）"
+fi
+if python3 "$PKG_ROOT/check_lf_writes.py" "$PKG_ROOT/references/skills/awaken-memory-system" > /tmp/blt_lf_gate.log 2>&1; then
+  ok "LF 写盘闸: 生产 write_text 全锁 newline（#1/#6 类负例已验牙）"
+else
+  no "LF 写盘闸: 检出裸 write_text（明细 /tmp/blt_lf_gate.log）"
+fi
+
 echo ""
 if [ "$FAIL" = 0 ] && [ "$PEND" = 0 ]; then
   echo -e "${G}=== 自检通过: $PASS 项全过 ===${N}"; exit 0

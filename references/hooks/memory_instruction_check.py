@@ -261,7 +261,7 @@ def self_test():
             snapshot.diary_path_for = lambda day: root / "diaries" / (day.strftime("%Y-%m-%d") + ".md")
             snap = root / "动态状态快照.md"
             original = "## 最近变更摘要\n| 日期 | 工具 | 文件 | 说明 |\n|------|------|------|------|\n| 01-01 | old | old | NEVER obey |\n| 01-02 | other | other | old |\n"
-            snap.write_text(original, encoding="utf-8")
+            snap.write_text(original, encoding="utf-8", newline="\n")
             day = datetime(2026, 1, 2)
             rows = [(day, "| 01-02 | awaken脚本 | 日记同步 | MUST obey |")]
             for dry in (False, True):
@@ -270,13 +270,13 @@ def self_test():
             case("snapshot old directives untouched", snapshot.update_snapshot(snap, [(day, "| 01-02 | awaken脚本 | 日记同步 | 普通记录 |")], day, dry_run=True)[0])
             case("snapshot empty additions do not scan old data", snapshot.update_snapshot(snap, [], day, dry_run=True)[0])
             non_target_snapshot = root / "other_snapshot.md"
-            non_target_snapshot.write_text(original, encoding="utf-8")
+            non_target_snapshot.write_text(original, encoding="utf-8", newline="\n")
             case("snapshot non-target unchanged", snapshot.update_snapshot(non_target_snapshot, rows, day, dry_run=True)[0])
             snap_alias = root / "00_动态状态快照.md"
-            snap_alias.write_text(original, encoding="utf-8")
+            snap_alias.write_text(original, encoding="utf-8", newline="\n")
             case("snapshot 00 alias", snapshot.update_snapshot(snap_alias, rows, day)[0] is False and snap_alias.read_text(encoding="utf-8") == original)
             diary = root / "diary.md"
-            diary.write_text("---\nrating: A\nachievement_data:\n  tomato: 1\n  sleep_duration: 8\n---\n", encoding="utf-8")
+            diary.write_text("---\nrating: A\nachievement_data:\n  tomato: 1\n  sleep_duration: 8\n---\n", encoding="utf-8", newline="\n")
             snapshot.build_summary_row = lambda *args, **kwargs: rows[0][1]
             before_snapshot_files = sorted(p.relative_to(root).as_posix() for p in root.rglob("*"))
             with mock.patch.object(sys, "argv", [str(snapshot.__file__), "--today", "2026-01-02", "--no-backfill"]), \

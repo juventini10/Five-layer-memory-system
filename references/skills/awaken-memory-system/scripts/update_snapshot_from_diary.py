@@ -61,6 +61,7 @@ def parse_args():
     parser.add_argument("--dry-run", action="store_true", help="只输出将更新的内容，不实际写入")
     parser.add_argument("--backfill-window", type=int, default=DEFAULT_WINDOW, help=f"历史缺失日回看窗口（天·默认{DEFAULT_WINDOW}）")
     parser.add_argument("--no-backfill", action="store_true", help="关闭历史缺失日回填，只处理当日行（v7.34行为）")
+    parser.add_argument("--archive", default=None, help="历史存档路径（默认随 --snapshot 派生/生产路径）")
     parser.add_argument("--archive-window", type=int, default=DEFAULT_WINDOW, help=f"「最近变更摘要」保留窗口（天·默认{DEFAULT_WINDOW}）→ 超窗行迁入历史存档（v7.36）")
     parser.add_argument("--no-archive", action="store_true", help="关闭滚动归档，保留表格全部行（v7.35行为）")
     parser.add_argument("--no-normalize", action="store_true",
@@ -465,7 +466,7 @@ def update_snapshot(snapshot_path, new_rows, today, today_row_idx=None, dry_run=
     # v8.4.1：写前整表归一表序——回填旧日插顶会破坏降序，写后归一防守卫假红
     lines, _ = normalize_table_order(lines, first_data_idx, today)
 
-    snapshot_path.write_text("\n".join(lines), encoding="utf-8")
+    snapshot_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return True, f"已替换{1 if replace_row is not None else 0}行 + 新增{len(insert_rows)}行"
 
 
@@ -545,7 +546,7 @@ def archive_old_rows(snapshot_path, archive_path, window_days, dry_run=False, to
             "# 情境层 · 快照历史存档\n\n> **读取纪律**：唤醒（轻量/全量）⛔不读本文件；需要历史细节时才按需 Read 或 grep。\n\n"
             "## 二、变更摘要归档\n\n"
             "| 日期 | 工具 | 文件 | 说明 |\n|------|------|------|------|\n",
-            encoding="utf-8")
+            encoding="utf-8", newline="\n")
 
     arch_text = archive_path.read_text(encoding="utf-8")
     # v8.1.3·审查N7：追加依赖「变更摘要归档」为末段——结构异于预期时跳过并告警，绝不落错段（Fail-Safe）
@@ -564,10 +565,10 @@ def archive_old_rows(snapshot_path, archive_path, window_days, dry_run=False, to
     arch_text = re.sub(r"^## 二、变更摘要归档[^\n]*$",
                        f"## 二、变更摘要归档（共 {n_total} 行·自动更新至 {today.strftime('%Y-%m-%d')}）",
                        arch_text, count=1, flags=re.MULTILINE)
-    archive_path.write_text(arch_text, encoding="utf-8")
+    archive_path.write_text(arch_text, encoding="utf-8", newline="\n")
 
     del lines[arch_start: arch_start + len(arch_rows)]
-    snapshot_path.write_text("\n".join(lines), encoding="utf-8")
+    snapshot_path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
     return len(arch_rows), f"已归档 {len(arch_rows)} 行（{span}）→ {archive_path.name}"
 
 
@@ -744,7 +745,7 @@ def main():
         print(instruction_error)
         sys.exit(1)
     if _normalized and not args.dry_run:
-        snapshot_path.write_text(snapshot_content, encoding="utf-8")
+        snapshot_path.write_text(snapshot_content, encoding="utf-8", newline="\n")
         print("🧭 表序自愈：最近变更摘要非降序已自动重排（新→旧）")
     if not new_rows:
         print(f"✅ 无需更新（无缺失可回填日 且 当日行无需变更）")
@@ -768,7 +769,9 @@ def main():
     if args.no_archive:
         print(f"🗄 滚动归档: 已关闭（--no-archive）")
     else:
-        n_arch, amsg = archive_old_rows(snapshot_path, ARCHIVE_PATH, args.archive_window, dry_run=args.dry_run, today=today)
+        _archive = args.archive or (
+            str(snapshot_path.parent / "快照历史存档.md") if args.snapshot else ARCHIVE_PATH)
+        n_arch, amsg = archive_old_rows(snapshot_path, _archive, args.archive_window, dry_run=args.dry_run, today=today)
         print(f"🗄 滚动归档: {amsg}")
         arch_guard = amsg.startswith("⚠️")
 

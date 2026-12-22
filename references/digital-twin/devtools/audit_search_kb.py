@@ -976,6 +976,7 @@ def audit(transcript_path):
     # 修复①：trail 才是"已注入"的真源（注入走 additionalContext，不进 transcript）
     tkeys = _trail_recent_keys()
     injected = bool(tkeys) and norm_task(task) in tkeys
+    entry_ts = datetime.now().strftime("%Y-%m-%d %H:%M")  # v2.2.42根治:引用前定义(原L983 UnboundLocalError)
     # 2026-12-14 根治（2.2.38 Win反馈·假绿）：trail 有记录≠宿主真收到注入。
     #   Windows 上钩子 os.execv 换身+10s 超时→rc=124/bytes=0（算力花了、结果算了、stdout 被丢），
     #   但 kb_query_trail 已落 3 条候选 → 旧判据仍记 injected=True（假绿掩盖真实漏推）。
@@ -990,7 +991,6 @@ def audit(transcript_path):
                         ("trail_unresolved" if tkeys is None else "trail_miss")))
     real = _real_run(transcript_path, scene_start)   # v0.3(P5)：被推送≠实跑，分字段独立取证
     corr = _corroboration(transcript_path, scene_start)   # v0.4.4：产物面只作读数，不进回合判定
-    entry_ts = datetime.now().strftime("%Y-%m-%d %H:%M")
     entry = {
         "ts": entry_ts,
         "task": task[:100],

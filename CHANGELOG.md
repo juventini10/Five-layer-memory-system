@@ -33,7 +33,18 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.40 (GitHub release v2.2.40 · 2026-12-18 · tag v2.2.40 · asset Buluotuo-AllPlatform-V2.2.40.zip（11,697,750 B · sha256 f416d06a6e72660b331377f9c3b9cded01732ef0ab5a0c913583f999250ca3cd）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.41 (GitHub release v2.2.41 · 2026-12-20 · tag v2.2.41 · asset Buluotuo-AllPlatform-V2.2.41.zip（11,733,971 B · sha256 2d9e43fa06f7af435c269b962b0f1fdf6084bce1c0f1ac727a5fa56bda000a11）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.2.42] — 2026-12-22
+
+### 修复
+
+- **写盘未锁 LF**（反馈 #1/#6）：`update_snapshot_from_diary.py` 5 处、`memory_instruction_check.py` 夹具 4 处、`awaken_patrol.py` 告警落盘 1 处统一补 `newline="\n"`，Windows 严格 LF 门禁不再翻写 CRLF。
+- **隔离测试污染生产**（反馈 #2）：`update_snapshot_from_diary.py` 增 `--archive`，显式传 `--snapshot` 时归档路径随快照目录派生，隔离实写不再误写生产存档。
+- **判据崩点静默**（反馈 #3/#4）：`record_card_trigger.py` 子进程强制 UTF-8 解码、寻址增加 `kb_engine` 回退候选、失败禁 `except: pass` 静默吞；`audit_search_kb.py` `entry_ts` 移至调用前定义，修掉命中 `injected` 分支必抛的 `UnboundLocalError`。
+- **琥珀备份命名冲突**（反馈 #5）：`suspend_verdict_gate.py` 两处 `.md` 备份改为标准 `_\d{8}-\d{6}_[a-f0-9]{6}.bak` 命名并走 `shutil.copy2` 字节拷贝，与琥珀 7 天清理正则对齐，不再产生永不回收的顶层散件。
+- **降级态假绿**（反馈 #8/#9）：仪表盘 `rows=[]` 判降级、部分源失效不再报「健康正常」；巡检读取 `NO_ROWS` stderr 显形；`suspend_verdict_gate.py` T30 活体检查拆入 `--doctor`，存量机 `--selftest` 不再恒红。
+- **出包门禁两道硬门**（独立观察）：新增 `check_undefined_names.py`（函数内先读后写静态腿，负例精确抓 #4 `entry_ts`）与 `check_lf_writes.py`（生产写盘锁 LF，负例抓裸 `write_text`），接入 `verify.sh` / `win-verify.ps1`；Win harness 另加真机零 CR 字节写盘腿。
 
 ## [2.2.41] — 2026-12-19
 

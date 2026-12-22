@@ -470,20 +470,32 @@ def _maybe_promote(date_str, ev_path, session):
     low_ev = (ev_path or "").lower()
     if any(t in low_ev for t in ("/tmp/", "/var/folders/", "selftest")):
         return
-    promote_script = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "知识联邦引擎", "scripts", "promote_card_citations.py"
-    )
-    if not os.path.isfile(promote_script):
+    _cands = [os.path.join(os.path.dirname(os.path.abspath(__file__)),
+               "知识联邦引擎", "scripts", "promote_card_citations.py")]
+    _rp = os.environ.get("BULUOTUO_RUNTIME_PATHS")
+    if _rp and os.path.isfile(_rp):
+        try:
+            import json as _json
+            _kb = (_json.load(open(_rp, encoding="utf-8")) or {}).get("kb_engine")
+            if _kb:
+                _cands.append(os.path.join(_kb, "scripts", "promote_card_citations.py"))
+        except Exception:
+            pass
+    promote_script = next((p for p in _cands if os.path.isfile(p)), None)
+    if not promote_script:
+        print("[PROMOTE:SKIP] promote_card_citations.py 两处候选均不可达", file=sys.stderr)
         return
     try:
         env = os.environ.copy()
         env["JUDGMENT_SHIFT_EVENTS"] = ev_path
         subprocess.run(
             [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str],
-            capture_output=True, text=True, timeout=8, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=8, env=env,
         )
-    except Exception:
-        pass
+    except Exception as _e:
+        print("[PROMOTE:WARN] 改判卡晋升回调失败(%s): %s" % (type(_e).__name__, _e),
+              file=sys.stderr)  # v2.2.42根治:失败禁静默吞(判据存活三连)
 
 
 def self_test():
