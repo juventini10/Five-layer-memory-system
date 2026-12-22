@@ -14,7 +14,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/awaken-memory-system/
 modifiable: true
-version: "8.5.6"
+version: "8.5.11"
 license: Proprietary
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -54,6 +54,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | 遇到熟悉的坑先查这里 | `## 🚑 常见坑（Gotchas）` |
 | 查评估集与回归 | `## 📋 评估集` |
 | 查来源与依赖清单 | `## 来源与参考` |
+| 不知道作者侧宿主依赖哪些不随包、缺失怎么降级 | `## 📦 发布自包含依赖清单` |
 
 ---
 
@@ -69,7 +70,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 **✅DO** 被触发后第一条回复声明模式，格式 `唤醒记忆 {轻量/全量}模式已启动`。
 
-**✅DO** 模式判定后 Read `references/dual-mode.md` 对应模式节再执行，⛔DO NOT 凭记忆执行流程（流程与输出模板单真源在双模式模块）。
+**✅DO** 模式判定后 Read `references/dual-mode.md` 的「读取与复用协议」和对应模式完整节，再执行；附件只读被引用的完整节。全量到步骤3b补读「共享报告模板」，不重读轻量执行步骤。⛔DO NOT 凭记忆执行流程或把截断内容当完整读取。
 
 **✅DO** 输出中的每条价值判断附可验证依据，⛔DO NOT 输出空泛评价（无证据=无效判断）。
 
@@ -77,7 +78,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 **✅DO** 前步产出缺失或外部调用失败时熔断中止（熔断器字段定义见 `self-healing.md §1.1`），⛔DO NOT 带病继续；连败/超时/回滚三类止损均已定义。
 
-**✅DO** 步进有上界并收敛终止：轻量 ≤3 轮工具往返、全量约 20 次调用，超限即停并报告未完成项。
+**✅DO** 步进有上界并收敛终止：轻量首次加载总往返≤5轮（含Skill和必需规程加载），采集段≤3轮；分段与计数口径单真源为 `references/dual-mode.md`「步骤0-轻量：预算声明」。全量约20次调用；下一轮将超限即停并报告未完成项，不以删检查或漏计加载来达标。
 
 **✅DO** 每步产出物落到对话或快照（进度可续接，换会话不必重做）。
 
@@ -144,7 +145,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | 自愈（版本门禁/软链/TTL/健康探针） | `references/self-healing.md` | 执行到「按 self-healing.md §X 执行」时 |
 | 巡检（懒加载/蒸馏待办/巡检详情/仪表盘） | `references/patrol.md` | 执行到「按 patrol.md §X 执行」时 |
 
-**全部顶层文件登记（⛔新增/删除顶层 .md 时同步本段）**：`references/CHANGELOG.md` · `references/design-decisions.md` · `references/dual-mode.md` · `references/eval-set.md`（41 条用例/5 类）· `references/patrol.md` · `references/self-healing.md` · `references/sources.md` · `references/t5-defenses.md` · `references/t5-defense-assessment.md`
+**全部顶层文件登记（⛔新增/删除顶层 .md 时同步本段）**：`references/CHANGELOG.md` · `references/design-decisions.md` · `references/dual-mode.md` · `references/eval-set.md`（46 条用例/5 类）· `references/patrol.md` · `references/self-healing.md` · `references/sources.md` · `references/t5-defenses.md` · `references/t5-defense-assessment.md`
 
 ---
 
@@ -184,7 +185,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 ## 设计原则
 
-**加载即校验**：读取文件本身就是校验。读不到=不存在=标 🔴；读到=已加载=标 ✅。
+**加载即校验**：该步骤要求的范围完整读取或有效复用才算加载；全文要求不能由部分读取、自动注入或摘要替代。复用条件单真源为 `references/dual-mode.md`「读取与复用协议」，不满足就重新读取。
 
 **轻量不写文件**：轻量模式只在对话输出情境概览（唯一例外见铁律#5）。
 
@@ -235,12 +236,12 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | V1 | `python3 scripts/awaken_version_gate_check.py` | exit 0 或 3（3=规则过期告警） |
 | V2 | `python3 scripts/update_snapshot_from_diary.py --dry-run` | exit 0/2，输出跳过项留痕，**且执行前后快照 md5 不变**（v8.5.2：表序自愈曾绕过 dry-run 写盘） |
 | V3 | `python3 scripts/awaken_distill_due_check.py` | exit 0，输出 DUE 行或 NONE；**位置参数与 `DISTILL_CENTER_PATH` 必须生效**（v8.5.2：曾二次读盘写死 `Path.home()`，指向沙箱仍读真档案）；**NONE 仅在确无到期项时成立·0 可解析行=stderr NO_ROWS 显形**（v8.5.4·WB反哺收口） |
-| V4 | `python3 scripts/awaken_health_dashboard.py --summary` | exit 0，输出一行摘要 |
-| V5 | `python3 -m pytest scripts/test_distill_core.py -q` | 5 passed |
+| V4 | `python3 scripts/awaken_health_dashboard.py --summary` | exit 0，输出一行摘要；**须含 `快照体积NB·基线NB🟢/🟡/🔴/⚪` 段**（v8.5.11 热区预算闸·基线解析自 dual-mode.md，⛔脚本写死） |
+| V5 | `python3 -m pytest scripts/test_distill_core.py -q` | exit 0 全绿；条数以文件内 `def test_` 实数自证（现 8 例·⛔表里写死数字，v8.5.11 订正：原写「5 passed」已漂 3 例） |
 | V6 | `python3 [记忆共享中心]/脚本中心/skill_neutrality_check.py --root <本目录> --references` | NEUTRAL:OK |
 | V7 | `python3 scripts/check_refs_integrity.py` | exit 0（引用/锚点/索引/依赖四项全绿，依赖计数=YAML 实项数） |
 | V8 | `python3 [记忆共享中心]/脚本中心/orchestration_gate.py --skill-root <本目录> --template-key "结论块模板" --max-lines 400` | ORCH:OK（模板在末段且指路牌≡节集合） |
-> ⚠️ **机检件归属声明（2026-10-26·皮叔令「改补就补」）**：表中 `skill_neutrality_check.py`、`orchestration_gate.py` 等 `脚本中心/守卫/` 件属**作者侧** QA 机检件，**未随本安装包分发**——端用户侧该步显示为 `⚪ 未随包（设计内）`而非失败；端用户改本 Skill 的验收由发布者工具链承担。
+> ⚠️ **机检件归属声明（2026-10-26·作者令「改补就补」）**：表中 `skill_neutrality_check.py`、`orchestration_gate.py` 等 `脚本中心/守卫/` 件属**作者侧** QA 机检件，**未随本安装包分发**——端用户侧该步显示为 `⚪ 未随包（设计内）`而非失败；端用户改本 Skill 的验收由发布者工具链承担。
 | V9 | `python3 -m pytest scripts/test_acceptance.py -q` | 全绿；**含负例**（幻影引用/删依赖/非降序 dry-run/位置参数），先红后绿才算真闸 |
 
 > **🔒 反向验证纪律（v8.5.2·本次八缺陷的元因治理）**：只跑「正常态 exit 0」不算验收——
@@ -308,7 +309,7 @@ python3 -m pytest scripts/test_acceptance.py -q
 
 ## 📋 评估集
 
-> 独立文件 `references/eval-set.md`（应触发全量/应触发轻量/不应触发/运行时行为/边界条件，共 41 条）。版本升级时跑回归。
+> 独立文件 `references/eval-set.md`（应触发全量/应触发轻量/不应触发/运行时行为/边界条件，共 46 条）。版本升级时跑回归。
 
 ## 📦 发布自包含依赖清单
 

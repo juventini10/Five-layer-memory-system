@@ -1,7 +1,7 @@
 # 自愈模块（版本门禁 / 软链自愈 / TTL 同步 / 健康探针）
 
 > **设计哲学**：本文件 = 唤醒记忆系统自愈机制的执行细节单真源（8.0 模块化拆分·模块间单依赖方向）。双模式流程（`dual-mode.md`）对应步骤处仅做指针引用，⛔不复制细节（单一真源·指令编写规范 §6.2）。
-> **读取时机**：执行到 dual-mode.md 中标注「按 self-healing.md §X 执行」的步骤时按需 Read 对应节。
+> **读取时机**：按 `dual-mode.md`「读取与复用协议」，执行到「按 self-healing.md §X 执行」时只 Read 对应完整节；已经完整加载且仍有效的节不重复读，复用条件不在此另写一套。
 > **阶段③方向**：本模块机制是自动巡检「检测→修复→验证」闭环的基础（愿景③自主自动进化）。
 
 ---
@@ -78,7 +78,7 @@ bash [记忆共享中心]/技能配置/restore-my-skills.sh
 
 **为什么需要这一步**：`.workbuddy/rules/` 下的 `.mdc` 文件设置了 `alwaysApply: true`，每次会话自动注入。如果内容过期（旧版铁律/旧格式模板），会与当前规则文件打架且AI不自知。2026-06-15发现了 `用户基本规则.mdc` 在v5.0.0停留22天未同步。
 
-**执行方式**：`python3 [记忆共享中心]/技能配置/awaken-memory-system/scripts/awaken_version_gate_check.py`（绝对路径·cwd无关·v7.22 脚本闸门·exit 3=规则.mdc 过期，见 §1.1 退出码语义）：
+**执行方式**：先按 `dual-mode.md`「读取与复用协议」核对1c回执是否仍有效；有效的exit 0/3直接用于本项，不能确认就重新运行 `python3 [记忆共享中心]/技能配置/awaken-memory-system/scripts/awaken_version_gate_check.py`（绝对路径·cwd无关·exit 3=规则.mdc 过期，见 §1.1）。不能用「之前读过」替代门禁回执：
 
 | 状态 | 动作 |
 |:---:|------|
@@ -128,7 +128,7 @@ bash [记忆共享中心]/技能配置/restore-my-skills.sh
 
 ### §3.5 健康探针批量读取（v7.35 合并·一次调用）
 
-下列五项互不依赖，✅DO 合并为**同一次 Bash 调用**输出——⛔DO NOT 逐项拆成多次往返，原因是每次工具往返=一次模型等待，逐项读取会把小美从目标 3 轮拖成 6 轮（2026-09-10 实测 6轮/13次调用）。一次调用同时输出：①记忆琥珀心跳（macOS/Linux `/tmp/guard-heartbeat-memoryamber.txt`；Windows `${MEMORY_BASE_PATH}/记忆琥珀/engine/logs/amber-watch.heartbeat`）②mirror-sync 心跳（先探测 `[记忆共享中心]/脚本中心/`：不存在→`N/A（发布者工具·未安装）`）③`bash [记忆共享中心]/脚本中心/changelog_guard.sh --check` ④`${MEMORY_BASE_PATH}/记忆琥珀/engine/amber-status.txt` 的 `MESSAGE=` 行 ⑤`${MEMORY_BASE_PATH}/记忆蒸馏/蒸馏中心.md`。
+下列五项互不依赖，✅DO 合并为**同一次 Bash 调用**输出——⛔DO NOT 逐项拆成多次往返，原因是每次工具往返=一次模型等待，逐项读取会把小美从目标 3 轮拖成 6 轮（2026-09-10 实测 6轮/13次调用）。一次调用同时输出：①记忆琥珀心跳（macOS/Linux `/tmp/guard-heartbeat-memoryamber.txt`；Windows `${MEMORY_BASE_PATH}/记忆琥珀/engine/logs/amber-watch.heartbeat`）②mirror-sync 心跳（先探测 `[记忆共享中心]/脚本中心/`：不存在→`N/A（发布者工具·未安装）`）③`bash [记忆共享中心]/脚本中心/changelog_guard.sh --check` ④`${MEMORY_BASE_PATH}/记忆琥珀/engine/amber-status.txt` 的 `MESSAGE=` 行 ⑤按 `patrol.md §2` 运行一次蒸馏检测器，保留退出码、stdout 和 stderr，后续待办模块复用该结果；不默认读取蒸馏中心全文，核验「已完成未登记」所需目标账行再按需读取。
 
 **判定口径（沿用各自原标准·不新增）**：心跳 <90s ✅ / 90-180s 🟡 / >180s 或文件不存在 ⚠️守护未运行；changelog `candidates`>0 → 概览加一行「📋 变更日志：N 条 LIVE 变更疑未记（说"变更日志体检"可补）」；琥珀 `MESSAGE` 含⚠️ → 概览加一行「🟠 琥珀：[MESSAGE内容]」，仅「✅ 琥珀双轨正常」→ 轻量概览静默不输出（指令编写规范 §7.5 静默幂等：有结果才出声；全量模式按 dual-mode 3a.5 固定成行输出）；蒸馏待办按 patrol.md §2 三级阈值判定，无待办→静默。
 

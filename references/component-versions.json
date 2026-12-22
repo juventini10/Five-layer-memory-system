@@ -1,29 +1,29 @@
 {
- "package_version": "2.2.41",
- "as_of": "2026-12-20",
+ "package_version": "2.2.42",
+ "as_of": "2026-12-22",
  "components": {
   "system_rules": "v8.64",
   "skills": {
-   "awaken-memory-system": "8.5.6",
+   "awaken-memory-system": "8.5.11",
    "clock-loop": "4.23.9",
    "daily-buddy": "3.57.9",
    "good-good-study": "1.2.19",
-   "growth-box": "4.21.0",
+   "growth-box": "4.23.2",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
    "sucair": "4.20.5",
    "system-logger": "3.20.5",
-   "triwich": "4.12.41"
+   "triwich": "4.12.42"
   },
   "script_system": {
-   "files": 300,
+   "files": 301,
    "version": "1.0.0"
   },
   "digital_twin": {
    "as_of": "2026-10-08",
    "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
    "files": {
-    "devtools": 249,
+    "devtools": 250,
     "scripts": 17,
     "gates": 5,
     "k2-slice-generator": 3,

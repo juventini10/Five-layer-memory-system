@@ -2,8 +2,9 @@
 # TRUTH_OF: 脚本中心/分身/tsl_echo_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 # version: v1.1 → v1.2 → v1.3（2026-10-09 Qoder CN WB端TSL树时相根治任务卡·六改点⑤）
+# version: v1.4（2026-12-20 Qoder Desktop 端根归一·STATE/FIRE_STATE 默认根吃三段式，详见 L68 注）
 """
-tsl_echo_hook.py — TSL 树回显钩子（UserPromptSubmit·v1.3）
+tsl_echo_hook.py — TSL 树回显钩子（UserPromptSubmit·v1.4）
 LRN-20260929-01 根治·闭环末环：
   Stop 钩子 tsl_tree_hook 机械产树至 ~/.workbuddy/tsl_last_tree.md
   → 本钩子（UserPromptSubmit）读树·未消费则 additionalContext 注入 → AI 被迫逐行 relay
@@ -70,12 +71,21 @@ def _emit(ctx):
 #   ② 门控 session_d_tier：stdin UPS payload 的 session_id 过滤台账本会话最新行
 #      （根除「全局最新行」跨端/跨会话串台·无 session_id 退全局=向后兼容）
 #   ③ 树头 session 比对：树头带 session 且 ≠ 本会话 → 不回显（旧格式树头无 session=跳过比对·兼容）
+# v1.4（2026-12-20·Qoder Desktop·端根归一）：STATE/FIRE_STATE 默认根改吃 tsl_tree_hook v1.6 同款
+#   三段式（DOENGLINGZ_CONFIG_DIR > WORKBUDDY_CONFIG_DIR > ~/.workbuddy）。病根同族 PAT-081：
+#   tree_hook v1.6 已把 INJECT_STATE/FIRE_STATE 归一到 _END_ROOT，本件仍写死 WB 根 ⇒ 同端两钩
+#   读两份台账（本端 env=~/.qoder 时 tree 读到当日在写、echo 读到 WB 停更 12-14）＝读写不同根。
+#   WB 保留为最终兜底 ⇒ 无 env 端零回归；`TSL_*` 仍优先＝夹具隔离缝零损失。
+#   TREE（L73）⛔同步改：tree_hook 的 OUT 默认仍为 WB 根＋env 分槽，单边改 echo 会造成树槽与回显槽错配。
+_END_ROOT = (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+             or os.environ.get("WORKBUDDY_CONFIG_DIR")
+             or os.path.join(os.path.expanduser("~"), ".workbuddy"))
 TREE = os.environ.get("TSL_TREE_OUT") or os.path.join(os.path.expanduser("~"), ".workbuddy", "tsl_last_tree.md")
 DONE = TREE + ".consumed"
-STATE = os.environ.get("TSL_INJECT_STATE") or os.path.join(os.path.expanduser("~"), ".workbuddy", "doenglingz_inject_state.json")  # env=测试隔离缝（同 tsl_tree_hook v1.2）
+STATE = os.environ.get("TSL_INJECT_STATE") or os.path.join(_END_ROOT, "doenglingz_inject_state.json")  # env=测试隔离缝（同 tsl_tree_hook v1.2）
 
 # v1.3（2026-10-09）：FIRE_STATE 与 tree_hook 同源共享——记录「上回合是否 fire 后仍缺树」
-FIRE_STATE = os.environ.get("TSL_FIRE_STATE") or os.path.join(os.path.expanduser("~"), ".workbuddy", "tsl_tree_fire_state.json")
+FIRE_STATE = os.environ.get("TSL_FIRE_STATE") or os.path.join(_END_ROOT, "tsl_tree_fire_state.json")
 
 
 def _stdin_session_id():

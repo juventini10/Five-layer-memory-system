@@ -5,12 +5,12 @@
 
 ## 它治什么（2026-10-04 脱敏逆向污染实证案）
 
-发布侧净化管线（relocate/deident：`[记忆共享中心]/脚本中心` → `[记忆共享中心]/脚本中心`，
+发布侧净化管线（relocate/deident：把 `/Users/<用户>/个人AI档案/<子项>` 削成 `/Users/<用户>/<子项>`，
 占位符再填 `~`）被**反向套用到生产正本**，造出两类非法形态：
 
 | 形态 | 生产侧写法 | 实际解析 | 病灶 |
 |:--|:--|:--|:--|
-| A 丢记忆根前缀 | `expanduser("[记忆共享中心]/脚本中心/logs/runtime")` | `/Users/x/脚本中心/…` | 家根幽灵目录 |
+| A 丢记忆根前缀 | `expanduser("~/" + "脚本中心/logs/runtime")`（拼接形书写，⛔写整串会被本库净化"修好"） | `/Users/x/脚本中心/…` | 家根幽灵目录 |
 | B 占位符填进 join | `join(expanduser("~"), expanduser("~"), "开发工具", …)` | `/Users/x/开发工具/…` | 同上（grep 抓不到） |
 
 两者都被 `os.makedirs(..., exist_ok=True)` **静默建目录**，于是台账分批落到家根，
@@ -25,10 +25,25 @@
 ## 三条判据
 
 ① 落点真值不变量：路径常量/字面量解析后 ⛔ 不得等于 `$HOME` 直系子项（须在 archive_root 下）
-② 家根幽灵哨兵：`$HOME/<记忆中心子目录名>` 若是**真实目录**（非软链）⇒ 幽灵，报文件数+最新 mtime
+② 幽灵哨兵（两档·v1.13.0 扩）：
+   ②a 家根档：`$HOME/<记忆中心子目录名>` 若是**真实目录**（非软链）⇒ 幽灵，报文件数+最新 mtime
+   ②b 容器档：`$HOME` ∪ `archive_root` 直系子目录 之下出现 **UNIQUE_ROOT_NAMES**（真源唯一名，
+      当前=记忆琥珀）同名真实目录 ⇒ 平级幽灵。立据=2026-12-03 造于 `发布库/记忆琥珀` 的 17 天
+      无人逮案（写侧相对路径 `../` 层数心算错 + `mkdir -p` 静默建目录，原判据②a 只看家根故全盲）。
+      天然豁免：真源自身（archive_root 直系）、`记忆琥珀/` 子树（备份库按设计存副本）、隐藏目录、
+      软链、深度≥2 的包内面（`references/记忆琥珀` 等发布件——容器集本身已限定）
+   认账台账 `幽灵认账台账.json`（落守卫同目录，⛔不落缓存）：存量债（家根 `~/互联`/`~/脚本中心`）
+      逐路径认账后只显形不判红；**台账外新增幽灵必红**（含同名目录原地重建）。
 ③ 静态残留：活体树中出现 `~/脚本中心/`、`~/开发工具/` 等丢前缀字面量 ⇒ 显形
 
 Fail-Loud：有红即单行显形（Stop 钩子不阻断，守 Hook 三纪律）；留痕 JSONL。
+Stop 报警口径（v1.13.0·`--hook`）：**新增**未认账幽灵 / **新增残留文件**（基线文件集外）⇒ 🔴 显形；
+纯存量 ⇒ 静默（413 处丢前缀存量属文档引用行，每轮刷屏=狼来了，稀释真报警；全量读数走 --report/--json）。
+⚪rules 面 advisory 同集合只显形一次（`_advisory_once`，含 ⚠️ 的真报警永不被降噪吞掉）——他端断链本机改不了，
+每轮重复与上面 413 处是同一种狼来了病。
+挂载实况（v1.13.0·2026-12-20 实测）：本端 `~/.qoder/stop_chain_manifest.json` 第 19 条挂 `--hook`
+（经 `stop_aggregator.py` 实跑 0.9s，红行被聚合器归 P1）；此前六端 settings 均未挂＝「在册不跑」，
+判据在位≠校验发生——本件的病灶正因无挂载而 17 天无人报。
 
 用法：
   python3 path_landing_truth_guard.py            # 人读报告
@@ -53,7 +68,7 @@ import sys
 import time
 
 # ①-④ v1.9.0 增量注记见 scan_tree/_eval_path_expr/scan_raw_tilde/scan_rules_links 各段
-__version__ = "1.12.0"  # 根解析按脚本中心目录名定位，嵌套/平铺同构  # v1.11.0(2026-10-09 QoderCN 童灵·皮叔令「按符合愿景最优解处理」)：**形态分离**——Stop 同步链零计算（C-087 结构性瓶颈不可优化的形态层答案：60s 超时问题的生成器拆除，timeout 判据/豁免补丁族从此后继无人）。--hook=到达腿（spawn 后台刷新+读最近判定出单行 ≈0.1s），--refresh=计算体（增量判定+留痕），--report 原语义保留供人跑/审计。交付留痕协议移植 WB ups_aggregator v0.10 整合轮（判定滞后报龄·无判定静默放行⛔不谎称本轮·pid 锁互斥 600s 死锁兜底）。
+__version__ = "1.13.0"  # 根解析按脚本中心目录名定位，嵌套/平铺同构  # v1.13.0(2026-12-20 Qoder Desktop·皮叔令「我不要再出现这个东西了」→「按符合愿景最优解解决」)：**判据②扩两档 + 存量认账台账**。病灶=2026-12-03 一条写侧命令把 `../` 层数心算错，`mkdir -p` 静默在 `发布库/` 造出与真源平级的 `记忆琥珀`，17 天无人报——原②档只看 `$HOME` 直系，对容器内平级幽灵全盲；且本机六端 settings 均未挂本件（实测 grep=0），守卫处于「在册不跑」=判据在位≠校验发生。改：②b 容器档（`$HOME`∪archive_root 直系子目录之下的 UNIQUE_ROOT_NAMES 同名真实目录必红，成本实测 0.022s·全深度 find 实测 50.7s 已排除）；台账 `幽灵认账台账.json` 落守卫同目录（⛔不落缓存），rc 语义由「有任何命中」改为「有台账外新增」（幽灵按路径、残留按**文件集**⛔只钉总数）；`--hook` 报警口径同步改为只对新东西叫，⛔413 处文档引用行每轮刷屏把真信号淹成狼来了。存量债（家根 `~/互联`/`~/脚本中心`）走显式 `--ack-ghost` 认账并留 reason，⛔自动认账=判据给自己开门。  # v1.11.0(2026-10-09 QoderCN 童灵·皮叔令「按符合愿景最优解处理」)：**形态分离**——Stop 同步链零计算（C-087 结构性瓶颈不可优化的形态层答案：60s 超时问题的生成器拆除，timeout 判据/豁免补丁族从此后继无人）。--hook=到达腿（spawn 后台刷新+读最近判定出单行 ≈0.1s），--refresh=计算体（增量判定+留痕），--report 原语义保留供人跑/审计。交付留痕协议移植 WB ups_aggregator v0.10 整合轮（判定滞后报龄·无判定静默放行⛔不谎称本轮·pid 锁互斥 600s 死锁兜底）。
 # 历史 v1.10.1(2026-10-09 QoderCN 童灵·皮叔问「跨端验证可否做完」实查轮)：filecache 原子写补强——temp+os.replace 同目录 rename，⛔不再直写目标文件（并发撕裂自愈虽在，但一次撕裂=一轮无谓冷扫；版本入指纹⇒发布后各缓存自动重建一次=设计内）。跨端实查三事实：filecache 在 .gitignore(**/logs/runtime/)=无跨机同步面；本机六端 settings 均未挂本件=无多端并发面；发布包 references/scripts/ 副本落后 v1.9.0=待发布管线重导出（挂账，⛔不手抄——手抄=绕过净化派生链）。
 # 历史 v1.10.0(2026-10-09 QoderCN 童灵D3·皮叔令「彻底根治·守卫不当绊脚石」)：逐文件增量缓存——冷路径(任一.py mtime 翻⇒全域 2944 文件重扫)AST 两线各走一遍+原 scan_tree 二次 parse，实测 27-38s，2026-10-09 08:04 被产品 Stop timeout=60s 击杀(真崩非假红)。修法=scan_tree/scan_raw_tilde 共用 _scan_all()，每文件判定结果按 (mtime,size) 入 filecache，域变更只重parse变更文件；判据逻辑逐字移植进 _scan_file ⛔一分不放宽(缓存的是计算不是判据·T21 双向钉死冷热一致+新注入必红)。自测走 _FC_DISABLED 纯直扫不碰真机缓存。
 # 历史 v1.9.0(2026-10-07 QoderCN 野根根治轮)：①判据①新增常量间接解析(MC=expanduser("~")+join(MC,档案子项)盲区·实证13件借此脱检致刷新链静默崩4小时)②裸~判定补多行 expanduser( 换行参数识别(假阳6处 platform_adaptation_check)③丢前缀文本线豁免#注释行(历史注记非fs落点)④rules面端实体化白名单(2026-10-07你定端哲学·Qoder CN core-soul/core-user)
@@ -80,6 +95,10 @@ LIVE_TREES = [os.path.join(ARCHIVE, "开发工具"), os.path.join(ARCHIVE, "脚�
 LEDGER = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.jsonl")
 CACHE = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.cache.json")  # 指纹缓存：域内无变更即复用上次判定
 FINGERPRINT = True
+# v1.13.0 判据②b + 认账台账：真源唯一名（名字全域只允许 archive_root 直系那一份）
+VAULT_NAME = "记忆琥珀"                    # 备份保险库名（真源声明=~/.qoder/AGENTS.md 备份保险库行）
+UNIQUE_ROOT_NAMES = (VAULT_NAME,)          # 判据②b 哨兵名集；扩容前须先归置现有嵌套命中（见 CHANGELOG v1.13.0）
+GHOST_LEDGER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "幽灵认账台账.json")
 # v1.10.0 逐文件增量缓存（与 verdict_cached 的全局指纹互补：全局指纹判"要不要重算"，
 # filecache 判"每个文件要不要重parse"——域内一改不再全量，成本随变更量收敛·愿景②）
 CACHE2 = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.filecache.json")
@@ -129,6 +148,32 @@ SETTINGS_CANDIDATES = [
     os.path.join(HOME, ".zcode", "cli", "config.json"),
     os.path.join(HOME, ".hermes", "settings.json"),
 ]
+# v1.13.0：本端 Stop 链真源已迁到聚合器清单（settings 只留一条 stop_aggregator 入口），
+# 只读 settings.json ⇒ 清单里 18 条钩子脚本全不在域内＝本件自述的「判据未随对象演化」复发
+STOP_MANIFESTS = [os.path.join(HOME, ".qoder", "stop_chain_manifest.json")]
+
+
+def _mount_dirs_from_doc(doc, dirs):
+    """从一份钩子配置抽 .py 挂载件所在目录；两种形态同认：
+    settings.json `hooks={event:[{hooks:[{command}]}]}` ／ 清单 `hooks=[{command}]`。"""
+    def feed(cmd):
+        for m in re.finditer(r"([/~][^\s\"'`]*?\.py)", cmd or ""):
+            p = os.path.expanduser(m.group(1))
+            if os.path.isfile(p):
+                dirs.add(os.path.dirname(os.path.realpath(p)))
+
+    hooks = doc.get("hooks")
+    if isinstance(hooks, dict):
+        for groups in hooks.values():
+            for grp in (groups if isinstance(groups, list) else []):
+                for h in (grp.get("hooks", []) if isinstance(grp, dict) else []):
+                    feed(h.get("command", "") if isinstance(h, dict) else "")
+    elif isinstance(hooks, list):
+        for grp in hooks:
+            if isinstance(grp, dict):
+                feed(grp.get("command", ""))
+                for h in grp.get("hooks", []) or []:
+                    feed(h.get("command", "") if isinstance(h, dict) else "")
 
 
 def mount_domains():
@@ -136,22 +181,13 @@ def mount_domains():
     根因：route_miss_feeder.py 实际挂在 自定义层/待完成工作/路由家族/scripts/，
     域写死 开发工具+脚本中心 时该件在家根建幽灵却检不出=守卫自身「判据未随对象演化」。"""
     dirs = set(LIVE_TREES)
-    for sp in SETTINGS_CANDIDATES:
+    for sp in list(SETTINGS_CANDIDATES) + list(STOP_MANIFESTS):
         try:
             d = json.load(open(sp, encoding="utf-8"))
         except Exception:
             continue
-        hooks = d.get("hooks") or d.get("hooks", {}).get("events") or {}
-        for groups in (hooks.values() if isinstance(hooks, dict) else []):
-            if not isinstance(groups, list):
-                continue
-            for grp in groups:
-                for h in (grp.get("hooks", []) if isinstance(grp, dict) else []):
-                    cmd = h.get("command", "") if isinstance(h, dict) else ""
-                    for m in re.finditer(r"([/~][^\s\"'`]*?\.py)", cmd):
-                        p = os.path.expanduser(m.group(1))
-                        if os.path.isfile(p):
-                            dirs.add(os.path.dirname(os.path.realpath(p)))
+        if isinstance(d, dict):
+            _mount_dirs_from_doc(d, dirs)
     return sorted(dirs)
 
 def archive_child_names():
@@ -561,22 +597,72 @@ def scan_ten_link_shape():
     return out
 
 
+def _ghost_stat(p):
+    n, newest = 0, 0.0
+    for sub, _, fs in os.walk(p):
+        n += len(fs)
+        for f in fs:
+            try:
+                newest = max(newest, os.path.getmtime(os.path.join(sub, f)))
+            except OSError:
+                pass
+    return n, (time.strftime("%Y-%m-%d %H:%M", time.localtime(newest)) if newest else "-")
+
+
+def ghost_containers():
+    """判据②b 受检容器集 = `$HOME` ∪ `archive_root` 直系子目录（隐藏项/软链/备份库子树除外）。
+
+    为何限定"直系一层"：全深度 find 实测 50.7s（个人AI档案+~/.qoder-cn+Library），Stop 钩子
+    60s 预算直接被击杀（同 v1.10.0 冷扫被杀案同根）；而病灶形态就是"容器直系冒出同名目录"
+    （发布库/记忆琥珀），包内合法面天然在 references/ 深两层→容器集本身即豁免，⛔不需白名单。"""
+    out = [HOME]
+    vault = os.path.join(ARCHIVE, VAULT_NAME)
+    try:
+        children = sorted(os.listdir(ARCHIVE))
+    except OSError:
+        return out
+    for n in children:
+        if n.startswith("."):
+            continue
+        p = os.path.join(ARCHIVE, n)
+        if not os.path.isdir(p) or os.path.islink(p) or p == vault:
+            continue
+        out.append(p)
+    return out
+
+
+def ghost_ledger():
+    """已认账存量：{"ghosts": {abs_path: {reason,date,source}}, "residue_files": [abs_path...]}。
+    台账缺失/坏档 ⇒ 返回空集 = 全部按新增判红（fail-closed，⛔拿读不到当无债）。"""
+    try:
+        d = json.load(open(GHOST_LEDGER, encoding="utf-8"))
+        return set(d.get("ghosts") or {}), set(d.get("residue_files") or [])
+    except (OSError, ValueError):
+        return set(), set()
+
+
 def scan_ghost_dirs():
+    acked, _ = ghost_ledger()
     out = []
     for name in sorted(archive_child_names()):
         p = os.path.join(HOME, name)
         if os.path.islink(p) or not os.path.isdir(p):
             continue
-        n, newest = 0, 0.0
-        for sub, _, fs in os.walk(p):
-            n += len(fs)
-            for f in fs:
-                try:
-                    newest = max(newest, os.path.getmtime(os.path.join(sub, f)))
-                except OSError:
-                    pass
-        out.append({"name": name, "path": p, "files": n,
-                    "newest": time.strftime("%Y-%m-%d %H:%M", time.localtime(newest)) if newest else "-"})
+        n, newest = _ghost_stat(p)
+        out.append({"name": name, "path": p, "files": n, "newest": newest,
+                    "leg": "②a家根", "ack": p in acked})
+    # ②b 容器档：真源唯一名在"容器直系层"出现平级副本
+    vault = os.path.join(ARCHIVE, VAULT_NAME)
+    for c in ghost_containers():
+        for name in UNIQUE_ROOT_NAMES:
+            p = os.path.join(c, name)
+            if p == vault or p in {g["path"] for g in out}:
+                continue                        # 真源自身 / ②a 已计——⛔重复计账
+            if os.path.islink(p) or not os.path.isdir(p):
+                continue
+            n, newest = _ghost_stat(p)
+            out.append({"name": name, "path": p, "files": n, "newest": newest,
+                        "leg": "②b容器直系同名", "ack": p in acked})
     return out
 
 
@@ -585,7 +671,8 @@ def fingerprint():
     写盘必改 mtime ⇒ 任何源码变更都会翻转指纹；无变更 ⇒ 复用缓存判定，
     把每轮 Stop 的 31s AST 全扫降到 stat 级（成本随愿景②收敛）。"""
     mx = 0.0
-    for tree in mount_domains():
+    doms = mount_domains()
+    for tree in doms:
         for root, dirs, files in os.walk(tree):
             dirs[:] = [d for d in dirs if d not in SKIP_DIR]
             for fn in files:
@@ -597,7 +684,18 @@ def fingerprint():
     import hashlib
     # 版本入指纹（2026-10-05 实测：v1.6→v1.7 加了 rules 面，旧缓存无新键 ⇒ 消费侧 KeyError，
     #  而指纹只看 mtime+幽灵名集，判据改版它认不出来）
-    key = "v%s|%.6f|%s" % (__version__, mx, ",".join(sorted(g["name"] for g in scan_ghost_dirs())))
+    # v1.13.0：认账台账 mtime 入指纹——只认账不改码时旧缓存必须失效（否则新幽灵沿用旧判定=假绿）
+    # v1.13.0：域集合入指纹——挂载源扩面（如新增 stop_chain_manifest）时，若新域内 .py 全比
+    #  既有最大 mtime 旧，旧口径指纹不变 ⇒ 沿用"域还没扫"的缓存判定＝假绿（判据未随对象演化复发）
+    try:
+        lg = os.path.getmtime(GHOST_LEDGER)
+    except OSError:
+        lg = 0.0
+    dom_hash = hashlib.sha256("|".join(sorted(doms)).encode()).hexdigest()[:12]
+    key = "v%s|%.6f|%.6f|%s|%s" % (__version__, mx, lg, dom_hash,
+                                ",".join("%s%s" % (g["name"], "" if g.get("ack") else "#")
+                                         for g in sorted(scan_ghost_dirs(),
+                                                         key=lambda x: x["path"])))
     return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
@@ -629,13 +727,21 @@ def verdict():
     hits = (scan_tree() + scan_raw_tilde() + scan_skill_links() + scan_ten_link_shape()
             + rules_hits + (rules_soft if RULES_STRICT else []))
     ghosts = scan_ghost_dirs()
+    _acked, base_files = ghost_ledger()
+    ghost_new = [g for g in ghosts if not g.get("ack")]
+    # 残留按**文件集**分新增/存量（⛔只钉总数：总数不变但换了件=盲区；行号会随编辑漂移故不进 key）
+    new_files = sorted({h["file"] for h in hits} - base_files)
     return {"version": __version__, "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "archive_root": ARCHIVE, "residue_hits": len(hits), "ghost_dirs": len(ghosts),
+            "archive_root": ARCHIVE, "residue_hits": len(hits),
+            "residue_files": len({h["file"] for h in hits}), "residue_new_files": len(new_files),
+            "residue_new_list": new_files,
+            "ghost_dirs": len(ghosts), "ghost_new": len(ghost_new), "ghost_new_detail": ghost_new,
+            "ledger_present": os.path.isfile(GHOST_LEDGER), "ghost_ledger": GHOST_LEDGER,
             "rules_surface": {"hits": len(rules_hits), "advisory_breaks": len(rules_soft),
                               "strict": bool(RULES_STRICT)},
             "detail": hits, "ghost_detail": ghosts,
             "advisory_detail": [] if RULES_STRICT else rules_soft,
-            "rc": 1 if (hits or ghosts) else 0}
+            "rc": 1 if (ghost_new or new_files) else 0}
 
 
 def _spawn_refresh():
@@ -661,6 +767,30 @@ def _spawn_refresh():
         pass
 
 
+def _advisory_once(line):
+    """Stop 语境降噪（v1.13.0）：纯 ⚪[rules面·显形不判红] 行且集合与上次已显形一致 ⇒ 静默。
+    理由：advisory 是他端 rules 软链状态，本机改不了也不代定红；每轮重复刷屏与「413 处存量
+    残留每轮报」是同一种狼来了病（见头注报警口径）。含 ⚠️（真报警/台账缺失）的行一律放行。
+    ⛔ 不动 hook_line 的纯函数性——落盘只在本函数（由 --hook 分支调用），自测可直接验三态。"""
+    if not line or "⚠️" in line:
+        return line
+    import hashlib
+    stamp = hashlib.sha256(line.encode()).hexdigest()[:16]
+    sp = globals()["CACHE"] + ".advisory"
+    try:
+        if open(sp, encoding="utf-8").read().strip() == stamp:
+            return ""
+    except OSError:
+        pass
+    try:
+        os.makedirs(os.path.dirname(sp), exist_ok=True)
+        with open(sp, "w", encoding="utf-8") as f:
+            f.write(stamp)
+    except OSError:
+        pass
+    return line
+
+
 def hook_line():
     """v1.11.0 纯函数：由最近一次判定缓存生成 Stop 单行（可测无副作用）。
     三态：rc≠0→⚠️行+滞后龄；rc=0 且有 advisory→⚪行；无缓存/异常→''（静默·
@@ -683,15 +813,28 @@ def hook_line():
                    % (len(v["advisory_detail"]),
                       ", ".join(h["file"].replace(home_pfx, "~/") for h in v["advisory_detail"][:3])))
     if v.get("rc"):
-        line = "⚠️[落点真值守卫 v%s] 丢前缀残留%d处 / 家根幽灵目录%d个" % (
-            v.get("version", "?"), v.get("residue_hits", 0), v.get("ghost_dirs", 0))
-        if v.get("ghost_detail"):
-            line += "｜幽灵 %s" % " ".join(g["name"] for g in v["ghost_detail"])
-        if v.get("detail"):
-            t = v["detail"][0]
-            line += "｜首条 %s:%s" % (os.path.basename(t.get("file", "")), t.get("line", 0))
-        line += "｜判定滞后 %d 分钟（后台刷新中·非本轮全量）" % age_min
+        gn = v.get("ghost_new_detail")
+        if gn is None:      # 旧判定/夹具判定无该键 ⇒ 从 ghost_detail 现推，⛔把"读不到"当"没有新增"
+            gn = [d for d in (v.get("ghost_detail") or []) if not d.get("ack")]
+        line = "⚠️[落点真值守卫 v%s] 🔴新增未认账幽灵%d个" % (v.get("version", "?"), len(gn))
+        if gn:
+            home_pfx = HOME + os.sep
+            # .get 兜底：旧缓存判定/夹具判定可能只有 name（⛔键缺失不该把报警腿炸掉）
+            line += "｜%s" % " ".join(
+                "%s(%s文件·%s·%s)" % (str(g.get("path") or g.get("name") or "?").replace(home_pfx, "~/"),
+                                      g.get("files", "?"), g.get("newest", "-"), g.get("leg", ""))
+                for g in gn[:4])
+        if v.get("residue_new_files"):
+            line += "｜新增残留文件%d件（首件 %s）" % (
+                v["residue_new_files"],
+                os.path.basename((v.get("residue_new_list") or [""])[0]))
+        line += "｜存量 残留%s处/%s件·认账幽灵%s个｜判定滞后 %d 分钟（后台刷新中·非本轮全量）" % (
+            v.get("residue_hits", 0), v.get("residue_files", 0),
+            v.get("ghost_dirs", 0) - len(gn), age_min)
         out.append(line)
+    elif not v.get("ledger_present", True):
+        out.append("⚠️[落点真值守卫 v%s] 认账台账缺失（%s）⇒ 幽灵一律按新增计，先 --show 核对再 --ack"
+                   % (v.get("version", "?"), GHOST_LEDGER.replace(HOME + os.sep, "~/")))
     return "\n".join(out)
 
 
@@ -700,8 +843,8 @@ def self_test():
     import shutil
     import tempfile
     base = os.path.realpath(tempfile.mkdtemp(prefix="pltg-"))
-    global HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES
-    backup = (HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES)
+    global HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES, STOP_MANIFESTS, GHOST_LEDGER
+    backup = (HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES, STOP_MANIFESTS, GHOST_LEDGER)
     fake_home = os.path.join(base, "home")
     fake_arc = os.path.join(fake_home, "[记忆共享中心]")
     center = os.path.join(fake_arc, "脚本中心")
@@ -712,6 +855,7 @@ def self_test():
     os.environ["HOME"] = fake_home
     HOME, ARCHIVE, LIVE_TREES = fake_home, fake_arc, [center]
     SETTINGS_CANDIDATES = []
+    STOP_MANIFESTS = []   # v1.13.0：⛔不清空则 mount_domains 把真机清单目录拉进沙箱＝自测扫实盘（超时+污染判据域）
     globals()["_FC_DISABLED"] = True   # v1.10.0：自测走纯直扫，⛔不碰真机 filecache
     ok = 0
     FIXT = "[记忆共享中心]/脚本中心/_absent_x"   # v1.10.0夹具腐烂修复：裸字面量（原被 expanduser 提前展开=判据④夹具永不可能红·T6假阴）
@@ -727,12 +871,18 @@ def self_test():
         n1 = len([h for h in scan_tree() if h["file"].endswith("good/a.py")])
         results.append(("T1 正例·合法落点零命中", n1 == 0, "命中%d" % n1))
 
-        write("bad_a.py", 'LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/x.jsonl")\n')
+        # 🔴 病灶字面量必须**运行时拼装**（2026-12-20 实测夹具腐烂）：净化/脱敏管线会把源码里的
+        # `~/脚本中心/` 就地补成 `[记忆共享中心]/脚本中心/`（合法形态），T2/T3/T21 三条负例从此恒绿
+        # ——HEAD 版自测 27/31（命中0），而该件从未被任何端挂载、聚合体检又因 203s 超时被击杀，
+        # 所以"牙掉了"三年没人看见。拼接形让管线正则匹配不到，夹具随源码自愈。
+        _lost = "~/" + "脚本中心/logs/runtime/x.jsonl"
+        _ghost_b = "~/" + "脚本中心"
+        write("bad_a.py", 'LEDGER = os.path.expanduser("' + _lost + '")\n')
         n2 = len([h for h in scan_tree() if h["file"].endswith("bad_a.py")])
         results.append(("T2 负例·丢前缀字面量必红", n2 >= 1, "命中%d" % n2))
 
         write("bad_b.py", 'OUT_DIR = os.path.join(os.path.expanduser("~"), '
-                          'os.path.expanduser("[记忆共享中心]"), "脚本中心", "logs", "runtime")\n')
+                          'os.path.expanduser("' + _ghost_b + '"), "logs", "runtime")\n')
         n3 = len([h for h in scan_tree() if h["file"].endswith("bad_b.py")
                   and h["form"].startswith("落点解析到家根")])
         results.append(("T3 负例·双expanduser到家根必红", n3 >= 1, "命中%d" % n3))
@@ -743,6 +893,47 @@ def self_test():
         g = scan_ghost_dirs()
         results.append(("T4 负例·家根幽灵目录必红", any(d["name"] == "脚本中心" for d in g),
                         "检出%d" % len(g)))
+
+        # ── v1.13.0 判据②b 容器直系同名幽灵（发布库/记忆琥珀 案形态）──
+        globals()["GHOST_LEDGER"] = os.path.join(base, "幽灵认账台账.json")   # ⛔不读真宿主台账
+        pub = os.path.join(fake_arc, "发布库")
+        ghost = os.path.join(pub, "记忆琥珀")
+        os.makedirs(os.path.join(ghost, "隔离夹具"), exist_ok=True)
+        open(os.path.join(ghost, "隔离夹具", "x.txt"), "w").write("1")
+        # 合法面同批建：包内 references 深两层 + 备份库内部同名
+        os.makedirs(os.path.join(pub, "五层记忆系统", "pkg", "references", "记忆琥珀"), exist_ok=True)
+        os.makedirs(os.path.join(fake_arc, "记忆琥珀", "记忆琥珀"), exist_ok=True)
+        g2 = scan_ghost_dirs()
+        hit = [d for d in g2 if d["path"] == ghost]
+        results.append(("T27 负例·容器直系同名幽灵必红(②b)", len(hit) == 1 and hit[0]["leg"].startswith("②b"),
+                        "命中%s" % ([d["leg"] for d in hit],)))
+        deep = os.path.join(pub, "五层记忆系统", "pkg", "references", "记忆琥珀")
+        invault = os.path.join(fake_arc, "记忆琥珀", "记忆琥珀")
+        results.append(("T28 正例·包内references/备份库内部同名不误报",
+                        all(d["path"] not in (deep, invault) for d in g2),
+                        "检出%s" % len(g2)))
+        canonical = os.path.join(fake_arc, "记忆琥珀")
+        results.append(("T29 正例·真源自身不计幽灵",
+                        canonical not in {d["path"] for d in g2}, "幽灵集=%s" % len(g2)))
+        with open(globals()["GHOST_LEDGER"], "w", encoding="utf-8") as f:
+            json.dump({"ghosts": {os.path.realpath(ghost): {"reason": "夹具认账"}}}, f)
+        g3 = scan_ghost_dirs()
+        v3 = {"ghost_new_detail": [d for d in g3 if not d.get("ack")], "ghost_dirs": len(g3)}
+        results.append(("T30 认账腿·台账内幽灵降为显形不判红",
+                        all(d["path"] != os.path.realpath(ghost) for d in v3["ghost_new_detail"])
+                        and any(d["path"] == ghost for d in g3),
+                        "新增%d/总%d" % (len(v3["ghost_new_detail"]), v3["ghost_dirs"])))
+        try:
+            os.remove(globals()["GHOST_LEDGER"])
+        except OSError:
+            pass
+        _oc = globals()["ghost_containers"]
+        globals()["ghost_containers"] = lambda: [fake_home]          # 变异：摘掉容器档
+        g4 = scan_ghost_dirs()
+        globals()["ghost_containers"] = _oc
+        results.append(("T31 变异体·短路②b后容器幽灵应消失(T27非恒红)",
+                        all(d["path"] != ghost for d in g4), "短路后命中%d" % len(
+                            [d for d in g4 if d["path"] == ghost])))
 
         _orig = globals()["_is_home_child"]
         globals()["_is_home_child"] = lambda p: False
@@ -861,7 +1052,7 @@ def self_test():
             _cold = [h for h in scan_tree() if h["file"].startswith(center)]
             _hot = [h for h in scan_tree() if h["file"].startswith(center)]
             _r21a = _cold == _hot
-            write("bad_fc.py", 'LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/x.jsonl")\n')
+            write("bad_fc.py", 'LEDGER = os.path.expanduser("' + _lost + '")\n')
             _r21b = len([h for h in scan_tree() if h["file"].endswith("bad_fc.py")]) >= 1
         finally:
             globals()["_FC_DISABLED"], globals()["CACHE2"] = _keep_dis21, _keep_c221
@@ -893,13 +1084,64 @@ def self_test():
         results.append(("T25 根解析·嵌套与平铺布局都返回记忆中心",
                         _nested_root == fake_arc and _flat_root == fake_arc,
                         "nested=%s flat=%s" % (_nested_root, _flat_root)))
-        results.append(("T26 自测隔离·只扫夹具不读真实宿主设置",
+        results.append(("T26 自测隔离·只扫夹具不读真实宿主设置/清单",
                         mount_domains() == [center], str(mount_domains())))
+        # T32（v1.13.0）：Stop 链清单形态 hooks=[{command}] 必须进判据域
+        # 病根：本端 Stop 真源已从 settings.json 迁到 stop_chain_manifest.json，只认 settings 的
+        #       hooks={event:[...]} 形态 ⇒ 清单挂载件全不在域内＝本件自述的「判据未随对象演化」
+        mf_dir = os.path.join(fake_arc, "内容创作")
+        os.makedirs(mf_dir, exist_ok=True)
+        mf_script = os.path.join(mf_dir, "stop_aggregator.py")
+        with open(mf_script, "w") as f:
+            f.write("# fixture\n")
+        mf_path = os.path.join(base, "manifest.json")
+        with open(mf_path, "w", encoding="utf-8") as f:
+            json.dump({"hooks": [{"command": "python3 %s --hook" % mf_script}]}, f)
+        STOP_MANIFESTS = [mf_path]
+        t32 = mount_domains()
+        results.append(("T32 清单形态hooks=[{command}]的挂载件进判据域",
+                        t32 == sorted([center, mf_dir]), str(t32)))
+        STOP_MANIFESTS = []
+        # T34（v1.13.0）：Stop 降噪——advisory 存量行只显形一次；含 ⚠️ 的真报警永不被降噪吞掉
+        _cache_keep = globals()["CACHE"]
+        globals()["CACHE"] = os.path.join(base, "t34", "cache.json")   # ⛔不写真机 stamp
+        try:
+            adv = "⚪[rules面·显形不判红] 2 条断链：a, b"
+            a1 = _advisory_once(adv)
+            a2 = _advisory_once(adv)
+            a3 = _advisory_once(adv + ", c")
+            red = "⚠️[落点真值守卫 v9] 🔴新增未认账幽灵1个｜x"
+            a4 = _advisory_once(red)
+            a5 = _advisory_once(red)
+            results.append(("T34 Stop降噪·advisory同集只显形一次且⚠️行不受影响",
+                            a1 == adv and a2 == "" and a3 != "" and a4 == red and a5 == red,
+                            "1st=%s 2nd=%r 3rd=%s 红=%s 红2=%s" % (a1 == adv, a2, a3 != "", a4 == red, a5 == red)))
+        finally:
+            globals()["CACHE"] = _cache_keep
+        # T33（v1.13.0）：域扩面必翻转指纹——负例＝新域内 .py 的 mtime 全比既有最大 mtime 旧
+        # （旧口径 key 只含 version+最大mtime+幽灵名集，此情形指纹不变 ⇒ 沿用"新域没扫"的缓存=假绿）
+        old_dir = os.path.join(fake_arc, "老域")
+        os.makedirs(old_dir, exist_ok=True)
+        old_script = os.path.join(old_dir, "old_hook.py")
+        with open(old_script, "w") as f:
+            f.write("# fixture\n")
+        ancient = time.time() - 3600 * 24 * 365
+        os.utime(old_script, (ancient, ancient))
+        os.utime(old_dir, (ancient, ancient))
+        mf2 = os.path.join(base, "manifest2.json")
+        with open(mf2, "w", encoding="utf-8") as f:
+            json.dump({"hooks": [{"command": "python3 %s" % old_script}]}, f)
+        _fp_before = fingerprint()
+        STOP_MANIFESTS = [mf2]
+        _fp_after = fingerprint()
+        STOP_MANIFESTS = []
+        results.append(("T33 域扩面翻转指纹（新域内全是老 mtime 也不能沿用缓存）",
+                        _fp_before != _fp_after, "%s -> %s" % (_fp_before, _fp_after)))
         for name, passed, info in results:
             print("%s %s (%s)" % ("✅" if passed else "❌", name, info))
             ok += 1 if passed else 0
     finally:
-        HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES = backup
+        HOME, ARCHIVE, LIVE_TREES, SETTINGS_CANDIDATES, STOP_MANIFESTS, GHOST_LEDGER = backup
         globals()["_FC_DISABLED"] = False
         if _old_env_home is not None:
             os.environ["HOME"] = _old_env_home
@@ -924,6 +1166,54 @@ def _log(v):
         pass
 
 
+def write_ledger(argv):
+    """认账写入腿（v1.13.0）：把**存量债**登记为已认账，使 Stop 钩只对新冒出的东西叫。
+    ⛔自动认账=判据自己给自己开门（fail-open）——必须显式调用且留 reason/date/source 字据。
+    原子写：temp + os.replace 同目录 rename（承 v1.10.1 撕裂教训）。"""
+    def _arg(flag):
+        return argv[argv.index(flag) + 1] if flag in argv and len(argv) > argv.index(flag) + 1 else ""
+    try:
+        d = json.load(open(GHOST_LEDGER, encoding="utf-8"))
+        if not isinstance(d, dict):
+            raise ValueError
+    except (OSError, ValueError):
+        d = {"_doc": "落点真值守卫·存量认账台账（幽灵按路径/残留按文件）。⛔不落缓存——"
+                     "清缓存即丢认账=假红。判据本体见 path_landing_truth_guard.py 判据②/③。",
+             "ghosts": {}, "residue_files": []}
+    now = time.strftime("%Y-%m-%d %H:%M")
+    src = _arg("--src") or "Qoder Desktop"
+    reason = _arg("--reason") or "（未填理由）"
+    added = []
+    for tok in argv:
+        if tok.startswith("--ack-ghost="):
+            p = os.path.realpath(os.path.expanduser(tok.split("=", 1)[1]))
+            d.setdefault("ghosts", {})[p] = {"reason": reason, "date": now, "source": src}
+            added.append(p)
+    if "--ack-ghost" in argv:
+        p = os.path.realpath(os.path.expanduser(_arg("--ack-ghost")))
+        d.setdefault("ghosts", {})[p] = {"reason": reason, "date": now, "source": src}
+        added.append(p)
+    if "--seed-residue-baseline" in argv:
+        v = verdict()
+        d["residue_files"] = sorted({h["file"] for h in v["detail"]})
+        d["residue_seeded"] = {"count_files": len(d["residue_files"]),
+                               "hits": v["residue_hits"], "date": now, "source": src,
+                               "reason": reason}
+        added.append("residue_files×%d" % len(d["residue_files"]))
+    if not added:
+        print("用法：--ack-ghost <绝对路径> --reason \"...\" [--src 端名] | --seed-residue-baseline --reason \"...\"")
+        return 1
+    tmp = GHOST_LEDGER + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, GHOST_LEDGER)
+    print("✅ 认账已落 %s ｜ 本次登记：%s ｜ 台账现有 幽灵%d 残留文件%d"
+          % (GHOST_LEDGER.replace(HOME + os.sep, "~/"), " ".join(added),
+             len(d.get("ghosts") or {}), len(d.get("residue_files") or [])))
+    return 0
+
+
 def main(argv):
     global RULES_STRICT
     RULES_STRICT = "--rules-strict" in argv
@@ -931,7 +1221,7 @@ def main(argv):
         return self_test()
     if "--hook" in argv:            # v1.11.0 Stop 到达腿：零计算
         _spawn_refresh()
-        line = hook_line()
+        line = _advisory_once(hook_line())   # v1.13.0：advisory 存量未变不再每轮刷
         if line:
             print(line)
         return 0
@@ -943,6 +1233,14 @@ def main(argv):
         except OSError:
             pass
         return 0
+    if "--show-ledger" in argv:      # v1.13.0 认账台账只读腿（⛔不进全量扫描·账本人人可查）
+        try:
+            print(open(GHOST_LEDGER, encoding="utf-8").read())
+        except OSError:
+            print("台账缺失：%s（存量认账走 --ack-ghost / --seed-residue-baseline）" % GHOST_LEDGER)
+        return 0
+    if "--ack-ghost" in argv or "--seed-residue-baseline" in argv:
+        return write_ledger(argv)
     v = verdict_cached()
     if "--json" in argv:
         print(json.dumps(v, ensure_ascii=False))
@@ -953,20 +1251,31 @@ def main(argv):
                   % (len(v.get("advisory_detail", [])),
                      ", ".join(h["file"].replace(HOME + os.sep, "~/") for h in v.get("advisory_detail", [])[:3])))
         if v["rc"] == 0:
+            print("🟢[落点真值守卫 v%s] 新增幽灵0 / 新增残留文件0 ｜存量 残留%d处/%d件·基线外%d件·幽灵%d个(认账%d)"
+                  % (v["version"], v["residue_hits"], v.get("residue_files", 0),
+                     v.get("residue_new_files", 0), v["ghost_dirs"],
+                     v["ghost_dirs"] - v.get("ghost_new", 0)))
             return 0
-        line = "⚠️[落点真值守卫 v%s] 丢前缀残留%d处 / 家根幽灵目录%d个" % (
-            v["version"], v["residue_hits"], v["ghost_dirs"])
-        if v["ghost_detail"]:
-            line += "｜幽灵 %s" % " ".join(g["name"] for g in v["ghost_detail"])
-        if v["detail"]:
-            t = v["detail"][0]
-            line += "｜首条 %s:%s" % (os.path.basename(t["file"]), t["line"])
+        gn = v.get("ghost_new_detail") or []
+        line = "🔴[落点真值守卫 v%s] 新增未认账幽灵%d个 / 新增残留文件%d件" % (
+            v["version"], len(gn), v.get("residue_new_files", 0))
+        if gn:
+            line += "｜幽灵 %s" % " ".join(str(g.get("path") or g.get("name")).replace(HOME + os.sep, "~/") for g in gn[:4])
+        if v.get("residue_new_list"):
+            line += "｜首件 %s" % v["residue_new_list"][0].replace(HOME + os.sep, "~/")
         print(line)
-        return 0
+        # v1.13.0 修：原 `--report` 无条件 return 0 —— 报红却返绿，验收方按 rc 判定即假绿
+        # （头注自称"供人跑/审计/验收"，验收恰恰读 rc；2026-12-20 活体负例首跑当场自暴）
+        return v["rc"]
     else:
-        print("记忆根=%s  残留=%d  幽灵目录=%d" % (ARCHIVE, v["residue_hits"], v["ghost_dirs"]))
+        print("记忆根=%s  幽灵=%d(新增%d)  残留=%d处/%d件(基线外%d)"
+              % (ARCHIVE, v["ghost_dirs"], v.get("ghost_new", 0), v["residue_hits"],
+                 v.get("residue_files", 0), v.get("residue_new_files", 0)))
         for g in v["ghost_detail"]:
-            print("  [幽灵] %s  文件%s个 最新=%s" % (g["path"], g["files"], g["newest"]))
+            print("  [%s幽灵] %s  文件%s个 最新=%s  %s"
+                  % ("认账" if g.get("ack") else "🔴新增",
+                     str(g.get("path") or g.get("name")).replace(HOME + os.sep, "~/"),
+                     g.get("files", "?"), g.get("newest", "-"), g.get("leg", "")))
         for h in v["detail"][:40]:
             print("  %-70s L%-5s %s" % (h["file"].replace(ARCHIVE + os.sep, ""),
                                         h["line"], h["form"]))

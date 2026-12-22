@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.2
+# version: v1.3
+# v1.3（2026-12-20·ZCode·UPS 单出口聚合）：UPS 段只挂 `ups_aggregator.py --profile zcode` 时，
+#   BASELINE 的十件由聚合器 ZCODE_PROVIDERS 名册承载（只读聚合器文件反推·⛔不 import·⛔不硬编码）；
+#   挂的是别端 profile 或聚合器断链 ⇒ 仍判缺（不假绿）。前值 v1.2。
 """
 zcode_config_guard.py — ZCode 专属守卫：配置完整性 + 钩子活性检测（防全端静默脱网）
 ====================================================================================
@@ -80,6 +83,7 @@ def newest_ledger(roots=LEDGER_ROOTS, name="route_audit.jsonl"):
     """同名台账多根并存时取 mtime 最新者——活性判据不能是"文件在"，得是"文件还在长"。"""
     cand = [(r / name, (r / name).stat().st_mtime) for r in roots if (r / name).is_file()]
     return max(cand, key=lambda kv: kv[1])[0] if cand else None
+UPS_AGGREGATOR = ARCHIVE / "脚本中心" / "内容创作" / "ups_aggregator.py"  # v1.3：UPS 单出口聚合器（zcode profile）
 AGGREGATOR = ARCHIVE / "脚本中心" / "守卫" / "guard_selftest_check.py"  # v1.2 位修正：迁移漏改第5形态（script_family_check 已注第4形态同判据：旧位件不存在=聚合器死闸）
 
 
@@ -199,13 +203,35 @@ def load_hooks(config_path):
         return {}
 
 
+def _ups_carried(cmds):
+    """UPS 段若只挂 `ups_aggregator.py --profile zcode`，从聚合器 ZCODE_PROVIDERS 名册反推被承载的脚本 basename。
+
+    只读聚合器源文件（⛔不 import·⛔不硬编码名单——名单真源在聚合器）；聚合器断链或挂的是别端 profile → 空集（判缺，不假绿）。"""
+    for c in cmds:
+        m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", c or "")
+        if not (m and "--profile zcode" in c):
+            continue
+        try:
+            text = Path(os.path.expanduser(m.group(1))).read_text(encoding="utf-8", errors="replace")
+            block = re.search(r"ZCODE_PROVIDERS\s*=\s*\[(.*?)\n\]", text, re.S)
+            if block:
+                names = re.findall(r"""["']([^"']+\.py)["']""", block.group(1))
+                return {os.path.basename(p) for p in names}
+        except Exception:
+            pass
+    return set()
+
+
 def cmd_check():
     events = load_hooks(_config_path())
     cmds = {evt: [h.get("command", "") for e in events.get(evt, []) for h in e.get("hooks", [])]
             for evt in BASELINE}
     missing = []
+    carried = _ups_carried(cmds.get("UserPromptSubmit", []))
     for evt, needed in BASELINE.items():
         for sig in needed:
+            if evt == "UserPromptSubmit" and sig in carried:
+                continue   # v1.3：由 UPS 单出口聚合器承载（名册反推）
             if not any(sig in c for c in cmds.get(evt, [])):
                 missing.append(f"{evt}: {sig}")
     if missing:
@@ -218,7 +244,8 @@ def cmd_check():
     ups = len(BASELINE["UserPromptSubmit"])
     pre = len(BASELINE.get("PreToolUse", []))
     stop = len(BASELINE["Stop"])
-    print(f"[ZCode配置守卫] ✅ {total} 条 hooks 完整（Pre {pre} + UPS {ups} + Stop {stop}）")
+    via = f"（其中 UPS {len(carried)} 件由 ups_aggregator --profile zcode 承载）" if carried else ""
+    print(f"[ZCode配置守卫] ✅ {total} 条 hooks 完整（Pre {pre} + UPS {ups} + Stop {stop}）{via}")
     return 0
 
 
@@ -368,6 +395,28 @@ def self_test():
         cfg.write_text("not-json", encoding="utf-8")
         assert cmd_check() == 1, "T4"
         ok += 1; print("✅ T4 坏配置不崩")
+        # T13 v1.3 UPS 段只挂聚合器（--profile zcode）→ 十件由名册承载，不报缺
+        assert UPS_AGGREGATOR.is_file(), f"T13 聚合器不可达: {UPS_AGGREGATOR}"
+        agg = json.loads(json.dumps(good))
+        agg["hooks"]["events"]["UserPromptSubmit"] = [{"hooks": [{"type": "command", "command":
+            "python3 %s UserPromptSubmit --profile zcode --hook-protocol=json" % UPS_AGGREGATOR}]}]
+        cfg.write_text(json.dumps(agg), encoding="utf-8")
+        assert cmd_check() == 0, "T13"
+        ok += 1; print("✅ T13 UPS 单出口聚合承载不报缺")
+        # T14 负例：挂的是别端 profile → 本端十件仍判缺（⛔不拿别端名册冒充本端承载）
+        other = json.loads(json.dumps(agg))
+        other["hooks"]["events"]["UserPromptSubmit"][0]["hooks"][0]["command"] = \
+            "python3 %s UserPromptSubmit --profile qodercn --hook-protocol=json" % UPS_AGGREGATOR
+        cfg.write_text(json.dumps(other), encoding="utf-8")
+        assert cmd_check() == 1, "T14"
+        ok += 1; print("✅ T14 别端 profile 不冒充本端承载")
+        # T15 负例：聚合器路径断链 → 名册读不到 → 仍判缺（不假绿）
+        broken = json.loads(json.dumps(agg))
+        broken["hooks"]["events"]["UserPromptSubmit"][0]["hooks"][0]["command"] = \
+            "python3 /nonexistent/ups_aggregator.py UserPromptSubmit --profile zcode --hook-protocol=json"
+        cfg.write_text(json.dumps(broken), encoding="utf-8")
+        assert cmd_check() == 1, "T15"
+        ok += 1; print("✅ T15 聚合器断链不假绿")
         # T5 postedit 非守卫文件→放行不跑聚合器
         import io as _io
         sin = json.dumps({"tool_input": {"file_path": "/tmp/普通文件.md"}})
@@ -432,8 +481,8 @@ def self_test():
         ok += 1; print("✅ T12 --only 0 命中→⚪ 放行有痕（不判红不假绿）")
     for k in ("ZCODE_SENTINEL_DIRS", "ZCODE_GUARD_STATE", "ZCODE_ROUTE_AUDIT"):
         os.environ.pop(k, None)
-    print(f"自测结果: {ok}/12 通过")
-    return 0 if ok == 12 else 1
+    print(f"自测结果: {ok}/15 通过")
+    return 0 if ok == 15 else 1
 
 
 def main():

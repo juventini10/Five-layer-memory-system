@@ -41,6 +41,7 @@ try:
 except Exception: pass
 import sys, os, re, io
 import datetime   # v2.5.0：Logged 记入时刻语义闸需要（与文件 mtime 比对）
+import record_identity   # v2.7.0：记录身份判据唯一住所（SSOT）——本文件⛔再内联第二套切分正则
 
 REQUIRED_BOLD_FIELDS = ["Logged", "Priority", "Status", "Area", "来源 AI", "认知象限"]
 REQUIRED_SECTIONS = ["Summary", "Details", "Root Cause", "Rule", "Why", "How to apply"]
@@ -249,7 +250,7 @@ def _lcs_hit(a, b, k):
         a, b = b, a
     return any(a[i:i + k] in b for i in range(len(a) - k + 1))
 
-ID_RX = re.compile(r"[A-Z]{1,4}-?20\d{6}-\d{2,4}")   # QCN-20261011-018 / R-20261012-01 族 ID 精确键（v2.2.1 补定义·上批漏落）
+ID_RX = record_identity.ID_MENTION_RE   # v2.7.1 归真源（形状住 record_identity，本处只取引用·零行为变更）
 
 
 def pair_audit(text):
@@ -341,7 +342,12 @@ def check_learnings(path, text):
     required_bold = [f for f in REQUIRED_BOLD_FIELDS if not (f == "来源 AI" and is_tool_specific)]
 
     # ── v2.3.0 作用域自证：先数记录，再谈通过（治"解析 0 条却打全绿"）──
-    recs = [b for b in re.split(r"(?=^##+\s+\[)", text, flags=re.M) if re.match(r"^##+\s+\[", b)]
+    # v2.7.0：切分正则退役，改走 record_identity（SSOT·双方言同源）。原括号单方言尺子
+    #   对目录内 295 条裸形记录零覆盖＝空绿灯（2026-12-20 实证：同一条目改写成括号形后
+    #   立刻被判出缺 Why 与 Area 越枚举两项实伤）。
+    recs = record_identity.iter_records(text)
+    n_bracket = sum(1 for r in recs if r["dialect"] == "bracket")
+    n_bare = len(recs) - n_bracket
     if not recs:
         # v2.3.0b：零记录**默认不判红**——learnings 目录混有说明型/复核表型 .md（实测 12 个），
         #   判红等于用"假红风暴"换"仪器沉默"，比原病更坏（真红会淹没在其中）。改为强制显形 ⚠️ 行；
@@ -352,10 +358,11 @@ def check_learnings(path, text):
             print("   → --expect-records %d 未达（exit 1）" % EXPECT_RECORDS)
             return 1
         return 0
-    strict = [b for b in recs if (_get_field(b, "Logged") or "0000-00-00")[:10] >= STRICT_FROM]
+    strict = [r for r in recs if (_get_field(r["body"], "Logged") or "0000-00-00")[:10] >= STRICT_FROM]
     legacy = len(recs) - len(strict)
-    print("🧪 作用域自证：解析 %d 条记录·逐条实检 %d 条（Logged≥%s）·存量祖父化 %d 条 — %s"
-          % (len(recs), len(strict), STRICT_FROM, legacy, os.path.basename(path)))
+    print("🧪 作用域自证：解析 %d 条记录（括号 %d／裸形 %d·SSOT v%s）·逐条实检 %d 条（Logged≥%s）·存量祖父化 %d 条 — %s"
+          % (len(recs), n_bracket, n_bare, record_identity.__version__, len(strict), STRICT_FROM,
+             legacy, os.path.basename(path)))
 
     # 整文件存在性层（v1.x 原语义·v2.3.1b 加 grandfather 闸门）：仅当本文件含新条目（Logged≥STRICT_FROM）时才生效，
     #   纯存量档案不再被追改（旧行为：一个 2026-04 的说明型 .md 也报"缺 12 字段"＝27 个文件常红，红到无人看＝等于没有）。
@@ -385,28 +392,40 @@ def check_learnings(path, text):
         print("   → 按 SKILL.md 步骤A2 枚举修正（脚本闸门·exit 3）")
         return 3
 
-    blocks = [b for b in re.split(r"(?=^##+\s+\[)", text, flags=re.M) if re.match(r"^##+\s+\[", b)]
     # ── v2.3.0 逐条断言（新条目字段/小节/枚举/联动·治"整文件存在性掩盖新条目缺字段"）──
+    # v2.7.0：blocks 副本退役（与 recs 同一判据写两遍＝分叉源），统一走 SSOT 记录集。
     perrec_bad = []
-    for b in strict:
-        rid = b.splitlines()[0].strip()[:46]
+    dialect_stock = []
+
+    def _emit(msg, r):
+        """裸形存量（ID<生效日）走显形，其余判红——防"红风暴淹没真警报"（v2.3.0b 教训）。"""
+        (perrec_bad if record_identity.is_assertable(r) else dialect_stock).append(msg)
+
+    for r in strict:
+        b = r["body"]
+        rid = r["heading"][:46]
         mf = [f for f in required_bold if not _has_field(b, f)]
         ms = [x for x in REQUIRED_SECTIONS if not _has_section(b, x)]
         if mf or ms:
-            perrec_bad.append("%s 缺字段%s%s" % (rid, ("：" + "/".join(mf)) if mf else "",
-                                                 ("·缺小节" + "/".join(ms)) if ms else ""))
+            _emit("%s 缺字段%s%s" % (rid, ("：" + "/".join(mf)) if mf else "",
+                                     ("·缺小节" + "/".join(ms)) if ms else ""), r)
             continue
         st = _get_field(b, "Status").split()[0].strip("（(:") if _get_field(b, "Status") else ""
         st = re.sub(r"\(.*$", "", st).strip()
         if st and st != "active" and st not in ("pending", "resolved", "promoted"):
-            perrec_bad.append("%s Status 非法=%s" % (rid, st))
+            _emit("%s Status 非法=%s" % (rid, st), r)
         for fld in ("Priority", "Area", "认知象限"):
             val = _get_field(b, fld)
             if val and not any(val.startswith(a) or a in val for a in ENUMS[fld]):
-                perrec_bad.append("%s %s 枚举非法=%s" % (rid, fld, val[:22]))
+                _emit("%s %s 枚举非法=%s" % (rid, fld, val[:22]), r)
         if st in ("promoted", "resolved") and "已知已知" not in _get_field(b, "认知象限"):
             if _get_field(b, "Logged")[:10] >= "2026-07-01":
-                perrec_bad.append("%s 联动非法=%s 却非已知已知" % (rid, st))
+                _emit("%s 联动非法=%s 却非已知已知" % (rid, st), r)
+    if dialect_stock:
+        print("⚠️ 存量缺口（域放宽后新暴露） %d 条（ID<%s·多为他端历史条目·显形待归位，不阻断增量闸门）:"
+              % (len(dialect_stock), record_identity.DOMAIN_ASSERT_FROM))
+        for x in dialect_stock[:6]:
+            print("   · " + x)
     if perrec_bad:
         print("❌ 逐条断言未过 %d 条（新条目·v2.3.0）:" % len(perrec_bad))
         for x in perrec_bad[:8]:
@@ -415,9 +434,9 @@ def check_learnings(path, text):
         return 2
 
     linkage_bad = []
-    for b in blocks:
-        if not b.startswith("## ["):
-            continue
+    linkage_stock = []
+    for r in recs:
+        b = r["body"]
         # v2.4.1（2026-12-02·皮叔令「复用同一个解析函数」）：本联动检查原用半角冒号写死正则
         #   （^\*\*认知象限\*\*\s*:\s*…），与 _get_field 的宽容口径（全/半角冒号、粗体/列表三方言）
         #   不一致 ⇒ 语料写全角冒号即全量假红（2026-12-02 实测：同一文件字段解析全过、联动层报 7 条缺失）。
@@ -432,8 +451,13 @@ def check_learnings(path, text):
             continue
         quad = (_get_field(b, "认知象限") or "").strip()
         if "已知已知" not in quad:
-            title = b.splitlines()[0].strip()[:60]
-            linkage_bad.append(f"{title}… Status={st} 但认知象限={quad or '（缺失）'}（应=已知已知）")
+            msg = f"{r['heading'][:60]}… Status={st} 但认知象限={quad or '（缺失）'}（应=已知已知）"
+            (linkage_bad if record_identity.is_assertable(r) else linkage_stock).append(msg)
+    if linkage_stock:
+        print("⚠️ 联动存量缺口（域放宽后新暴露） %d 条（ID<%s·显形待归位，不阻断）"
+              % (len(linkage_stock), record_identity.DOMAIN_ASSERT_FROM))
+        for x in linkage_stock[:6]:
+            print("   · " + x)
     if linkage_bad:
         print(f"❌ Status↔认知象限联动非法 {len(linkage_bad)} 条: " + " | ".join(linkage_bad))
         print("   → 按 Poka-Yoke 3.1 修正认知象限（脚本闸门·exit 3）")
@@ -446,12 +470,14 @@ def check_learnings(path, text):
     #   而 Logged>ID 是**跨日补记**的合法形态（发生 12-07、次日 12-08 记入·成长箱 ERROR 常态），
     #   闸无出口 ⇒ 唯一消红路径＝把 Logged 回改成发生日（＝亲手制造本闸要拦的语义误用）
     #   或回改 ID（历史键·INDEX/追溯链连锁）。现按方向拆三态：误用判红，补记显形不判红。
-    lt_bad, lt_note, lt_ok = [], [], 0
-    for b in recs:
-        m_id = re.search(r"\[([A-Z]{2,5})-(\d{4})(\d{2})(\d{2})-\d{3}\]", b)
-        if not m_id:
+    lt_bad, lt_note, lt_ok, lt_stock = [], [], 0, []
+    for r in recs:
+        b = r["body"]
+        # v2.7.0：ID 日期取标题行的记录身份（SSOT），⛔再对整块 re.search——
+        #   原写法会把正文里的他卡引用当成自己的 ID（裸形标题原先整族不进本闸）。
+        id_date = r["id_date"]
+        if not id_date:
             continue
-        id_date = "%s-%s-%s" % (m_id.group(2), m_id.group(3), m_id.group(4))
         # 祖父化按 **ID 日期**（写入时生成），⛔不按 Logged 日期：
         #   按 Logged 祖父化会让「Logged 填过去日期」的负例必然落生效日之外被跳过＝闸恒绿测不出牙。
         if id_date < LOGGED_RECORD_TIME_FROM:
@@ -464,13 +490,17 @@ def check_learnings(path, text):
         state = logged_state(id_date, logged_date, b)
         if state == "ok":
             continue
-        title = b.splitlines()[0].strip()[:60]
+        title = r["heading"][:60]
+        line = "%s… ID 日期=%s 但 Logged=%s" % (title, id_date, logged_date)
         if state == "misuse":
-            lt_bad.append(f"{title}… ID 日期={id_date} 但 Logged={logged_date}")
+            (lt_bad if record_identity.is_assertable(r) else lt_stock).append(line)
         elif state == "verified":
             lt_ok += 1
         else:
-            lt_note.append(f"{title}… ID 日期={id_date} 但 Logged={logged_date}")
+            lt_note.append(line)
+    if lt_stock:
+        print("⚠️ Logged 语义存量缺口（域放宽后新暴露） %d 条（ID<%s·显形不阻断）"
+              % (len(lt_stock), record_identity.DOMAIN_ASSERT_FROM))
     if lt_ok:
         print(f"   ✅ 已核跨日补记 {lt_ok} 条（正文声明发生日期 ≡ ID 日期）")
     if lt_note:
@@ -691,9 +721,9 @@ e
 ### How to apply
 f
 """, 0),
-             ("L11 Logged<ID 日期·语义误用→3", "lz_bad_errors.md", """## [ERR-20261214-102] 把发生时间当记入时刻
+             ("L11 Logged<ID 日期·语义误用→3", "lz_bad_errors.md", """## [ERR-20261221-102] 把发生时间当记入时刻
 
-**Logged**: 2026-12-13 08:33
+**Logged**: 2026-12-20 08:33
 **Priority**: medium
 **Status**: pending
 **Area**: 验证
@@ -711,9 +741,9 @@ e
 ### How to apply
 f
 """, 3),
-             ("L12 Logged>ID 日期·补记未核→0（🟡显形）", "lz_note_errors.md", """## [ERR-20261214-103] 次日上午补记未声明发生日
+             ("L14 域放宽边界·ID<生效日的同款误用→0（显形不阻断·防红风暴）", "lz_stock_errors.md", """## [ERR-20261210-102] 存量条目同款语义误用（域生效日前）
 
-**Logged**: 2026-12-15 09:00
+**Logged**: 2026-12-09 08:33
 **Priority**: medium
 **Status**: pending
 **Area**: 验证
@@ -731,9 +761,9 @@ e
 ### How to apply
 f
 """, 0),
-             ("L13 Logged>ID 日期·声明发生日已核→0（✅）", "lz_ver_errors.md", """## [ERR-20261214-104] 补记并声明发生日
+             ("L12 Logged>ID 日期·补记未核→0（🟡显形）", "lz_note_errors.md", """## [ERR-20261221-103] 次日上午补记未声明发生日
 
-**Logged**: 2026-12-15 09:00
+**Logged**: 2026-12-22 09:00
 **Priority**: medium
 **Status**: pending
 **Area**: 验证
@@ -741,7 +771,27 @@ f
 ### Summary
 a
 ### Details
-事实：**发生日期**: 2026-12-14，当日 08:33 被你纠正三轮。
+b
+### Root Cause
+c
+### Rule
+d
+### Why
+e
+### How to apply
+f
+""", 0),
+             ("L13 Logged>ID 日期·声明发生日已核→0（✅）", "lz_ver_errors.md", """## [ERR-20261221-104] 补记并声明发生日
+
+**Logged**: 2026-12-22 09:00
+**Priority**: medium
+**Status**: pending
+**Area**: 验证
+**认知象限**: 已知未知（收集中）
+### Summary
+a
+### Details
+事实：**发生日期**: 2026-12-21，当日 08:33 被你纠正三轮。
 ### Root Cause
 c
 ### Rule
@@ -800,20 +850,24 @@ f
             sys.stdout = _oo
         return _rcc, _bb.getvalue()
 
-    _rc11, _out11 = _run_lg(_lfix[8][2])    # L11 语义误用
-    _rc12, _out12 = _run_lg(_lfix[9][2])    # L12 补记未核
-    _rc13, _out13 = _run_lg(_lfix[10][2])   # L13 补记已声明发生日
+    _lfx = {t[1]: t[2] for t in _lfix}   # v2.7.0：按文件名取夹具，⛔位置索引（插一条即全体错位）
+    _rc11, _out11 = _run_lg(_lfx["lz_bad_errors.md"])      # L11 语义误用（增量域内）
+    _rc12, _out12 = _run_lg(_lfx["lz_note_errors.md"])     # L12 补记未核
+    _rc13, _out13 = _run_lg(_lfx["lz_ver_errors.md"])      # L13 补记已声明发生日
+    _rc14, _out14 = _run_lg(_lfx["lz_stock_errors.md"])    # L14 存量同款误用（域生效日前）
     for _lbl, _cond, _det in (
             ("LG1 未核补记显形 🟡（让行不静默）", "🟡 跨日补记未核" in _out12, _rc12),
             ("LG2 已核补记显 ✅·不再显 🟡", ("✅ 已核跨日补记" in _out13) and ("🟡 跨日补记未核" not in _out13), _rc13),
-            ("LG3 误用判红且不走补记态", ("❌ Logged 记入时刻语义非法" in _out11) and ("🟡 跨日补记未核" not in _out11), _rc11)):
+            ("LG3 误用判红且不走补记态", ("❌ Logged 记入时刻语义非法" in _out11) and ("🟡 跨日补记未核" not in _out11), _rc11),
+            ("LG4 存量同款误用走显形不判红（域边界双向有牙）",
+             ("Logged 语义存量缺口" in _out14) and ("❌ Logged 记入时刻语义非法" not in _out14) and _rc14 == 0, _rc14)):
         print("  %s %s（实物 rc=%s）" % ("✅" if _cond else "❌", _lbl, _det))
         if not _cond:
             ok = False
     # MUT4a 变异·删除补记分档（不等即红）→ 未核补记夹具必由 0 误判成 3（证明分档是承重墙非装饰）
     _k_ls = globals()["logged_state"]
     globals()["logged_state"] = lambda i, l, b: ("ok" if l == i else "misuse")
-    _rcm = _run_lg(_lfix[9][2])[0]
+    _rcm = _run_lg(_lfx["lz_note_errors.md"])[0]
     globals()["logged_state"] = _k_ls
     print("  %s MUT4a 变异·拆档删后补记夹具必误判红（变异 rc=%s vs 实物 rc=%s）" % ("✅" if _rcm == 3 else "❌", _rcm, _rc12))
     if _rcm != 3:
@@ -821,7 +875,7 @@ f
     # MUT4b 变异·两向不等全归补记（红侧判据短路）→ 误用夹具必由 3 漏成 0
     _k_ls2 = globals()["logged_state"]
     globals()["logged_state"] = lambda i, l, b: ("ok" if l == i else "backfill")
-    _rcm2 = _run_lg(_lfix[8][2])[0]
+    _rcm2 = _run_lg(_lfx["lz_bad_errors.md"])[0]
     globals()["logged_state"] = _k_ls2
     print("  %s MUT4b 变异·红侧短路后误用夹具必漏红（变异 rc=%s vs 实物 rc=%s）" % ("✅" if _rcm2 == 0 else "❌", _rcm2, _rc11))
     if _rcm2 != 0:
@@ -853,7 +907,8 @@ f
     return 0 if ok else 1
 
 
-__version__ = "2.6.0"   # v2.6.0（2026-12-14·Qoder Desktop·§十四 写侧闸边界态出口第 8 例·实例账见规范 ⑧）：Logged↔ID 日期判据从「不等即红」拆为三态——misuse（Logged<ID·发生时间当记入时刻）保留 exit 3；backfill（Logged>ID·跨日补记）改为 🟡 显形不判红，出口＝条目正文声明 `发生日期`（≡ID）转 ✅ 已核。立项理由：v2.5.0 的判据对补记这一合法常态无出口，而点名文案（「Logged 须填记入时刻」）唯一的消红路径＝把 Logged 回改成发生日＝亲手造出本闸要拦的语义误用（或回改 ID 破历史键）。实测：--self-test 全过（L10-L13 四夹具＋LG1-LG3 状态显形＋MUT4a/4b 双向变异＋变异串命中断言）；活体 ERRORS.md 由 exit 3 转 🟡1 条（ERR-20261207-006·WorkBuddy 12-07 事件 12-08 记入·他端账本端不代改）。前值 v2.5.0：新增 Logged 记入时刻语义闸——Logged 一物两用拆解（模板原写「错误发生时间」而 TSL L7-1 用它判本回合新增，发生时间早于记录时间是常态⇒按模板填必落窗口外＝L7-1 假红；且填发生时间必是推填，违铁律-026）。判据＝条目 ID 日期必须等于 Logged 日期（ID 写入时生成；⛔不用文件 mtime——归档被后续追加改写 mtime 会致先写条目假红；⛔不按 Logged 祖父化——会让「Logged 填过去日期」的负例必然落生效日外被跳过＝闸恒绿测不出牙）。祖父化按 ID 日期≥2026-12-04。实测：负例 rc=3／正例 rc=0／LEARNINGS 485 条与 qoder_errors 63 条存量零假红／--self-test 全过。前值 v2.4.1
+__version__ = "2.7.1"   # v2.7.1（2026-12-20·Qoder Desktop·配对引用形状归真源）：L253 私有 `ID_RX` 的字面形状原样搬入 `record_identity.ID_MENTION_RE`，本文件改取引用（形状唯一住所在 SSOT；pattern 逐字相等⇒配对行为零变更，实测见 `脚本中心/logs/test-evidence/idrx-shape-parity.txt`）。
+               # v2.7.0（2026-12-20·Qoder Desktop·记录身份判据归一）：本文件三处私有切分口径（L344/L388 括号 split、联动层 `## [` 前缀、Logged 层整块 re.search 取 ID）全部退役，改 import record_identity（同目录 SSOT）。实测 LEARNINGS.md 解析 523→752 条（裸形 229 条此前零覆盖＝空绿灯），并因此暴露 10 条存量缺口（含 内部记录 缺 How to apply——原被并块掩盖）；存量按 **ID 日期** 祖父化显形不阻断（红风暴＝等于没有闸·v2.3.0b 教训），增量必硬红；--self-test 13 项全过。前值 v2.6.0（2026-12-14·Qoder Desktop·§十四 写侧闸边界态出口第 8 例·实例账见规范 ⑧）：Logged↔ID 日期判据从「不等即红」拆为三态——misuse（Logged<ID·发生时间当记入时刻）保留 exit 3；backfill（Logged>ID·跨日补记）改为 🟡 显形不判红，出口＝条目正文声明 `发生日期`（≡ID）转 ✅ 已核。立项理由：v2.5.0 的判据对补记这一合法常态无出口，而点名文案（「Logged 须填记入时刻」）唯一的消红路径＝把 Logged 回改成发生日＝亲手造出本闸要拦的语义误用（或回改 ID 破历史键）。实测：--self-test 全过（L10-L13 四夹具＋LG1-LG3 状态显形＋MUT4a/4b 双向变异＋变异串命中断言）；活体 ERRORS.md 由 exit 3 转 🟡1 条（ERR-20261207-006·WorkBuddy 12-07 事件 12-08 记入·他端账本端不代改）。前值 v2.5.0：新增 Logged 记入时刻语义闸——Logged 一物两用拆解（模板原写「错误发生时间」而 TSL L7-1 用它判本回合新增，发生时间早于记录时间是常态⇒按模板填必落窗口外＝L7-1 假红；且填发生时间必是推填，违铁律-026）。判据＝条目 ID 日期必须等于 Logged 日期（ID 写入时生成；⛔不用文件 mtime——归档被后续追加改写 mtime 会致先写条目假红；⛔不按 Logged 祖父化——会让「Logged 填过去日期」的负例必然落生效日外被跳过＝闸恒绿测不出牙）。祖父化按 ID 日期≥2026-12-04。实测：负例 rc=3／正例 rc=0／LEARNINGS 485 条与 qoder_errors 63 条存量零假红／--self-test 全过。前值 v2.4.1
                # v2.4.0（2026-11-01·WB反哺 FB-20261101-001 根治）：结论枚举按门禁分支——CONCLUSION_ENUM_E（E3.5 反哺三值·原语义不动）/CONCLUSION_ENUM_C（C3.5 蒸馏四值：晋升/合并/保持/进知识层·flow-C §C3.5 官方词表）；C3.5 成行=三子步骤已过·签名须✅（新联动腿）；self-test 补 N11/N12 负例\n               # v2.3.4（2026-10-13）：纠正 v2.3.3 误改——祖父化闸门落在 check_learnings（v2.3.3 的 replace 命中了 check_distill_report 的同名行，给那里塞进未定义变量 strict，因 `illegal and strict` 短路而未即时爆雷·已复原）；并移除 v2.3.2 遗留的 `if not strict: pass` 空分支\n               # v2.3.3（2026-10-13）：整文件枚举粗筛也加 grandfather 闸门（FEATURE_REQUESTS.md 三条 2026-03 存量记录自有 Area 词表被误判 exit 3）\n               # v2.3.2（2026-10-13）：①零记录文件显形后直接返回（不再跑存在性层制造纯假红）②整文件存在性层加 grandfather 闸门——只在含新条目时生效（实测旧行为使 learnings 目录 27/34 文件常红·红到失效）\n               # v2.3.1（2026-10-13·v2.3.0b）：零记录由 exit 1 降为强制显形 ⚠️＋可选 --expect-records 硬约束（实测 learnings 目录含 12 个说明/复核型 .md，判红=假红风暴淹没真警报）；self-test 补 L1-L7 五夹具＋MUT3 变异检验\n               # v2.3.0（2026-10-13·反哺 R-20261013-03 落地）：learnings 模式加①方言兼容（三种字段/小节写法）②记录切分含 `### [`（工具专属条目此前整族不进断言域）③新条目逐条断言（Logged≥2026-10-13，存量祖父化但计数显形）④作用域自证行＋解析 0 条判 exit 1（⛔零记录打全绿）
                # v2.2.2（2026-10-12·Loop 成长箱 R3 双路审查 P-12/P-14 承接）：①--distill 模板占位行只认首格 [编号]（原整行子串＝真行可转白）②反哺模式堵"缺 📅 日期行即整条零校验"后门（含门禁痕而无日期＝按缺痕拦）
                # v2.2.1（同日）：dreds 判据=状态开头🔴（contains 会误杀✅带注记）·表侧扫描面=全文件🔴行（待整合队列节实证漏网面）·配对键=ID交集∪标题子串双通道   # v2.2.0（2026-10-12·皮叔令「做；」）：+pair_audit 表↔详情双向配对断言（exit 4）——治"改详情漏改表/表🔴无详情"双形态（2026-10-12 三行滞后全绿溜过实证）；只对🔴集合断言·✅📌不回溯；失配显式点名不自动改表（强度上限如实）

@@ -2,6 +2,15 @@
 
 > 本文件记录当前版本之外的历史变更。当前版本信息在 SKILL.md 头部。
 
+### v4.12.42 — 2026-12-21（`--dry-run` 空头开关根治·Qoder Desktop·本轮自犯）
+
+- **来源**：PAT-173 第一性原理处置轮（growth-box v4.23.2）收尾时按 docstring「全部落点指临时区」用 `--dry-run` 预演封口，实际把本轮记录写进了真 seal 链尾与真 FU 账、真采样台账多留一行——当场复核 `grep -n "a.dry_run" scripts/triwich_closeout.py` → **零命中**：参数定义了却从未被引用，隔离承诺只住在文档里。
+- **病名**：声明与实物之间缺一次回读（与 PAT-038「回执≠落盘」同根，本端自己犯）。旧采样行两条同刻并存＝第二本账；干跑残留的 FU 卡进了真回访队列。
+- **修法（把承诺接到实现，⛔删承诺）**：`triwich_closeout.py` v1.10 起 `--dry-run` 真改道——采样文件／系统日志目录／`TRIWICH_SEAL_LOG`／`TRIWICH_FOLLOWUP_LEDGER`／`TRIWICH_DECISION_ROOM` 全落本次临时目录并覆盖调用方传入值（调用方已显式设的 env 仍优先，夹具自持隔离面不变）；干跑跑完在盘点行首格显形「干跑隔离→<路径>」，让"有没有真改道"上屏可核。argparse help 与 docstring 同步改为实态描述。
+- **牙（回归钉＋辨别力实证）**：`tests/test_triwich_closeout.py` 3 项→4 项，新增 **T4**：显式传"真"采样文件＋"真"logdir＋注入 seal env 后跑 `--dry-run`，断言三处**字节不变**（⛔只比 rc——旧码 rc=0 而写脏正是本次事故形态）。辨别力对照：取 git HEAD 的 v1.9 原文跑同一场景，采样行与系统日志照写不误（取证 `脚本中心/logs/test-evidence/mut-77-dryrun-null/mutant-run.log`），新码活体复跑对账 `seal 380→380·采样 410→410·FU卡 264→264`。
+- **污染清理（合法通道＋留痕）**：真链未被污染（380 位仍为本轮真封口 `f47fbd0657d48fe1`）；`references/decision-room.md` 的 FU-266（干跑夹具字段 任务=卡/预测=p/判假=f/到期 2099-01-01）外科删除，采样台账去重保留带真凭据行；原件备份 `记忆琥珀/pat173-dryrun-pollution-20261221/`，清理脚本 `脚本中心/守卫/scratch_pad/clean_dryrun_pollution.py`（10 项断言全过·去重后 410 行）。
+- **随动**：SKILL.md frontmatter `version` 4.12.41→4.12.42。
+
 ### v4.12.41 — 2026-12-19（封口复核真实页面·Qoder Desktop）
 
 - 回执与页表 CLI 复用 `make_manifest.check_manifest`，只读复核真实页体、声明、清单、字节数、页完整性与路径归属；页面改动、缺失或清单损坏不再被自洽回执放行。

@@ -32,7 +32,22 @@ import os
 from pathlib import Path
 from datetime import date
 
-__version__ = "1.3.2"  # v1.3.2（2026-11-18·Qoder Desktop·D14）：抽出 carrier_files() 作活体语料载体集合的唯一判据住所（原 scan_error_files 内联枚举·stats/巡检件共用同一尺）
+# 记录身份判据走 SSOT（2026-12-20·同目录 import，⛔本文件再内联第二套标题切分尺）
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in _sys.path:
+    _sys.path.insert(0, str(_HERE))
+import record_identity as ri
+
+__version__ = "1.3.4"  # v1.3.4（2026-12-21·Qoder Desktop·PAT-173 第一性原理处置配套）：占位名显形腿——
+#               立卡（记录里声明新 PAT 号）与命名（INDEX 名称列）之间原本既无义务位也无消费者，
+#               结果 16 张卡长期挂「（未知·请手动填写）」而写回照样 rc=0（内部记录 处置追加）。
+#               新增 PLACEHOLDER_NAME 常量 + placeholder_rows() 纯判据 + main() 每次跑都往 stderr 点名；
+#               --self-test 补双向夹具（占位在场→点名 / 已命名→不显形）。
+#               v1.3.3（2026-12-20·Qoder Desktop·记录身份判据归真源）：分块尺子从内联
+#               `re.split(r'\n(?=#{2,4} )')`+`_is_record_block` 改为 record_identity.iter_records
+#               的「日期形 ID」子集（非日期形记录体向上并块）——口径不变，判据不再多副本。
+#               差分证明：改前/改后同一活体语料 PAT 计数表逐行一致（见 脚本中心/logs/test-evidence/）。
+#               v1.3.2（2026-11-18·Qoder Desktop·D14）：抽出 carrier_files() 作活体语料载体集合的唯一判据住所（原 scan_error_files 内联枚举·stats/巡检件共用同一尺）
 #               v1.3.1（2026-11-18·Qoder Desktop·D12）：表格单元裸竖线转义（写侧）＋读侧按未转义竖线分列＋幂等；--self-test 补转义形态
 #               v1.3.0（2026-11-01·WB反哺 FB-20261022-001 收口）：计数口径随输出自报（记录块计1/类比豁免/扫描根·声明与实现同面可质证）
 #               v1.2.0=--board 看板计数口径源（2026-10-12·成长箱设计哲学 v2.8 配套）
@@ -48,15 +63,32 @@ PAT_PTN = re.compile(r'PAT-(\d{3,})')
 # 任一漏改 → 匹配失败使 meta 为空 → 下次 --write 把「状态/关联铁律」两列静默清空；或列数漂移致列错位。
 # 当前实例为作者原版 PAT 双层体系，故保持硬编码；下游实例勿直接抄本正则（详见 SKILL-stats 提报）。
 
-# 记录ID锚点：YYYYMMDD-NNN（如 WBE-20260411-001 / 内部记录）
-# 第一性原理：只有带唯一ID的「错误/学习记录」才是一个发生单元，才计入累计次数。
+# 日期形 ID 尾串：不是"什么算一条记录"的判据（那住 record_identity），只是本文件的
+# 计数子集口径——PAT 计数只认"发生单元"（带 YYYYMMDD-NNN 的记录），工具卡/临时卡不计。
 RECORD_ID_PTN = re.compile(r'\d{8}-\d{1,3}')
 
 
+def _record_blocks(text: str) -> list:
+    """记录块列表 = 真源 iter_records 的日期形子集；非日期形记录体并入上一块。
+
+    与旧内联切分（`re.split(r'\\n(?=#{2,4} )')` + 非记录块向上并块）等价：
+      · 记录内 `### 子节` 不是记录标题 → 天然落在所属记录的 body 内（不再需要并块循环）；
+      · `### [QCN-T-001]` 这类非日期形记录 → 并入上一日期形记录（旧尺子同行为）；
+      · 无日期形记录的文件 → 全文单块（承旧「兼容旧格式」出口，⛔静默丢计数）。
+    """
+    blocks = []
+    for r in ri.iter_records(text):
+        if RECORD_ID_PTN.search(r["id"] or ""):
+            blocks.append(r["body"])
+        elif blocks:
+            blocks[-1] += r["body"]
+    return blocks or [text]
+
+
 def _is_record_block(block: str) -> bool:
-    """块首行是否为一条真正的记录标题（含记录ID），而非章节分隔（如 '## 分类标准'）。"""
+    """块首行是否为一条日期形记录标题（真源切分后的二次确认，供外部消费者复用）。"""
     heading = block.split('\n', 1)[0]
-    return bool(RECORD_ID_PTN.search(heading))
+    return bool(ri.RECORD_HEAD_RE.match(heading) and RECORD_ID_PTN.search(heading))
 
 
 # 口径 v2 副产物：Logged≥2026-09-20 却缺「PAT 归属」行的记录清单（模块级·供 main 显形）
@@ -93,29 +125,12 @@ def scan_error_files(learnings_dir: Path) -> dict:
     pats = {}
     for f in error_files:
         text = f.read_text(encoding='utf-8')
-        # 按 ## / ### 记录边界分块（第一性原理：记录=发生单元）
-        # 2026-09-20 修复：原为 `\n(?=## )`——只切二级标题，而 **LEARNINGS.md 的记录标题是
-        #   `### LRN-...`（三级）**，`## `（两井号+空格）匹配不到它 → 全文被当**单块** →
-        #   所有 PAT 各计 1、最新发生日取到全文第一个 `**Logged**`（实测 PAT-049 被记成 09-18）。
-        #   判据改为 `#{2,4}`：块的"是不是记录"仍由 `_is_record_block`（首行含记录ID）定夺——
-        #   故 `##` 文件里的 `### 子节`（无记录ID）照旧被排除，不引入虚增。
-        raw_blocks = re.split(r'\n(?=#{2,4} )', text)
-        # 2026-09-20 二次修复（PAT 引用漏计根治）：`#{2,4}` 会把记录内 `### 子节`
-        #（Summary/Details/How to apply/关联 PAT…）也切成独立块，而 _is_record_block
-        #（首行含记录ID）把它们全排除 → 记录内子节的 PAT 引用全部丢失（实证：A2.5 指引
-        # "PAT 写进 Details/How to apply"在旧逻辑下永不计数，只有落在标题+元数据块才生效）。
-        # 修法：非记录块向上并入最近记录块 —— 记录块 = 标题 + 全部子节，计数口径不变
-        # （仍=「独立记录数」·块内 set 去重），虚增面为零：子节只归其所属记录，不跨记录。
-        merged = []
-        for b in raw_blocks:
-            if _is_record_block(b) or not merged:
-                merged.append(b)
-            else:
-                merged[-1] = merged[-1] + b
-        record_blocks = [b for b in merged if _is_record_block(b)]
-        if not record_blocks:
-            # 兼容旧格式：无 ## 记录标题 → 全文单块
-            record_blocks = [text]
+        # 分块判据 = record_identity（SSOT·v1.3.3）。历史三次修复的理由保留在下面口径注释里。
+        # 2026-09-20 一次修复：原只切 `## `，而记录标题有 `### LRN-...` → 全文当单块 → PAT 各计 1、
+        #   最新发生日取到全文第一个 Logged（实测 PAT-049 被记成 09-18）。
+        # 2026-09-20 二次修复：切分放宽到 `#{2,4}` 后，记录内 `### 子节`（Summary/根因/关联 PAT）
+        #   被切成独立块又因无记录ID被丢弃 → 子节里的 PAT 引用全漏计。现由真源 body 天然含子节。
+        record_blocks = _record_blocks(text)
         for block in record_blocks:
             # ── 口径 v3（2026-10-10 定稿·零误伤）──
             # 病灶：全文扫描不区分「归属」与「类比提及」，一句类比即推高计数，可假推 3/3 阈值
@@ -183,6 +198,18 @@ def read_index_meta(index_path: Path) -> dict:
     return meta
 
 
+# ── 立卡即命名（v1.3.4·PAT-173 第一性原理处置·病根＝无义务位也无消费者）──
+# INDEX 名称列由本脚本补位生成，历史事故：记录里声明了新 PAT 号 → 写回自动补占位 → 没人被要求改名
+# → 16 张空壳卡挂「（未知·请手动填写）」存活，写回照样 rc=0（假绿）。本段把"占位=欠账"变成每次跑都显形。
+PLACEHOLDER_NAME = '（未知·请手动填写）'
+
+
+def placeholder_rows(pats: dict, meta: dict) -> list:
+    """仍挂占位文案的 PAT 编号（升序）。纯函数，供 main() 显形与 --self-test 夹具共用同一把尺。"""
+    return sorted(k for k in pats
+                  if meta.get(k, {}).get('name', PLACEHOLDER_NAME) == PLACEHOLDER_NAME)
+
+
 # ── 表格单元转义（v1.3.1·D12·2026-11-18 Qoder Desktop）──────────────────────
 # 病：模式名/关联铁律里出现裸 `|`（如「A|B」）时，本脚本把六列拼成七列——
 #   渲染撑列＋被 md_table_shape_guard J2 判红（2026-11-18 三形探针实测：未转义 8≠6 红）。
@@ -209,7 +236,7 @@ def generate_table(pats: dict, meta: dict) -> str:
     for pat_id in sorted(pats.keys()):
         info = pats[pat_id]
         m = meta.get(pat_id, {})
-        name = m.get('name', '（未知·请手动填写）')
+        name = m.get('name', PLACEHOLDER_NAME)
         cn = info['count']
         status = m.get('status', 'pending')
         # status-count-sync v1: 状态列 pending(N/3) 数字部分按机械计数刷新（裁决字样保留）
@@ -418,6 +445,18 @@ def _self_test() -> int:
                and os.path.isfile(idx + '.bak-pre-migrate'))
         results.append(('migrate→write 全链', ok8, pm.returncode))
 
+    # 形态9·占位名显形（v1.3.4·PAT-173 病根）：名称列挂补位文案 → 每次跑必点名（写回 rc=0 不算完）
+    idx9 = ('| 编号 | 模式名称 | 累计次数 | 最新发生 | 状态 | 关联铁律 |\n'
+            '|---|---|---|---|---|---|\n'
+            f'| PAT-001 | {PLACEHOLDER_NAME} | 1+ | 2026-01-01 | pending(1/3) | - |\n')
+    rc, err9, _out9 = _run(idx9)
+    results.append(('占位名→stderr 点名（有牙齿）',
+                    rc == 0 and '立卡即命名' in err9 and 'PAT-001' in err9, rc))
+
+    # 形态10·已命名→不显形（⛔把"每次都喊"当无害：无债时报警＝噪音，噪音会让下次真报警被忽略）
+    rc, err10, _out10 = _run(idx6)
+    results.append(('已命名→不显形（无噪音）', rc == 0 and '立卡即命名' not in err10, rc))
+
     _sys.stdout.write('== stats.py --self-test 写回四形态+负例 ==\n')
     fail = 0
     for name, ok, rcode in results:
@@ -537,6 +576,15 @@ def main():
     for pat_id in meta:
         if pat_id not in pats:
             pats[pat_id] = {'count': 0, 'latest': None}
+
+    # v1.3.4 立卡即命名显形：写回成功≠命名完成，占位行必须每次当场点名（⛔只在 --write 才显形=漏 dry 路径）
+    _ph = placeholder_rows(pats, meta)
+    if _ph:
+        _sys.stderr.write(
+            f"🔴 [立卡即命名] {len(_ph)} 个 PAT 行名称列仍为占位「{PLACEHOLDER_NAME}」＝空壳卡"
+            f"（累计次数是派生列，名字不是——⛔等 --write 成功就当没事）：\n"
+            f"   {' '.join(_ph)}\n"
+            f"   ⇒ 补第2列：python3 {Path(__file__).resolve()} --learnings-dir <dir> --index <INDEX.md> --write 前先改表行\n")
 
     table = generate_table(pats, meta)
 

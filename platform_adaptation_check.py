@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""platform_adaptation_check.py v0.10.2 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+"""platform_adaptation_check.py v0.10.3 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+v0.10.3（2026-12-20·ZCode 第 13 端）：UserPromptSubmit 10 条直挂收敛为 `ups_aggregator.py --profile zcode` 一条；
+  `--src zcode` 的承载面从聚合器 ZCODE_PROVIDERS 名册反推（同 qodercn/qwenwork 先例·⛔不硬编码），避免聚合拓扑假红。
 v0.10.2（2026-11-30·Qwen Work 第 22 端·C0013「登记四件齐做」第 4 件「回流」）：
 新增 `--src qwenwork` 机械腿——读 `~/.qwenworkcn/settings.json` 实盘 ＋ `ups_aggregator.py`
 QWENWORK_PROVIDERS 名册反推承载面（⛔不硬编码·防成第二本账）⇒ 真盘 5/13 无漂移；
@@ -369,6 +371,8 @@ def qoder_ups_carried(command, profile="qoderdesktop"):
         block_name = "QODERCN_PROVIDERS"
     elif profile == "qwenwork":
         block_name = "QWENWORK_PROVIDERS"
+    elif profile == "zcode":
+        block_name = "ZCODE_PROVIDERS"   # 2026-12-20·ZCode 第 13 端·UPS 单出口聚合
     else:
         block_name = "QODERDESKTOP_PROVIDERS"
     try:
@@ -390,6 +394,7 @@ def qoder_ups_carried(command, profile="qoderdesktop"):
         #   "session_title_namer" 字面串 ⇒ 字面匹配恒 ❌ ⇒ 面板/核验器假缺（第六例别名特判·
         #   同 wbai/qoderdesktop/zcode/qodercn/traecode/minimaxcode 先例）。
         "qwenwork_title_namer": "session_title_namer 族",
+        "zcode_title_namer": "session_title_namer 族",   # 2026-12-20·ZCode（同族第七例别名特判）
     }
     # 2026-11-30 Qwen Work 端（第 22 端·C0013「登记四件齐做」第 4 件「回流」）：
     # ⛔本端 title 命名器未挂（text 协议下 sessionTitle 须 JSON 信封才生效）⇒
@@ -2253,6 +2258,11 @@ def main():
     # 本会话标题即其产物）。按 HOOKS 注记"各端适配器名特判"补认，口径同 wbai/qoderdesktop。
     if args.src == "zcode":
         _s4, _u4, _d4 = classify_entries(settings)
+        # 2026-12-20·ZCode：UPS 收敛为单出口聚合器后，共享分母项由 ZCODE_PROVIDERS 名册承载（同 qoder 分支先例）
+        _ups_cmd = next((c for _, c in (_s4 + _u4)
+                         if "ups_aggregator.py" in c and "--profile zcode" in c), "")
+        if _ups_cmd:
+            mounted |= qoder_ups_carried(_ups_cmd, profile="zcode")
         if any("zcode_title_namer" in c for _, c in _s4) or \
            any("zcode_title_namer" in c for _, c in _u4):
             mounted.add("session_title_namer 族")
