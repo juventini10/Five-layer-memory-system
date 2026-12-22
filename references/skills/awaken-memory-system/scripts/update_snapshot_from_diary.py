@@ -4,15 +4,18 @@ update_snapshot_from_diary.py — 懒加载模式快照实时更新脚本（自�
 
 归属：awaken-memory-system自有脚本（不依赖daily-buddy）
 功能：读取日记YAML frontmatter，在动态状态快照.md的「最近变更摘要」表格中新增/更新行
-      v7.35 新增：历史缺失日回填（默认回看14天窗口）——消除"多日未触发小美→快照留空→
+      v7.35 新增：历史缺失日回填（默认回看窗口=DEFAULT_WINDOW·现值7天）——消除"多日未触发小美→快照留空→
       下次唤醒需AI逐篇读日记补数据"的读取债（2026-09-10 皮叔问"小美为什么那么久"驱动）
 设计：只操作「最近变更摘要」表格，不触碰快照其他部分（安全·原子性）
 依据：2026-09-02 小美轻量模式快照滞后10小时事故·童灵裁决懒加载模式
       2026-09-10 快照滞后7天（9/4-9/9无行）事故·缺失日回填
-      v7.36 新增：滚动归档（默认14天窗口）——回填侧有窗口而淘汰侧无窗口，表格只进不出
+      v7.36 新增：滚动归档（默认窗口=同一常量 DEFAULT_WINDOW，与回填侧同值同源）——回填侧有窗口而淘汰侧无窗口，表格只进不出
       （实测 102 行/29.8KB 单调增长），把超窗行迁入 情境层/快照历史存档.md。
       与 --backfill-window 同值同源：写入侧窗口意识补齐淘汰侧对称（2026-09-20
       皮叔问"快照越积累越多"驱动·S521 判据：只许降频率/冗余，不许降判据粒度）
+      v8.5.7 归档段感知（2026-12-20）：超窗行落「变更摘要归档」段内最后一张表行之后，不再要求该段是末段——
+      原实现追加到文件末尾，别的写方一在存档末尾追加新段（实盘 2026-11-17、12-02），归档就整轮 exit 1，
+      巡检每 6 小时重复告警同一句。
 
 Exit code语义：
   0 = 已更新（新增缺失日行 和/或 更新当日行 和/或 本轮归档行>0，至少1项·v8.1.3审查N2口径同步）
@@ -51,7 +54,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # 回填/归档窗口默认值单一常量（v8.1.2·审查A10：字面量双写"默认同值"≠"同值同源"，改一处即重新不对称）
-DEFAULT_WINDOW = 14
+# v8.5.11 现值 14→7：本常量同时管两件事——回填回看深度 与 热区保留行数，二者必须同值，
+#   否则「回填得进来的行立刻被归档踢出去」= 每轮重演（14 天窗口是 2026-09-20 定标，实测
+#   2026-12-21 快照热区 33.4KB 超 25KB 基线，本表 14 行占 3,113 字节；7 天=一周一个复盘周期，
+#   超窗行仍逐字落 快照历史存档.md §二，覆盖面不减，只降冗余——S521 口径）。
+DEFAULT_WINDOW = 7
 
 
 def parse_args():
@@ -61,7 +68,6 @@ def parse_args():
     parser.add_argument("--dry-run", action="store_true", help="只输出将更新的内容，不实际写入")
     parser.add_argument("--backfill-window", type=int, default=DEFAULT_WINDOW, help=f"历史缺失日回看窗口（天·默认{DEFAULT_WINDOW}）")
     parser.add_argument("--no-backfill", action="store_true", help="关闭历史缺失日回填，只处理当日行（v7.34行为）")
-    parser.add_argument("--archive", default=None, help="历史存档路径（默认随 --snapshot 派生/生产路径）")
     parser.add_argument("--archive-window", type=int, default=DEFAULT_WINDOW, help=f"「最近变更摘要」保留窗口（天·默认{DEFAULT_WINDOW}）→ 超窗行迁入历史存档（v7.36）")
     parser.add_argument("--no-archive", action="store_true", help="关闭滚动归档，保留表格全部行（v7.35行为）")
     parser.add_argument("--no-normalize", action="store_true",
@@ -470,6 +476,36 @@ def update_snapshot(snapshot_path, new_rows, today, today_row_idx=None, dry_run=
     return True, f"已替换{1 if replace_row is not None else 0}行 + 新增{len(insert_rows)}行"
 
 
+ARCHIVE_SEC_HEAD = "## 二、变更摘要归档"
+_ARCHIVE_H2 = re.compile(r"^## ")
+_ARCHIVE_DATE_ROW = re.compile(r"^\|\s*(?:\d{4}-)?\d{2}-\d{2}\s*\|")
+
+
+def _archive_insert_rows(arch_text, arch_rows, today):
+    """把超窗行插进存档「变更摘要归档」段内，返回新文本；没有该段抛 ValueError（v8.5.7·纯函数·不写盘）。
+
+    落点＝本段最后一张表行之后（段＝标题行起、到下一个二级标题前）。段后另有二级段是常态：
+    同一存档有多个写方都往文件末尾追加「## 归档 · 日期」段，本段不可能永远是末段。
+    行数按本段内日期行实数重写进段标题（沿 v8.1.3·审查N8：防标题说谎）。
+    """
+    lines = arch_text.split("\n")
+    h_idx = next((i for i, ln in enumerate(lines) if ln.startswith(ARCHIVE_SEC_HEAD)), None)
+    if h_idx is None:
+        raise ValueError("存档文件未见「## 二、变更摘要归档」段")
+    nxt = next((i for i in range(h_idx + 1, len(lines)) if _ARCHIVE_H2.match(lines[i])), len(lines))
+    table_idx = [i for i in range(h_idx + 1, nxt) if lines[i].startswith("|")]
+    if table_idx:
+        at = table_idx[-1] + 1
+    else:  # 段内连表头都没有（被清空）：补表头再落行
+        lines[h_idx + 1:h_idx + 1] = ["", "| 日期 | 工具 | 文件 | 说明 |", "|------|------|------|------|"]
+        at = h_idx + 4
+    lines[at:at] = arch_rows
+    nxt = next((i for i in range(h_idx + 1, len(lines)) if _ARCHIVE_H2.match(lines[i])), len(lines))
+    n_total = sum(1 for ln in lines[h_idx + 1:nxt] if _ARCHIVE_DATE_ROW.match(ln))
+    lines[h_idx] = f"{ARCHIVE_SEC_HEAD}（共 {n_total} 行·自动更新至 {today.strftime('%Y-%m-%d')}）"
+    return "\n".join(lines)
+
+
 def archive_old_rows(snapshot_path, archive_path, window_days, dry_run=False, today=None):
     """滚动归档（v7.36）：把「最近变更摘要」中超出 window_days 的行迁入历史存档。
 
@@ -549,22 +585,16 @@ def archive_old_rows(snapshot_path, archive_path, window_days, dry_run=False, to
             encoding="utf-8", newline="\n")
 
     arch_text = archive_path.read_text(encoding="utf-8")
-    # v8.1.3·审查N7：追加依赖「变更摘要归档」为末段——结构异于预期时跳过并告警，绝不落错段（Fail-Safe）
-    sec_head = "## 二、变更摘要归档"
-    sec_pos = arch_text.find(sec_head)
-    if sec_pos == -1:
-        return 0, "⚠️ 存档文件未见「## 二、变更摘要归档」段——本轮跳过归档（防行落错段），请人工处理"
-    if re.search(r"^## ", arch_text[sec_pos + len(sec_head):], re.MULTILINE):
-        return 0, "⚠️ 存档「变更摘要归档」段之后出现新段落——本轮跳过归档（追加将落错段），请人工处理（v8.1.3·审查N7）"
-    if not arch_text.endswith("\n"):
-        arch_text += "\n"
-
-    # v8.1.3·审查N8（patch3b改全段重算）：追加后按段内日期行实数重写段标题——新建/旧式标题统一归一，防标题说谎
-    arch_text = arch_text + "\n".join(arch_rows) + "\n"
-    n_total = len(re.findall(r"^\|\s*(?:\d{4}-)?\d{2}-\d{2}\s*\|", arch_text[sec_pos:], re.MULTILINE))
-    arch_text = re.sub(r"^## 二、变更摘要归档[^\n]*$",
-                       f"## 二、变更摘要归档（共 {n_total} 行·自动更新至 {today.strftime('%Y-%m-%d')}）",
-                       arch_text, count=1, flags=re.MULTILINE)
+    # v8.5.7 段感知追加（2026-12-20）：行落「变更摘要归档」段内最后一张表行之后，不再要求本段是末段。
+    #   旧实现（v8.1.3·审查N7）追加到文件末尾 ⇒ 要求本段必须是末段 ⇒ 后面一出现别的二级段就整轮 exit 1
+    #   「请人工处理」。实盘 2026-11-17、12-02 两个端先后在存档末尾追加「## 归档 · …」段，归档从此被挡，
+    #   巡检每 6 小时重复告警同一句。挪段只能治一次（多写方都往末尾追加是常态），治法与 v8.4.1 表序自愈同构。
+    #   仍守的一种：存档里根本没有该段（防行落错文件/错段）。
+    try:
+        arch_text = _archive_insert_rows(arch_text, arch_rows, today)
+    except ValueError as e:
+        return 0, f"⚠️ {e}——本轮跳过归档（防行落错段），请人工处理"
+    # 先写存档、后删表行（Fail-Safe：任一步失败都不丢数据）
     archive_path.write_text(arch_text, encoding="utf-8", newline="\n")
 
     del lines[arch_start: arch_start + len(arch_rows)]
@@ -616,6 +646,13 @@ def main():
         print("⚠️ 窗口参数≤0 已钳为 1（backfill/archive 不可非正·v8.1.3审查N10）")
         args.backfill_window = max(1, args.backfill_window)
         args.archive_window = max(1, args.archive_window)
+    # v8.5.11 边界态显形：backfill > archive 时，回填补进来的行当轮就被归档踢走，
+    #   且被踢行的日期在快照表内已不存在 → 下一轮又满足"缺失日"条件被补回 = 每轮重演（churn）。
+    #   数据不丢（逐字落存档），但白烧写盘与日志。默认值同值同源，此处只拦手工传参的不对称组合。
+    if args.backfill_window > args.archive_window and not args.no_backfill and not args.no_archive:
+        print(f"⚠️ 回填窗口 {args.backfill_window}天 > 归档窗口 {args.archive_window}天："
+              f"超归档窗的补录行当轮即被迁入存档，且每轮重复补→迁（churn）。"
+              f"如需深回看请同时加 --archive-window 同值，或配 --no-archive。")
 
     # 推导路径
     default_snapshot, default_diary = get_default_paths(today)  # v8.1.4·审查F-6：today 贯通注入
@@ -769,9 +806,7 @@ def main():
     if args.no_archive:
         print(f"🗄 滚动归档: 已关闭（--no-archive）")
     else:
-        _archive = args.archive or (
-            str(snapshot_path.parent / "快照历史存档.md") if args.snapshot else ARCHIVE_PATH)
-        n_arch, amsg = archive_old_rows(snapshot_path, _archive, args.archive_window, dry_run=args.dry_run, today=today)
+        n_arch, amsg = archive_old_rows(snapshot_path, ARCHIVE_PATH, args.archive_window, dry_run=args.dry_run, today=today)
         print(f"🗄 滚动归档: {amsg}")
         arch_guard = amsg.startswith("⚠️")
 

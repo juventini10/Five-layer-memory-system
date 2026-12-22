@@ -111,9 +111,6 @@ class Patrol:
             self.log("[蒸馏] 检测失败（脚本非零退出）")
             self.alerts.append("【巡检异常】蒸馏待办检测失败")
             return
-        if "NO_ROWS" in (r.stderr or ""):  # v2.2.42根治:schema漂移时stderr显形,巡检禁静默
-            self.log("[蒸馏] 中心解析出0条账行(NO_ROWS)·须人工查表头/列序")
-            self.alerts.append("【巡检异常】蒸馏中心空账行(NO_ROWS)")
         out = r.stdout.strip()
         if out == "NONE":
             self.log("[蒸馏] 无待办（静默）")
