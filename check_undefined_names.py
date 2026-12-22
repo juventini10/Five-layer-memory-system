@@ -19,7 +19,14 @@ import json
 import os
 import sys
 
-VERSION = "v1.0.0"
+# Win console UTF-8 guard (Windows 默认 cp1252/GBK 码页打中文会 UnicodeEncodeError·v1.1)
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+VERSION = "v1.1.0"
 BUILTINS = set(dir(builtins))
 
 
