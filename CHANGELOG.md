@@ -33,11 +33,13 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.41 (GitHub release v2.2.41 · 2026-12-20 · tag v2.2.41 · asset Buluotuo-AllPlatform-V2.2.41.zip（11,733,971 B · sha256 2d9e43fa06f7af435c269b962b0f1fdf6084bce1c0f1ac727a5fa56bda000a11）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.42 (GitHub release v2.2.42 · 2026-12-22 · tag v2.2.42 · asset Buluotuo-AllPlatform-V2.2.42.zip（11,906,778 B · sha256 e83ebcdcc359d41e56e945128a56444b6b2a6688c359ca7ad0ecb583de651aeb）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.2.42] — 2026-12-22
 
 ### 修复
+
+- **已发布（2026-12-22 21:17 +0800）**：LAST-PUBLISHED 由 2.2.41 上移为 **2.2.42**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.42` 与 main 同步推进至 `9db3b2f`（切包链第五腿：载体 git 树 ≡ zip 逐件 1588/1588），打 annotated tag **v2.2.42**，Release 资产 `Buluotuo-AllPlatform-V2.2.42.zip`（1588 件 · 11,906,778 B · sha256 `e83ebcdcc359d41e56e945128a56444b6b2a6688c359ca7ad0ecb583de651aeb`）与对应 `.sha256`；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.42.json` ≡ `.sha256` 四账一致；发布资产四向对账与公开入口腿 PASS；ci-matrix run 51066236467（main·sha 9db3b2f）全作业 success。
 
 - **写盘未锁 LF**（反馈 #1/#6）：`update_snapshot_from_diary.py` 5 处、`memory_instruction_check.py` 夹具 4 处、`awaken_patrol.py` 告警落盘 1 处统一补 `newline="\n"`，Windows 严格 LF 门禁不再翻写 CRLF。
 - **隔离测试污染生产**（反馈 #2）：`update_snapshot_from_diary.py` 增 `--archive`，显式传 `--snapshot` 时归档路径随快照目录派生，隔离实写不再误写生产存档。
