@@ -111,6 +111,9 @@ class Patrol:
             self.log("[蒸馏] 检测失败（脚本非零退出）")
             self.alerts.append("【巡检异常】蒸馏待办检测失败")
             return
+        if "NO_ROWS" in (r.stderr or ""):  # v2.2.42根治:schema漂移时stderr显形,巡检禁静默
+            self.log("[蒸馏] 中心解析出0条账行(NO_ROWS)·须人工查表头/列序")
+            self.alerts.append("【巡检异常】蒸馏中心空账行(NO_ROWS)")
         out = r.stdout.strip()
         if out == "NONE":
             self.log("[蒸馏] 无待办（静默）")
@@ -182,7 +185,7 @@ class Patrol:
         else:
             try:
                 _ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                PENDING_FILE.write_text("生成时间: %s\n\n%s\n" % (_ts, msg), encoding="utf-8")
+                PENDING_FILE.write_text("生成时间: %s\n\n%s\n" % (_ts, msg), encoding="utf-8", newline="\n")
                 self.log(f"[触达] 告警已记录（{joined}）·pending·待会话内转述")
             except OSError as exc:
                 # 失败显形：连留痕都写不进=巡检异常级告警，进日志显眼

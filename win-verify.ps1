@@ -803,6 +803,27 @@ print('RECEIPT-WIN:PASS valid/tamper/delete/restore')
   else { no "T24 回执真实页验证失败 rc=$LASTEXITCODE"; Get-Content -Encoding UTF8 (Join-Path $SB "t24_receipt.log") | Select-Object -Last 12 }
 }
 
+# T25/T26 静态双闸 + 真机严格 LF 写盘回归（v2.2.42·反馈#4/#1/#6 + 独立观察）
+# 观察窗覆盖代码生成面与装后写盘行为面（⛔不停在文档面）。
+$gateUndef = Join-Path $SB "undef_gate.log"
+& $py -B (Join-Path $PKG "check_undefined_names.py") (Join-Path $PKG "references") *> $gateUndef
+if ($LASTEXITCODE -eq 0) { ok "T25 静态未定义变量闸: 全包零先读后写（entry_ts 类负例已验牙）" }
+else { no "T25 静态未定义变量闸: 检出先读后写（见 $gateUndef）"; Get-Content -Encoding UTF8 $gateUndef | Select-Object -Last 8 }
+
+$gateLf = Join-Path $SB "lf_gate.log"
+& $py -B (Join-Path $PKG "check_lf_writes.py") (Join-Path $PKG "references\skills\awaken-memory-system") *> $gateLf
+if ($LASTEXITCODE -eq 0) { ok "T26a LF 写盘静态闸: 生产 write_text 全锁 newline" }
+else { no "T26a LF 写盘静态闸: 检出裸 write_text（见 $gateLf）"; Get-Content -Encoding UTF8 $gateLf | Select-Object -Last 8 }
+
+# T26b 真机行为腿：newline="\n" 在 Windows 上必须产出零 CR 字节（同一个包两套读数的根治判据）
+$lfProbe = Join-Path $SB "lf_probe.md"
+& $py -B -c "from pathlib import Path; Path(r'$lfProbe').write_text('a'+chr(10)+'b'+chr(10), encoding='utf-8', newline=chr(10))" *> (Join-Path $SB "t26b.log")
+if ($LASTEXITCODE -eq 0 -and (Test-Path $lfProbe)) {
+  $lfBytes = [System.IO.File]::ReadAllBytes($lfProbe)
+  if ($lfBytes -contains 13) { no "T26b Windows 真机 LF 写盘: 检出 CR 字节（newline 未生效）" }
+  else { ok "T26b Windows 真机 LF 写盘: 纯 LF 零 CR 字节" }
+} else { no "T26b Windows 真机 LF 写盘: 探针未产出文件 rc=$LASTEXITCODE" }
+
 Write-Host "=== Windows 真机结果: PASS=$PASS FAIL=$FAIL ===" -ForegroundColor Cyan
 if ($FAIL -eq 0) { Write-Host "OK 全部通过" -ForegroundColor Green } else { Write-Host "NG $FAIL 项失败" -ForegroundColor Red }
 exit $(if ($FAIL -eq 0) { 0 } else { 1 })
