@@ -189,7 +189,7 @@ for i in range(1, MAX + 1):
         clear_stale_index_lock()
         continue
     # ⛔ 只转 stderr：pre-commit 链的拦截理由多数打在 **stdout**，只打 stderr＝把拦截原因吞了
-    #    （=新假绿源：哥看到的是"commit 失败"，看不到"谁拦的、为什么拦"）
+    #    （=新假绿源：端用户看到的是"commit 失败"，看不到"谁拦的、为什么拦"）
     if 'no changes added to commit' in blob or 'nothing to commit' in blob:
         print("no-op: 无暂存差异＝内容已在库（视同成功·⛔不当失败报警）")
         sys.exit(0)
