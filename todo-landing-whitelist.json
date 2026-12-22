@@ -203,6 +203,13 @@
       "fp": "5eea7dff",
       "target": "window_cap_ab.py",
       "reason": "个人侧治理事项，非包内前景承诺。§十六 律一的「实证」列写的是 2026-12-13 已完成处置的历史叙述（该件当日已建并删去死声明，双向自证通过：--curated 复跑读数不变／--self-test 4/4／ast.parse 过）；行内「尚未」「尚不存在」描述的是 v0.5/v0.6 立条当时的状态，不是对用户的待办。被点名件属作者侧守卫（本机 脚本中心/守卫/window_cap_ab.py·35887B·2026-12-13 22:04 实测在位），依赖作者机全库路径，不随包出货。该主题剩余事项（4 处他线规范的 TTL 节拍复审余量）在本机的个人侧体系继续追踪、收口走个人侧月度窗口；该追踪体系不在包内、不随包分发，故不占安装包交付面——安装包内不应留未闭环承诺（用户 2026-12-17 裁定白名单化并给出该理由）。"
+    },
+    {
+      "where": "references/skills/awaken-memory-system/references/self-healing.md:131",
+      "path": "references/skills/awaken-memory-system/references/self-healing.md",
+      "fp": "7cfb865a",
+      "target": "changelog_guard.sh",
+      "reason": "作者侧个人工具（本机 脚本中心/守卫/changelog-guard/changelog_guard.sh），不随安装包分发；同段「安装包降级」已明示「changelog_guard 是个人工具、mirror-sync 是发布者工具——安装包用户无此二者，N/A 是合法终态非告警」，本句是健康探针的合并读取指令非前景承诺。包内交付的对应件为 references/scripts/changelog_guard.py（同名不同物·变更日志写入前机械校验），与本句指向的作者侧报表器不是同一件。2026-12-22 v2.2.42 发布轮 todo_landing_check 实抓登记（随源侧 self-healing v7.35 合并段入包显形）。"
     }
   ]
 }
