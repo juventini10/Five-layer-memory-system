@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-audit_search_kb.py v0.4.5 — Stop 钩子审计：观测知识调用场景的 search_kb 漏检率
+audit_search_kb.py v0.4.6 — Stop 钩子审计：观测知识调用场景的 search_kb 漏检率
   v0.4.5（2026-11-12·Qoder Desktop·假红仪器案根治·对象=存在性判据与对象域）：
     ①病根：**本端没有"卡号存在性"指定仪器**，于是拿 `search_kb.py` 的召回结果当存在性
       反证。召回＝相关度排序后的前 N，零命中只证明"没排进前 N"——11-11 23:4x 实录：
@@ -84,7 +84,7 @@ audit_search_kb.py v0.4.5 — Stop 钩子审计：观测知识调用场景的 se
 """
 # 版本追溯登记（专项卡 §四 批 C·2026-12-06·Qoder Desktop）：值出处=转写本件 docstring 首行自声明「audit_search_kb.py v0.4.5」；
 #   本次变更＝仅把已声明版本落成机器可读位，⛔改判据⛔改 rc 契约⛔改自测逻辑。
-__version__ = "v0.4.5"  # 登记于 2026-12-06
+__version__ = "v0.4.6"
 
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
@@ -976,11 +976,11 @@ def audit(transcript_path):
     # 修复①：trail 才是"已注入"的真源（注入走 additionalContext，不进 transcript）
     tkeys = _trail_recent_keys()
     injected = bool(tkeys) and norm_task(task) in tkeys
-    entry_ts = datetime.now().strftime("%Y-%m-%d %H:%M")  # v2.2.42根治:引用前定义(原L983 UnboundLocalError)
     # 2026-12-14 根治（2.2.38 Win反馈·假绿）：trail 有记录≠宿主真收到注入。
     #   Windows 上钩子 os.execv 换身+10s 超时→rc=124/bytes=0（算力花了、结果算了、stdout 被丢），
     #   但 kb_query_trail 已落 3 条候选 → 旧判据仍记 injected=True（假绿掩盖真实漏推）。
     #   交叉 kb_degrade 的 hook_deadline_exceeded：窗口内有超预算事件即降级为 computed_not_delivered。
+    entry_ts = datetime.now().strftime("%Y-%m-%d %H:%M")  # v2.2.42根治:引用前定义
     _deadline_hit = _deadline_tasks_since(entry_ts) if injected else False
     if injected and _deadline_hit:
         injected = False
@@ -1381,10 +1381,52 @@ def self_test():
     print(f"MUT 恒假变异：置假存在性真源后用例22失去红 ⇒ 检出力在库对照: "
           f"{'✅' if _mut_ok else '❌'}")
     print("MUT:OK" if _mut_ok else "MUT:FAIL")
+    _entry_ok = True
+    _entry_saved = (_TRAIL_PATH, _DEGRADE_PATH, os.environ.get("AUDIT_LOG"))
+    try:
+        with tempfile.TemporaryDirectory(prefix="audit_entry_ts_") as _entry_dir:
+            _entry_task = "评估 entry_ts 回归"
+            _entry_tp = os.path.join(_entry_dir, "transcript.jsonl")
+            with open(_entry_tp, "w", encoding="utf-8") as _f:
+                for _role, _text in (("user", _entry_task), ("assistant", "fixture")):
+                    _f.write(json.dumps({"role": _role, "content": _text}, ensure_ascii=False) + "\n")
+            globals()["_TRAIL_PATH"] = os.path.join(_entry_dir, "trail.jsonl")
+            globals()["_DEGRADE_PATH"] = os.path.join(_entry_dir, "degrade.jsonl")
+            for _tag, _hit, _deadline, _expected in (
+                    ("injected", True, False, "trail_hit"),
+                    ("deadline", True, True, "computed_not_delivered"),
+                    ("miss", False, False, "trail_miss")):
+                _entry_log = os.path.join(_entry_dir, _tag + ".jsonl")
+                os.environ["AUDIT_LOG"] = _entry_log
+                with open(_TRAIL_PATH, "w", encoding="utf-8") as _f:
+                    if _hit:
+                        _f.write(json.dumps({"task": _entry_task}) + "\n")
+                with open(_DEGRADE_PATH, "w", encoding="utf-8") as _f:
+                    if _deadline:
+                        _f.write(json.dumps({"ts": "2099-01-01 00:00:00",
+                                             "event": "hook_deadline_exceeded"}) + "\n")
+                _case_ok = False
+                try:
+                    audit(_entry_tp)
+                    with open(_entry_log, encoding="utf-8") as _f:
+                        _rows = [json.loads(_ln) for _ln in _f if _ln.strip()]
+                    _case_ok = (len(_rows) == 1 and _rows[0]["inject_evidence"] == _expected
+                                and _rows[0]["injected"] is (_hit and not _deadline)
+                                and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", _rows[0]["ts"])))
+                except Exception as _exc:
+                    print("entry_ts %s 异常: %s" % (_tag, type(_exc).__name__))
+                _entry_ok = _entry_ok and _case_ok
+                print("entry_ts %s: %s" % (_tag, "PASS" if _case_ok else "FAIL"))
+    finally:
+        globals()["_TRAIL_PATH"], globals()["_DEGRADE_PATH"] = _entry_saved[:2]
+        if _entry_saved[2] is None:
+            os.environ.pop("AUDIT_LOG", None)
+        else:
+            os.environ["AUDIT_LOG"] = _entry_saved[2]
     return 0 if all([ok1, ok2, ok3, ok4, ok5, ok6, ok7, _ok8, _ok9, _ok10, _ok11,
                      _ok12, _ok13, _ok14, _ok15, _ok16, _ok17, _ok18, _ok19, _ok20,
                      _ok21, _ok22, _ok23, _ok24, _ok24c, _ok25, _ok26, _ok27, _ok28,
-                     _mut_ok]) else 1
+                     _mut_ok, _entry_ok]) else 1
 
 
 def _main_entry():

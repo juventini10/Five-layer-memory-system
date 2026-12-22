@@ -114,16 +114,17 @@ def distill_status():
     except ImportError:
         return None, None
     center = Path(os.environ.get("DISTILL_CENTER_PATH") or ddc.DEFAULT_CENTER)
-    rows = ddc.parse_center(center)
-    if rows is None or not rows:  # v2.2.42根治:rows=[] 空账行=降级,禁全零冒充健康
+    try:
+        expected = ddc.expected_from_center(center)
+    except (OSError, ValueError):
         return None, None
     counts = {level: 0 for level in LEVEL_ORDER}
     details = []
-    for typ, (_month, nxt) in ddc.latest_expected(rows).items():
-        level, detail = ddc.classify(nxt)
+    for typ, date in expected.items():
+        level, detail = ddc.classify(datetime.date.fromisoformat(date))
         if level:
             counts[level] += 1
-            details.append(f"{level}|{typ}|{nxt.isoformat()}|{detail}")
+            details.append(f"{level}|{typ}|{date}")
     details.sort(key=lambda x: LEVEL_ORDER.index(x.split("|", 1)[0]))
     return counts, details
 
@@ -201,11 +202,8 @@ def build_advice(snap_lag, portrait_lag, counts, trend):
         adv.append(f"自画像滞后 {portrait_lag} 月 → 说'补跑自画像'一键补跑")
     if not adv:
         # v8.1.4b·R4-NP-4收口：所有数据源均不可用时不出"健康正常"（逐行已标降级，建议行不得反向造假绿）
-        _avail = [isinstance(snap_lag, int), isinstance(portrait_lag, int), counts is not None]
-        if all(_avail):
+        if isinstance(snap_lag, int) or isinstance(portrait_lag, int) or counts is not None:
             adv.append("记忆健康正常 · 无需紧急动作")
-        elif any(_avail):
-            adv.append("⚠️ 部分数据源降级 · 无法判定全面健康（见各行降级标注）")
         else:
             adv.append("⚠️ 全部数据源不可用 · 无法判定健康（见各行降级标注）")
     return adv
@@ -230,6 +228,11 @@ def render_dashboard(weeks):
         lines.append(f"├─ 快照：最新 {snap_date.strftime('%m-%d')} · 滞后 {snap_lag} 天 {snap_level(snap_lag)}")
     else:
         lines.append(f"├─ 快照：{snap_lag} {snap_level(None)}")
+    hz = hotzone_status()
+    if hz["bytes"] is not None:
+        _top = "".join(f"｜{n} {b}B" for b, n in hz["top"]) if hz["level"] == "🔴" else ""
+        _lim = f" 基线 {hz['limit']}B（超 {hz['over']}B）" if hz["limit"] else " 基线未解析⚪"
+        lines.append(f"│   └─ 热区体积 {hz['bytes']}B{_lim} {hz['level']}{_top}")
     if portrait_ym is not None:  # v8.1.4审查F附案：同上，守卫键改数据位
         lag_note = "（月报驱动·滞后1月正常）" if portrait_lag == 1 else ""
         lines.append(f"├─ 自画像：最新 {portrait_ym.strftime('%Y-%m')} · 滞后 {portrait_lag} 月 {portrait_level(portrait_lag)}{lag_note}")
@@ -258,13 +261,60 @@ def render_dashboard(weeks):
     return "\n".join(lines)
 
 
+DUAL_MODE = Path(os.environ.get("AWAKEN_DUAL_MODE",
+                                SCRIPT_DIR.parent / "references" / "dual-mode.md"))  # env 覆盖=回归夹具入口（同 DISTILL_CENTER_PATH 口径）
+
+
+def hotzone_status(snapshot=None):
+    """热区体积读数（v8.5.11·治「基线写在文档里却没人量」——2026-12-21 实测快照 33.4KB 超线 7.8KB 无人显形）。
+
+    基线真源 = `references/dual-mode.md` 的「热区 ≤25KB」行：本函数**解析**该行取数，
+    ⛔在脚本里写死数字（写死=文档改基线后尺子仍量旧线=守卫假活·守卫规范 §三问5）。
+    返回 {"bytes":int|None, "limit":int|None, "over":int|None, "level":🟢/🟡/🔴/⚪, "top":[(块名,字节)]}；
+    读不到快照或解析不到基线 → 对应键 None + level ⚪，⛔不拿 0 冒充达标。
+    """
+    path = Path(snapshot) if snapshot else SNAPSHOT
+    out = {"bytes": None, "limit": None, "over": None, "level": "⚪", "top": []}
+    try:
+        text = path.read_text(encoding="utf-8")
+    except Exception:
+        return out
+    out["bytes"] = len(text.encode("utf-8"))
+    try:
+        doc = DUAL_MODE.read_text(encoding="utf-8")
+    except Exception:
+        doc = ""
+    m = re.search(r"热区\s*≤\s*(\d+(?:\.\d+)?)\s*([KkMm][Bb])", doc)
+    if m:
+        unit = 1024 * 1024 if m.group(2).upper() == "MB" else 1024
+        out["limit"] = int(float(m.group(1)) * unit)
+    # 块级归因：按 ##/### 切段量字节，取最大两块（超标时告诉人是哪块胖，不只报总数）
+    lines = text.split("\n")
+    heads = [(n, l) for n, l in enumerate(lines) if re.match(r"^#{2,3} ", l)]
+    sized = []
+    for i, (n, h) in enumerate(heads):
+        end = heads[i + 1][0] if i + 1 < len(heads) else len(lines)
+        sized.append((len("\n".join(lines[n:end]).encode("utf-8")), h.lstrip("# ").strip()[:22]))
+    # 只按字节排序（key=尺寸）：默认元组比较会让同尺寸块按标题字典序倒排，归因随块名抖动
+    out["top"] = sorted(sized, key=lambda x: -x[0])[:2]
+    if out["limit"]:
+        out["over"] = max(0, out["bytes"] - out["limit"])
+        ratio = out["bytes"] / out["limit"]
+        out["level"] = "🔴" if ratio > 1 else ("🟡" if ratio >= 0.9 else "🟢")
+    return out
+
+
 def render_summary(weeks):
     """单行摘要（巡检弹窗用·D-3 ①入口）——只输出核心状态，与完整仪表盘同源。"""
     snap_date, snap_lag = snapshot_status()
     portrait_ym, portrait_lag = portrait_status()
     counts, _details = distill_status()
+    hz = hotzone_status()
     parts = []
     parts.append(f"快照{snap_level(snap_lag if isinstance(snap_lag, int) else None)}滞后{'N/A' if not isinstance(snap_lag, int) else snap_lag}天")
+    parts.append("快照体积%s%s" % (
+        f"{hz['bytes']}B" if hz["bytes"] is not None else "不可读",
+        f"·基线{hz['limit']}B{hz['level']}" if hz["limit"] else "·基线未解析⚪"))
     parts.append(f"自画像{'N/A' if not isinstance(portrait_lag, int) else f'滞后{portrait_lag}月'}")
     if counts is not None:
         parts.append(f"蒸馏🔴{counts['🔴严重逾期']}🟡{counts['🟡已逾期']}")

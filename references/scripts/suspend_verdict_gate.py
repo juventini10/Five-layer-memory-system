@@ -663,21 +663,15 @@ def cmd_aging(aging_days, commit):
 
 
 def doctor():
-    """宿主实盘体检（v2.2.42 新增·与 selftest 纯夹具分离）：活体 §1.6 容器枚举集。
-
-    存量机升级后缺机读枚举行 ⇒ 这里报 FAIL 并给出迁移步骤，
-    ⛔ 不再让 selftest 因宿主档案缺行恒红（单元/体检两件事分开）。
-    """
+    """宿主实盘体检（与 selftest 纯夹具分离）：活体 §1.6 容器枚举集。"""
     _live_path = os.path.join(HOME, CONTAINER_ENUM_HOME_REL)
     try:
         _live = tuple(container_enum(path=_live_path))
     except SystemExit:
         print("DOCTOR:FAIL 活体 §1.6 容器枚举行读不到 → %s" % _live_path)
-        print("  迁移：在《悬置区.md》§1.6 补入机读行 "
-              "`> **容器枚举（机读·单一真源）**：<词1>|<词2>|…`")
         return EXIT_VERIFY
     if _live != BASELINE_CONTAINERS:
-        print("DOCTOR:FAIL 活体枚举集漂移 → 实得 %r ｜ 基线 %r" % (_live, BASELINE_CONTAINERS))
+        print("DOCTOR:FAIL 活体枚举集漂移 → 实得 %r" % (_live,))
         return EXIT_VERIFY
     print("DOCTOR:OK 活体 §1.6 枚举集==基线11词（%s）" % _live_path)
     return EXIT_OK
@@ -800,20 +794,18 @@ def selftest():
     # 集合等价：**活体**《悬置区.md》§1.6 读出的词集必须逐位等于基线 11 词；不等即报红（＝本次交付不被证明），
     #   这是"⛔ 顺手加词/删词"的机械哨兵——改词必须同时改 BASELINE_CONTAINERS 并留你的确认。
     #   ⛔ 读 ZONE——那已是上面的种子件（自证循环）；此处显式指回权威位置，且 fail-closed 须计入红项而非打断自测。
-    # v2.2.42根治(#9)：selftest 纯夹具，活体档案检查移入 --doctor。
-    #   原 T30 读真实悬置区 → 存量机缺机读枚举行 ⇒ selftest 恒红（49/50），
-    #   把"单元测试"和"宿主实盘体检"混在一起。夹具侧只验"种子件可派生出基线词集"。
     total += 1
+    _live_path = os.path.join(HOME, CONTAINER_ENUM_HOME_REL)
     try:
-        _fixture_enum = tuple(container_enum(path=ZONE))  # ZONE 已被重定向到种子件
+        _live = tuple(container_enum(path=_live_path))
     except SystemExit:
-        _fixture_enum = None
-    if _fixture_enum == BASELINE_CONTAINERS:
+        _live = None
+    if _live == BASELINE_CONTAINERS:
         ok += 1
-        print("T OK   T30 夹具 §1.6 枚举集==基线11词（种子件·词数 %d）" % len(_fixture_enum))
+        print("T OK   T30 活体 §1.6 枚举集==基线11词（%s·词数 %d）" % (_live_path, len(_live)))
     else:
-        print("T FAIL T30 夹具枚举集漂移 → 实得 %r ｜ 基线 %r"
-              % (_fixture_enum, BASELINE_CONTAINERS))
+        print("T FAIL T30 枚举集漂移/读不到 → 实得 %r ｜ 位置 %s ｜ 基线 %r"
+              % (_live, _live_path, BASELINE_CONTAINERS))
     # 文案点名：红项必须写出「不在容器枚举」与被拒头部，第三者才能核对口径（⛔ 只回一句"未写去向容器"）
     total += 1
     _bad = check_one("900", fresh, "- 状态: 悬置(未闭合)\n- 显形: R1 转专卡 依据 台账L1")
@@ -1362,7 +1354,7 @@ def cmd_weekly(month, verify_only):
     if os.path.isfile(WEEKLY_FILE):
         try:
             os.makedirs(AMBER, exist_ok=True)
-            shutil.copy2(WEEKLY_FILE, bak)  # 字节拷贝·Windows 不改行尾·命名合琥珀清理正则
+            shutil.copy2(WEEKLY_FILE, bak)
         except Exception as e:
             print("WEEKLY:WARN 旧清单备份失败（%r）→ 仍写新清单（本机文件·可人工恢复）" % (e,))
     assert chr(0xFFFD) not in new, "周拍清单含 U+FFFD"
@@ -1394,8 +1386,7 @@ def main():
     ap.add_argument("--weekly", action="store_true", help="腿E 周拍推进清单（高优先配额）")
     ap.add_argument("--verify-weekly", action="store_true", help="腿E 核对上拍清单表态进度（rc=3 点名）")
     ap.add_argument("--selftest", action="store_true")
-    ap.add_argument("--doctor", action="store_true",
-                    help="宿主实盘体检（活体悬置区枚举行·与 selftest 分离）")
+    ap.add_argument("--doctor", action="store_true", help="宿主实盘体检（活体枚举行）")
     a = ap.parse_args()
     if a.selftest:
         return selftest()

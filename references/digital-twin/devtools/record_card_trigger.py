@@ -495,7 +495,7 @@ def _maybe_promote(date_str, ev_path, session):
         )
     except Exception as _e:
         print("[PROMOTE:WARN] 改判卡晋升回调失败(%s): %s" % (type(_e).__name__, _e),
-              file=sys.stderr)  # v2.2.42根治:失败禁静默吞(判据存活三连)
+              file=sys.stderr)
 
 
 def self_test():
