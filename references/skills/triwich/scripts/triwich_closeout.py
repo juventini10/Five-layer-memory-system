@@ -21,9 +21,16 @@ triwich_closeout.py — 三明智收尾四合一编排器（F10 减法主线 S1�
 约定：block-file 首版即须含签名行（今日教训内化：seal 拒无签名文本）。
 --key-file：本轮键文件路径；`none:<理由>`=显式豁免（留痕可抽检，⛔静默放行）；
   缺省=自动取 cwd/steps/ 最新键文件——auto 兜"忘了传"，不兜"故意绕"（键根可由 TRIWICH_KEY_ROOT 覆盖·测试夹具隔离用·R0② 2026-10-21）。
---dry-run：全部落点指临时区（假 logdir/临时采样文件/seal 由调用方 env 隔离），夹具用。
+--dry-run：全部落点指临时区（v1.10 起本开关**自己改道**：采样文件/系统日志目录/seal.log/followup 账/decision-room
+  全部落到本次临时目录并覆盖调用方传入的 --sampling-file/--logdir；seal 侧走 os.environ 继承，
+  调用方已显式设的 TRIWICH_* env 仍优先——夹具可自持隔离）。真盘零写入由 tests T4 负例钉住。
 退出码：0=四落点全成；2=参数缺；3+=某落点失败（stderr 盘点已完成面，⛔静默半提交）。
 
+版本 v1.10（2026-12-21 Qoder Desktop·本轮自犯实证）：`--dry-run` 从**空头开关**改为真改道。
+  病名=参数定义了但代码零引用，而 docstring 承诺"全部落点指临时区"——按文档干跑一次即把
+  seal 链（真链第 380 位）、FU 账（FU-265）、采样台账（两条同刻行）三处真盘写脏，
+  与 PAT-038 同根（声明与实物之间缺一次回读）。回归钉=tests/test_triwich_closeout.py T4
+  （显式传真路径 + --dry-run → 断言两文件字节不变且干跑盘点行显形）。
 版本 v1.9（2026-12-02 Qoder Desktop 皮叔令「按符合愿景最优解彻底处理完毕」）：F7-a 阶段戳
   改落同目录 `stage_stamps.jsonl`，⛔再不动已封口键文件。病名=closeout 在 seal 记录键哈希
   之后 append 键文件，自己把刚验过的 linkcheck 改红（164847/171611/171109 三轮实测：closeout
@@ -118,10 +125,32 @@ def main():
     ap.add_argument("--log-summary", required=True, help="系统日志结论字段一句话")
     ap.add_argument("--sampling-file", default=SAMPLING_DEFAULT)
     ap.add_argument("--logdir", default="")
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="全部落点改指临时区（seal.log/decision-room/followup-ledger/采样/系统日志），真盘零写入；2026-12-21 起为真开关")
     a = ap.parse_args()
     done = []
     seal_stdout = ""
+
+    # v1.10 干跑可达性锁（2026-12-21·Qoder Desktop·LRN-20261221-00x 自犯实证）：
+    #   病名=「--dry-run 是空头开关」——本文件曾定义该参数却零引用（`grep -n a.dry_run` 无命中），
+    #   docstring 第 24 行却承诺"全部落点指临时区"。调用方按文档行事 → seal 链/FU 账/采样台账
+    #   三处真盘被"预演"写脏（实证：12-21 10:23 干跑入真链 380 位并留两条同刻采样行）。
+    #   与 PAT-038 同根：文档声明与实物行为之间缺一次回读。修法=把承诺接到实现上，⛔改文档删承诺
+    #   （承诺本身是对的，失效的是实现）。seal 侧靠 env 继承：subprocess.run 未显式传 env，改 os.environ 即达。
+    if a.dry_run:
+        _tmp = tempfile.mkdtemp(prefix="closeout_dryrun_")
+        a.sampling_file = os.path.join(_tmp, "sampling.md")
+        a.logdir = _tmp
+        os.environ["TRIWICH_SEAL_LOG"] = os.path.join(_tmp, "seal.log")
+        os.environ["TRIWICH_FOLLOWUP_LEDGER"] = os.path.join(_tmp, "followup.log")
+        _dr = os.path.join(_tmp, "decision-room.md")
+        if not os.environ.get("TRIWICH_DECISION_ROOM"):
+            os.environ["TRIWICH_DECISION_ROOM"] = _dr
+        _drp = os.environ["TRIWICH_DECISION_ROOM"]
+        if not os.path.isfile(_drp):
+            with open(_drp, "w", encoding="utf-8") as f:
+                f.write("# 台账（干跑临时区）\n\n## 三、条目区\n")
+        done.append("干跑隔离→%s" % _tmp)
 
     if not os.path.isfile(a.block_file):
         fail("block-file", done, "读不到 %s" % a.block_file)

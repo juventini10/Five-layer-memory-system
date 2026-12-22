@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-mount_liveness_guard.py — 挂载活性闸（三明治裁决B·闸2·v1.0）
+mount_liveness_guard.py — 挂载活性闸（三明治裁决B·闸2·v1.3）
 
 职责（08 §八·八"注册≠活"假绿型一的机械拦截）：
   对"注册面声明的守卫"做活性体检，输出三分类（对齐 position3 v1.9 _rc_semantics）：
@@ -15,6 +15,17 @@ mount_liveness_guard.py — 挂载活性闸（三明治裁决B·闸2·v1.0）
   每日跑 → position3 判据⑤自动覆盖其活性 → 四闸纳入对账面·不改 position3 一行。
 
 退出码：crash 类 >0 → exit 1（供 launchd last exit code 对账·Fail-Loud）；否则 0。
+
+v1.1（2026-12-20·ZCode·钩子整份拒载实证）：面B 前置两查——
+  B-0 容器形状：ZCode 只认 hooks.{enabled, events, timeoutMs, maxOutputBytes}，事件只能挂 hooks.events.<七事件>。
+      实证：hooks 顶层多一个游离子键 Stop（CC 形态 hooks.<Event> 写错层）→ ZCode 判 Unrecognized key →
+      整份配置拒载、38 条钩子零在跑 6 天；v1.0 逐个查脚本「存在且语法通过」＝全绿（只查登记项不查容器＝盲区）。
+  B-1 装载器判词：~/.zcode/cli/log/zcode-<当日>.jsonl 里 config.file.invalid 出现在配置文件最后修改之后 → crash。
+      带外检查是关键：配置被拒载时，挂在配置里的守卫（含 zcode_config_guard 自己）也跑不了，查不了这种死法。
+v1.2（2026-12-20·ZCode·UPS 单出口聚合）：config 里挂了 `ups_aggregator.py --profile X` 时，十件 provider 不再出现在 config 里，
+  面B 的「存在性+语法」体检会漏掉它们 ⇒ 从聚合器 <X>_PROVIDERS 名册反推脚本路径一并体检（只读源文件·⛔不 import）。
+v1.3（2026-12-20·ZCode）：装载器判词的时间基准改用带时区的 fromtimestamp(ts, timezone.utc)——
+      utcfromtimestamp 自 Python 3.12 弃用、本机 3.14 实跑告警；本件是钩子全死时的带外那道网，不能带一条「未来版本移除」的调用。
 """
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -26,7 +37,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 __version__ = "v1.0"
@@ -36,6 +47,10 @@ ZCODE_CONFIG = Path(os.path.expanduser("~/.zcode/cli/config.json"))
 LEDGER = REPO / "开发工具" / "logs" / "mount_liveness.ledger.jsonl"
 HEARTBEAT = REPO / "开发工具" / "logs" / "mount_liveness.heartbeat"
 # 有状态钩子（实跑会写台账/状态——只做语法面，⛔不实跑）
+ZCODE_HOOK_TOP_KEYS = {"enabled", "events", "timeoutMs", "maxOutputBytes"}
+ZCODE_HOOK_EVENTS = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest",
+                     "PostToolUse", "PostToolUseFailure", "Stop"}
+ZCODE_CLI_LOG_DIR = Path(os.path.expanduser("~/.zcode/cli/log"))
 STATEFUL_HINTS = ("doenglingz_guard", "doenglingz_inject_prompt", "gate_runner",
                   "tsl_closeout", "level_declare", "append_log", "position3_notify")
 
@@ -100,13 +115,91 @@ def check_precommit():
     return results
 
 
+def _aggregator_providers(command):
+    """v1.2：命令若挂了 `ups_aggregator.py --profile X`，返回 X 名册里的 provider 脚本路径（只读源文件·⛔不 import）。"""
+    m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", command or "")
+    pm = re.search(r"--profile[= ](\w+)", command or "")
+    if not (m and pm):
+        return []
+    block = "PROVIDERS" if pm.group(1) == "workbuddy" else pm.group(1).upper() + "_PROVIDERS"
+    try:
+        text = open(os.path.expanduser(m.group(1)), encoding="utf-8", errors="replace").read()
+        b = re.search(r"%s\s*=\s*\[(.*?)\n\]" % re.escape(block), text, re.S)
+        if not b:
+            return []
+        return [os.path.expanduser(p) for p in re.findall(r"""["']([^"']+\.py)["']""", b.group(1))]
+    except Exception:
+        return []
+
+
+def _commands(o):
+    """遍历 config，收集含 ups_aggregator.py 的命令串。"""
+    out = []
+    if isinstance(o, dict):
+        for v in o.values():
+            out.extend(_commands(v))
+    elif isinstance(o, list):
+        for v in o:
+            out.extend(_commands(v))
+    elif isinstance(o, str) and "ups_aggregator.py" in o:
+        out.append(o)
+    return out
+
+
+def _zcode_loader_rejections(log_text, since_iso):
+    """B-1：ZCode CLI 日志里，配置最后修改之后仍出现的 config.file.invalid（装载器自己的判词）。"""
+    rows, n, msgs = [], 0, set()
+    for line in log_text.splitlines():
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        if r.get("event") != "config.file.invalid":
+            continue
+        if str(r.get("timestamp", "")) < since_iso:
+            continue
+        n += 1
+        msgs.add(str((r.get("context") or {}).get("diagnosticMessage", ""))[:80])
+    if n:
+        msg = "；".join(sorted(msgs))[:90]
+        rows.append(("ZCode 装载器拒载 config.json", 1, "🔴crash", f"配置最后修改后仍拒载 {n} 次：{msg}"))
+    return rows
+
+
+def _zcode_config_shape(cfg, log_text=None, since_iso=None):
+    """B-0/B-1：ZCode 装载器视角。没配钩子时只做 B-1（拒载记录与有没有配钩子无关）。"""
+    rows = []
+    hooks = cfg.get("hooks")
+    if isinstance(hooks, dict):
+        for k in sorted(x for x in hooks if x not in ZCODE_HOOK_TOP_KEYS):
+            rows.append((f"config.json hooks.{k}", 1, "🔴crash",
+                         "ZCode 不认 hooks 下这一层（事件只能挂 hooks.events.<Event>）→ 整份配置拒载、全部钩子不跑"))
+        ev = hooks.get("events")
+        if ev is not None and not isinstance(ev, dict):
+            rows.append(("config.json hooks.events", 1, "🔴crash", "events 必须是对象"))
+        elif isinstance(ev, dict):
+            for e in sorted(x for x in ev if x not in ZCODE_HOOK_EVENTS):
+                rows.append((f"config.json hooks.events.{e}", 1, "🔴crash", "ZCode 不支持的事件名（七事件之外）"))
+    try:
+        if log_text is None:
+            p = ZCODE_CLI_LOG_DIR / f"zcode-{datetime.now().strftime('%Y-%m-%d')}.jsonl"
+            log_text = p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+        if since_iso is None:
+            since_iso = datetime.fromtimestamp(ZCODE_CONFIG.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        rows.extend(_zcode_loader_rejections(log_text, since_iso))
+    except Exception as e:
+        rows.append(("ZCode 装载器日志读取", 1, "🟡finding", str(e)[:70]))
+    return rows
+
+
 def check_zcode_hooks():
-    """面B：ZCode config 钩子脚本存在性+可执行位+语法（不实跑有状态件）。"""
+    """面B：先问装载器收不收（容器形状＋拒载记录），再查钩子脚本存在性+可执行位+语法（不实跑有状态件）。"""
     results = []
     try:
         cfg = json.loads(ZCODE_CONFIG.read_text(encoding="utf-8"))
     except Exception as e:
         return [("config.json解析", 1, "🔴crash", str(e)[:70])]
+    results.extend(_zcode_config_shape(cfg))
     scripts = set()
     def walk(o):
         if isinstance(o, dict):
@@ -119,6 +212,10 @@ def check_zcode_hooks():
             for m in re.finditer(r'[/~][^\s"\']*?\.(?:py|sh)', o):
                 scripts.add(os.path.expanduser(m.group(0)))
     walk(cfg)
+    # v1.2：聚合器名册里的 provider 不在 config 里显形，补进体检集合（缺件在循环里按 127 报）
+    for c in _commands(cfg):
+        for p in _aggregator_providers(c):
+            scripts.add(p)
     for s in sorted(scripts):
         rel = s.replace(str(REPO) + "/", "") if s.startswith(str(REPO)) else s
         if not os.path.exists(s):
@@ -209,7 +306,29 @@ def run_self_test():
         c1 = classify(r1.returncode, r1.stdout + r1.stderr)
         c2 = classify(r2.returncode, r2.stdout + r2.stderr)
         ok = c1 == "✅healthy" and c2 == "🔴crash"
+        # v1.2 夹具：聚合器名册反推（正例·负例）
+        agg = Path(td) / "ups_aggregator.py"
+        agg.write_text("ZCODE_PROVIDERS = [\n    (\"a\", \"%s\", 10, 5),\n]\nQODERDESKTOP_PROVIDERS = [\n]\n" % good, encoding="utf-8")
+        t1 = _aggregator_providers("python3 %s UserPromptSubmit --profile zcode --hook-protocol=json" % agg) == [str(good)]
+        t2 = _aggregator_providers("python3 %s UserPromptSubmit --profile qodercn" % agg) == []
+        t3 = _aggregator_providers("python3 /nonexistent/ups_aggregator.py UserPromptSubmit --profile zcode") == []
+        for name, passed in (("名册·zcode 反推一件", t1), ("名册·无此 profile 块为空", t2), ("名册·聚合器断链为空", t3)):
+            print(f"{'✅' if passed else '❌'} [mount-liveness·自检] {name}")
+            ok = ok and passed
         print(f"{'✅' if ok else '❌'} [mount-liveness·自检] good={c1} bad={c2}（期待 ✅/🔴）")
+        # v1.1 夹具：容器形状三例＋拒载记录两例
+        good_cfg = {"hooks": {"enabled": True, "events": {"Stop": [{"hooks": [{"type": "command", "command": "python3 /bin/false.py"}]}]}}}
+        stray_cfg = {"hooks": {"enabled": True, "events": {"Stop": []}, "Stop": [{"hooks": [{"type": "command", "command": "python3 /bin/false.py"}]}]}}
+        badev_cfg = {"hooks": {"enabled": True, "events": {"Notification": []}}}
+        rej = json.dumps({"timestamp": "2026-12-20T04:16:18.997Z", "event": "config.file.invalid", "context": {"diagnosticMessage": "hooks: Unrecognized key: \"Stop\""}})
+        t3 = _zcode_config_shape(good_cfg, log_text="") == []
+        t4 = [r[0] for r in _zcode_config_shape(stray_cfg, log_text="")] == ["config.json hooks.Stop"]
+        t5 = [r[2] for r in _zcode_config_shape(badev_cfg, log_text="")] == ["🔴crash"]
+        t6 = _zcode_config_shape(good_cfg, log_text=rej, since_iso="2026-12-20T04:30:00Z") == []   # 拒载早于修复：不报
+        t7 = [r[2] for r in _zcode_config_shape(good_cfg, log_text=rej, since_iso="2026-12-20T04:00:00Z")] == ["🔴crash"]  # 修后仍拒载：必红
+        for name, passed in (("形状·合规", t3), ("形状·游离子键", t4), ("形状·非法事件名", t5), ("判词·修复前不报", t6), ("判词·修后仍拒载必红", t7)):
+            print(f"{'✅' if passed else '❌'} [mount-liveness·自检] {name}")
+            ok = ok and passed
         return 0 if ok else 1
 
 

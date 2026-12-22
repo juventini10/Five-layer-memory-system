@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """growth-box Poka-Yoke 守卫：记录标题格式校验（永久版·原 /tmp/check_title_format.py 提升）
 
+Version 1.4 (2026-12-20) — 记录身份判据改 import record_identity（SSOT）。原内联 `line.startswith('## [')`
+                          只认 h2 括号形，实测目录内 295 条裸形记录（## LRN-… | …／### QCN-… · …）
+                          既不进缺日期-ID 检查也不进撞号检查——与 growth_box_schema_check 同族空绿灯。
 Version 1.1 (2026-09-01) — DEFAULT 路径去硬编码（~ → Path.home()，开源安装环境
                           可用）；新增「0文件=路径错误非通过」断言（原 0 文件会误打印守卫通过）。
                           来源：Loop评估 2026-09-01 批次2 P2-10。
@@ -20,6 +23,8 @@ except Exception: pass
 import sys
 import re
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import record_identity as ri   # v1.4：记录身份判据走 SSOT，⛔本文件再内联第二套标题正则
 
 DEFAULT = (Path('[记忆共享中心]') / "成长箱" / "learnings").expanduser()
 LEARNINGS = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else DEFAULT
@@ -27,24 +32,46 @@ RECORD_ID_PTN = re.compile(r'\d{8}-\d{1,3}')
 PATTERNS = sorted(set(['*_errors.md', 'LEARNINGS.md', 'ERRORS.md']))  # 审查P1-1：去重——skill_errors.md 被 *_errors.md 覆盖，双列曾致计双
 
 violations = []
+stock_hits = []
 files = []
 defined_ids = {}  # v1.3 全局唯一性：定义层同一编号跨文件>1处=撞号（2026-10-11 双006事故反哺）
 for pat in PATTERNS:
     files.extend(LEARNINGS.glob(pat))
 
+# v1.4：存量债务台账——已挂账的历史标题走显形，不阻断增量闸门。
+#   判据位＝表行含「缺日期-ID」，键＝标题字面（⛔用行号：插入即错位）。
+LEDGER = Path(__file__).resolve().parent.parent / "references" / "记录身份存量债务.md"
+_ROW = re.compile(r'^\|\s*`(.+?)`\s*\|')
+
+
+def stock_debt_headings():
+    if not LEDGER.is_file():
+        return set()
+    out = set()
+    for ln in LEDGER.read_text(encoding="utf-8").splitlines():
+        if "缺日期-ID" not in ln:
+            continue
+        m = _ROW.match(ln)
+        if m:
+            out.add(m.group(1).replace("\\|", "|").strip())
+    return out
+
+
+_STOCK = stock_debt_headings()
+
 for f in files:
     if f.name.endswith('.bak'):
         continue
-    for i, line in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):
-        if not line.startswith('## ['):
-            continue
+    for r in ri.iter_records(f.read_text(encoding='utf-8')):
+        line = r['heading']
         if 'YYYYMMDD' in line or 'YYYY' in line:
             continue  # 模板骨架占位，非真实条目
         if not RECORD_ID_PTN.search(line):
-            violations.append(f"{f.name}:{i}: {line.strip()}")
-        m = re.match(r'## \[([A-Z]{2,4}-\d{8}-\d{1,3})\]', line)
-        if m:
-            defined_ids.setdefault(m.group(1), []).append(f"{f.name}:{i}")
+            bucket = stock_hits if line.strip() in _STOCK else violations
+            bucket.append(f"{f.name}:{r['line']}: {line}")
+        # v1.4：撞号检测从「仅 ## [括号形]」放宽到双方言——实测裸形 295 条此前完全不进撞号域
+        if RECORD_ID_PTN.search(r['id']):
+            defined_ids.setdefault(r['id'], []).append(f"{f.name}:{r['line']}")
 
 import datetime as _dt
 _today = _dt.date.today().strftime('%Y%m%d')
@@ -67,6 +94,10 @@ if not LEARNINGS.is_dir():
     print(f"❌ learnings 目录不存在: {LEARNINGS}（路径错误非通过）")
     sys.exit(1)
 
+if stock_hits:
+    print(f"⚠️ 已挂账存量债务 {len(stock_hits)} 条（{LEDGER.name}·显形不阻断，超期由 drift 守卫升级）：")
+    for v in stock_hits:
+        print("  [存量] " + v)
 if violations:
     print("❌ 发现真实记录标题缺日期-ID（将被 stats.py 静默漏计）：")
     for v in violations:

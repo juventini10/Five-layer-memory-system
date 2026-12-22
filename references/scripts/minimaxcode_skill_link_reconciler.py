@@ -60,7 +60,17 @@ def _skills_src(mc):
     return os.path.join(mc, "技能配置")
 
 
-def _skills_dst():
+def _skills_dst(client=None):
+    """消费面解析（2026-12-22 泛化·WB 端复用）。
+
+    MiniMax 默认行为逐字不变；--client workbuddy 走 WB 配置根。
+    ⛔ 不把端专属软链形态当缺陷：调用方按本端口径判断。
+    """
+    client = (client or os.environ.get("BULUOTUO_SKILL_CLIENT") or "").lower()
+    if client in ("workbuddy", "wb"):
+        cfg = (os.environ.get("WORKBUDDY_CONFIG_DIR")
+               or os.path.join(os.path.expanduser("~"), ".workbuddy"))
+        return os.path.join(cfg, "skills")
     cfg = os.environ.get("MINIMAX_CONFIG_DIR") or os.environ.get("MINIMAX_DATA_DIR")
     if not cfg:
         cfg = os.path.expanduser("~/.minimax")
@@ -249,12 +259,14 @@ def main():
     ap.add_argument("--report", action="store_true", help="只读报告·不改任何东西")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--client", default=None,
+                    help="目标端：workbuddy/wb 用 WB 配置根；缺省 MiniMax（行为不变）")
     a = ap.parse_args()
     if a.self_test:
         return _selftest()
     mc = _resolve_mc()
     src = _skills_src(mc)
-    dst = _skills_dst()
+    dst = _skills_dst(a.client)
     if os.path.islink(dst):
         res = {"skipped": "端上 skills 是整目录软链·形态归一未完成（请跑 adapters/minimaxcode/setup.sh）"}
         if a.json:

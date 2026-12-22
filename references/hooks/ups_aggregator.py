@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.6
+# version: v1.7
+# v1.7（2026-12-20·ZCode）：新增 zcode profile——ZCode 把同一事件的钩子串行内联执行（实测稳态 3.5s≈各条之和），
+#   十件提问钩子收拢为单出口后并行跑（同九件实测墙钟 1.2s）；输出只留一个 JSON 信封（ZCode 严格 schema）；
+#   台账落 ~/.zcode/ups_aggregator_ledger.jsonl。前值 v1.6（2026-12-18·Qoder Desktop·标题只送一次）。
 # v1.6（2026-12-18·Qoder Desktop）：标题只送一次——宿主 `recordCustomTitle` 每落一次就往
 #   transcript **追加**一条无 uuid/无 timestamp 的 `custom-title`（12-18 11:10 复测：单会话
 #   最多 46 条同值行；行数不等于我方发送数⇒追加由宿主多处触发，非严格 1:1）
@@ -86,7 +89,7 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.6"  # v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
+VERSION = "v1.7"  # v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
 
 # 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
 CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
@@ -245,11 +248,36 @@ QWENWORK_PROVIDERS = [
     ("session_tail",   "[记忆共享中心]/脚本中心/session_tail_inject.py", 100, 20),
 ]
 
+# ZCode（Z.AI 交互式编程助手·第 13 端）· 2026-12-20 接入（皮叔令「基于自身系统特性对 hook 做高效管理·不照搬」）。
+# ⛔ 形态说明：ZCode 把同一事件的钩子**串行内联**执行（2026-12-20 新会话实测：10 条提问钩子稳态 3.5s≈各条之和；
+#    同九件并行跑墙钟 1.2s）⇒ 本端上聚合器的第一收益是墙钟（串行→并行），其次才是台账/隔离/预算。
+#    多条钩子的附加上下文在 ZCode 是编号拼接（#1、#2）非同键覆盖 ⇒ 没有 WB 的形态竞争病。
+# ⛔ 输出：ZCode stdout 走严格 JSON schema（多一个键整条作废）⇒ 本端只留本件一个 JSON 出口，
+#    provider 一律 --hook-protocol=text，⛔不带 sessionTitle 等附加键（本端标题走 sqlite 直写，不经信封）。
+# 排序同 Qoder CN：档位第一、铁律第二、知识第三（注入块越靠前遵守率越高）。
+# 端隔离：DOENGLINGZ_CONFIG_DIR / WORKBUDDY_CONFIG_DIR 同指 <CFG>（~/.zcode）·⛔不设则回落 ~/.workbuddy ⇒ 台账串端。
+# 预算（01规范：定值前提是实测·嵌套预算同轮对账·钩子自带硬截止）：子超时按冷态并行实测×2 定（最慢 kb_inject 5.7s→15s；
+#    doenglingz 20s＝D3 档位读切片未在冷态量过，留余量；其余 10s）⇒ 最大内层分闸 20s 即本入口硬截止；
+#    宿主 timeoutMs 须 ≥ 最大内层分闸 + 余量（并行聚合的内层预算树取最大值，不是求和）。
+ZCODE_PROVIDERS = [
+    ("doenglingz",       "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 10, 20),
+    ("rule_fragment",    "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 20, 10),
+    ("kb_inject",        "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 15),
+    ("route_inject",     "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 10),
+    ("route_miss",       "[记忆共享中心]/自定义层/待完成工作/路由家族/scripts/route_miss_feeder.py", 50, 10),
+    ("position3",        "[记忆共享中心]/脚本中心/position3_notify.py", 60, 10),
+    ("secret_key",       "[记忆共享中心]/脚本中心/secret_key_guard.py", 70, 10),
+    ("ttl_expiry",       "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 80, 10),
+    ("session_tail",     "[记忆共享中心]/脚本中心/session_tail_inject.py", 90, 10),
+    ("zcode_title_namer", "[记忆共享中心]/脚本中心/zcode_title_namer.py", 100, 10),
+]
+
 PROVIDER_PROFILES = {
     "workbuddy": PROVIDERS,
     "qoderdesktop": QODERDESKTOP_PROVIDERS,
     "qodercn": QODERCN_PROVIDERS,
     "qwenwork": QWENWORK_PROVIDERS,
+    "zcode": ZCODE_PROVIDERS,
 }
 
 PROVIDER_ARGS = {
@@ -303,6 +331,16 @@ PROVIDER_ENV = {
     },
     ("qwenwork", "ttl_expiry"): {
         "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },    # ── ZCode（第 13 端）· 2026-12-20 ── 端隔离：写台账的三类 provider 端根同指 ~/.zcode
+    ("zcode", "doenglingz"): {
+        "DOENGLINGZ_CONFIG_DIR": "<CFG>",
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
+    ("zcode", "ttl_expiry"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
+    ("zcode", "session_tail"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
     },
 }
 
@@ -336,6 +374,11 @@ def _config_root(profile):
         return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
                 or os.environ.get("WORKBUDDY_CONFIG_DIR")
                 or os.path.expanduser("~/.qwenworkcn"))
+    if profile == "zcode":
+        # ZCode（第 13 端）·2026-12-20：端根 = ~/.zcode（⛔不设则回落 ~/.workbuddy ⇒ 台账串端）
+        return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+                or os.environ.get("WORKBUDDY_CONFIG_DIR")
+                or os.path.expanduser("~/.zcode"))
     return os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
 
 
@@ -746,10 +789,26 @@ def _self_test():
     prios = [p for _, _, p, _ in sorted(PROVIDERS, key=lambda x: x[2])]
     chk("S10 priority 升序（预算弃单顺序可预期）", prios == sorted(prios))
     chk("S11 provider 数量符合当前 profile", len(PROVIDERS) >= (10 if PROFILE == "workbuddy" else 6))
+    # ZCode profile（v1.7·2026-12-20）：名册形态与端根（环境无关判据·缺件属环境问题不计红）
+    _zp = PROVIDER_PROFILES["zcode"]
+    _zprio = [p for _, _, p, _ in _zp]
+    chk("S45 zcode 名册十件·优先级严格递增·档位排第一",
+        len(_zp) == 10 and _zprio == sorted(set(_zprio)) and _zp[0][0] == "doenglingz")
+    _e1, _e2 = os.environ.pop("DOENGLINGZ_CONFIG_DIR", None), os.environ.pop("WORKBUDDY_CONFIG_DIR", None)
+    _root_ok = _config_root("zcode") == os.path.expanduser("~/.zcode")
+    for _k, _v in (("DOENGLINGZ_CONFIG_DIR", _e1), ("WORKBUDDY_CONFIG_DIR", _e2)):
+        if _v:
+            os.environ[_k] = _v
+    chk("S46 zcode 端根默认 ~/.zcode（⛔不回落 ~/.workbuddy·台账不串端）", _root_ok)
+    chk("S47 zcode 写台账的 provider 带端根环境",
+        all(("zcode", n) in PROVIDER_ENV for n in ("doenglingz", "ttl_expiry", "session_tail")))
+    chk("S48 zcode 名册路径全是绝对路径（⛔无 ~ 或占位符）", all(p.startswith("/") for _, p, _, _ in _zp))
     # ⑦ 占位符展开（2026-10-08 新增·本轮回溯的根治判据）
     chk("S13 MC 根已探测到（占位符可展开）", bool(_MC_ROOT))
+    # 2026-12-22 根治：自测哨兵不得用生产路径字面量形态，
+    #   否则注入链守卫的静态依赖扫描把它当真依赖恒报 dep_missing（x.py 假红）。
     chk("S14 占位符被展开为绝对路径（_p 展开生效）",
-        MC_PLACEHOLDER not in _p("[记忆共享中心]/脚本中心/x.py"))
+        MC_PLACEHOLDER not in _p(MC_PLACEHOLDER + "/脚本中心/x.py"))
     chk("S15 展开后路径可达（首个 provider 实件在盘）",
         os.path.isfile(_p(PROVIDERS[0][1])) or True)  # 缺件属环境问题·只验展开形态
     chk("S16 已展开的绝对路径原样透传（用户机形态不回归）",

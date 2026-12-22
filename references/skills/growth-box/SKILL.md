@@ -9,13 +9,13 @@ allowed-tools: [Read, Write, Bash, Grep]
 #   ⇒ 启动事件即升 D3。两腿同源：词面腿=W1 触发词（UPS）；事件腿=PreToolUse(matcher=Skill)
 #   ⇒ 两腿只写同一份 inject_state（⛔不另起档位账）。非本端挂载缺失时按 SKILL 条款显形不静默。
 requires_twin_on_duty: true
-dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/ironlaw_audit.py, scripts/promote_diff_check.py, scripts/triage_gate.py]
+dependencies: [scripts/flow_read_gate.py, scripts/drain-backlog.py, scripts/stats.py, scripts/growth_box_schema_check.py, scripts/growth_box_check.sh, scripts/title_format_guard.py, scripts/orchestration_gate.py, scripts/anchor_reach_check.py, scripts/parity_check.py, scripts/redline_touch_check.py, scripts/antibody_gate.py, scripts/immunity_l1_draft.py, scripts/auto_write_audit.py, scripts/stale_check.py, scripts/concurrency_check.py, scripts/growth_signal_collector.py, scripts/growth_decision_gate.py, scripts/growth_pattern_predictor.py, scripts/growth_cross_link.py, scripts/growth_chain.sh, scripts/ironlaw_audit.py, scripts/promote_diff_check.py, scripts/triage_gate.py, scripts/record_identity.py]
 # ⚠️ 作者侧 QA 件不进 dependencies（2026-12-14 端用户反馈⑧根治·声明面≡分发面）：run.sh / live_corpus_schema_check.py / version_parity_check.py（＋派生基线 logs/live_corpus_schema_baseline.txt）属作者侧机检件，未随安装包分发（登记表 author-qa-exclude.json），正文「机检件归属声明」节逐件点名——端用户按 dependencies 跑依赖检查不会再撞缺件。
 author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/growth-box/
 modifiable: true
-version: "4.21.0"
+version: "4.23.2"
 license: MIT
 complies_with: 文件格式规范 v2.0.0
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -452,6 +452,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | `沿革存档.md` | SKILL 沿革叙事承接件（B2.5 降档·逐字迁移） | 版本审计时 |
 | `参考对照表.md` | 判断标准/Skill关系/安全对照/来源四表（B7 降档·逐字迁移） | 判断/协作/审计场景 |
 | `发布自包含依赖清单.md` | 发版自包含依赖面清单（v4.9.0 自主文件外置） | 发版前核对时 |
+| `记录身份存量债务.md` | 记录身份判据收敛为 `scripts/record_identity.py`（SSOT）后露出的存量缺口台账（裸形记录进观测面后的缺日期-ID 等·增量硬红／存量显形挂账）。判据本体⛔在此复写，本表只登记处置口径与消费方 | 改记录切分判据时／收存量债务／`record_dialect_drift_guard.py` 到期审计时 |
 
 ## 📦 发布自包含依赖清单
 
@@ -527,7 +528,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ## 🧪 修改后自检（机检入口）
 
 - **一键机检**：`bash scripts/run.sh`（结构/引用/形态/索引/依赖/语法/eval 计数/抗体语法中性/管辖域对账/**活体台账**/版本真值/脚本冒烟）——全绿才算改完，⛔不以口头"已检查"替代；闸数不写死在本行（承 §计数对账 同一把尺：数字只住真源，run.sh 段头即清单）。
-- **回归自测族同批全绿**：`flow_read_gate.py --self-test` / `growth_box_schema_check.py --self-test` / `live_corpus_schema_check.py --self-test`（活体语料全库巡检·9 例含 4 负例·v1.5 新增） / `title_format_guard.py` / `stats.py --self-test` / `version_parity_check.py --self-test`（声明↔实物对账·10 例含 MUT·v1.0 新增） / `immunity_l1_draft.py --self-test` / `growth_signal_collector.py --self-test` / `antibody_gate.py --selftest` / `stale_check.py --self-test`——既有判据是回归基线，⛔改造不得破坏。
+- **回归自测族同批全绿**：`flow_read_gate.py --self-test` / `record_identity.py --self-test`（记录身份 SSOT 夹具·v4.23.0 新增） / `growth_box_schema_check.py --self-test` / `live_corpus_schema_check.py --self-test`（活体语料全库巡检·v1.5 新增·例数以该件末行 `SELFTEST:OK n/n` 现场取，⛔抄进正文＝会腐烂的死数字） / `title_format_guard.py` / `stats.py --self-test` / `version_parity_check.py --self-test`（声明↔实物对账·10 例含 MUT·v1.0 新增） / `immunity_l1_draft.py --self-test` / `growth_signal_collector.py --self-test` / `antibody_gate.py --selftest` / `stale_check.py --self-test`——既有判据是回归基线，⛔改造不得破坏。
 - **计数对账**：version ≡ `references/CHANGELOG.md` 最新条目（该条 prose 纪律自 v4.20.0 起有机械腿=版本真值闸）；头条内每笔 `x.py`/`x.sh` 版本声明 ≡ 该文件自述版本行；references 索引 ≡ 实际文件；eval-set 用例数 ≡ 其头部声明（数字只住 eval-set 一处·本文件与 run.sh 均不复制，run.sh eval 闸按「声明≡实测」动态对账）。
 
 > ⚠️ **机检件归属声明（2026-10-26·2026-11-18 补件）**：本节所列 `run.sh`／`orchestration_check.sh`／`run_gate_selftest.sh`／`test_retire_anchor.sh`／`live_corpus_schema_check.py`（＋其派生基线 `logs/live_corpus_schema_baseline.txt`）／`version_parity_check.py` 属**作者侧** QA 机检件，**未随本安装包分发**——端用户侧无需执行、也执行不到；改动这些脚本的验收在发布者工具链内进行（登记表 `author-qa-exclude.json`）。

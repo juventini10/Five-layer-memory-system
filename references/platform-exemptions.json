@@ -656,6 +656,12 @@
       "basis": "guard_selftest_check DEV=开发工具路径实证作者侧；growth_box_check 仅注释引用·2026-10-11 批次9 §4-3三态处置·逐件判据=台账win_pairing_triage_20261010+本端执行形引用实测"
     },
     {
+      "file": "references/skills/growth-box/tests/test_immun_note.sh",
+      "scope": "not_on_windows_path",
+      "reason": "明示不适用：growth-box 抗体注记测试夹具（tests/ 目录·bash 断言脚本），作者侧验证用，⛔Windows 装机不执行",
+      "basis": "同 test_retire_anchor.sh 判据形——tests/ 目录永久夹具；2026-12-22 随 record_identity 抗体注记件入包时补登（platform_compat 跨平台配对 L1 实跑点名）"
+    },
+    {
       "file": "references/skills/system-logger/scripts/install_watch.sh",
       "scope": "mac_only",
       "reason": "仅 macOS 运行：依赖 launchctl、launchd、fswatch",

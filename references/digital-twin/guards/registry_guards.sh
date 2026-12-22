@@ -87,9 +87,22 @@ _AUDIT_NAME="doc_consistency_audit.sh"
 DOC_AUDIT="${BULUOTUO_DOC_AUDIT:-}"
 if [ -z "${DOC_AUDIT}" ]; then
   _AD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  for _c in "${_AD_DIR}/${_AUDIT_NAME}" \
-            "[记忆共享中心]/脚本中心/${_AUDIT_NAME}" \
-            "${HOME}/记忆共享中心/脚本中心/守卫/${_AUDIT_NAME}"; do
+  # 2026-12-22 根治：真身在 <devtools>/守卫/，旧落点漏一层「守卫」且含过期「记忆共享中心」路径
+  # ⇒ 巡检器恒「仪器失明」。改由 runtime_paths.devtools 派生 + HOME 回落，⛔不硬编码作者绝对路径。
+  _DOC_DEVTOOLS="$(python3 - "${BULUOTUO_RUNTIME_PATHS:-}" <<'PYEOF' 2>/dev/null
+import json, sys, os
+p = sys.argv[1]
+if p and os.path.isfile(p):
+    try:
+        print(json.load(open(p, encoding="utf-8")).get("devtools") or "")
+    except Exception:
+        pass
+PYEOF
+)"
+  _DOC_CANDS=("${_AD_DIR}/${_AUDIT_NAME}" \
+              "[记忆共享中心]/脚本中心/${_AUDIT_NAME}")
+  [ -n "${_DOC_DEVTOOLS}" ] && _DOC_CANDS+=("${_DOC_DEVTOOLS}/守卫/${_AUDIT_NAME}")
+  for _c in "${_DOC_CANDS[@]}"; do
     if [ -f "${_c}" ]; then DOC_AUDIT="${_c}"; break; fi
   done
 fi
@@ -101,7 +114,7 @@ if [ -n "${DOC_AUDIT}" ]; then
   esac
 else
   if [ -d "${HOME}/个人AI档案" ]; then
-    echo "🔴 [守卫文档一致性·仪器失明] 未找到 ${_AUDIT_NAME}（env／同目录／脚本中心／记忆共享中心 四落点皆无）——本段巡检已跳过，属真缺件须补回"
+    echo "🔴 [守卫文档一致性·仪器失明] 未找到 ${_AUDIT_NAME}（env／同目录／${#_DOC_CANDS[@]} 落点皆无）——本段巡检已跳过，属真缺件须补回"
     alarm_total=$((alarm_total + 1))
   else
     echo "⚪ [守卫文档一致性·N/A] 装机态未携带巡检件，本段不适用（非缺陷）"

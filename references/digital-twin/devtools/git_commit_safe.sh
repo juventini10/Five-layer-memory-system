@@ -4,8 +4,12 @@
 # 由 ~/bin/git wrapper 全自动拦截所有 `git commit`（零人工采纳·无尾巴）。
 # 机制（机械·不靠人记得）：
 #   1. fcntl.flock 同机跨进程串行化（macOS 兼容；所有端同机→真串行，进程崩溃自动释放锁·无死锁残留）。
-#   2. partial commit 纪律：仅 git add 指定文件，杜绝 git add -A / 裸 git commit 吞掉他端 WIP。
-#   3. 指数退避兜底：flock 等待超时或极端的 .git/index.lock 残留时，退避后仅当 lsof 确认无持有者才清死锁再试（暂存与提交两阶段都兜底·最多 8 次）。
+#   2. partial commit 纪律：仅 git add 指定文件，杜绝 git add -A / 裸 git commit 吞掉他端 WIP；
+#      暂存前的 reset 同样限定在本次 pathspec（2026-12-20 根治：原全量 `reset -q` 会把别窗已 add
+#      未提交的条目静默 unstage，实证见下方循环内注释）。
+#   3. 指数退避兜底：flock 等待超时或极端的 .git/index.lock 残留时，退避后仅当 lsof 确认无持有者
+#      **且锁龄≥GCS_STALE_LOCK_MIN_AGE（默认 10s）**才清死锁再试（暂存与提交两阶段都兜底·最多 8 次；
+#      龄闸是为堵 git close→rename 的毫秒级"无持有者但合法"空窗，⛔拿删锁当快路径）。
 #   4. git core.quotepath=false：中文路径原始输出，根治含中文路径误报。
 #   5. 锁 per-repo：lock 落在 `git rev-parse --show-toplevel` 下，正确泛化到所有仓库（不只 个人AI档案）。
 # 用法（与 git 一致）：git_commit_safe.sh -m "提交信息" -- 文件1 文件2 ...
@@ -51,6 +55,11 @@ lock_path = os.environ['GCS_LOCK']
 git = os.environ.get('GCS_GIT', 'git')
 msg = sys.argv[1]
 files = sys.argv[2:]
+# 死锁最小龄阈值（秒）——见 clear_stale_index_lock 内 2026-12-20 龄闸注释
+try:
+    _MIN_AGE = float(os.environ.get('GCS_STALE_LOCK_MIN_AGE', '10'))
+except ValueError:
+    _MIN_AGE = 10.0
 
 def clear_stale_index_lock():
     # 仅当 lsof 确认无持有者才清死锁（铁律005：不动活进程锁）
@@ -83,6 +92,21 @@ def clear_stale_index_lock():
     if holder2:
         print("  → 删除前复核发现 lock 被进程 PID=%s 持有（竞态窗内抢到），放弃删除等其释放" % holder2)
         return
+    # 🔴 2026-12-20 补「close→rename 空窗」龄闸。lsof 只认**打开的 fd**，而 git 写索引是
+    #    写 index.lock → close(fd) → rename 到 .git/index——close 与 rename 之间那几十毫秒里
+    #    lock 文件"无持有者但完全合法"。此时删锁＝第二个写者得以自建 lock，两者先后 rename
+    #    同一目标＝.git/index 可被截成 0 字节（本仓当日 15:05:01 症状的候选向量；⛔定案，
+    #    写者身份未抓到，三条取证缺口落 未知未知/悬置区.md 残差#592）。
+    #    判据＝只清"龄≥阈值"的锁：真死锁来自崩溃进程，龄必然远大于毫秒级窗口；不足龄即返回，
+    #    交上层退避重试（1+2+4+…≈127s）自然等它消失。阈值 env GCS_STALE_LOCK_MIN_AGE 默认 10s。
+    #    取不到 mtime（龄=-1）按"不够老"处理＝fail-closed，宁可不删也不误删活锁（铁律005）。
+    try:
+        _age = time.time() - os.path.getmtime(p)
+    except OSError:
+        _age = -1.0
+    if _age < _MIN_AGE:
+        print("  → 锁龄 %.2fs < 阈值 %.1fs（可能是 git close→rename 空窗而非死锁）·不清·交退避" % (_age, _MIN_AGE))
+        return
     try:
         os.remove(p)
         print("  → 清掉无持有者死锁")
@@ -114,7 +138,15 @@ def g(*args):
 MAX, BACKOFF = 8, 1
 add_args = ['-f'] if os.environ.get('GCS_ADD_FORCE') else []
 for i in range(1, MAX + 1):
-    s1 = g('reset', '-q')
+    # 🔴 2026-12-20 根治「无 pathspec 全量 reset 吞他窗暂存」：原 `reset -q` 每次调用（含重试
+    #    循环内最多 8 次）都把**整仓索引**回滚到 HEAD——别的窗口刚 `git add` 还未提交的内容被
+    #    当场 unstage。实证＝沙箱 /tmp/gcs-ab.ZWdPPA：b.txt 已暂存 → 经本件提交 c.txt → 暂存集
+    #    由 [b.txt] 变 []（内容还在盘上，但提交意图没了）。本仓当日后果＝record_identity.py／
+    #    record_dialect_drift_guard.py／记录身份存量债务.md／记录方言豁免.md 四件"已 add 已入
+    #    manifest"却从未进 HEAD（`git show HEAD:<路径>` rc=128 实测）。
+    #    修法＝reset 只作用在本次 pathspec 上：既保住"提交前清掉本件陈旧暂存"的原意，又不碰别人。
+    #    注：commit 本身已带 pathspec（下方 g('commit','-m',msg,'--',*files)），隔离性不靠这次全量 reset。
+    s1 = g('reset', '-q', '--', *files)
     s2 = g('add', *(add_args + list(files)))
     if 'index.lock' in (s1.stderr + s2.stderr):
         print("attempt %d: 暂存阶段 index.lock 争用，退避 %ds…" % (i, BACKOFF))

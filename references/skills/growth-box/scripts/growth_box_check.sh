@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 #
 # growth_box_check.sh — 成长箱晋升提醒 + 抗体复发扫描（只读巡检 learnings/ + 命中留痕仅追加记录文件）
-# Version: 2.2（v2.2·2026-11-29） — C6 重复抗体根治：
+# Version: 2.3（v2.3·2026-12-20·R-20261220-04） — 免疫史假绿根治（皮叔令「3个判断按符合愿景最优解根治」）：
+#                           ① **超时≠免疫**：antibody_gate --run 对超时/报错返回 res=M + note 非空。原 v2.2 在
+#                              同一分支屏显「⏱ 未复验…⛔不计命中」之后，仍向 免疫抗体历史.md 追加 `✅免疫`
+#                              （追加位在该 if 之外）＝一次没测出来的事实在**证据台账**里冒充成"验过且干净"；
+#                              下游 L365（3 命中无免疫史判定）与 L437（真红/疑似噪声分层）都按 cmd grep 该台账，
+#                              假行会让分层建立在从未发生过的测量上。现 note 非空一律 ⛔不入免疫史（保持"无免疫史"
+#                              → 分层落 ⏳未复验，缺口可见而不是被填平）。
+#                           ② 夹具隔离 env 重定向：GB_HITS_LOG / GB_IMMUN_LOG / GB_GATE_PY（与 v2.1 IMMUNE_RETIRE_LOG
+#                              同口径）——tests/test_immun_note.sh 用桩 gate 端到端跑本件，⛔夹具重写被测实现。
+#                           ③ GB_ANTIBODY_TIMEOUT 透传（缺省不传，超时值单源住 gate：v1.8.4 实测锚定 90s）。
 #                           收集阶段跳过 infos=C6 的重复项，antibody_gate --run 同口径去重，
 #                           同一命令不再重复执行、重复计数、重复写免疫历史。
 # Version: 2.1 (2026-09-19) — 离源台账去重锚根治（工单 D19②·皮叔令「按推荐继续」）：
@@ -86,14 +95,17 @@ for f in "$LEARNINGS_DIR"/*.md; do
   [[ "$name" =~ ^(INDEX|FEATURE_REQUESTS|book)_?\.md$ ]] && continue
 
   # grep -c 无匹配时 exit 1 且输出 "0"，`|| echo 0` 会叠加成 "0\n0" 双行 → 改用命令替换内兜底（2026-09-01 批次2 P2-7）
-  file_total=$(grep -c "^## \[" "$f" 2>/dev/null || true)
+  # v1.5.0（2026-12-20）：原 `grep -c "^## \["` 只认 h2 括号形＝与 schema 闸同族空绿灯（实测 LEARNINGS
+  #   466 vs 真源 752），改调判据真源 record_identity.py --count，⛔本文件再内联第三套口径。
+  file_total=$(python3 "$(dirname "${BASH_SOURCE[0]}")/record_identity.py" "$f" --count 2>/dev/null || true)
   [[ -z "$file_total" ]] && file_total=0
 
   # 用 perl 按条目遍历，提取 Count/累计次数 + Status
   perl -ne '
     # 审查ND-2重写：$has_status/$denom 移入条目级状态（BEGIN+边界重置），冲刷逻辑边界+END 双份内联（perl -ne 循环内避免 sub 重定义）
     BEGIN { $title=""; $count=""; $status=""; $denom=""; $has_status=0; $first=1 }
-    if (/^## \[/) {
+    if (/^#{2,4}\s+(\[[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{1,4}\]|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+-\d{1,4})/) {
+      # v1.5.0 条目边界与 record_identity 同口径（原 ^## \[ 只认 h2 括号形，裸形/h3 整族不进分母）
       if (!$first && $count ne "") {
         if ($count >= $ENV{THRESHOLD} && $status eq "active") { print "$prev_title\n"; }
         elsif ($count >= $ENV{THRESHOLD} && $has_status == 0) { print "⚠️无Status行(假阴性候选·审查P3-2): $prev_title\n"; }
@@ -178,8 +190,8 @@ fi  # ── end GB_ANTIBODY_ONLY 保护段（v1.8）
 echo
 echo "🛡 抗体复发扫描（免疫守卫·双源：反哺日志 + learnings/晋升条目）"
 FANBU_LOG="[记忆共享中心]/成长箱/experience/规范反哺日志.md"
-HITS_LOG="[记忆共享中心]/成长箱/免疫复发记录.md"
-IMMUN_LOG="[记忆共享中心]/成长箱/免疫抗体历史.md"   # v1.6 免疫历史留痕（数据源累积→温检行为级可证伪判定）
+HITS_LOG="${GB_HITS_LOG:-[记忆共享中心]/成长箱/免疫复发记录.md}"       # v2.3 夹具隔离（⛔不污染真台账）
+IMMUN_LOG="${GB_IMMUN_LOG:-[记忆共享中心]/成长箱/免疫抗体历史.md}"   # v1.6 免疫历史留痕（数据源累积→温检行为级可证伪判定）；v2.3 起可 env 重定向
 RETIRE_LOG="${IMMUNE_RETIRE_LOG:-[记忆共享中心]/成长箱/免疫退役记录.md}"   # v1.7 退役台账（离源·不改真源）；v2.1 起可 env 重定向（夹具隔离·防污染真台账）
 # 去重 helper：判断某抗体是否已登记过（防机制自我制造冗余台账·愿景②减少人工债）
 # 修复(2026-09-06)：原匹配《分类+标题》相连串，但台账行中分类与标题隔「日期/说明」两字段→永失配→重复追加。
@@ -206,7 +218,7 @@ antibody_total=0
 #   （实测 60 条里 8 条假抗体≈22%——每天对这些垃圾跑 bash -c，语法错→误判"已免疫"并写进免疫历史）；
 #   且校验规则在写入端与巡检端各写一套 = 双实现必漂移（守卫编写规范 §一 真相所有权·单源）。
 #   v1.8 起：提取口径 + 六项门禁判定（C1空/C2多行/C3语法/C4恒真/C5相对路径/C6重复）全部归 gate。
-GATE_PY="[记忆共享中心]/技能配置/growth-box/scripts/antibody_gate.py"
+GATE_PY="${GB_GATE_PY:-[记忆共享中心]/技能配置/growth-box/scripts/antibody_gate.py}"   # v2.3 起可 env 指向桩件（夹具端到端跑本件消费逻辑）
 PYBIN=""
 for c in "$(command -v python3 2>/dev/null)" /usr/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3; do
   if [ -n "$c" ] && [ -x "$c" ]; then PYBIN="$c"; break; fi
@@ -261,6 +273,10 @@ else
     IMMUN_CACHE=""
     [[ -f "$IMMUN_LOG" ]] && IMMUN_CACHE=$(cat "$IMMUN_LOG" 2>/dev/null || true)
     hits_append=""; immun_append=""; unver_total=0
+    # v2.3 超时预算透传：缺省不传 ⇒ 单源住 gate（v1.8.4 实测锚定 90s），⛔shell 再抄一份数=第二本账
+    _gb_to=""
+    [[ -n "${GB_ANTIBODY_TIMEOUT:-}" ]] && _gb_to="--timeout $GB_ANTIBODY_TIMEOUT"
+    # shellcheck disable=SC2086  （_gb_to 是"旗标+值"两段，无空格值，词分裂即设计）
     while IFS=$'\x1f' read -r idx res note; do
       [[ -z "$idx" ]] && continue
       t="${ab_title[$idx]}"; s="${ab_src[$idx]}"; cm="${ab_cmd[$idx]}"
@@ -280,16 +296,19 @@ else
           echo "  ✅ 已免疫: $t [来源: $s]"
         fi
         # v1.6 免疫历史留痕（每cmd去重一次=可证伪证据·愿景③数据源）——bash 内建匹配替代 grep，零 exec
-        if [[ "$IMMUN_CACHE" != *"$cm"* ]]; then
+        # v2.3 根治（R-20261220-04）：note 非空＝这条**根本没测出来**（超时/报错），⛔写进免疫史。
+        #   免疫史的消费判据是「cmd 在不在台账里」（L365/L437），一条假行=一次不存在的"验过且干净"，
+        #   真复发时会被分层成 🔴真红（有免疫史）而失去 ⏳未复验 的诚实标注——假证据比没证据更坏。
+        if [[ -z "$note" ]] && [[ "$IMMUN_CACHE" != *"$cm"* ]]; then
           immun_append+="  - ${TODAY_TS} | ✅免疫 | $t | $cm | 来源: $s"$'\n'
           IMMUN_CACHE+="$cm"$'\n'
         fi
       fi
-    done < <("$PYBIN" "$GATE_PY" --run 2>/dev/null || true)
+    done < <("$PYBIN" "$GATE_PY" --run $_gb_to 2>/dev/null || true)
     [[ -n "$hits_append" ]] && printf '%s' "$hits_append" >> "$HITS_LOG"
     [[ -n "$immun_append" ]] && printf '%s' "$immun_append" >> "$IMMUN_LOG"
   fi
-  echo "  ── 抗体扫描完成 · 共 $antibody_total 条抗体 · C6 重复跳过 $c6_duplicate_total 条 · 命中 $hit_total 条${unver_total:+ · 未复验 $unver_total 条（执行异常）}（留痕: ${HITS_LOG}）"
+  echo "  ── 抗体扫描完成 · 共 $antibody_total 条抗体 · C6 重复跳过 $c6_duplicate_total 条 · 命中 $hit_total 条${unver_total:+ · 未复验 $unver_total 条（执行异常·⛔不入免疫史）}（留痕: ${HITS_LOG}）"
   if [[ "$antibody_total" -eq 0 ]]; then
     echo "  ⚠️ gate 未返回任何抗体（源文件变动或扫描异常）——核对: python3 \"$GATE_PY\" --list"
   fi

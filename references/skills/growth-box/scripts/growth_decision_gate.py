@@ -36,7 +36,15 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta
 
-VERSION = "1.1.0"
+# 候选卡身份判据归真源（2026-12-20·同目录 import，⛔本文件再内联 CAND 切分/ID 尺）
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import record_identity as ri
+
+VERSION = "1.1.1"  # v1.1.1（2026-12-20·Qoder Desktop）：parse_candidates/状态改写/写回断言
+#               三处内联 CAND 尺改调 record_identity；写回断言的 ID 集合尺与解析尺同源——
+#               序号文法放宽后若不同源，H 前缀卡会被写回防丢段断言误判为"集合变化"而拒绝写回。
 
 HOME = os.path.expanduser("~")
 BASE = os.path.expanduser("[记忆共享中心]")
@@ -85,8 +93,8 @@ def _write_state(payload):
 def parse_candidates(text):
     """解析 CANDIDATES.md → [{id,title,fingerprint,status,src}]。"""
     entries = []
-    for b in re.split(r"(?=^### \[CAND-)", text, flags=re.M):
-        hm = re.match(r"### \[CAND-(\d{8})-(\d+)\]\s*(.+)", b)
+    for b in ri.CAND_SPLIT_RE.split(text):
+        hm = ri.CAND_HEAD_RE.match(b)
         if not hm:
             continue
         fp = re.search(r"\*\*指纹\*\*：([0-9a-f]{16})", b)
@@ -107,7 +115,7 @@ def rewrite_candidate_status(text, cand_id, new_status, conclusion):
     """按行改写指定候选的状态与审核结论（指令编写规范 §1.5·禁切片拼接）。"""
     out, inside, hit = [], False, False
     for line in text.splitlines(keepends=True):
-        if re.match(r"^### \[CAND-", line):
+        if ri.CAND_MARK_RE.match(line):
             inside = (cand_id in line)
             if inside:
                 hit = True
@@ -239,7 +247,7 @@ def run_gate(today=None, dry_run=False):
 
         # 写回前断言：候选集合必须与解析时一致（防丢段·指令编写规范§1.5）
         if not dry_run and new_text != cand_text:
-            text_ids = {m.group(1) for m in re.finditer(r"### \[(CAND-\d{8}-\d+)\]", new_text)}
+            text_ids = {m.group(1) for m in ri.CAND_INLINE_ID_RE.finditer(new_text)}
             if text_ids == cand_ids:
                 with open(CANDIDATES, "w", encoding="utf-8") as f:
                     f.write(new_text)

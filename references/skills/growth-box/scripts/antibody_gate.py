@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 antibody_gate.py —— 抗体写入端机械门禁 + 标准生成器
-Version: 1.8.2（首版 1.0.0·2026-09-15；现行判据 C1~C12·真值取本件 VERSION 常量，v4.12.3 补历史注）
+Version: 1.8.3（首版 1.0.0·2026-09-15；现行判据 C1~C12·真值取本件 VERSION 常量，v4.12.3 补历史注）
 
 定位：抗体（反哺日志 `🛡 复发检测条件` 字段）的**唯一校验器**——
       写入端（E4/E5）拦截 + 巡检端（growth_box_check / Stop 守卫）复核，三处共用本实现（单一真相源）。
@@ -35,6 +35,10 @@ Version: 1.8.2（首版 1.0.0·2026-09-15；现行判据 C1~C12·真值取本件
                        治"方向反抗体"：反断言配坑词（! grep 已被清除的陈旧词）＝坑修好后恒红。
                        实证 2026-10-12 R-20261012-02 初版抗体，语义方向 C1~C11 全检不出；
                        而"本条落地后坑应已干净"是登记侧已知事实，声明与实盘对撞即可机械判定（承 C7 同源思想）。
+                       v1.8.3 补牙（R-20261220-03·2026-12-20）：本义务原先只在 flow-E 文本层，--expect 省略时
+                       工具静默全通过＝条文在账≠执行在账。实证四例同族入账（L8427 假绿向最危险），
+                       且假红在免疫复发记录.md 累积 ≈472 行无人 triage。修法：省略即 stderr 显「C12 未检」
+                       （rc 不改，装机端省略路径保留但必留痕）。
 
 设计边界（诚实声明）：
   本门禁只做**静态**判定，⛔不执行抗体命令（抗体由不可靠起草者产出，执行=风险；
@@ -65,7 +69,8 @@ import re
 import subprocess
 import sys
 
-VERSION = "1.8.2"   # v1.8.2（2026-11-29·C6 根治）：--run 与 --list 共用同文件去重序号，C6 重复项不再执行
+VERSION = "1.8.4"   # v1.8.4（2026-12-20·R-20261220-04 根治）：--run 单条超时 30→90s（实测锚定：131 条 p50=0.0s/p90=0.5s/p99=28.8s/max=237.8s·30s 预算把重探针一律吞成"未复验"）；--run 接受显式文件参数（与 --list/--scan 同形·夹具可注入受控语料，⛔夹具重写被测实现）；新增 --triage-stat --write（读数落派生台账 成长箱/抗体分诊读数.md·日频自动跑的消费前提是有住所）   # v1.8.3（2026-12-20·R-20261220-03 写入）：--check-cmd 省略 --expect 时 stderr 显「⚠️C12 未检」（条文在账≠执行在账·四例极性病根因位：省略曾静默全通过）；新增 --triage-stat 只读盘点免疫复发记录.md 当月/分月复发行（复发行须有消费者的机械尺）
+                  # v1.8.2（2026-11-29·C6 根治）：--run 与 --list 共用同文件去重序号，C6 重复项不再执行
                   # v1.8.1（2026-10-12·B-2 承接）：selftest 去生产依赖——C8/C11 用例自建临时夹具（原写死生产绝对路径且两条判据会读文件；换根实测 rc 0→1，夹具化后换根仍 rc=0）
                   # v1.8.0（2026-10-12 方向反抗体根治）：+C12 登记态自证——--check-cmd 配 --expect clean|hit 时实跑抗体对撞声明（实跑态≠声明=拦；坑词用正断言/正词用反断言的方向语义不可机械判，但登记时点期望态是写侧已知事实）   # v1.7.0（2026-10-01 否定假红根治）：+C11 否定式提及独占命中（决定段单文件 grep 的模式在目标文件只以"非…"前缀出现=词面假红·S1061 同案·写入端拦）
                   # v1.6.0（2026-09-23 免疫验真）：+C10 平台反转形态（`grep -L` 作退出码源·GNU=有文件被选中0／BSD·macOS=全部含锚0，两端相反→Mac 端假命中+真复发漏报；8 条抗体已改 `! grep -q` 反断言并 9/9 双向可证伪）
@@ -588,7 +593,7 @@ def emit_list(paths, stream=None):
             out.write("\x1f".join([base, str(lineno), cmd, label, ",".join(codes), dup, infos]) + "\n")
 
 
-def run_antibodies(paths, timeout=30.0, stream=None):
+def run_antibodies(paths, timeout=90.0, stream=None):
     """逐条实跑抗体，输出 `idx\x1f结果\x1f备注` 行（idx=0 起，与 --list 同序）。
 
     v1.2.0：**执行**也收进单一真相源。v1.8 只把"提取+判定"委托 gate，而**执行**仍散在
@@ -597,8 +602,13 @@ def run_antibodies(paths, timeout=30.0, stream=None):
          会**落回读 stdin**，在管道/交互场景下永久等待（实测 2 条抗体挂死，整段巡检不返回）。
       ② **单条超时**：抗体是可证伪性未知的黑盒命令，一条挂死不能拖垮全量巡检
          （原批量 bash 无超时兜底：任何一条挂 = 整段永久挂）。
-    超时/异常一律判 M（免疫）而非 H：⛔不把"测不出来"当"命中"（避免制造假红；
-    超时条目由健康度分层另标"未复验"）。
+    超时/异常一律判 M 但带 note（timeout/error:类型），⛔不把"测不出来"当"命中"（避免制造假红）。
+    v1.8.4 语义收紧（R-20261220-04）：**M 只表示"没命中"，不表示"验过且干净"**——note 非空时消费端
+    ⛔不得据此写免疫史（原缺陷：growth_box_check.sh v2.2 在同一分支既屏显"⛔不计命中"又追加 `✅免疫`，
+    把一次没测出来的事实在免疫台账里冒充成可证伪证据，下游 L365/L437 按 cmd grep 即判"有免疫史"）。
+    超时预算 90s 为实测锚定值（12-20 全量 131 条直跑分布 p50=0.0s／p90=0.5s／p99=28.8s／max=237.8s，
+    p99×3 取整；重探针 L8376 全树 grep 238s 超任何合理巡检预算，按 #C0061「先问该不该在这个上下文跑」
+    登记为低频复验件而非抬高超时把每轮巡检拖到 4 分钟）。
     """
     out = stream or sys.stdout
     idx = 0
@@ -767,6 +777,7 @@ def selftest():
 
     ]
     fails = 0
+    import io
     # ── C12 双向夹具（v1.8.0·防 S323 自设自验：正反例互锁，短路判据必红其中一侧）──
     # `false`→rc1=clean；`true`→rc0=hit。声明与实跑相符放、不符拦。
     pol = [("clean", "false", 0), ("hit", "true", 0), ("hit", "false", 1), ("clean", "true", 1)]
@@ -775,6 +786,21 @@ def selftest():
         if got != want_n:
             fails += 1
             print("❌ C12 夹具 %s exp=%s 期望violation=%d 实得=%d" % (cmd, exp, want_n, got))
+    # ── v1.8.3 省略显形夹具（R-20261220-03）：省 --expect 必显「C12 未检」，带参必不显 ──
+    import contextlib
+    _tcmd = 'test ! -f "%s/never.md"' % _box
+    _b1 = io.StringIO()
+    with contextlib.redirect_stderr(_b1):
+        _rc1 = main(["--check-cmd", _tcmd, "--label", "selftest-v1.8.3-omit"])
+    if "C12 未检" not in _b1.getvalue() or _rc1 != 0:
+        fails += 1
+        print("❌ v1.8.3 夹具：省 --expect 未显形或未放行（rc=%s 显形=%s）" % (_rc1, "C12 未检" in _b1.getvalue()))
+    _b2 = io.StringIO()
+    with contextlib.redirect_stderr(_b2):
+        main(["--check-cmd", _tcmd, "--label", "selftest-v1.8.3-decl", "--expect", "hit"])
+    if "C12 未检" in _b2.getvalue():
+        fails += 1
+        print("❌ v1.8.3 夹具：带 --expect 仍误显「C12 未检」")
     for want, cmd in bad:
         got = validate_cmd(cmd)
         codes = [x.code for x in got]
@@ -787,7 +813,7 @@ def selftest():
         if got:
             fails += 1
             print("❌ 正例误拦 %s :: %r" % ([x.code for x in got], cmd[:60]))
-    total = len(bad) + len(good)
+    total = len(bad) + len(good) + 2  # +2：v1.8.3 省略显形夹具；pol 四例原不计入 total，口径维持
 
     # ── C8 运行时自检（v1.2.0）：执行器必须 stdin=DEVNULL + 单条超时 ──────────
     # 两个互补夹具：
@@ -817,6 +843,53 @@ def selftest():
     finally:
         os.unlink(f.name)
     total += 2
+
+    # ── v1.8.4 夹具（R-20261220-04）：--run 受控语料注入 + 读数落账幂等 + 沙箱改道 ──
+    import tempfile as _tf4
+    _d4 = _tf4.mkdtemp(prefix="antibody_triage_")
+    _src4 = os.path.join(_d4, "ab.md")
+    with open(_src4, "w", encoding="utf-8") as _f4:
+        _f4.write('- \U0001F6E1 **复发检测条件**：`test -f "%s` — 恒假形（缺右引号仅验可跑通）\n' % _src4)
+        _f4.write('- \U0001F6E1 **复发检测条件**：`test ! -f "%s.absent` — 干净抗体\n' % _src4)
+    _buf4 = io.StringIO()
+    _rc4 = main(["--run", _src4, "--timeout", "1", "--quiet"]) if False else None
+    # CLI 通道实跑（stdout 捕获）：证明 --run 接受显式文件，夹具不必依赖生产语料
+    import contextlib as _cl4
+    _o4 = io.StringIO()
+    with _cl4.redirect_stdout(_o4):
+        main(["--run", _src4, "--timeout", "1"])
+    _rows4 = [x for x in _o4.getvalue().strip().splitlines() if x]
+    if _rc4 is not None or len(_rows4) < 1 or not _rows4[0].startswith("0\x1f"):
+        fails += 1
+        print("\u274c v1.8.4 夹具1：--run 显式文件未生效（行数=%d 首行=%r）" % (len(_rows4), _rows4[:1]))
+    total += 1
+    # 落账幂等 + 沙箱改道：同日重跑只留一行，且⛔不触碰生产派生台账
+    _led = os.path.join(_d4, "读数.md")
+    _prod = TRIAGE_LEDGER
+    _prod_before = (os.path.getmtime(_prod), open(_prod, "rb").read()) if os.path.isfile(_prod) else None
+    globals()["TRIAGE_LEDGER"] = _led
+    try:
+        _b5 = io.StringIO()
+        with _cl4.redirect_stdout(_b5):
+            triage_ledger_append(7, "11=3 · 12=4", "A×3 · B×1")
+            triage_ledger_append(9, "11=3 · 12=6", "A×5 · B×1")
+        _body5 = open(_led, encoding="utf-8").read()
+        _n5 = sum(1 for l in _body5.split("\n") if l.startswith("| %s |" % __import__("datetime").date.today().isoformat()))
+        if _n5 != 1 or "派生只读投影" not in _body5 or "| 9 |" not in _body5:
+            fails += 1
+            print("\u274c v1.8.4 夹具2：读数落账非幂等（同日行数=%d·应为1，且取末次值）" % _n5)
+        total += 1
+        if _prod_before is None:
+            if os.path.isfile(_prod):
+                fails += 1
+                print("\u274c v1.8.4 夹具3：自测在生产派生台账落了文件（改道失效）")
+        elif (_prod, os.path.getmtime(_prod)) and os.path.isfile(_prod) and (
+                os.path.getmtime(_prod), open(_prod, "rb").read()) != _prod_before:
+            fails += 1
+            print("\u274c v1.8.4 夹具3：自测改动了生产派生台账内容/时间（改道失效）")
+        total += 1
+    finally:
+        globals()["TRIAGE_LEDGER"] = _prod
 
     # 提取器防误（2026-09-15 实测踩中）：提及字段名的规则叙述⛔不得被当成抗体；
     # 真抗体行必须取到字段后第一对反引号，且行号口径与 grep 一致。
@@ -867,6 +940,94 @@ def selftest():
 
 
 # ── CLI ──────────────────────────────────────────────────────
+
+REC_LEDGER = os.environ.get("GB_REC_LEDGER") or os.path.join(os.path.expanduser("[记忆共享中心]"), "成长箱/免疫复发记录.md")
+TRIAGE_LEDGER = os.environ.get("GB_TRIAGE_LEDGER") or os.path.join(os.path.expanduser("[记忆共享中心]"), "成长箱/抗体分诊读数.md")
+
+
+TRIAGE_HEADER = """# 抗体分诊读数（派生台账·机器生成）
+
+> **性质**：本表由 `技能配置/growth-box/scripts/antibody_gate.py` 的 `--triage-stat --write` 每日生成，
+> 是 `免疫复发记录.md` 的**派生只读投影**——删掉可再生，⛔手改（改了下一轮即被覆盖＝第二本账）。
+> **立法依据**：01-脚本架构设计通用规范 §二·六十八 判据3（持续写出的账行须登记「谁读它」）·R-20261220-03/-04。
+> **消费位**：① `growth_chain.sh` 08:00 日频自动跑（生成端，不依赖人记得）② 月度蒸馏 flow-C「抗体分诊」步（处置端，逐 top label 分判 真债/假阳性）。
+
+## 读数表
+
+| 日期 | 🔴命中总行 | 近6月分布 | 当月 top 抗体 |
+|:--|:--:|:--|:--|
+"""
+
+
+def triage_stat(stream=None, write=False):
+    """盘点免疫复发记录.md：按月行数＋当月 top 抗体。复发行的消费者=月度蒸馏 triage 步。
+
+    v1.8.4 加 `write`：读数当日一行落派生台账（同日期幂等替换）。理由——尺跑完只在屏幕上
+    存在一次，明天没人记得昨天是多少（R-20261220-04「读数须有住所」，与 §二·六十八 判据3 配对）。
+    """
+    import collections
+    out = stream or sys.stdout
+    if not os.path.isfile(REC_LEDGER):
+        print("⚪ triage-stat：复发账不在位（装机端无此件）", file=out)
+        return 0
+    months = collections.Counter()
+    labels = collections.Counter()
+    now_month = __import__("datetime").date.today().strftime("%Y-%m")
+    n = 0
+    for line in open(REC_LEDGER, encoding="utf-8", errors="replace"):
+        m = re.match(r"\s*-\s*(\d{4}-\d{2})-\d{2}\s[\d:]+\s*\|\s*🔴命中\s*\|\s*([^|]+)\|", line)
+        if not m:
+            continue
+        n += 1
+        months[m.group(1)] += 1
+        if m.group(1) == now_month:
+            labels[m.group(2).strip()[:40]] += 1
+    print("📊 triage-stat（源账 免疫复发记录.md 只读·--write 时另落派生读数台账）· 🔴命中总行 %d" % n, file=out)
+    if months:
+        recent = sorted(months.items())[-6:]
+        print("  近6月: " + " · ".join("%s=%d行" % (k, v) for k, v in recent), file=out)
+    if labels:
+        print("  当月(%s) top: %s" % (now_month,
+              " · ".join("%s×%d" % (k, v) for k, v in labels.most_common(3))), file=out)
+    else:
+        print("  当月(%s) 无新增命中行" % now_month, file=out)
+    print("  消费位：月度蒸馏（流程C）须对本账逐 label 分判 真债/假阳性，未分判=欠账（R-20261220-03）", file=out)
+    if not write:
+        return 0
+    dist = " · ".join("%s=%d" % (k, v) for k, v in sorted(months.items())[-6:]) or "无"
+    top = " · ".join("%s×%d" % (k.replace("|", "／"), v) for k, v in labels.most_common(3)) or "无新增命中"
+    return triage_ledger_append(n, dist, top, stream=out)
+
+
+def triage_ledger_append(total, dist, top, stream=None):
+    """把本轮读数写成台账一行（同日期替换=幂等，⛔每日膨胀）。只写派生台账，不碰真源复发账。"""
+    import datetime
+    out = stream or sys.stdout
+    today = datetime.date.today().isoformat()
+    row = "| %s | %d | %s | %s |" % (today, total, dist, top)
+    try:
+        os.makedirs(os.path.dirname(TRIAGE_LEDGER), exist_ok=True)
+        body = ""
+        if os.path.isfile(TRIAGE_LEDGER):
+            body = open(TRIAGE_LEDGER, encoding="utf-8", errors="replace").read()
+        if not body.lstrip().startswith("# 抗体分诊读数"):
+            body = TRIAGE_HEADER + row + "\n"
+        else:
+            lines = body.split("\n")
+            hit = [i for i, l in enumerate(lines) if l.startswith("| %s |" % today)]
+            if hit:
+                lines[hit[-1]] = row      # 同日重跑替换（棘轮不重复入账）
+            else:
+                lines.append(row)
+            body = "\n".join(lines)
+        with open(TRIAGE_LEDGER, "w", encoding="utf-8") as f:
+            f.write(body if body.endswith("\n") else body + "\n")
+    except OSError as e:
+        print("⚠️ triage-stat --write 落账失败（%s·读数仍以上方屏幕为准）" % type(e).__name__, file=out)
+        return 0
+    print("  📝 已落派生台账：%s（同日重跑替换不膨胀）" % TRIAGE_LEDGER, file=out)
+    return 0
+
 
 def _emit(violations, scanned, as_json, quiet):
     # C6（同文件内同抗体）判定为**提示级**而非违规级：抗体与教训同生共死（守卫编写规范 §3.3），
@@ -931,10 +1092,14 @@ def main(argv=None):
                     help="C12 登记态自证：与 --check-cmd 连用，声明本抗体在登记时点应有的现态")
     ap.add_argument("--list", nargs="*", metavar="FILE", dest="list_mode",
                     help="TSV 导出（\\x1f 分隔）供 shell 消费者读取·缺省扫双源")
-    ap.add_argument("--run", action="store_true",
-                    help="实跑全部抗体（stdin=DEVNULL + 单条超时）·输出 idx<US>H/M<US>备注")
-    ap.add_argument("--timeout", type=float, default=30.0, metavar="SEC",
-                    help="--run 的单条抗体超时秒数（默认 30）")
+    ap.add_argument("--run", nargs="*", metavar="FILE", dest="run_mode",
+                    help="实跑抗体（stdin=DEVNULL + 单条超时）·输出 idx<US>H/M<US>备注·缺省扫双源")
+    ap.add_argument("--timeout", type=float, default=90.0, metavar="SEC",
+                    help="--run 的单条抗体超时秒数（默认 90·实测锚定 p99=28.8s×3，见 run_antibodies 注）")
+    ap.add_argument("--triage-stat", action="store_true",
+                    help="盘点免疫复发记录.md 复发行（月度蒸馏 triage 的机械尺·v1.8.3）")
+    ap.add_argument("--write", action="store_true", dest="triage_write",
+                    help="与 --triage-stat 连用：同日一行读数落派生台账 成长箱/抗体分诊读数.md（幂等·v1.8.4）")
     ap.add_argument("--json", action="store_true", dest="as_json")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
@@ -946,18 +1111,25 @@ def main(argv=None):
         emit_list(a.list_mode or default_sources())
         return 0
 
-    if a.run:
+    if a.run_mode is not None:
         # -u 等价：shell 侧按行流式消费，不缓冲（否则 idx 与结果错位）
-        run_antibodies(default_sources(), timeout=a.timeout)
+        run_antibodies(a.run_mode or default_sources(), timeout=a.timeout)
         return 0
 
     if a.gen:
         print(generate(a.gen[0], a.gen[1:]))
         return 0
 
+    if a.triage_stat:
+        return triage_stat(write=a.triage_write)
+
     if a.check_cmd is not None:
         vs = validate_cmd(a.check_cmd, a.label)
-        if a.expect and not vs:  # 静态判据全过才实跑（坏命令不执行·防副作用）
+        if a.expect is None:
+            # v1.8.3（R-20261220-03）：省略不再静默放行——登记态未对撞即显形（rc 不改·可豁免但留痕）
+            print("⚠️ C12 未检：--expect 省略，登记侧已知期望态未与实跑对撞，方向反抗体本模式拦不住"
+                  "（装机端无 v1.8.0 可省略，但入账须带此显形）", file=sys.stderr)
+        elif not vs:  # 静态判据全过才实跑（坏命令不执行·防副作用）
             vs = polarity_check(a.check_cmd, a.expect, a.label)
         _emit(vs, 1, a.as_json, a.quiet)
         return 1 if vs else 0

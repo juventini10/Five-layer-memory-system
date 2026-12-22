@@ -43,7 +43,16 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta
 
-VERSION = "1.1.2"
+# 候选卡/记录身份判据归真源（2026-12-20·同目录 import，⛔本文件再内联 CAND 切分尺）
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import record_identity as ri
+
+VERSION = "1.1.3"  # v1.1.3（2026-12-20·Qoder Desktop）：CAND 切分/计数改调 record_identity
+#               （原 4 处内联：CAND_HEAD_RE 定义＋re.split＋re.match＋2 处 re.findall）。
+#               随真源序号文法放宽（H 前缀人工轨卡），实测 CANDIDATES.md 可见卡 68→69，
+#               新增可见＝CAND-20261020-H01（旧尺子把 `H01` 判为非卡＝死数据，决策闸看不见）。
 
 HOME = os.path.expanduser("~")
 BASE = os.path.expanduser("[记忆共享中心]")
@@ -187,7 +196,7 @@ def run_changelog_guard():
 
 HEADER_THRESHOLD_RE = re.compile(r"^- 同信号门槛：(\d+)\s*$", re.M)
 HEADER_ADJUST_RE = re.compile(r"^- 上次调阈：(\d{4}-\d{2}-\d{2})|^- 上次调阈：—\s*$")
-CAND_HEAD_RE = re.compile(r"^### \[CAND-(\d{8})-(\d+)\]\s*(.+)$", re.M)
+CAND_HEAD_RE = ri.CAND_HEAD_RE   # 判据住 record_identity（v1.1.3 归真源·原此处内联第二套）
 
 
 def ensure_staging(threshold):
@@ -218,9 +227,9 @@ def load_staging():
         except ValueError:
             adj = None
     entries = []
-    blocks = re.split(r"(?=^### \[CAND-)", text, flags=re.M)
+    blocks = ri.CAND_SPLIT_RE.split(text)
     for b in blocks:
-        hm = re.match(r"### \[CAND-(\d{8})-(\d+)\]\s*(.+)", b)
+        hm = ri.CAND_HEAD_RE.match(b)
         if not hm:
             continue
         fp = re.search(r"\*\*指纹\*\*：([0-9a-f]{16})", b)

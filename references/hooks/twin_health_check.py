@@ -14,6 +14,10 @@ twin_health_check.py — 数字分身·装机健康一键体检（P1·2026-10-11
 跨端扩展位：本轮实现 Qoder CN 端证据源（B1 切片层为全端通用）；
   其他端证据路径读 state_bus/ends 字段，未适配端显 ⚪ 并提示扩展（⛔不猜路径）。
 用法：python3 twin_health_check.py [--pkg-root <包根>] [--end qodercn] [--quiet]
+
+v1.1（2026-12-20·Qoder Desktop）：B3 注入台账改走端声明链（取档单一真源 resolve_state_path），
+  判据行尾显形 root 来源；修 C2 计数空语句（🔴 不进 reds＝结论行数谎报）与 B3 灰/红双计。
+  ⚪ 未做：C2 证据源仍为 qodercn 命名台账（`--end` 不参与选取），其他端跑 C2 属跨端挂判·已登记看板。
 """
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -30,7 +34,20 @@ import time
 
 MC = os.path.expanduser("[记忆共享中心]")
 TWIN = os.path.join(MC, "数字分身")
-STATE = os.path.expanduser("~/.qoder-cn/doenglingz_inject_state.json")
+# v1.1（2026-12-20·Qoder Desktop·端中性）：旧值把台账根写死 `~/.qoder-cn`，本机三端台账并存 ⇒
+# 本端跑 B3 读到他端过期台账（实锤：`.qoder` 末条 12-20 12:38 在写／`.qoder-cn` 末条 12-15 距 5.0 天）
+# → 48h 新鲜度门禁误判本端"🔴 未按规则运转"。属 06 §2.2.7「共脚本端参数⛔写死单端名」红线。
+# 改走取档单一真源的声明链（同口径件＝守卫/tier_gate_probe.py v0.5）。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from doenglingz_tier_read import resolve_state_path as _resolve_state
+except Exception:
+    _resolve_state = None
+STATE_ROOT_SRC = "legacy:~/.qoder-cn"
+if _resolve_state is not None:
+    STATE, STATE_ROOT_SRC = _resolve_state()
+else:
+    STATE = os.path.expanduser("~/.qoder-cn/doenglingz_inject_state.json")
 SLICES_MAN = os.path.join(TWIN, "K2切片蒸馏/slices/manifest.json")
 SPEC = os.path.join(TWIN, "童灵·人格规格书.md")
 WATCH_TS = os.path.join(TWIN, "scripts/last_run_doenglingz_slice_watch.ts")
@@ -92,15 +109,16 @@ def main():
     if not ok:
         reds += 1
 
-    ok = False
+    ok = None
     try:
         last = json.loads([l for l in open(STATE, encoding="utf-8") if l.strip()][-1])
         fresh = (time.time() - time.mktime(time.strptime(last["ts"], "%Y-%m-%dT%H:%M:%S"))) < FRESH_H * 3600
         ok = mark("B3 UPS注入台账", fresh and last.get("inject_len", 0) > 0,
-                  "ts=%s len=%s mode=%s" % (last.get("ts"), last.get("inject_len"), last.get("mode")))
+                  "ts=%s len=%s mode=%s ｜root=%s" % (last.get("ts"), last.get("inject_len"),
+                                                     last.get("mode"), STATE_ROOT_SRC))
     except Exception as e:
-        print("⚪ B3 注入台账不可读: %s" % str(e)[:80]); grays += 1
-    if not ok:
+        print("⚪ B3 注入台账不可读: %s ｜root=%s" % (str(e)[:80], STATE_ROOT_SRC)); grays += 1
+    if ok is False:
         reds += 1
 
     # ── C 兑现段 ──
@@ -131,15 +149,17 @@ def main():
     except Exception:
         print("🟡 C1 产品回执源不可读·降级人证指引（见 C3）"); grays += 1
 
-    ok = False
+    ok = None
     try:
         last = json.loads([l for l in open(OBSERVED, encoding="utf-8") if l.strip()][-1])
         ok = mark("C2 痕迹对账", (time.time() - last.get("epoch", 0)) < 7 * 86400,
-                  "末痕 %s（AI 侧 --record·7天窗口）" % last.get("ts"))
+                  "末痕 %s（AI 侧 --record·7天窗口·源=%s）" % (last.get("ts"), os.path.basename(OBSERVED)))
     except Exception:
         print("⚪ C2 台账不可读"); grays += 1
-    if not ok and os.path.isfile(OBSERVED):
-        pass
+    # v1.1 修假计：旧 `if not ok and os.path.isfile(OBSERVED): pass` 是空语句 ⇒
+    # C2 打了 🔴 却不进 reds（实锤：同一次跑两条 🔴 而结论行写"1 层红"）。计数必须与显示一致。
+    if ok is False:
+        reds += 1
 
     print("👁 C3 人证：新开对话若见『童灵』档位自证块+分身语气+端署名在场，即注入真实生效（注入本体只在模型上下文磁盘无痕——本层以人眼为准）")
 
