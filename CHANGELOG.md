@@ -33,11 +33,15 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.42 (GitHub release v2.2.42 · 2026-12-22 · tag v2.2.42 · asset Buluotuo-AllPlatform-V2.2.42.zip（11,906,778 B · sha256 e83ebcdcc359d41e56e945128a56444b6b2a6688c359ca7ad0ecb583de651aeb）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.43 (GitHub release v2.2.43 · 2026-12-23 · tag v2.2.43 · asset Buluotuo-AllPlatform-V2.2.43.zip（12,441,597 B · sha256 c3158eef9fe8ca0f9e375a6c0203dde52bb86d8bd84390ad5b4e0d2abd3905dd）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.2.43] — 2026-12-23
 
-### 新增 Skill：年轮（yearring）
+### 已发布（2026-12-23 19:58 +0800）
+
+- **发布闭环**：LAST-PUBLISHED 由 2.2.42 上移为 **2.2.43**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.43` 与 `main` 同步推进至 `6182a73`（切包链第五腿 RECONCILED：成员 1611 件，载体 git 树 ⊇ zip 且 zip 独有件 0，抽样 40 件逐字节一致）；打 annotated tag **v2.2.43**；Release 资产 `Buluotuo-AllPlatform-V2.2.43.zip`（1611 件 · 12,441,597 B · sha256 `c3158eef9fe8ca0f`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.43.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.43/post-release-verify-v2.2.43.json`）；公开入口腿 PASS；ci-matrix run **51319326149**（main · sha `6182a73`）全作业 success（含 `win-full` 真机腿与 8 个端适配 dryrun）。
+
+…bd3905dd### 新增 Skill：年轮（yearring）
 
 - **第 11 个 Skill 入包：年轮 yearring（本体 v1.2.16）**——布洛陀年度年鉴生成器。全年日记／睡眠／番茄／系统日志／阅读知识库／认知迁徙全量离线实算，提炼专属年度词，写一封岁末长信，编译成 11 屏典藏交互 HTML（Look 90/8/2 模具·暖棉纸转深炭黑·桌面手机双端·离线可开）。触发词带「布洛陀」前缀（布洛陀年度总结／布洛陀年鉴／布洛陀年终信／yearring），裸词「年度总结／年鉴／盘点这一年」不自动接管——先确认是不是指本件。
 - 中文名定为**年轮**（此前名册记「年度总结」）。改名走声明位锁步：SKILL.md description／名册中文名列／CHANGELOG 标题／设计哲学 INDEX／设计规范，共 7 处；触发词「布洛陀年度总结」原样保留（那是用户嘴里的话，不是显示名）。安装面三张表（README／INSTALL／step6）另补 5 处显示名（`955ea0e10`）。
