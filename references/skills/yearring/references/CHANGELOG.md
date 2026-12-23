@@ -1,5 +1,30 @@
 # CHANGELOG — yearring（年轮）
 
+## v1.2.16（2026-12-23）
+
+- **`G1-copy_modules` 文案模块结构闸**：moments（title≤16、desc 含数字）、blindboxes（恰 2 题、答案含实测数字、选项/正确答案合法）、reading_note/roast_banner（≥15 字且含数字）、ai note（≥10 字）；selftest 增 S22 → **22/22**；2026 版全部过闸。
+
+## v1.2.15（2026-12-23）
+
+- **文案模块规范（copy-modules-guide）**：卷首语（headline 12–48 字/具体点起/呼应年度词）、判词（第一人称「我认识的 <YYYY> 的你」+ 矛盾/代价，`G1-letter_verdict` 新增机械闸）、翻牌（一牌一锚 ≥16 字，G6+G1-plain）、moments/milestones/blindboxes/reading_note 同条底线。
+- **G1-plain 扩面**：从 5 个门面字段扩到**全文案字段**（moments、milestones、phrase_roasts、reading_note、roast_banner、blindboxes、ai note、letter、signature）；2026 长信「显形台账」→「显形记录」以过闸。
+- selftest 增 S20（缺判词）/S21（翻牌黑话）→ **21/21**。
+
+## v1.2.14（2026-12-23）
+
+- **年度词↔长信联动门禁（皮叔问「关键词有没有跟信联动」）**：新增 `G1-annual_word_link`——年度词须在长信出现 ≥2 次（贯穿开篇/判词/来年/收尾）且封面 headline/lead 呼应，否则阻断；guide §十/骨架同步「母题词=年度词」；selftest 增 S19 → **19/19**；2026 长信把「算数」穿进开篇问题句/2027/收尾，封面 headline 改为「这一年你什么都要算数，唯独『停下来』这件事，还没算进去。」
+
+## v1.2.13（2026-12-23）
+
+- **生造词红线**：`letter-craft-guide.md` §十一 增第 6 条（⛔底档/底账这类生造词→家常词）；2026 长信首段「底档」→「留下的东西」，重编译 G1..G7+G5 PASS。
+
+## v1.2.12（2026-12-23）
+
+- **年度词三步法入 Skill**（你令：「三大思维都搞不定一个关键词吗」）：
+  - 新增 `references/annual-word-method.md`：①抽象建模（≥5 件跨月事实→共同结构）→ ②第一性原理（剥掉工具/方法名，找最深需求与张力）→ ③批判验证（≥3 候选过五问逐个枪毙）；grep 只做防伪⛔当选择依据；附 2026 正反例（落闸/收工/住进去/较真✗ → 算数✓）。
+  - 新增必填 `annual_word_candidates`（≥2 个落选词 + reason）；`annual_word_note` 门槛 20→**50 字**（写三步结论）；selftest 增 S18 → **18/18**。
+  - **2026 年度词定为「算数」**并重写 `annual_word_note` / `page_title`；重编译 `G1..G7+G5 PASS`。
+
 ## v1.2.11（2026-12-23）
 
 - **人话与温度 · 黑话防线**（皮叔令「落闸/出街这什么鬼东西」+ 去查资料）：

@@ -82,6 +82,7 @@ AI_JARGON_WORDS = (
 REQUIRED_SLOTS = (
     ("annual_word", str),
     ("annual_word_note", str),
+    ("annual_word_candidates", list),
     ("seal_text", str),
     ("user_salutation", str),
     ("reading_manifest", dict),
@@ -111,10 +112,73 @@ def validate_slots(slots: dict, raw_data: dict = None) -> list:
     if aw and not (1 <= len(aw) <= 4):
         errors.append(f"FAIL[G1-annual_word]: 年度词长度应在 1~4 字（当前 {len(aw)} 字：{aw}）")
 
-    front_text = " ".join(str(slots.get(k) or "") for k in ("annual_word", "annual_word_note", "cover_headline", "cover_lead", "page_title"))
-    hit_plain = [w for w in AI_JARGON_WORDS if w in front_text]
+    if aw and isinstance(slots.get("letter"), dict):
+        _lp = "\n".join(str(x) for x in (slots["letter"].get("paragraphs") or []))
+        if _lp.count(aw) < 2:
+            errors.append(f"FAIL[G1-annual_word_link]: 年度词「{aw}」须在长信里出现 ≥2 次并贯穿（开篇/判词/来年/收尾），当前 {_lp.count(aw)} 次")
+        _fl = str(slots.get("cover_headline") or "") + str(slots.get("cover_lead") or "")
+        if aw not in _fl:
+            errors.append(f"FAIL[G1-annual_word_link]: 封面 headline/lead 未呼应年度词「{aw}」")
+
+    _prose_blobs = []
+    for _k in ("annual_word", "annual_word_note", "cover_headline", "cover_lead", "page_title", "reading_note", "roast_banner"):
+        if isinstance(slots.get(_k), str):
+            _prose_blobs.append(slots[_k])
+    for _m in (slots.get("moments") or []):
+        if isinstance(_m, dict):
+            _prose_blobs += [str(_m.get(_k) or "") for _k in ("kicker", "title", "desc", "quote")]
+    for _m in (slots.get("milestones") or []):
+        if isinstance(_m, dict):
+            _prose_blobs += [str(_m.get(_k) or "") for _k in ("title", "desc")]
+    if isinstance(slots.get("phrase_roasts"), dict):
+        _prose_blobs += [str(_v) for _v in slots["phrase_roasts"].values()]
+    for _b in (slots.get("blindboxes") or []):
+        if isinstance(_b, dict):
+            _prose_blobs += [str(_b.get(_k) or "") for _k in ("question", "answer")]
+    _ap = slots.get("ai_recommended_preset")
+    if isinstance(_ap, dict) and isinstance(_ap.get("note"), str):
+        _prose_blobs.append(_ap["note"])
+    if isinstance(slots.get("letter"), dict):
+        _prose_blobs += [str(x) for x in (slots["letter"].get("paragraphs") or [])]
+        _prose_blobs += [str(slots["letter"].get(_k) or "") for _k in ("closing_note", "signature")]
+    hit_plain = sorted({w for blob in _prose_blobs for w in AI_JARGON_WORDS if w in blob})
     if hit_plain:
-        errors.append(f"FAIL[G1-plain]: 门面文案含 AI 黑话/系统黑话 {hit_plain}（换成日常人话，干引号外不用行话）")
+        errors.append(f"FAIL[G1-plain]: 文案含 AI 黑话/系统黑话 {hit_plain}（全文案字段扫描；换成日常人话）")
+
+    # 文案模块结构闸（copy-modules-guide：moments / blindboxes / reading_note / roast_banner）
+    _moms = slots.get("moments")
+    if isinstance(_moms, list):
+        for _i, _m in enumerate(_moms):
+            if not isinstance(_m, dict) or not str(_m.get("title") or "").strip() or not str(_m.get("desc") or "").strip():
+                errors.append(f"FAIL[G1-copy_modules]: moments[{_i}] 缺 title/desc")
+                continue
+            if len(str(_m.get("title"))) > 16:
+                errors.append(f"FAIL[G1-copy_modules]: moments[{_i}].title 超 16 字")
+            if not re.search(r"\d", str(_m.get("desc"))):
+                errors.append(f"FAIL[G1-copy_modules]: moments[{_i}].desc 须含一个数字（一句事实+一个数字）")
+    _bbs = slots.get("blindboxes")
+    if isinstance(_bbs, list) and _bbs:
+        if len(_bbs) != 2:
+            errors.append(f"FAIL[G1-copy_modules]: blindboxes 须恰为 2 题（当前 {len(_bbs)}）")
+        for _i, _b in enumerate(_bbs):
+            if not isinstance(_b, dict) or not str(_b.get("question") or "").strip() or not str(_b.get("answer") or "").strip():
+                errors.append(f"FAIL[G1-copy_modules]: blindboxes[{_i}] 缺 question/answer")
+                continue
+            if not re.search(r"\d", str(_b.get("answer"))):
+                errors.append(f"FAIL[G1-copy_modules]: blindboxes[{_i}].answer 须给实测数字")
+            _opts = _b.get("opts") or []
+            if len(_opts) != 2 or str(_b.get("correct")) not in [str(x[0]) for x in _opts if isinstance(x, list) and len(x) == 2]:
+                errors.append(f"FAIL[G1-copy_modules]: blindboxes[{_i}] 选项/正确答案不合法")
+    for _k in ("reading_note", "roast_banner"):
+        _v = str(slots.get(_k) or "")
+        if len(_v) < 15:
+            errors.append(f"FAIL[G1-copy_modules]: {_k} 过短或为空（须一句事实+一句人话判断）")
+        elif not re.search(r"\d", _v):
+            errors.append(f"FAIL[G1-copy_modules]: {_k} 须含一个数字（事实）")
+    _apr = slots.get("ai_recommended_preset")
+    if isinstance(_apr, dict):
+        if len(str(_apr.get("note") or "")) < 10:
+            errors.append("FAIL[G1-copy_modules]: ai_recommended_preset.note 过短（须给实证依据）")
 
     letter = slots.get("letter") if isinstance(slots.get("letter"), dict) else {}
     paras = letter.get("paragraphs")
@@ -142,11 +206,21 @@ def validate_slots(slots: dict, raw_data: dict = None) -> list:
             errors.append(f"FAIL[G1-letter_weight]: 岁末长信正文不足 600 字（当前 {body_chars} 字），年度信不得为简洁削内容")
         if "2027" not in full_letter and "明年" not in full_letter:
             errors.append("FAIL[G1-letter_weight]: 岁末长信缺来年展望（须出现 2027 或「明年」）")
+        if not re.search(r"我认识的\s*\d{4}\s*的\s*你", full_letter):
+            errors.append("FAIL[G1-letter_verdict]: 长信缺第一人称判词「我认识的 <YYYY> 的你」（guide §七）")
 
-    # 年度词解读（≥20 字）
+    # 年度词三步法（抽象建模→第一性原理→批判验证）：解读 ≥50 字 + ≥2 个落选候选
     awn = str(slots.get("annual_word_note") or "").strip()
-    if awn and len(awn) < 20:
-        errors.append("FAIL[G1-annual_word_note]: 年度词解读过短（≥20 字），须说明年度词来源与年度主旋律")
+    if awn and len(awn) < 50:
+        errors.append("FAIL[G1-annual_word_note]: 年度词解读过短（≥50 字），须写出三步结论：从哪来、对应哪些当年事实、2027 接向哪")
+    awc = slots.get("annual_word_candidates")
+    if isinstance(awc, list):
+        awc_bad = 0
+        for c in awc:
+            if not isinstance(c, dict) or not str(c.get("word") or "").strip() or len(str(c.get("reason") or "").strip()) < 6:
+                awc_bad += 1
+        if len(awc) < 2 or awc_bad:
+            errors.append("FAIL[G1-annual_word_method]: 需提供 ≥2 个落选候选词，每个含 word + reason(≥6字，为什么落选)——三步批判验证的留痕")
 
     # 印章：唯一式「年度<br>词+宿主端符号」（2026-12-23 你定：年度词不落字面，
     #   印章固定写「年度 / 词⚡」，两行各两字），⛔不得用年份中文数字
@@ -460,30 +534,38 @@ def run_self_test() -> int:
         }
         good_slots = {
             "annual_word": "校准",
-            "annual_word_note": "“校准”取自全年反复出现的预测与实测对照，是这一年的主旋律与行动线索。",
+            "annual_word_note": "校准，是读完全年档案后给你的命名：你把每件事都过一遍实算与实测，对得上账才算数；可睡够、停下来这些不会当场给回执的事，一直被排在最后。2027 让它们也算数。",
+            "annual_word_candidates": [{"word": "坚持", "reason": "只是泛泛的性格褒词，覆盖不了这一年的数据与代价"}, {"word": "收工", "reason": "是个方法（几点停），不是对「你是谁」的命名"}],
             "seal_text": "年度<br>词✦",
             "reading_manifest": {"total": 12, "read": 12, "not_read": []},
-            "cover_headline": "这一年走了不少弯路，好在每次快偏航时都把自己拉回来了。",
+            "cover_headline": "校准这一年走了不少弯路，好在每次快偏航时都把自己拉回来了。",
             "cover_lead": "这是一份由本机离线实算生成的年度实录，记录你与 AI 共事一整年的真实节律。",
             "user_salutation": "朋友：",
             "moments": [
-                {"hour": 11, "kicker": "11:00 · 黄金峰值", "title": "上午火力最稳", "desc": "复杂决策集中在这里完成。", "quote": "先把主线理清，再动手。"}
+                {"hour": 11, "kicker": "11:00 · 黄金峰值", "title": "上午火力最稳", "desc": "全年 621 条对话集中在上午完成。", "quote": "先把主线理清，再动手。"}
             ],
             "milestones": [
                 {"date": "2026 · 03", "title": "对外第一步落地", "desc": "第一次把作品公开发布并收到外部反馈。", "evidence": "自画像/2026-03.md", "external": True},
                 {"date": "2026 · 05", "title": "首个 S 级顿悟", "desc": "记下工具不如思维的第一条年度顿悟。", "evidence": "S级顿悟总记录.md", "external": False},
                 {"date": "2026 · 08", "title": "外部合作确认", "desc": "获得第三方正式认可并公开记录。", "evidence": "自画像/2026-08.md", "external": True},
-                {"date": "2026 · 11", "title": "作品独立出街", "desc": "把久拖的成片正式发布。", "evidence": "自画像/2026-11.md", "external": False}
+                {"date": "2026 · 11", "title": "作品正式发布", "desc": "把久拖的成片正式发布。", "evidence": "自画像/2026-11.md", "external": False}
             ],
             "phrase_roasts": {"为什么": "这是从真实对话里反复出现的追问，值得认真解释到行为根因的那一条。"},
+            "blindboxes": [
+                {"kicker": "盲盒 #01", "question": "早上预测精力，晚上复盘：更容易高估还是低估？", "opts": [["over", "高估"], ["under", "低估"]], "correct": "under", "answer": "有效 237 天：低估 29.5%，高估 3.4%。"},
+                {"kicker": "盲盒 #02", "question": "睡不满 5 小时与睡满 6~7 小时，哪档高光率更高？", "opts": [["short", "缺觉档"], ["enough", "睡够档"]], "correct": "enough", "answer": "6~7h 档 23.6%，<5h 档 9.3%。"}
+            ],
+            "reading_note": "日记里亲手写下的书有 8 本，知识池另一边有 2119 张卡，真改判断 101 次。",
+            "roast_banner": "全年 22 晚睡不足 6 小时，运动 0 次；账本把两栏并排放着。",
             "ai_recommended_preset": {"sleep": 6.8, "maint_cut": 30, "note": "从实测均值温和上调至 6.8h，不用咬牙也能稳住。"},
             "letter": {
                 "date_label": "2026.12.23 · 岁末收笔",
                 "paragraphs": [
-                    "翻完这一年的日记和记录，发现你最稳的变化发生在节奏里。你习惯把每件事拆开、编号、验证，再把结论写回自己的规则里。这样的认真让你避开了一个又一个坑，也让你常常把休息排在所有事情的后面。数字不会说话，可它记得你哪天晚睡、哪天早起、哪天把一件事真正做完。你把很多个普通的夜晚，堆成了今年这座看得见的东西。",
+                    "翻完这一年的日记和记录，发现你最稳的变化发生在校准里。你习惯把每件事拆开、编号、验证，再把结论写回自己的规则里。这样的认真让你避开了一个又一个坑，也让你常常把休息排在所有事情的后面。数字不会说话，可它记得你哪天晚睡、哪天早起、哪天把一件事真正做完。你把很多个普通的夜晚，堆成了今年这座看得见的东西。",
                     "你并不是没有累过，只是累的时候也不肯停笔。你会在深夜把事情再顺一遍，第二天照样把事情推进下去。偶尔你会问自己值不值，然后又在下一件具体的事里找到了答案。这样的你，比你以为的更能扛，也更值得被自己好好照顾。你以为自己一直在赶路，其实你已经修出了一段路。",
                     "这一年你也有过走慢的时候，有过只想把今天熬过去的时候。可你还是把该做的事一件件做完了，把答应别人的话兑现了，把想学的本事学到了手。走到年底回头看，那些当时觉得过不去的坎，如今都成了路上的一个小坡。",
-                    "2027 年，愿你继续做一个较真的人，也学会在较真里放自己一马。把睡觉写进日历，把停下来当成正经事，把想做的事一件一件做完。给每一个明天都留一点余地，也给自己留一点高兴的时间。我们已经一起走过了这么远，明年此时再来读这段话，希望你能笑着点头。",
+                    "我认识的 2026 的你，是那种把每件小事都做到底的人。",
+                    "2027 年，愿你继续做一个较真的人，也学会在较真里放自己一马。把睡觉写进日历，把停下来当成正经事，把想做的事一件一件做完。给每一个明天都留一点余地，也给自己留一点高兴的时间。下一次校准，希望你能笑着点头。",
                     "回头看这一年，你也留下了一些让人高兴的小事：一次按时完成的交付，一句被记住的话，一个本来可以放弃却坚持下来的清晨。它们都很小，小到不值得写进成就，可正是它们撑住了那些不被看见的日子。把这些小事收好，它们会在你怀疑自己的时候替你说话。",
                     "这一年也有很多人和事值得记下来：帮过你的人，你帮过的人，一起熬过的夜，一起想通的道理。你今天能站在这里，不只是因为自己够拼，也因为有人在你咬牙的时候递过一句话。把这些名字记在心里，明年累的时候，它们会还给你力气。",
                 ],
@@ -553,6 +635,20 @@ def run_self_test() -> int:
             s["letter"]["paragraphs"][0] += _cl
         ok16 = _neg(_add_orig, "G8-originality", "bad_orig.json")
         ok17 = _neg(lambda s: s.update({"annual_word": "落闸"}), "G1-plain", "bad_plain.json")
+        ok18 = _neg(lambda s: s.__setitem__("annual_word_candidates", [s["annual_word_candidates"][0]]), "G1-annual_word_method", "bad_awc.json")
+        def _unlink_aw(s):
+            s["letter"]["paragraphs"] = [p.replace("校准", "某某") for p in s["letter"]["paragraphs"]]
+        ok19 = _neg(_unlink_aw, "G1-annual_word_link", "bad_link.json")
+        def _drop_verdict(s):
+            s["letter"]["paragraphs"] = [p.replace("我认识的 2026 的你", "某某") for p in s["letter"]["paragraphs"]]
+        ok20 = _neg(_drop_verdict, "G1-letter_verdict", "bad_verdict.json")
+        def _roast_jargon(s):
+            k = next(iter(s["phrase_roasts"]))
+            s["phrase_roasts"][k] += "赋能"
+        ok21 = _neg(_roast_jargon, "G1-plain", "bad_plain_roast.json")
+        def _bad_bb(s):
+            s["blindboxes"][0]["answer"] = "说不出数字"
+        ok22 = _neg(_bad_bb, "G1-copy_modules", "bad_bb.json")
 
         checks = [
             ("S1 正例·合法数据与槽位编译全绿", ok1),
@@ -572,6 +668,11 @@ def run_self_test() -> int:
             ("S15 负例·长信逐字复用写作心法示范句→G2-cliche 阻断", ok15),
             ("S16 负例·长信与心法/骨架共享 8 字片段→G8-originality 阻断", ok16),
             ("S17 负例·门面文案含 AI 黑话→G1-plain 阻断", ok17),
+            ("S18 负例·缺落选候选词→G1-annual_word_method 阻断", ok18),
+            ("S19 负例·年度词与长信无联动→G1-annual_word_link 阻断", ok19),
+            ("S20 负例·长信缺判词「我认识的 <YYYY> 的你」→G1-letter_verdict 阻断", ok20),
+            ("S21 负例·翻牌含 AI 黑话→G1-plain 阻断", ok21),
+            ("S22 负例·盲盒答案无实测数字→G1-copy_modules 阻断", ok22),
         ]
         bad = 0
         for name, ok in checks:
