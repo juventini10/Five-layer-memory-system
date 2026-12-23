@@ -37,7 +37,9 @@
 
 ## [2.2.43] — 2026-12-23
 
-### 已发布（2026-12-23 19:58 +0800）
+### 已发布（2026-12-23 19:34 CST）
+
+> ⚠️ 纠正(2026-12-23)：本段首次落笔写作 19:58，是**凭推送动作的体感时刻填的**；`gh release view --json publishedAt` 实读＝2026-12-23T11:34:02Z＝本地 19:34 CST。对外记录的时间戳 ✅DO 取发布侧 API 实读，⛔估（铁律-002 当前态必经活体检证）。
 
 - **发布闭环**：LAST-PUBLISHED 由 2.2.42 上移为 **2.2.43**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.43` 与 `main` 同步推进至 `6182a73`（切包链第五腿 RECONCILED：成员 1611 件，载体 git 树 ⊇ zip 且 zip 独有件 0，抽样 40 件逐字节一致）；打 annotated tag **v2.2.43**；Release 资产 `Buluotuo-AllPlatform-V2.2.43.zip`（1611 件 · 12,441,597 B · sha256 `c3158eef9fe8ca0f`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.43.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.43/post-release-verify-v2.2.43.json`）；公开入口腿 PASS；ci-matrix run **51319326149**（main · sha `6182a73`）全作业 success（含 `win-full` 真机腿与 8 个端适配 dryrun）。
 
