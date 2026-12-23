@@ -85,6 +85,7 @@ fi
 | 素裁 | `references/skills/sucair/` | `技能配置/sucair/` |
 | 反方向的钟 | `references/skills/clock-loop/` | `技能配置/clock-loop/` |
 | 好好学习 | `references/skills/good-good-study/` | `技能配置/good-good-study/` |
+| 年轮 | `references/skills/yearring/` | `技能配置/yearring/` |
 
 > 实际Skill数=`ls -d references/skills/*/SKILL.md | wc -l`，安装时必须与 `技能配置/` 下目录数一致。
 

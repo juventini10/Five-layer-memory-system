@@ -35,6 +35,36 @@
 
 <!-- LAST-PUBLISHED: 2.2.42 (GitHub release v2.2.42 · 2026-12-22 · tag v2.2.42 · asset Buluotuo-AllPlatform-V2.2.42.zip（11,906,778 B · sha256 e83ebcdcc359d41e56e945128a56444b6b2a6688c359ca7ad0ecb583de651aeb）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
+## [2.2.43] — 2026-12-23
+
+### 新增 Skill：年轮（yearring）
+
+- **第 11 个 Skill 入包：年轮 yearring（本体 v1.2.10）**——布洛陀年度年鉴生成器。全年日记／睡眠／番茄／系统日志／阅读知识库／认知迁徙全量离线实算，提炼专属年度词，写一封岁末长信，编译成 11 屏典藏交互 HTML（Look 90/8/2 模具·暖棉纸转深炭黑·桌面手机双端·离线可开）。触发词带「布洛陀」前缀（布洛陀年度总结／布洛陀年鉴／布洛陀年终信／yearring），裸词「年度总结／年鉴／盘点这一年」不自动接管——先确认是不是指本件。
+- 中文名定为**年轮**（此前名册记「年度总结」）。改名走声明位锁步：SKILL.md description／名册中文名列／CHANGELOG 标题／设计哲学 INDEX／设计规范，共 7 处；触发词「布洛陀年度总结」原样保留（那是用户嘴里的话，不是显示名）。安装面三张表（README／INSTALL／step6）另补 5 处显示名（`955ea0e10`）。
+- 该 Skill 的 `references/CHANGELOG.md` 一天内累积 **16 个版本段**（1.0.0／1.0.1／1.1.0／1.1.1／1.1.2／1.2.0→1.2.10），全部未发布；本版是它首次随包交付。内容含：心法与骨架去范句化、`G2-cliche` 示范句黑名单、`G8-originality` 连续 8 汉字片段跨年同扫、印章唯一式 `年度<br>词+端符号`、长信九段骨架与翻牌吐槽门禁。
+- **发布面脱敏收口**（`c7f4fdfeb`）：`year_reading_manifest.py` 的记忆根默认值原写死作者机目录名，被出包内容门禁 `personal_path_new_file` 判红；改用 `extract_annual.py` 已有的结构指纹探测（同一把尺，⛔另写第二套），未走白名单豁免。
+
+### 新增工具 skill_layer_align（技能四层对账入口）
+
+- 升级后一条命令量出「主源／包面／端运行面／链指归属」四层状态，`--apply` 按类修复（缺失补链、落后覆盖、链错重指），写前落 `链指变更.jsonl` 台账可回滚。端清单与技能目录名从各端 `adapters/*/capability.yaml` 实读，⛔手抄端名单。起因＝WB 端用户反馈 #5「官方安装器不覆盖本机已改功能，升级后需手工四居对齐」——此前包里没有任何入口。三面入包 `f774d2989`／`36d843d5c`。
+
+### 修复（WB 端 v2.2.42 升级反馈五条）
+
+- **#1 隔离测试污染生产存档**：`update_snapshot_from_diary.py` v7.37 真正补 `--archive`，显式传 `--snapshot` 时归档路径随快照目录派生。**v2.2.42 的 CHANGELOG 曾声称已加而实盘无此参数**——原行保留不删，同段下方已补「⛔ 上条为虚账」复核记（append-only），本轮兑现。
+- **#2 门卫误拒写**：`shadow_append._check_memory_input` 补 None 保护。实测症状不是崩溃，是 `check_text(None)` 抛 TypeError 被外层兜成 `[拒写] exit 2`，即合法写入被误拒。
+- **#3 根层系统文件不随升级迁移**：纳入版本戳迁移（此前只迁 `user-*-personal/USER.md`，根层 USER.md 停在旧版）（`ecfc04b20`）。
+- **#4 Windows 钩子重复条目**：`.ps1` 钩子按命令全文幂等判重，重复条目收敛，升级后 Stop 命令不再越加越多（`ecfc04b20`）。
+- **#5 缺四层对齐入口**：见上「技能四层对账」。
+
+### 内部修复
+
+- **装机即崩**：daily-buddy 的判定契约件 `container_contract.py`（794 行）首次入包——包内 `distill_containers.py`／`finalize_report.py` 都 import 它，而该件从未进 git（`??` 未跟踪），用户跑月报第 6.5 步直接 ImportError。病名＝在册≠在库（`044d91622`＋投影 `bd2dcff96`）。
+- **概念管道写账链三处**（`extract_concepts.py` v1.0.15）：批次收尾把闭合账更新自己丢掉（`mark_closed(load_state())` 紧跟 `load_state()` 覆盖）、补录分支把「连续进度线」与「逐日闭合账」捆死、覆盖判定不分维度导致反复重抽的自锁。新增 `reconcile` 成果自证对账与空洞分型（缺抽／增量复核分开报），`--self-test` 四例钉住旧病形态。
+- **月拍与待做区**（`distillation_scheduler.py` v1.5.1）：探针补第二证据面（引擎 log 实跑）、从未激活判红、`--refresh` 不再把仍逾期的项刷成「✅ 无逾期」；概念蒸馏月检职责正名——它是概念管道的断链体检＋账实对账，⛔不产概念卡。
+- **发布链两道假绿**：`mirror-sync` 全量模式带「未校验件」仍返绿（现在未校验 > 0 即 rc=1 且否定项提到行首）；一次性补丁件 `_apply_*`／`_patch_*` 类级禁入包（⛔逐件点名——清单追不上新起的名字）。
+- **对外宣称位三条锁步腿**：手册 Skill 专页的「本体 vN」首次纳入对账（首跑实测 11/11 全漂移，最狠一条手册写 v1.1.0、包内已 v1.2.10），配 `--fix` 与两类变异自测；开屏说明新增「新增 → 号」语法（yearring 首发暴露：新件在旧格式里写任何起点都判红）；装机态技能四层与包面对账入守卫家族 `skill_layer_align.py`。
+- **规则层**：新增 铁律-046（下「不存在／断档」结论前必须穷举命名变体、清单、全文三面）；铁律-023/024 复审戳按代行复审刷至 2027-03-23（判定人已标注·可翻案）。规则层随模板进包（v8.64 → v8.65）。
+
 ## [2.2.42] — 2026-12-22
 
 ### 修复
@@ -43,6 +73,7 @@
 
 - **写盘未锁 LF**（反馈 #1/#6）：`update_snapshot_from_diary.py` 5 处、`memory_instruction_check.py` 夹具 4 处、`awaken_patrol.py` 告警落盘 1 处统一补 `newline="\n"`，Windows 严格 LF 门禁不再翻写 CRLF。
 - **隔离测试污染生产**（反馈 #2）：`update_snapshot_from_diary.py` 增 `--archive`，显式传 `--snapshot` 时归档路径随快照目录派生，隔离实写不再误写生产存档。
+- **⛔ 上条为虚账（2026-12-23 复核补记·Qoder Desktop）**：v2.2.42 实盘 `parse_args` 只有 `--archive-window`/`--no-archive`，**无 `--archive`**，且归档恒写 `ARCHIVE_PATH`（生产档）⇒ 按本条用法隔离试跑仍会改真存档。原行保留不删（append-only）。**已于 v7.37 真正落地**：补 `--archive` 显式落点＋显式传 `--snapshot` 时归档随快照目录派生；活体证明＝用包内件对 temp 快照副本跑真写，生产档 md5 前后 `ccb928b7…` 不变、存档落在 temp 目录。同轮另修 `shadow_append._check_memory_input` 无 None 保护（实测 `check_text(None)` 抛 TypeError 被外层兜成 `[拒写] exit 2`，症状是合法写被误拒）。
 - **判据崩点静默**（反馈 #3/#4）：`record_card_trigger.py` 子进程强制 UTF-8 解码、寻址增加 `kb_engine` 回退候选、失败禁 `except: pass` 静默吞；`audit_search_kb.py` `entry_ts` 移至调用前定义，修掉命中 `injected` 分支必抛的 `UnboundLocalError`。
 - **琥珀备份命名冲突**（反馈 #5）：`suspend_verdict_gate.py` 两处 `.md` 备份改为标准 `_\d{8}-\d{6}_[a-f0-9]{6}.bak` 命名并走 `shutil.copy2` 字节拷贝，与琥珀 7 天清理正则对齐，不再产生永不回收的顶层散件。
 - **降级态假绿**（反馈 #8/#9）：仪表盘 `rows=[]` 判降级、部分源失效不再报「健康正常」；巡检读取 `NO_ROWS` stderr 显形；`suspend_verdict_gate.py` T30 活体检查拆入 `--doctor`，存量机 `--selftest` 不再恒红。

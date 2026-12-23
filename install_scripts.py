@@ -2783,7 +2783,20 @@ def register_hooks(deployed, dry=False):
         except Exception:
             return None
 
+    def _script_base(cmd):
+        """从命令体取实际执行的脚本名（兼容 PowerShell 单引号与 POSIX 裸 token）。"""
+        cands = re.findall(r'["\']([^"\']+\.(?:py|sh|ps1))["\']', cmd or "")
+        if cands:
+            return os.path.basename(cands[-1].replace("\\", "/"))
+        for tok in (cmd or "").split():
+            t = tok.strip('"\'')
+            if t.endswith((".py", ".sh", ".ps1")):
+                return os.path.basename(t.replace("\\", "/"))
+        return None
+
     def _same_hook_copy(lst, subpath):
+        # 2026-12-23 反馈#4：subpath 传「命令实际脚本名」（Windows 同名 .ps1），
+        # 否则 sha 对照的是 .sh 而命令里挂的是 .ps1，改名副本判据恒假。
         off = os.path.join(HOOKS_ROOT, subpath)
         off_sha = _sha(off)
         if not off_sha:
@@ -2793,16 +2806,7 @@ def register_hooks(deployed, dry=False):
                 continue
             for h in grp.get("hooks", []):
                 cmd = (h.get("command") or "") if isinstance(h, dict) else ""
-                cand = None
-                _m = re.search(r'"([^"]+\.(?:py|sh|ps1))"', cmd)
-                if _m:
-                    cand = _m.group(1)
-                else:
-                    for tok in cmd.split():
-                        t = tok.strip('"\'')
-                        if t.endswith((".py", ".sh", ".ps1")):
-                            cand = t
-                            break
+                cand = _script_base(cmd)
                 if not cand:
                     continue
                 candp = cand if os.path.isabs(cand) else os.path.join(HOOKS_ROOT, cand)
@@ -2812,13 +2816,19 @@ def register_hooks(deployed, dry=False):
                     return True
         return False
 
-    def find_hook(lst, basename):
-        """返回首个命令体含 basename 的 hook dict（无则 None）——存在性判定与迁移共用。"""
+    def find_hook(lst, basename, canonical=None):
+        """返回首个命令体含目标脚本名的 hook dict（无则 None）——存在性判定与迁移共用。
+
+        2026-12-23 反馈#4：`basename` 是 ROSTER 源名（Windows 为 .sh），
+        `canonical` 是 _hook_command 实际执行的脚本名（Windows 同名 .ps1）。
+        只按源名做子串幂等键时，Windows 每次升级都判「未挂」再追加一条（2→3 实证）。
+        """
+        keys = [basename] + ([canonical] if canonical and canonical != basename else [])
         for grp in lst:
             if not isinstance(grp, dict):
                 continue
             for h in grp.get("hooks", []):
-                if isinstance(h, dict) and basename in h.get("command", ""):
+                if isinstance(h, dict) and any(k in h.get("command", "") for k in keys):
                     return h
         return None
 
@@ -2919,14 +2929,13 @@ def register_hooks(deployed, dry=False):
     for ev, sub, _sd, _m in deployed:
         arr = hooks.setdefault(ev, [])
         base = os.path.basename(sub)
-        exist = find_hook(arr, base)
-        if exist is None and _same_hook_copy(arr, sub):
+        want = _hook_command(sub)
+        canon = _script_base(want) or base
+        exist = find_hook(arr, base, canon)
+        if exist is None and _same_hook_copy(arr, canon):
             # 同族已挂（用户改名副本）：⛔不再追加第二条，保留用户原参数
             skipped += 1
             continue
-        # 2026-10-10 十一轮修复：want 上提到公共前段——原只在 exist 分支赋值，
-        #   新钩子分支引用未定义变量 ⇒ 全新机首装必崩（UnboundLocalError 实锤）。
-        want = _hook_command(sub)
         if exist is not None:
             # 旧命令定向迁移（A3 根治二腿）：幂等键原为 basename，命令体一旦写错
             # （如 .sh 交给 python）就永久锁死——重装只"跳过"不"纠正"。现比对命令体，
@@ -2949,13 +2958,44 @@ def register_hooks(deployed, dry=False):
             arr.append({"hooks": [hook_rec]})
         added += 1
 
-    if not dry and (added or migrated or stop_pruned or stale_pruned):
+    # 2026-12-23 反馈#4：历史重复条目收敛（N→1）。按命令实际脚本名判重，
+    # 只清本轮部署集托管的钩子；用户自造 hook 零触碰。
+    managed = {_script_base(_hook_command(sub)) for ev, sub, _sd, _m in deployed}
+    managed.discard(None)
+    dedup = 0
+    for ev, groups in hooks.items():
+        if not isinstance(groups, list):
+            continue
+        seen = set()
+        kept_groups = []
+        for grp in groups:
+            if not isinstance(grp, dict):
+                kept_groups.append(grp)
+                continue
+            hs = []
+            for h in grp.get("hooks") or []:
+                c = str(h.get("command") or "") if isinstance(h, dict) else ""
+                key = _script_base(c)
+                if key and key in managed:
+                    if key in seen:
+                        dedup += 1
+                        print("🧹 清理重复托管 Hook：%s" % c[:180])
+                        continue
+                    seen.add(key)
+                hs.append(h)
+            if hs:
+                kept_groups.append(dict(grp, hooks=hs))
+        hooks[ev] = kept_groups
+
+    if not dry and (added or migrated or stop_pruned or stale_pruned or dedup):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
         with _write_text(SETTINGS) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     if migrated:
         print("🔁 旧命令定向迁移：%d 条解释器/参数形态按类型纠正（升级不再锁死历史错写）" % migrated)
+    if dedup:
+        print("🧹 重复托管 Hook 收敛：%d 条（同脚本名仅留首条）" % dedup)
     return added, migrated, skipped
 
 
@@ -3894,6 +3934,12 @@ def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
     for rel in (system_file_targets(cfg_root, cap) or {}).values():
         if isinstance(rel, str) and rel.lower().endswith(".md"):
             paths.append(rel)
+    # 2026-12-23 反馈#3：宿主在配置根层仍可能实际读取旧版系统文件（WB 根 USER.md 实证），
+    # 而 system_file_targets 对 user-profile:// 只解析出用户档子目录 ⇒ 根层不在迁移集。
+    # 并集补入根层五件（按存在性过滤，端中立、零端名硬编码），只迁明确包版本戳。
+    for name in SYS_FILE_NAMES:
+        if name.lower().endswith(".md"):
+            paths.append(os.path.join(cfg_root, name))
     changed = 0
     for p in dict.fromkeys(paths):
         if not os.path.isfile(p):

@@ -1,0 +1,141 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-12-23",
+  "note": "yearring harness 目录台账：harness_apps=现役 agent harness 的 .app 名；harness_browsers=AI 浏览器（单列不计入 harness）；harness_aliases=系统日志工具字段别名（归一后对比）；harness_known_tools=系统日志可能出现的 harness 规范名（用于 retired 差集）。其他用户/新端：在此追加即可被识别，无需改脚本。",
+  "app_scan_dirs": [
+    "/Applications",
+    "~/Applications"
+  ],
+  "harness_apps": {
+    "Antigravity": [
+      "Antigravity.app"
+    ],
+    "WorkBuddy": [
+      "WorkBuddy.app"
+    ],
+    "WorkBuddy AI": [
+      "WorkBuddy AI.app"
+    ],
+    "Qoder": [
+      "Qoder.app"
+    ],
+    "Qoder CN": [
+      "Qoder CN.app"
+    ],
+    "Trae CN": [
+      "Trae CN.app"
+    ],
+    "ZCode": [
+      "ZCode.app"
+    ],
+    "MiniMax Code": [
+      "MiniMax Code.app"
+    ],
+    "Hermes": [
+      "Hermes.app"
+    ],
+    "QwenWorkCN": [
+      "QwenWorkCN.app"
+    ],
+    "LobsterAI": [
+      "LobsterAI.app"
+    ],
+    "AutoClaw2": [
+      "AutoClaw2.app"
+    ],
+    "TeleAgent": [
+      "TeleAgent.app"
+    ],
+    "Orca": [
+      "Orca.app"
+    ],
+    "DoubaoWork": [
+      "DoubaoWork.app"
+    ],
+    "Claude": [
+      "Claude.app"
+    ],
+    "Claude Code": [
+      "Claude Code.app"
+    ],
+    "Cursor": [
+      "Cursor.app"
+    ],
+    "Windsurf": [
+      "Windsurf.app"
+    ],
+    "ChatGPT": [
+      "ChatGPT.app"
+    ],
+    "Codex": [
+      "Codex.app"
+    ],
+    "Ollama": [
+      "Ollama.app"
+    ]
+  },
+  "harness_browsers": [
+    "豆包工作浏览器.app",
+    "豆包浏览器.app",
+    "Comet.app",
+    "Arc.app"
+  ],
+  "harness_aliases": {
+    "DoubaoWork": [
+      "DoubaoWork",
+      "豆包办公"
+    ],
+    "AutoClaw2": [
+      "AutoClaw2",
+      "AutoClaw"
+    ],
+    "WorkBuddy AI": [
+      "WorkBuddy AI",
+      "WorkBuddy"
+    ],
+    "QwenWorkCN": [
+      "QwenWorkCN",
+      "Qwen Work"
+    ],
+    "Qoder": [
+      "Qoder",
+      "Qoder Desktop"
+    ],
+    "Claude": [
+      "Claude",
+      "Claude Code"
+    ]
+  },
+  "harness_known_tools": [
+    "Antigravity",
+    "Qoder Desktop",
+    "Qoder CN",
+    "QoderWork",
+    "Qoder",
+    "WorkBuddy AI",
+    "WorkBuddy",
+    "豆包办公",
+    "Trae Work",
+    "Trae CN",
+    "Trae",
+    "Qwen Work",
+    "MiniMax Code",
+    "Hermes",
+    "ZCode",
+    "AutoClaw",
+    "QClaw",
+    "LobsterAI",
+    "TeleAgent",
+    "DeepSeek Harness",
+    "悟空",
+    "CatPaw",
+    "Orca",
+    "Claude",
+    "Claude Code",
+    "Cursor",
+    "Windsurf",
+    "ChatGPT",
+    "Codex",
+    "Ollama"
+  ]
+}

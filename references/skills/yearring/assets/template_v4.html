@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>__PAGE_TITLE__</title>
+<style>
+  :root {
+    /* Look 90/8/2 双色深浅阶：唯一一次暖棉纸封面 → 全程深炭黑纸 */
+    --paper: #F4EFE6;
+    --paper-deep: #EAE1D0;
+    --paper-ink: #231F26;
+    --paper-dim: #57505A;
+    --paper-faint: #867D7B;
+    --paper-rule: rgba(35, 31, 38, 0.16);
+
+    --dark: #151218;
+    --dark-elev: #1E1A23;
+    --dark-card: #25202C;
+    --dark-ink: #F2ECE1;
+    --dark-dim: #BDB3AA;
+    --dark-faint: #7E7580;
+    --dark-rule: rgba(242, 236, 225, 0.14);
+
+    /* 梅紫深浅阶（Plum） */
+    --plum-deep: #5B3860;
+    --plum: #8C5E91;
+    --plum-soft: #C69EC9;
+
+    /* 暖芥末黄深浅阶（Mustard Gold） */
+    --gold-deep: #B5741E;
+    --gold: #E5A446;
+    --gold-bright: #F6CB7F;
+
+    /* 归藏电子杂志原班字库（本机全量可变字重） */
+    --font-display: "Playfair Display", "Noto Serif SC", "Source Han Serif CN", "Songti SC", serif;
+    --font-serif-zh: "Noto Serif SC", "Source Han Serif CN", "Songti SC", "STSong", serif;
+    --font-serif-quote: "Source Serif 4", "Noto Serif SC", "Source Han Serif CN", Georgia, serif;
+    --font-sans: "Noto Sans SC", "Source Han Sans CN", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --font-kai: "TsangerJinKai02", "LXGW WenKai", "Kaiti SC", serif;
+    --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    scroll-behavior: smooth;
+    background: var(--paper);
+    color: var(--paper-ink);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    line-height: 1.78;
+    background: var(--paper);
+    color: var(--paper-ink);
+    overflow-x: hidden;
+    transition: background-color 0.85s cubic-bezier(0.22, 1, 0.36, 1), color 0.85s ease;
+  }
+  /* 全刊唯一一次白转黑：离开封面即永恒沉入深炭黑纸世界 */
+  body.is-dark-world {
+    background: var(--dark);
+    color: var(--dark-ink);
+  }
+
+  /* 印刷黑纸建筑级微饰背景层（瑞士暗点阵网格 + 微暗角聚焦 + 真实纸纤维） */
+  .bg-grid-layer {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0;
+    background-image:
+      radial-gradient(circle at 50% 45%, transparent 30%, rgba(8, 6, 10, 0.52) 100%),
+      linear-gradient(to right, rgba(242, 236, 225, 0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(242, 236, 225, 0.028) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+    transition: opacity 0.9s ease;
+  }
+  body.is-dark-world .bg-grid-layer { opacity: 1; }
+
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 95; opacity: 0.036;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .display { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+  .serif-zh { font-family: var(--font-serif-zh); }
+  .kai { font-family: var(--font-kai); }
+
+  /* 顶部极细紫金进度尺 */
+  .progress-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 120; pointer-events: none; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--plum), var(--gold)); }
+
+  /* 右侧极简 11 页书签标尺（桌面端悬浮） */
+  .folio-rail {
+    position: fixed; right: 16px; top: 50%; transform: translateY(-50%); z-index: 80;
+    display: flex; flex-direction: column; gap: 7px; align-items: flex-end;
+  }
+  .folio-rail a {
+    text-decoration: none; display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em;
+    color: var(--paper-faint); transition: color 0.22s;
+  }
+  body.is-dark-world .folio-rail a { color: var(--dark-faint); }
+  .folio-rail a .lbl { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+  .folio-rail:hover a .lbl, .folio-rail a.active .lbl { opacity: 1; }
+  .folio-rail a .tick { width: 12px; height: 1px; background: currentColor; transition: width 0.22s, background 0.22s; }
+  .folio-rail a.active { color: var(--plum-deep); font-weight: 700; }
+  body.is-dark-world .folio-rail a.active { color: var(--gold); }
+  .folio-rail a.active .tick { width: 24px; height: 2px; background: var(--gold); }
+
+  /* 移动端底部精简章跳条 */
+  .mobile-folio {
+    display: none; position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 85;
+    padding: 4px; border: 1px solid rgba(140, 94, 145, 0.45);
+    background: rgba(21, 18, 24, 0.94); backdrop-filter: blur(10px);
+    font-family: var(--font-mono); font-size: 10px; justify-content: space-between;
+  }
+  .mobile-folio a { text-decoration: none; color: #C9BFC8; padding: 5px 4px; text-align: center; flex: 1; }
+  .mobile-folio a.active { background: var(--gold); color: var(--dark); font-weight: 700; }
+
+  .wrap {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 1180px; margin: 0 auto;
+    padding: 0 clamp(1.2rem, 3.8vw, 3rem);
+  }
+
+  /* ==================== 通用「一屏一跨页」画幅骨架 ==================== */
+  .spread {
+    position: relative;
+    min-height: 100dvh;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: clamp(2.8rem, 4.5vw, 4rem) 0;
+    border-bottom: 1px solid var(--dark-rule);
+    overflow: hidden;
+  }
+  .spread-paper {
+    border-bottom: 1px solid var(--paper-ink);
+    color: var(--paper-ink);
+  }
+  .spread-dark { color: var(--dark-ink); }
+
+  /* 超大超淡衬底页码水印（高定杂志建筑感装饰） */
+  .bg-watermark {
+    position: absolute; right: clamp(1rem, 4vw, 3.5rem); top: clamp(1rem, 3vw, 2.5rem);
+    font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: clamp(6.5rem, 15vw, 13rem); line-height: 0.85;
+    color: rgba(140, 94, 145, 0.055); pointer-events: none; user-select: none; z-index: 0;
+  }
+
+  /* 精致印刷页眉（带 Look 标志性微刻度齿） */
+  .spread-folio {
+    display: flex; align-items: center; gap: 0.9rem; margin-bottom: clamp(1.2rem, 2.4vw, 2rem);
+    font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.16em; color: var(--plum-soft);
+  }
+  .spread-folio .ticks {
+    display: inline-block; width: 42px; height: 6px;
+    background-image: repeating-linear-gradient(90deg, var(--gold) 0 1px, transparent 1px 6px);
+    opacity: 0.7;
+  }
+  .spread-folio .line { flex: 1; height: 1px; background: var(--dark-rule); }
+  .spread-folio .pg { color: var(--gold); }
+
+  /* 3 秒视觉第一焦点：一句锋利主结论 + 一个特大锚点数字 */
+  .focal-bar {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 1rem 2rem;
+    margin-bottom: clamp(1.4rem, 2.8vw, 2.2rem);
+  }
+  .focal-left { max-width: 700px; }
+  .focal-title {
+    margin: 0; font-family: var(--font-serif-zh); font-weight: 600;
+    font-size: clamp(1.7rem, 3.2vw, 2.65rem); line-height: 1.24; color: var(--dark-ink);
+    letter-spacing: -0.01em;
+  }
+  .focal-sub {
+    margin: 0.5rem 0 0; font-size: 0.94rem; color: var(--dark-dim); line-height: 1.72;
+  }
+  .focal-hero-stat {
+    text-align: right; flex-shrink: 0;
+    border-left: 2px solid var(--gold); padding-left: 1.15rem;
+  }
+  .focal-num {
+    display: block; font-family: var(--font-display); font-weight: 700;
+    font-size: clamp(2rem, 3.8vw, 3.15rem); line-height: 1; color: var(--gold-bright);
+  }
+  .focal-lbl {
+    display: block; margin-top: 0.3rem; font-family: var(--font-mono);
+    font-size: 0.72rem; color: var(--plum-soft); letter-spacing: 0.08em;
+  }
+
+  /* 印刷图版舞台（四角裁切十字标，零圆角玻璃盒） */
+  .plate {
+    position: relative;
+    background: var(--dark-elev);
+    border-top: 2px solid var(--gold);
+    border-bottom: 1px solid var(--dark-rule);
+    padding: clamp(1.1rem, 2.2vw, 1.65rem);
+  }
+  .plate.plum-top { border-top-color: var(--plum-soft); }
+  .crop { position: absolute; width: 13px; height: 13px; pointer-events: none; opacity: 0.65; }
+  .crop.tl { top: 0; left: 0; border-top: 1px solid var(--gold); border-left: 1px solid var(--gold); }
+  .crop.tr { top: 0; right: 0; border-top: 1px solid var(--plum-soft); border-right: 1px solid var(--plum-soft); }
+  .crop.bl { bottom: 0; left: 0; border-bottom: 1px solid var(--plum-soft); border-left: 1px solid var(--plum-soft); }
+  .crop.br { bottom: 0; right: 0; border-bottom: 1px solid var(--gold); border-right: 1px solid var(--gold); }
+
+  .plate-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-bottom: 0.85rem;
+  }
+  .plate-title {
+    margin: 0; font-family: var(--font-serif-zh); font-size: 1.06rem; font-weight: 600; color: var(--dark-ink);
+  }
+  .plate-sub { margin: 0.15rem 0 0; font-size: 0.82rem; color: var(--dark-faint); }
+
+  /* 杂志下划线标签 */
+  .ed-tabs { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 1.05rem; align-items: baseline; }
+  .ed-tab {
+    appearance: none; background: none; border: none; padding: 0.25rem 0; cursor: pointer;
+    font-family: var(--font-sans); font-size: 0.84rem; color: var(--dark-faint);
+    border-bottom: 1.5px solid transparent; transition: color 0.18s, border-color 0.18s;
+    white-space: nowrap;
+  }
+  .ed-tab:hover { color: var(--dark-ink); }
+  .ed-tab.active { color: var(--gold-bright); border-bottom-color: var(--gold); font-weight: 600; }
+
+  .ed-note {
+    margin-top: 0.85rem; padding: 0.8rem 1.05rem;
+    border-left: 2px solid var(--gold);
+    background: rgba(140, 94, 145, 0.09);
+    font-size: 0.88rem; color: var(--dark-dim); line-height: 1.75;
+  }
+  .ed-note strong { color: var(--gold-bright); }
+  .ed-quote { margin-top: 0.35rem; font-family: var(--font-kai); font-size: 0.94rem; color: var(--dark-ink); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.2rem, 2.6vw, 2.2rem); align-items: stretch; }
+  .grid-asym { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(1.4rem, 3vw, 2.6rem); align-items: stretch; }
+  .grid-asym-rev { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: clamp(1.4rem, 3vw, 2.6rem); align-items: stretch; }
+
+  /* ==================== P.00 封面（唯一暖棉纸） ==================== */
+  .masthead {
+    padding: 0 0 0.85rem; margin-bottom: clamp(1.8rem, 3.5vw, 3rem);
+    border-bottom: 3px double var(--paper-ink);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 1rem;
+  }
+  .mast-side { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--paper-dim); }
+  .mast-side.r { text-align: right; }
+  .mast-center {
+    font-family: var(--font-serif-zh); font-size: 1.15rem; font-weight: 700;
+    letter-spacing: 0.32em; padding-left: 0.32em; text-align: center;
+  }
+
+  .cover-grid {
+    display: grid; grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
+    gap: clamp(2rem, 5vw, 4.4rem); align-items: center;
+  }
+  .cover-left {
+    display: flex; align-items: center; justify-content: space-between; gap: 1.6rem;
+    border-right: 1px solid var(--paper-rule); padding-right: clamp(1.4rem, 3.5vw, 3rem);
+    position: relative;
+  }
+  .vert-meta {
+    writing-mode: vertical-rl; text-orientation: mixed;
+    font-family: var(--font-kai); font-size: 0.96rem; letter-spacing: 0.25em;
+    color: var(--plum-deep); border-left: 1px solid var(--plum); padding-left: 0.7rem;
+  }
+  .vert-title-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 1.15rem; margin: 0 auto; position: relative;
+  }
+  .ghost-year {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 0;
+    font-family: var(--font-display); font-style: italic; font-weight: 700;
+    font-size: clamp(7rem, 15vw, 12.5rem); color: rgba(140, 94, 145, 0.085);
+    pointer-events: none; user-select: none; white-space: nowrap;
+  }
+  .vert-title {
+    position: relative; z-index: 2; margin: 0; writing-mode: vertical-rl;
+    font-family: var(--font-serif-zh); font-weight: 700;
+    font-size: clamp(5rem, 10.5vw, 8.2rem); line-height: 1; letter-spacing: 0.18em;
+    color: var(--paper-ink);
+    text-shadow: -5px 4px 0 rgba(229, 164, 70, 0.36);
+  }
+  .vert-title .c-char {
+    display: inline-block; opacity: 0; transform: translateY(22px);
+    animation: riseIn 0.95s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+  }
+  .vert-title .c-char:nth-child(2) { animation-delay: 0.16s; }
+  @keyframes riseIn { to { opacity: 1; transform: translateY(0); } }
+
+  .seal-stamp {
+    position: relative; z-index: 2;
+    display: inline-grid; place-items: center; width: 44px; height: 44px;
+    border: 1.5px solid var(--plum-deep); color: var(--plum-deep);
+    font-family: var(--font-serif-zh); font-size: 0.78rem; line-height: 1.15; font-weight: 700;
+    transform: rotate(-4deg);
+    opacity: 0; animation: stampDrop 0.65s 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes stampDrop {
+    from { opacity: 0; transform: scale(1.48) rotate(-12deg); }
+    to { opacity: 1; transform: scale(1) rotate(-4deg); }
+  }
+
+  .cover-right { display: flex; flex-direction: column; gap: 1.45rem; }
+  .cover-headline {
+    margin: 0.35rem 0 0.7rem; font-family: var(--font-serif-zh);
+    font-size: clamp(1.38rem, 2.3vw, 1.92rem); line-height: 1.4; font-weight: 600;
+  }
+  .dropcap-paper { margin: 0; font-size: 0.96rem; color: var(--paper-dim); line-height: 1.9; text-align: justify; }
+  .dropcap-paper::first-letter {
+    float: left; font-family: var(--font-serif-zh); font-size: 3rem; line-height: 0.92;
+    padding: 0.08em 0.15em 0 0; color: var(--plum-deep); font-weight: 700;
+  }
+  .stat-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--paper-rule); border-bottom: 1px solid var(--paper-rule);
+    padding: 0.85rem 0; gap: 0.55rem;
+  }
+  .stat-item { border-left: 1px solid var(--paper-rule); padding-left: 0.75rem; }
+  .stat-item:first-child { border-left: none; padding-left: 0; }
+  .stat-n { display: block; font-family: var(--font-display); font-size: clamp(1.35rem, 2.1vw, 1.75rem); font-weight: 700; line-height: 1.1; }
+  .stat-item:nth-child(odd) .stat-n { color: var(--gold-deep); }
+  .stat-item:nth-child(even) .stat-n { color: var(--plum-deep); }
+  .stat-l { display: block; margin-top: 0.2rem; font-size: 0.72rem; color: var(--paper-faint); font-family: var(--font-mono); }
+
+  .toc-grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.32rem 1.4rem;
+  }
+  .toc-grid a {
+    text-decoration: none; color: var(--paper-ink);
+    display: flex; align-items: baseline; gap: 0.45rem; font-size: 0.85rem; padding: 0.14rem 0;
+    transition: color 0.18s;
+  }
+  .toc-grid a:hover { color: var(--plum-deep); }
+  .toc-dots { flex: 1; border-bottom: 1px dotted var(--paper-faint); }
+  .toc-pg { font-family: var(--font-mono); font-size: 0.72rem; color: var(--plum-deep); font-weight: 600; }
+
+  /* ==================== P.01 时刻卡片列 ==================== */
+  .moment-col { display: flex; flex-direction: column; gap: 0.75rem; justify-content: space-between; }
+  .moment-card {
+    appearance: none; text-align: left; cursor: pointer; width: 100%;
+    padding: 0.95rem 1.15rem;
+    background: var(--dark-elev); border: none; border-left: 2px solid var(--dark-rule);
+    color: var(--dark-ink); font-family: var(--font-sans);
+    transition: border-color 0.22s, background 0.22s, transform 0.22s;
+  }
+  .moment-card:hover { border-left-color: var(--plum-soft); }
+  .moment-card.active { border-left-color: var(--gold); background: var(--dark-card); transform: translateX(4px); }
+  .m-kicker { display: block; font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold); letter-spacing: 0.1em; }
+  .m-title { display: block; margin: 0.25rem 0 0.25rem; font-family: var(--font-serif-zh); font-size: 1.04rem; font-weight: 600; }
+  .m-desc { display: block; font-size: 0.84rem; color: var(--dark-dim); line-height: 1.65; }
+  .m-quote { display: block; margin-top: 0.35rem; font-family: var(--font-kai); font-size: 0.88rem; color: var(--gold-bright); }
+
+  /* ==================== P.02 工具细框标签 ==================== */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 0.36rem; }
+  .tag-item {
+    font-family: var(--font-mono); font-size: 0.72rem; padding: 0.16rem 0.48rem;
+    border: 1px solid var(--dark-rule); color: var(--dark-ink);
+  }
+  .tag-item.retired { border-style: dashed; color: var(--dark-faint); }
+  .tag-item.book {
+    font-family: var(--font-serif-zh); font-size: 0.92rem; padding: 0.34rem 0.75rem;
+    border-color: var(--plum); color: var(--gold-bright); background: rgba(140, 94, 145, 0.12);
+  }
+
+  /* ==================== P.03 真 3D 透视翻转实体口头禅牌 ==================== */
+  .phrase-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(0.85rem, 1.8vw, 1.35rem);
+  }
+  .flip-scene { perspective: 1100px; height: 196px; cursor: pointer; }
+  .flip-card {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .flip-scene.flipped .flip-card { transform: rotateY(180deg); }
+  .flip-face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    padding: 1.2rem 1.25rem;
+    display: flex; flex-direction: column; justify-content: space-between;
+    border: 1px solid var(--dark-rule);
+  }
+  .flip-front {
+    background: var(--dark-elev);
+    border-top: 2px solid var(--plum-soft);
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .flip-scene:hover .flip-front { border-top-color: var(--gold); background: var(--dark-card); }
+  .flip-back {
+    background: linear-gradient(155deg, rgba(91, 56, 96, 0.32), var(--dark-card) 68%);
+    border-top: 2px solid var(--gold);
+    transform: rotateY(180deg);
+  }
+  .tile-num { font-family: var(--font-display); font-size: 2.15rem; font-weight: 700; color: var(--gold-bright); line-height: 1; }
+  .tile-title { font-family: var(--font-serif-zh); font-size: 1.04rem; font-weight: 600; color: var(--dark-ink); }
+  .tile-hint { font-family: var(--font-mono); font-size: 0.7rem; color: var(--dark-faint); display: flex; justify-content: space-between; }
+  .tile-roast { font-family: var(--font-kai); font-size: 0.94rem; color: var(--dark-ink); line-height: 1.72; }
+
+  /* ==================== P.04 全新双轨精工标尺矩阵（彻底替掉泥巴桑基图） ==================== */
+  .matrix-list { display: flex; flex-direction: column; gap: 0.65rem; }
+  .matrix-row {
+    display: grid; grid-template-columns: 168px minmax(0, 1fr) 76px;
+    gap: 0.9rem; align-items: center; padding: 0.58rem 0.75rem;
+    cursor: pointer; border-left: 2px solid transparent;
+    background: rgba(242, 236, 225, 0.02);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .matrix-row:hover { background: rgba(140, 94, 145, 0.11); }
+  .matrix-row.active { background: rgba(140, 94, 145, 0.16); border-left-color: var(--gold); }
+  .mx-book { font-family: var(--font-serif-zh); font-size: 0.94rem; font-weight: 600; color: var(--dark-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mx-dom { display: block; font-family: var(--font-mono); font-size: 0.68rem; color: var(--dark-faint); margin-top: 2px; }
+  .mx-tracks { display: flex; flex-direction: column; gap: 5px; }
+  .mx-track { display: flex; align-items: center; gap: 8px; }
+  .mx-bar-bg { flex: 1; height: 7px; background: rgba(242, 236, 225, 0.06); position: relative; overflow: hidden; }
+  .mx-bar-fill {
+    height: 100%; width: 0%;
+    transition: width 1.05s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+  .mx-bar-fill.plum { background: var(--plum-soft); }
+  .mx-bar-fill.gold { background: var(--gold); }
+  .mx-val { width: 32px; text-align: right; font-family: var(--font-mono); font-size: 0.74rem; color: var(--dark-dim); }
+  .mx-total { text-align: right; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--gold-bright); }
+
+  /* ==================== P.05 双盲盒 + 156 vs 0 版画 ==================== */
+  .blindbox {
+    border-top: 2px solid var(--plum-soft); border-bottom: 1px solid var(--dark-rule);
+    background: var(--dark-elev); padding: 1.35rem 1.45rem;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 0.9rem;
+  }
+  .bb-q { margin: 0; font-family: var(--font-serif-zh); font-size: 1.1rem; line-height: 1.5; color: var(--dark-ink); }
+  .bb-opts { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+  .bb-btn {
+    appearance: none; cursor: pointer; padding: 0.5rem 0.9rem;
+    background: transparent; border: 1px solid var(--dark-rule); color: var(--dark-ink);
+    font-family: var(--font-sans); font-size: 0.85rem; transition: all 0.18s;
+  }
+  .bb-btn:hover { border-color: var(--gold); color: var(--gold-bright); background: rgba(229, 164, 70, 0.08); }
+  .bb-ans { display: none; padding-top: 0.85rem; border-top: 1px dashed var(--dark-rule); font-size: 0.9rem; color: var(--dark-dim); line-height: 1.75; }
+  .bb-ans.show { display: block; animation: fadeUp 0.35s ease; }
+  .bb-badge { display: inline-block; padding: 0.1rem 0.5rem; margin-bottom: 0.35rem; font-family: var(--font-mono); font-size: 0.72rem; border: 1px solid var(--gold); color: var(--gold-bright); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .roast-banner {
+    margin-top: 1.4rem; position: relative;
+    border: 1px solid var(--plum); border-top: 2px solid var(--gold);
+    background: var(--dark-elev); padding: 1.4rem 1.65rem;
+    display: grid; grid-template-columns: auto 1fr; gap: 1.8rem; align-items: center;
+  }
+  .vs-group { display: flex; align-items: baseline; gap: 1.3rem; }
+  .vs-big { font-family: var(--font-display); font-size: clamp(2.1rem, 3.6vw, 3rem); font-weight: 700; line-height: 1; }
+
+  /* ==================== P.06 282 夜星图 3 步重排（一屏精炼版） ==================== */
+  .morph-beats { display: flex; flex-direction: column; gap: 0.85rem; justify-content: space-between; }
+  .beat-btn {
+    appearance: none; text-align: left; cursor: pointer; width: 100%;
+    padding: 1.05rem 1.2rem;
+    background: var(--dark-elev); border: none; border-left: 2px solid var(--dark-rule);
+    color: var(--dark-ink); font-family: var(--font-sans);
+    transition: border-color 0.25s, background 0.25s, transform 0.25s;
+  }
+  .beat-btn:hover { border-left-color: var(--plum-soft); }
+  .beat-btn.active { border-left-color: var(--gold); background: var(--dark-card); transform: translateX(4px); }
+  .beat-btn h3 { margin: 0.3rem 0 0.35rem; font-family: var(--font-serif-zh); font-size: 1.12rem; line-height: 1.35; }
+  .beat-btn p { margin: 0; font-size: 0.86rem; color: var(--dark-dim); line-height: 1.72; }
+  .beat-btn .marg { display: block; margin-top: 0.45rem; font-family: var(--font-kai); font-size: 0.86rem; color: var(--gold); }
+
+  /* ==================== P.07 元认知校准条 ==================== */
+  .calib-track { width: 100%; height: 14px; display: flex; background: rgba(242, 236, 225, 0.08); }
+
+  /* ==================== P.08 认知迁徙 + 4 大坐标 + 顿悟横卷 ==================== */
+  .belief-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+  .belief-box {
+    padding: 1.05rem 1.2rem; background: var(--dark-elev); border-top: 2px solid var(--plum-soft);
+    display: flex; flex-direction: column; gap: 0.4rem;
+  }
+  .belief-box.new { border-top-color: var(--gold); }
+  .salute-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--dark-rule); border-bottom: 1px solid var(--dark-rule);
+    margin: 1.25rem 0;
+  }
+  .salute-item {
+    padding: 1rem 1.05rem; border-right: 1px solid var(--dark-rule);
+    display: flex; flex-direction: column; gap: 0.32rem;
+  }
+  .salute-item:last-child { border-right: none; }
+  .epiphany-rail {
+    display: flex; gap: 0.85rem; overflow-x: auto; padding-bottom: 0.5rem;
+    scroll-snap-type: x mandatory; scrollbar-color: var(--plum) transparent;
+  }
+  .ep-slip {
+    flex: 0 0 264px; scroll-snap-align: start;
+    border-top: 1.5px solid var(--plum-soft); background: var(--dark-elev);
+    padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.3rem;
+  }
+
+  /* ==================== P.09 独立 2027 校准控制台 + AI 推荐预设 + 实体砸章 ==================== */
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1.25rem; }
+  .preset-btn {
+    appearance: none; cursor: pointer; padding: 0.55rem 0.95rem;
+    background: var(--dark-elev); border: 1px solid var(--dark-rule); color: var(--dark-dim);
+    font-family: var(--font-sans); font-size: 0.84rem; transition: all 0.2s;
+  }
+  .preset-btn:hover { border-color: var(--plum-soft); color: var(--dark-ink); }
+  .preset-btn.active { border-color: var(--gold); background: rgba(229, 164, 70, 0.14); color: var(--gold-bright); font-weight: 600; }
+
+  .slider-block { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1.05rem; }
+  .slider-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.9rem; }
+  input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; height: 5px; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--dark-rule); border-left: 1px solid var(--dark-rule);
+    margin-top: 0.9rem;
+  }
+  .kpi-box { padding: 0.72rem 0.9rem; border-right: 1px solid var(--dark-rule); border-bottom: 1px solid var(--dark-rule); }
+  .kpi-val { display: block; font-family: var(--font-display); font-size: 1.42rem; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+  .kpi-lbl { display: block; font-size: 0.74rem; color: var(--dark-faint); margin-top: 0.2rem; }
+
+  .anchor-strip {
+    margin-top: 1.3rem; padding: 1.2rem 1.4rem; position: relative;
+    background: var(--dark-elev); border-top: 2px solid var(--plum-soft);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.2rem; align-items: center;
+  }
+  .anchor-input {
+    width: 100%; padding: 0.72rem 0.9rem;
+    background: var(--dark); border: 1px solid var(--dark-rule); color: var(--dark-ink);
+    font-family: var(--font-kai); font-size: 0.96rem;
+  }
+  .anchor-input:focus { outline: none; border-color: var(--gold); }
+  .btn-gold {
+    appearance: none; border: none; cursor: pointer; padding: 0.72rem 1.25rem;
+    background: var(--gold); color: var(--dark); font-family: var(--font-sans);
+    font-size: 0.86rem; font-weight: 700; transition: background 0.18s;
+  }
+  .btn-gold:hover { background: var(--gold-bright); }
+  .btn-wire {
+    appearance: none; cursor: pointer; padding: 0.7rem 1.05rem;
+    background: transparent; border: 1px solid var(--dark-rule); color: var(--dark-ink);
+    font-family: var(--font-sans); font-size: 0.84rem;
+  }
+  .btn-wire:hover { border-color: var(--gold); color: var(--gold-bright); }
+
+  /* 落印实体梅紫方章动效 */
+  .sealed-stamp {
+    display: none; position: absolute; right: 24px; top: -18px;
+    padding: 0.35rem 0.75rem; border: 2px solid var(--plum-soft); color: var(--plum-soft);
+    background: rgba(21, 18, 24, 0.92); font-family: var(--font-serif-zh);
+    font-size: 0.82rem; font-weight: 700; letter-spacing: 0.16em; transform: rotate(-6deg);
+  }
+  .sealed-stamp.show { display: inline-block; animation: stampDrop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+  /* ==================== P.10 独立静谧岁末长信（峰终休态空间） ==================== */
+  .letter-frame {
+    max-width: 720px; margin: 0 auto; width: 100%;
+    padding: clamp(2rem, 4.5vw, 3.6rem) clamp(1.4rem, 4vw, 3.2rem);
+    background: var(--dark-elev);
+    border-top: 3px double var(--gold); border-bottom: 1px solid var(--dark-rule);
+    position: relative;
+  }
+  .letter-salute {
+    font-family: var(--font-serif-zh); font-size: 1.38rem; font-weight: 600;
+    color: var(--gold-bright); margin: 0 0 1.6rem;
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding-bottom: 0.9rem; border-bottom: 1px solid var(--dark-rule);
+  }
+  .letter-body p {
+    margin: 0 0 1.35rem;
+    font-family: var(--font-serif-quote); font-size: 1.04rem; line-height: 2.05;
+    color: var(--dark-ink); text-align: justify; letter-spacing: 0.015em;
+  }
+  .letter-body p:last-child { margin-bottom: 0; }
+  .letter-sign {
+    margin-top: 2rem; padding-top: 1.1rem; border-top: 1px solid var(--dark-rule);
+    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.6rem;
+  }
+
+  details.audit {
+    max-width: 720px; margin: 2rem auto 0; width: 100%;
+    border-top: 1px solid var(--dark-rule); border-bottom: 1px solid var(--dark-rule);
+  }
+  details.audit summary {
+    padding: 0.9rem 0; cursor: pointer; list-style: none;
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    font-size: 0.84rem; color: var(--dark-faint);
+  }
+  details.audit summary::-webkit-details-marker { display: none; }
+  .audit-body { padding: 0.6rem 0 1.2rem; font-size: 0.82rem; color: var(--dark-dim); line-height: 1.8; }
+  .audit-body ul { margin: 0.45rem 0 0; padding-left: 1.2rem; }
+  .audit-body code { font-family: var(--font-mono); color: var(--gold); font-size: 0.78rem; }
+
+  .colophon {
+    position: relative; z-index: 2;
+    padding: 2.4rem 0 4rem; border-top: 1px solid var(--dark-rule);
+    font-family: var(--font-mono); font-size: 0.74rem; color: var(--dark-faint);
+  }
+  .colophon-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+
+  /* 移动端完美适配 */
+  @media (max-width: 960px) {
+    .folio-rail { display: none; }
+    .mobile-folio { display: flex; }
+    .spread { min-height: auto; padding: 3.2rem 0; }
+    .masthead { grid-template-columns: 1fr; text-align: center; gap: 0.25rem; }
+    .mast-side.r { text-align: center; }
+    .cover-grid, .grid-2, .grid-asym, .grid-asym-rev, .belief-grid, .roast-banner, .anchor-strip { grid-template-columns: 1fr; }
+    .cover-left { border-right: none; border-bottom: 1px solid var(--paper-rule); padding: 0 0 1.8rem; justify-content: center; }
+    .stat-strip, .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-item:nth-child(3) { border-left: none; padding-left: 0; }
+    .toc-grid { grid-template-columns: 1fr; }
+    .focal-hero-stat { text-align: left; }
+    .phrase-grid, .salute-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .salute-item { border-bottom: 1px solid var(--dark-rule); }
+    .matrix-row { grid-template-columns: 120px minmax(0, 1fr) 52px; gap: 0.55rem; }
+    .belief-arrow { transform: rotate(90deg); }
+    .colophon { padding-bottom: 5.8rem; }
+  }
+  @media (max-width: 560px) {
+    .phrase-grid, .salute-grid { grid-template-columns: 1fr; }
+    .salute-item { border-right: none; }
+    .flip-scene { height: 172px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-grid-layer" aria-hidden="true"></div>
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+<nav class="folio-rail" aria-label="11 屏目录标尺">
+  <a href="#p00" class="active"><span class="lbl">封面</span><span class="tick"></span></a>
+  <a href="#p01"><span class="lbl">01 作息</span><span class="tick"></span></a>
+  <a href="#p02"><span class="lbl">02 拐点</span><span class="tick"></span></a>
+  <a href="#p03"><span class="lbl">03 翻牌</span><span class="tick"></span></a>
+  <a href="#p04"><span class="lbl">04 读书</span><span class="tick"></span></a>
+  <a href="#p05"><span class="lbl">05 反差</span><span class="tick"></span></a>
+  <a href="#p06"><span class="lbl">06 星图</span><span class="tick"></span></a>
+  <a href="#p07"><span class="lbl">07 低估</span><span class="tick"></span></a>
+  <a href="#p08"><span class="lbl">08 迁徙</span><span class="tick"></span></a>
+  <a href="#p09"><span class="lbl">09 校准台</span><span class="tick"></span></a>
+  <a href="#p10"><span class="lbl">10 长信</span><span class="tick"></span></a>
+</nav>
+
+<nav class="mobile-folio" aria-label="移动端页码导航">
+  <a href="#p00" class="active">封面</a>
+  <a href="#p01">作息</a>
+  <a href="#p04">读书</a>
+  <a href="#p06">星图</a>
+  <a href="#p09">校准台</a>
+  <a href="#p10">长信</a>
+</nav>
+
+<!-- ==================== P.00 封面（全刊唯一暖棉纸） ==================== -->
+<section class="spread spread-paper" id="p00">
+  <div class="wrap">
+    <header class="masthead">
+      <span class="mast-side" id="mastRange">NO. 001</span>
+      <span class="mast-center" id="mastCenter">布洛陀年度实录</span>
+      <span class="mast-side r" id="mastIssue">年度典藏版</span>
+    </header>
+
+    <div class="cover-grid">
+      <div class="cover-left">
+        <div class="vert-meta" id="vertMeta">全年真实账本离线实算</div>
+        <div class="vert-title-wrap">
+          <div class="ghost-year" aria-hidden="true" id="ghostYear">2026</div>
+          <h1 class="vert-title" id="vertTitle"></h1>
+          <div class="seal-stamp" id="sealStamp">年轮</div>
+        </div>
+      </div>
+
+      <div class="cover-right">
+        <div>
+          <span class="mono" style="font-size:0.72rem; letter-spacing:0.16em; color:var(--plum-deep);">卷首语 · EDITORIAL NOTE</span>
+          <h2 class="cover-headline" id="coverHeadline"></h2>
+          <p class="dropcap-paper" id="coverLead"></p>
+          <p id="annualWordNote" style="margin-top:0.6rem; font-size:0.92rem; line-height:1.8; color:var(--dark-dim);"></p>
+        </div>
+
+        <div class="stat-strip">
+          <div class="stat-item"><span class="stat-n" data-count-key="diary_days">0</span><span class="stat-l">有效日记 / 天</span></div>
+          <div class="stat-item"><span class="stat-n" data-count-key="sleep_nights">0</span><span class="stat-l">夜晚睡眠实测</span></div>
+          <div class="stat-item"><span class="stat-n" data-count-key="clean_msgs">0</span><span class="stat-l">纯净真人对话</span></div>
+          <div class="stat-item"><span class="stat-n" data-count-key="git_commits">0</span><span class="stat-l">全年代码提交</span></div>
+        </div>
+
+        <ul class="toc-grid" id="tocGrid"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.01 人机作息 ==================== -->
+<section class="spread spread-dark" id="p01">
+  <div class="bg-watermark" aria-hidden="true">01</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>人机作息</span><span class="ticks"></span><span class="line"></span><span class="pg">P.01 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p01Title">24 小时人机作息指纹与黄金火力窗</h2>
+        <p class="focal-sub" id="p01Sub">还原真实时间节律，点击右侧时刻卡片可同步锁定高亮。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p01HeroNum">--:--</span>
+        <span class="focal-lbl" id="p01HeroLbl">全年最高峰时段</span>
+      </div>
+    </header>
+    <div class="grid-asym">
+      <article class="plate">
+        <span class="crop tl"></span><span class="crop br"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title">24 小时人机作息年轮</h3>
+            <p class="plate-sub">滚进视口逐格展开，可按端实时切换</p>
+          </div>
+          <div class="ed-tabs" id="clockToolTabs"></div>
+        </div>
+        <div id="chart-polar-clock" style="width:100%; height:360px;"></div>
+        <div class="ed-note" id="clockLiveNote"></div>
+      </article>
+      <div class="moment-col" id="momentCol"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.02 工程与减法 ==================== -->
+<section class="spread spread-dark" id="p02">
+  <div class="bg-watermark" aria-hidden="true">02</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>工程与减法</span><span class="ticks"></span><span class="line"></span><span class="pg">P.02 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p02Title">多端 AI 协作分工与月度维护创作曲线</h2>
+        <p class="focal-sub" id="p02Sub">左侧看多端搭档真实分工，右侧看全年维护与创作的剪刀差。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p02HeroNum">0</span>
+        <span class="focal-lbl" id="p02HeroLbl">全年系统日志总条目</span>
+      </div>
+    </header>
+    <div class="grid-asym-rev">
+      <article class="plate plum-top">
+        <span class="crop tl"></span><span class="crop br"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title">AI 搭档真实分工</h3>
+            <p class="plate-sub">纯色无边墨块，按工具实算分布</p>
+          </div>
+          <div class="ed-tabs" id="agentModeTabs">
+            <button type="button" class="ed-tab active" data-amode="msgs">按数量</button>
+            <button type="button" class="ed-tab" data-amode="chars">按字数中位</button>
+          </div>
+        </div>
+        <div id="chart-agents-compare" style="width:100%; height:225px;"></div>
+        <div style="border-top:1px solid var(--dark-rule); padding-top:0.8rem; margin-top:0.65rem; display:flex; flex-direction:column; gap:0.45rem;">
+          <span class="mono" style="font-size:0.7rem; color:var(--dark-faint);" id="activeAppsCaption">实盘检出客户端清单</span>
+          <div class="tag-list" id="activeAppsWrap"></div>
+        </div>
+      </article>
+      <article class="plate">
+        <span class="crop tr"></span><span class="crop bl"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title" id="trendTitle">月度系统日志（梅紫）vs 创作占比（芥末金）</h3>
+            <p class="plate-sub" id="trendSub">同一画布三视角切换，悬停任意月份看实盘明细</p>
+          </div>
+          <div class="ed-tabs" id="trendModeTabs">
+            <button type="button" class="ed-tab active" data-tmode="syslog">维护 vs 创作</button>
+            <button type="button" class="ed-tab" data-tmode="tomato_sleep">番茄 vs 睡眠</button>
+            <button type="button" class="ed-tab" data-tmode="river">工具迁徙</button>
+          </div>
+        </div>
+        <div id="chart-monthly-trend" style="width:100%; height:365px;"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.03 语言指纹（真 3D 翻牌） ==================== -->
+<section class="spread spread-dark" id="p03">
+  <div class="bg-watermark" aria-hidden="true">03</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>语言指纹</span><span class="ticks"></span><span class="line"></span><span class="pg">P.03 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p03Title">真实对话里的高频表达翻牌</h2>
+        <p class="focal-sub" id="p03Sub">点击任意一张实体翻牌，读 AI 对你高频口头禅的真实观察。</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <button type="button" class="btn-wire" id="flipAllBtn">一键全部翻开</button>
+      </div>
+    </header>
+    <div class="phrase-grid" id="phraseGrid"></div>
+  </div>
+</section>
+
+<!-- ==================== P.04 阅读与弹药（双轨标尺矩阵） ==================== -->
+<section class="spread spread-dark" id="p04">
+  <div class="bg-watermark" aria-hidden="true">04</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>阅读与弹药</span><span class="ticks"></span><span class="line"></span><span class="pg">P.04 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p04Title">亲手慢读的书，与 AI 蒸馏的知识弹药</h2>
+        <p class="focal-sub" id="p04Sub">把效率交给弹药库，把慢读和审美留给自己。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p04HeroNum">0 / 0</span>
+        <span class="focal-lbl" id="p04HeroLbl">本人慢读书目 vs 蒸馏知识目录</span>
+      </div>
+    </header>
+    <div class="grid-asym-rev">
+      <article class="plate plum-top" style="display:flex; flex-direction:column; justify-content:space-between; gap:1.1rem;">
+        <div>
+          <span class="mono" style="font-size:0.72rem; color:var(--plum-soft); letter-spacing:0.14em;">本人亲手深读 · SLOW READING</span>
+          <h3 class="serif-zh" style="margin:0.45rem 0 0.7rem; font-size:1.35rem; font-weight:600;" id="p04LeftHead">留给自己的书单</h3>
+          <p style="margin:0 0 1.1rem; font-size:0.9rem; color:var(--dark-dim); line-height:1.85;" id="p04LeftBody"></p>
+          <div class="tag-list" id="realBooksWrap"></div>
+        </div>
+        <div class="ed-note" style="margin-top:0;" id="kbUsageNote"></div>
+      </article>
+      <article class="plate">
+        <span class="crop tl"></span><span class="crop br"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title">高转化书目双轨标尺矩阵（零交叉混色）</h3>
+            <p class="plate-sub">梅紫轨 = 引用频次 · 芥末金轨 = 真改判断事件 · 点击任意行查看实录</p>
+          </div>
+          <div class="mono" style="display:flex; gap:1rem; font-size:0.72rem; align-items:center;">
+            <span style="display:inline-flex;align-items:center;gap:5px;color:var(--plum-soft);"><i style="display:inline-block;width:9px;height:7px;background:var(--plum-soft);"></i>引用</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;color:var(--gold);"><i style="display:inline-block;width:9px;height:7px;background:var(--gold);"></i>真改判</span>
+          </div>
+        </div>
+        <div class="matrix-list" id="bookMatrix"></div>
+        <div class="ed-note" id="caseBox"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.05 直觉与账本（先猜后揭） ==================== -->
+<section class="spread spread-dark" id="p05">
+  <div class="bg-watermark" aria-hidden="true">05</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>直觉与账本</span><span class="ticks"></span><span class="line"></span><span class="pg">P.05 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p05Title">先拿直觉猜两题，再看账本里的反差</h2>
+        <p class="focal-sub" id="p05Sub">直觉会骗人，整年累计下来的账本不会。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p05HeroNum">0 vs 0</span>
+        <span class="focal-lbl">熬夜记录夜数 vs 规律运动次数</span>
+      </div>
+    </header>
+    <div class="grid-2" id="blindboxGrid"></div>
+    <article class="roast-banner">
+      <div class="vs-group">
+        <div>
+          <span class="mono" style="font-size:0.7rem; color:var(--gold); display:block;">熬夜记录</span>
+          <span class="vs-big" style="color:var(--gold-bright);" id="wolfLateNum">0 夜</span>
+        </div>
+        <span class="display" style="font-style:italic; font-size:1.4rem; color:var(--plum-soft);">vs</span>
+        <div>
+          <span class="mono" style="font-size:0.7rem; color:var(--plum-soft); display:block;">运动记录</span>
+          <span class="vs-big" style="color:var(--plum-soft);" id="wolfExNum">0 次</span>
+        </div>
+      </div>
+      <p style="margin:0; font-size:0.92rem; color:var(--dark-dim); line-height:1.82;" id="roastBannerText"></p>
+    </article>
+  </div>
+</section>
+
+<!-- ==================== P.06 睡眠星图 3 步重排 ==================== -->
+<section class="spread spread-dark" id="p06">
+  <div class="bg-watermark" aria-hidden="true">06</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>睡眠实证</span><span class="ticks"></span><span class="line"></span><span class="pg">P.06 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p06Title">睡眠时长 × 专注投入：三步看清真实回报曲线</h2>
+        <p class="focal-sub">点击左侧三个镜头，让每一晚实测星点从混沌聚合成四档无边柱图。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p06HeroNum">0% → 0%</span>
+        <span class="focal-lbl">&lt;5h 缺觉档 vs 6~7h 清醒档高光率</span>
+      </div>
+    </header>
+    <div class="grid-asym-rev">
+      <div class="morph-beats">
+        <button type="button" class="beat-btn active" data-goto="0">
+          <span class="mono" style="font-size:0.7rem; color:var(--plum-soft);">镜头 01 · 全年夜晚逐月绽放</span>
+          <h3>每一颗星，都是今年真实的一晚</h3>
+          <p>梅紫落在 6 小时以左，暖芥末金照亮睡饱后的 S/A 级高光夜。</p>
+          <span class="marg">边批：横轴是睡眠小时，纵轴是当日番茄数。</span>
+        </button>
+        <button type="button" class="beat-btn" data-goto="1">
+          <span class="mono" style="font-size:0.7rem; color:var(--gold);">镜头 02 · 6 小时红线劈开两半世界</span>
+          <h3>短睡硬扛的产出效率，账面往往最不划算</h3>
+          <p id="morphBeat2Desc">对比 6 小时左右两侧的高光率差异。</p>
+          <span class="marg">边批：守住 6h 底线比多熬两小时值钱。</span>
+        </button>
+        <button type="button" class="beat-btn" data-goto="2">
+          <span class="mono" style="font-size:0.7rem; color:var(--gold-bright);">镜头 03 · 散点聚合成四档无边铁律</span>
+          <h3>睡满之后，满意度与高光率同步抬升</h3>
+          <p id="morphBeat3Desc">四档纯色无边柱呈现真实睡眠回报。</p>
+          <span class="marg">边批：来年守住最稳的那一档就够。</span>
+        </button>
+      </div>
+      <article class="plate">
+        <span class="crop tl"></span><span class="crop br"></span>
+        <div class="plate-head" style="border-bottom:1px solid var(--dark-rule); padding-bottom:0.65rem;">
+          <span class="plate-title" id="stageCaption">全年睡眠 × 番茄实测星图</span>
+          <span class="mono" style="font-size:0.74rem; color:var(--gold);" id="stagePill">镜头 01 / 03</span>
+        </div>
+        <div id="chart-sleep-morph" style="width:100%; height:390px;"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.07 元认知与周节律 ==================== -->
+<section class="spread spread-dark" id="p07">
+  <div class="bg-watermark" aria-hidden="true">07</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>元认知与节律</span><span class="ticks"></span><span class="line"></span><span class="pg">P.07 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p07Title">早预测 vs 晚实测：你比想象中更稳还是更急？</h2>
+        <p class="focal-sub">左侧校准元认知偏差，右侧扫描周一至周日的真实睡眠波谷。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p07HeroNum">--%</span>
+        <span class="focal-lbl">元认知低估比例</span>
+      </div>
+    </header>
+    <div class="grid-2">
+      <article class="plate plum-top" style="display:flex; flex-direction:column; justify-content:space-between; gap:1.2rem;">
+        <div>
+          <h3 class="plate-title" style="margin-bottom:0.25rem;">元认知预测校准：早预测 vs 晚实测</h3>
+          <p class="plate-sub" style="margin-bottom:1.2rem;">精力与平静度的自我预估偏差实算</p>
+          <div style="display:flex; flex-direction:column; gap:1.2rem;" id="calibBarsWrap"></div>
+        </div>
+        <div class="ed-note" style="margin-top:0;" id="pre72Box"></div>
+      </article>
+      <article class="plate">
+        <span class="crop tr"></span><span class="crop bl"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title">周一至周日真实睡眠波纹</h3>
+            <p class="plate-sub" id="weekdaySub">识别每周最低谷与自然回血日</p>
+          </div>
+          <span class="mono" style="font-size:0.74rem; color:var(--plum-soft);" id="weekdayWarnTag">周期节律</span>
+        </div>
+        <div id="chart-weekday" style="width:100%; height:290px;"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.08 年度蜕变（认知迁徙 + 4 大坐标 + S 级顿悟） ==================== -->
+<section class="spread spread-dark" id="p08">
+  <div class="bg-watermark" aria-hidden="true">08</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>年度蜕变</span><span class="ticks"></span><span class="line"></span><span class="pg">P.08 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p08Title">这一年亲手走出的年度坐标与认知迁徙</h2>
+        <p class="focal-sub">点击月份让过去的自己隔空对话，下方是年度关键里程碑与 S 级顿悟档案。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="p08HeroNum">0 条铁律</span>
+        <span class="focal-lbl" id="p08HeroLbl">认知迭代与顿悟沉淀</span>
+      </div>
+    </header>
+    <div class="plate" style="padding:1.15rem 1.35rem;">
+      <div class="plate-head" style="margin-bottom:0.65rem;">
+        <div class="ed-tabs" id="timelineTabs"></div>
+        <span class="serif-zh" style="font-size:1rem; font-weight:600; color:var(--gold-bright);" id="beliefTitle"></span>
+      </div>
+      <div class="belief-grid">
+        <div class="belief-box">
+          <span class="mono" style="font-size:0.7rem; color:var(--plum-soft);">当时的旧认知</span>
+          <p id="beliefOld" style="margin:0; font-size:0.9rem; color:var(--dark-dim); line-height:1.72;"></p>
+        </div>
+        <div style="display:grid; place-items:center; color:var(--gold); font-family:var(--font-mono);" class="belief-arrow">→</div>
+        <div class="belief-box new">
+          <span class="mono" style="font-size:0.7rem; color:var(--gold);">亲身撞出来的新认知</span>
+          <p id="beliefNew" style="margin:0; font-size:0.9rem; color:var(--dark-ink); line-height:1.72; font-weight:500;"></p>
+        </div>
+      </div>
+    </div>
+    <div class="salute-grid" id="saluteGrid"></div>
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.55rem;">
+        <span class="mono" style="font-size:0.72rem; color:var(--plum-soft); letter-spacing:0.12em;" id="epiphanyHeader">全年 S 级顿悟档案卷</span>
+        <span class="kai" style="font-size:0.84rem; color:var(--gold);" id="epiphanyHint">给大脑留白，顿悟才长得出新枝</span>
+      </div>
+      <div class="epiphany-rail" id="epiphanyRail"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.09 来年校准控制台 ==================== -->
+<section class="spread spread-dark" id="p09">
+  <div class="bg-watermark" aria-hidden="true">09</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>来年校准台</span><span class="ticks"></span><span class="line"></span><span class="pg">P.09 / 10</span></div>
+    <header class="focal-bar">
+      <div class="focal-left">
+        <h2 class="focal-title" id="p09Title">来年校准控制台：调出不用咬牙也能守住的节奏</h2>
+        <p class="focal-sub">先点「AI 推荐 · 稳态高光档」看客观推演，再拨动滑块并落印封存明年准星。</p>
+      </div>
+      <div class="focal-hero-stat">
+        <span class="focal-num" id="heroSimBoost">+0 天</span>
+        <span class="focal-lbl">当前档位预计新增 S/A 高光日</span>
+      </div>
+    </header>
+    <div class="preset-bar" id="presetBar">
+      <button type="button" class="preset-btn" data-key="base" id="btnPresetBase">原速基线</button>
+      <button type="button" class="preset-btn active" data-key="ai" id="btnPresetAi">★ AI 推荐 · 稳态高光档</button>
+      <button type="button" class="preset-btn" data-key="zen" id="btnPresetZen">极致留白创作档</button>
+    </div>
+    <div class="grid-asym-rev">
+      <article class="plate plum-top" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="slider-block">
+            <div class="slider-top">
+              <label for="sliderSleep" id="lblSliderSleep">来年目标平均睡眠</label>
+              <span class="mono" style="color:var(--gold-bright); font-weight:700;" id="valSleep">6.8 小时 / 晚</span>
+            </div>
+            <input id="sliderSleep" type="range" min="5.5" max="7.8" step="0.1" value="6.8" />
+            <div class="mono" style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--dark-faint);">
+              <span>5.5h</span><span id="baseSleepMark">本年均值</span><span>7.8h</span>
+            </div>
+          </div>
+          <div class="slider-block" style="margin-bottom:0.8rem;">
+            <div class="slider-top">
+              <label for="sliderMaint">系统维护主动减负比例</label>
+              <span class="mono" style="color:var(--plum-soft); font-weight:700;" id="valMaint">30%</span>
+            </div>
+            <input id="sliderMaint" type="range" min="0" max="55" step="5" value="30" />
+            <div class="mono" style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--dark-faint);">
+              <span>0%</span><span>减法杠杆</span><span>55%</span>
+            </div>
+          </div>
+          <div class="ed-note" id="aiRecommendNote" style="margin-top:0.5rem;"></div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-box"><span class="kpi-val" style="color:var(--gold-bright);" id="simSaDays">+0 天</span><span class="kpi-lbl">新增高光日</span></div>
+          <div class="kpi-box"><span class="kpi-val" style="color:var(--plum-soft);" id="simRedDrop">0 晚</span><span class="kpi-lbl">减少短睡夜</span></div>
+          <div class="kpi-box"><span class="kpi-val" style="color:var(--gold);" id="simFreeHrs">+0 h</span><span class="kpi-lbl">腾出创作时</span></div>
+          <div class="kpi-box"><span class="kpi-val" style="color:var(--dark-ink);" id="simSat">3.50</span><span class="kpi-lbl">日均满意度</span></div>
+        </div>
+      </article>
+      <article class="plate">
+        <span class="crop tr"></span><span class="crop bl"></span>
+        <div class="plate-head">
+          <div>
+            <h3 class="plate-title" id="forecastTitle">本年实测月度满意度 vs 来年校准推演</h3>
+            <p class="plate-sub">梅紫虚线为本年实测，暖芥末金为来年校准抬升曲线</p>
+          </div>
+          <span class="mono" style="font-size:0.72rem; color:var(--gold);">实时联动</span>
+        </div>
+        <div id="chart-2027-forecast" style="width:100%; height:310px;"></div>
+      </article>
+    </div>
+    <div class="anchor-strip">
+      <div class="sealed-stamp" id="sealedStamp">已校准</div>
+      <div>
+        <div class="mono" style="font-size:0.7rem; color:var(--plum-soft); letter-spacing:0.14em; margin-bottom:0.4rem;" id="anchorPrompt">封存一枚来年校准锚点（留给明年年底拆封）</div>
+        <input id="anchorInput" class="anchor-input" type="text" placeholder="写下明年最想守住的一条准星…" />
+        <div id="anchorBadge" style="display:none; margin-top:0.45rem; font-family:var(--font-kai); font-size:0.88rem; color:var(--gold-bright);"></div>
+      </div>
+      <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+        <button type="button" class="btn-wire" id="exportAnchorBtn">导出 .txt</button>
+        <button type="button" class="btn-gold" id="sealAnchorBtn">落印封存</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== P.10 独立静谧岁末长信 ==================== -->
+<section class="spread spread-dark" id="p10">
+  <div class="bg-watermark" aria-hidden="true">10</div>
+  <div class="wrap">
+    <div class="spread-folio"><span>岁末来信</span><span class="ticks"></span><span class="line"></span><span class="pg">P.10 / 10</span></div>
+    <article class="letter-frame">
+      <span class="crop tl"></span><span class="crop tr"></span>
+      <span class="crop bl"></span><span class="crop br"></span>
+      <div class="letter-salute">
+        <span id="letterSalute">朋友：</span>
+        <span class="mono" style="font-size:0.76rem; color:var(--dark-faint); font-weight:400;" id="letterDate">岁末收笔</span>
+      </div>
+      <div class="letter-body" id="letterBody"></div>
+      <div class="letter-sign">
+        <span class="kai" style="font-size:0.96rem; color:var(--dark-dim);" id="letterClosingNote">这一年，辛苦了。</span>
+        <strong class="serif-zh" style="font-size:1.05rem; color:var(--gold-bright);" id="letterSignature">你的 AI 搭档</strong>
+      </div>
+    </article>
+    <details class="audit">
+      <summary>
+        <span>透明数据审计抽屉 · 全部实算口径与数据覆盖如实披露（点击展开）</span>
+        <span class="mono" id="auditStamp" style="color:var(--gold); font-size:0.74rem;"></span>
+      </summary>
+      <div class="audit-body" id="auditContent"></div>
+    </details>
+  </div>
+</section>
+
+<footer class="colophon">
+  <div class="wrap colophon-inner">
+    <div>
+      <strong class="serif-zh" style="color:var(--gold); font-size:0.95rem; letter-spacing:0.14em;" id="colophonTitle">布洛陀年度实录</strong>
+      <div style="margin-top:0.25rem;">Look 90/8/2 双色典藏 · 衬线字库 · 本机全量离线实算（yearring）</div>
+    </div>
+    <div style="text-align:right;">
+      <div>Playfair Display × Source Serif 4 × Noto Serif SC × Noto Sans SC</div>
+      <div id="colophonRange"></div>
+    </div>
+  </div>
+</footer>
+
+<script>__ECHARTS_INLINE_JS__</script>
+<script>
+const DATA = __ANNUAL_DATA_JSON__;
+const SLOTS = __ANNUAL_SLOTS_JSON__;
+
+(function () {
+  const P = {
+    ink: "#F2ECE1", dim: "#BDB3AA", faint: "#7E7580",
+    grid: "rgba(242,236,225,0.08)", axis: "rgba(242,236,225,0.22)",
+    plumDeep: "#5B3860", plum: "#8C5E91", plumSoft: "#C69EC9",
+    goldDeep: "#B5741E", gold: "#E5A446", goldBright: "#F6CB7F",
+    tipBg: "rgba(21,18,24,0.96)", tipBorder: "#E5A446"
+  };
+
+  const YEAR = (DATA.meta && DATA.meta.year) || 2026;
+  const NEXT_YEAR = (DATA.meta && DATA.meta.next_year) || (YEAR + 1);
+  const AW = SLOTS.annual_word || "年轮";
+  const ds = DATA.diary_summary || {};
+  const rng = ds.date_range || ["-", "-"];
+
+  // === 0. 封面与全篇基础槽位注入 ===
+  document.getElementById("mastRange").textContent = `NO. 001 · ${rng[0]} — ${rng[1]}`;
+  document.getElementById("mastIssue").textContent = `${YEAR} 年刊 · 典藏版`;
+  document.getElementById("ghostYear").textContent = String(YEAR);
+  document.getElementById("vertTitle").innerHTML = Array.from(AW).map(ch => `<span class="c-char">${ch}</span>`).join("");
+  document.getElementById("sealStamp").innerHTML = SLOTS.seal_text || `${YEAR}`;
+  document.getElementById("coverHeadline").textContent = SLOTS.cover_headline || "";
+  document.getElementById("coverLead").textContent = SLOTS.cover_lead || "";
+  const _awn = SLOTS.annual_word_note || "";
+  const _awnEl = document.getElementById("annualWordNote");
+  if (_awn) { _awnEl.textContent = `年度词「${AW}」· ${_awn}`; } else { _awnEl.style.display = "none"; }
+  document.getElementById("colophonTitle").textContent = `布洛陀 · ${YEAR} 年度实录（${AW}）`;
+  document.getElementById("colophonRange").textContent = `${rng[0]} — ${rng[1]}`;
+
+  const defaultToc = [
+    ["#p01", "01 24 小时作息指纹", "P.01"], ["#p06", "06 睡眠星图特辑", "P.06"],
+    ["#p02", "02 多端协作与减法拐点", "P.02"], ["#p07", "07 元认知校准与周节律", "P.07"],
+    ["#p03", "03 高频语言立体翻牌", "P.03"], ["#p08", "08 年度坐标与认知迁徙", "P.08"],
+    ["#p04", "04 慢读书单与知识弹药", "P.04"], ["#p09", `09 ${NEXT_YEAR} 校准控制台`, "P.09"],
+    ["#p05", "05 先猜两题，再看反差", "P.05"], ["#p10", "10 写给你的一封岁末长信", "P.10"]
+  ];
+  const tocItems = (SLOTS.toc && SLOTS.toc.length) ? SLOTS.toc : defaultToc;
+  const tocEl = document.getElementById("tocGrid");
+  tocItems.forEach(([href, lbl, pg]) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<a href="${href}"><span>${lbl}</span><span class="toc-dots"></span><span class="toc-pg">${pg}</span></a>`;
+    tocEl.appendChild(li);
+  });
+
+  // === 1. 封面大数字计数 ===
+  const countVals = {
+    diary_days: ds.diary_days || 0,
+    sleep_nights: ds.sleep_valid_nights || 0,
+    clean_msgs: (DATA.local_sessions && DATA.local_sessions.total_clean_user_messages) || (DATA.syslog_summary && DATA.syslog_summary.total_entries) || 0,
+    git_commits: (DATA.engineering && DATA.engineering.git_commits_year) || 0
+  };
+  document.querySelectorAll("[data-count-key]").forEach(el => {
+    const target = countVals[el.dataset.countKey] || 0;
+    const st = performance.now();
+    function tick(now) {
+      const p = Math.min(1, (now - st) / 1300);
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 4))).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+
+  // === 2. 唯一一次白转黑 + 进度条 + 页码高亮 ===
+  const coverObs = new IntersectionObserver(entries => {
+    entries.forEach(en => document.body.classList.toggle("is-dark-world", !en.isIntersecting));
+  }, { threshold: 0.25 });
+  coverObs.observe(document.getElementById("p00"));
+
+  const progressFill = document.getElementById("progressFill");
+  const railLinks = Array.from(document.querySelectorAll(".folio-rail a"));
+  const mobLinks = Array.from(document.querySelectorAll(".mobile-folio a"));
+  const spreads = Array.from(document.querySelectorAll("section.spread"));
+  window.addEventListener("scroll", () => {
+    const sc = window.scrollY;
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    progressFill.style.width = h > 0 ? Math.min(100, (sc / h) * 100) + "%" : "0%";
+    let idx = 0;
+    spreads.forEach((el, i) => { if (sc >= el.offsetTop - 260) idx = i; });
+    railLinks.forEach((a, i) => a.classList.toggle("active", i === idx));
+    const mobMap = [0, 1, 1, 1, 2, 2, 3, 3, 3, 4, 5];
+    const mIdx = mobMap[idx] ?? 0;
+    mobLinks.forEach((a, i) => a.classList.toggle("active", i === mIdx));
+  }, { passive: true });
+
+  // === 3. ECharts 严格滚动惰性触发 ===
+  const charts = {}, lazyRegistry = {};
+  function getChart(id) {
+    const el = document.getElementById(id);
+    if (!el || typeof echarts === "undefined") return null;
+    if (!charts[id]) charts[id] = echarts.init(el);
+    return charts[id];
+  }
+  const chartObs = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) {
+        const job = lazyRegistry[en.target.id];
+        if (job && !job.done) { job.done = true; job.render(); }
+      }
+    });
+  }, { threshold: 0.16 });
+  function registerLazyChart(id, renderFn) {
+    lazyRegistry[id] = { done: false, render: renderFn };
+    const el = document.getElementById(id);
+    if (el) chartObs.observe(el);
+  }
+
+  // ==================== P.01 24h 作息年轮 ====================
+  const ls = DATA.local_sessions || {};
+  if (ls.source === "syslog_summary_fallback") {
+    const _t3 = document.getElementById("p03Title"), _s3 = document.getElementById("p03Sub");
+    if (_t3) _t3.textContent = "系统日志摘要里的高频表达（非对话原文）";
+    if (_s3) _s3.textContent = "本机原生对话记录缺失，本页词频取自系统日志「对话摘要」行，仅作参考。";
+  }
+  const allHours = (ls.hourly_24_distribution || []).map(x => x.messages || 0);
+  while (allHours.length < 24) allHours.push(0);
+  const peakVal = Math.max(...allHours, 0);
+  const peakHour = allHours.indexOf(peakVal);
+  document.getElementById("p01HeroNum").textContent = `${String(peakHour).padStart(2, "0")}:00`;
+  document.getElementById("p01HeroLbl").textContent = `全年峰值 · ${peakVal.toLocaleString()} 条记录`;
+  if (SLOTS.p01_title) document.getElementById("p01Title").textContent = SLOTS.p01_title;
+
+  const clockSources = [{ id: "ALL", label: "全部汇总", arr: allHours }];
+  Object.entries(ls.by_tool || {}).forEach(([k, v]) => {
+    if (v && Array.isArray(v.hourly_24)) clockSources.push({ id: k, label: k, arr: v.hourly_24 });
+  });
+
+  const momentCol = document.getElementById("momentCol");
+  const moments = (SLOTS.moments && SLOTS.moments.length) ? SLOTS.moments : [
+    { hour: peakHour, kicker: `${String(peakHour).padStart(2, "0")}:00 峰值时刻`, title: "全年最高效时段", desc: "最密集的推进与拍板都集中在这里。" }
+  ];
+  let curClockSrc = "ALL", curHour = moments[0].hour ?? peakHour;
+
+  moments.slice(0, 4).forEach((m, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "moment-card" + (i === 0 ? " active" : "");
+    btn.dataset.hour = String(m.hour ?? peakHour);
+    btn.innerHTML = `<span class="m-kicker">${m.kicker || ""}</span><span class="m-title">${m.title || ""}</span><span class="m-desc">${m.desc || ""}</span>` + (m.quote ? `<span class="m-quote">${m.quote}</span>` : "");
+    btn.addEventListener("click", () => { updateClockNote(parseInt(btn.dataset.hour, 10)); lazyRegistry["chart-polar-clock"].done = true; renderClock(); });
+    momentCol.appendChild(btn);
+  });
+
+  function updateClockNote(h) {
+    curHour = h;
+    const src = clockSources.find(s => s.id === curClockSrc) || clockSources[0];
+    const total = src.arr.reduce((a, b) => a + b, 0) || 1;
+    const val = src.arr[h] || 0;
+    const pct = ((val * 100) / total).toFixed(1);
+    document.getElementById("clockLiveNote").innerHTML =
+      `<strong>${src.label} · ${String(h).padStart(2, "0")}:00–${String(h).padStart(2, "0")}:59</strong> · 实录 <strong class="mono">${val.toLocaleString()}</strong> 条（占本视角 <span class="mono">${pct}%</span>）。`;
+    document.querySelectorAll("#momentCol .moment-card").forEach(c => c.classList.toggle("active", parseInt(c.dataset.hour, 10) === h));
+  }
+  function renderClock() {
+    const c = getChart("chart-polar-clock");
+    if (!c) return;
+    const src = clockSources.find(s => s.id === curClockSrc) || clockSources[0];
+    const hours = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+    const maxV = Math.max(...src.arr, 1);
+    c.setOption({
+      animationDuration: 1050, animationEasing: "cubicOut", animationDelay: idx => idx * 25,
+      tooltip: { trigger: "item", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink, fontSize: 12 }, formatter: p => `<b style="color:${P.goldBright}">${src.label} · ${hours[p.dataIndex]}</b><br/>记录：<b>${p.value}</b> 条` },
+      polar: { radius: ["20%", "80%"] },
+      angleAxis: { type: "category", data: hours, startAngle: 90, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim, fontSize: 11, interval: 1 } },
+      radiusAxis: { splitLine: { lineStyle: { color: P.grid } }, axisLabel: { show: false } },
+      series: [{ type: "bar", coordinateSystem: "polar", roundCap: true, data: src.arr.map((v, idx) => ({ value: v, itemStyle: { color: idx === curHour ? P.goldBright : v >= maxV * 0.85 ? P.gold : (idx === 23 || idx <= 5) ? P.plumSoft : P.plumDeep, borderWidth: 0, opacity: idx === curHour ? 1 : 0.86 } })) }]
+    }, true);
+    c.off("click");
+    c.on("click", p => { updateClockNote(p.dataIndex); renderClock(); });
+  }
+  const clockTabWrap = document.getElementById("clockToolTabs");
+  clockSources.forEach(s => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ed-tab" + (s.id === "ALL" ? " active" : ""); b.textContent = s.label;
+    b.addEventListener("click", () => {
+      curClockSrc = s.id;
+      clockTabWrap.querySelectorAll(".ed-tab").forEach(x => x.classList.toggle("active", x === b));
+      lazyRegistry["chart-polar-clock"].done = true; renderClock(); updateClockNote(curHour);
+    });
+    clockTabWrap.appendChild(b);
+  });
+  updateClockNote(curHour);
+  registerLazyChart("chart-polar-clock", renderClock);
+
+  // ==================== P.02 工具与月度曲线 ====================
+  const sysSum = DATA.syslog_summary || {};
+  document.getElementById("p02HeroNum").textContent = (sysSum.total_entries || 0).toLocaleString();
+  if (SLOTS.p02_title) document.getElementById("p02Title").textContent = SLOTS.p02_title;
+  if (SLOTS.p02_hero_num) document.getElementById("p02HeroNum").textContent = SLOTS.p02_hero_num;
+  if (SLOTS.p02_hero_lbl) document.getElementById("p02HeroLbl").textContent = SLOTS.p02_hero_lbl;
+
+  let agentMode = "msgs";
+  function renderAgents() {
+    const c = getChart("chart-agents-compare");
+    if (!c) return;
+    let list = Object.entries(ls.by_tool || {}).map(([name, info]) => ({
+      name, msgs: info.user_messages || 0, chars: info.median_chars || 0
+    }));
+    if (!list.length) {
+      list = (sysSum.top_tools || []).slice(0, 5).map(([name, cnt]) => ({ name, msgs: cnt, chars: 0 }));
+    }
+    list.sort((a, b) => (agentMode === "msgs" ? a.msgs - b.msgs : a.chars - b.chars));
+    const cols = [P.plumDeep, P.plum, P.plumSoft, P.gold, P.goldBright];
+    c.setOption({
+      animationDuration: 900, tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+      grid: { left: 102, right: 54, top: 8, bottom: 24 },
+      xAxis: { type: "value", splitNumber: 3, splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint, formatter: v => v >= 1000 ? (v / 1000) + "k" : v } },
+      yAxis: { type: "category", data: list.map(x => x.name), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: P.ink, fontSize: 12 } },
+      series: [{ type: "bar", barWidth: 18, data: list.map((x, i) => ({ value: agentMode === "msgs" ? x.msgs : x.chars, itemStyle: { color: cols[i % cols.length], borderWidth: 0 } })), label: { show: true, position: "right", color: P.dim, fontSize: 12 } }]
+    }, true);
+  }
+  document.querySelectorAll("#agentModeTabs .ed-tab").forEach(b => b.addEventListener("click", () => {
+    agentMode = b.dataset.amode;
+    document.querySelectorAll("#agentModeTabs .ed-tab").forEach(x => x.classList.toggle("active", x === b));
+    lazyRegistry["chart-agents-compare"].done = true; renderAgents();
+  }));
+  registerLazyChart("chart-agents-compare", renderAgents);
+
+  const actWrap = document.getElementById("activeAppsWrap");
+  (DATA.active_apps || []).forEach(a => { const s = document.createElement("span"); s.className = "tag-item"; s.textContent = a.name; actWrap.appendChild(s); });
+  const _brw = DATA.installed_ai_browsers || [];
+  const _ret = DATA.retired_harnesses || [];
+  let _cap = `实盘检出 agent harness（AI 客户端）：${(DATA.active_apps || []).length} 款`;
+  if (_brw.length) _cap += ` ｜ AI 浏览器 ${_brw.length} 款（单列，不计入客户端）：${_brw.join("、")}`;
+  document.getElementById("activeAppsCaption").textContent = _cap;
+  _ret.forEach(r => { const s = document.createElement("span"); s.className = "tag-item retired"; s.textContent = `已退役 · ${r}`; actWrap.appendChild(s); });
+
+  let trendMode = "syslog";
+  function renderTrend() {
+    const c = getChart("chart-monthly-trend");
+    if (!c) return;
+    const ms = DATA.monthly || [], xData = ms.map(d => d.month);
+    if (trendMode === "syslog") {
+      document.getElementById("trendTitle").textContent = "月度系统日志（梅紫）vs 创作占比（芥末金）";
+      c.setOption({
+        animationDuration: 1050, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+        legend: { top: 0, left: "center", textStyle: { color: P.dim, fontSize: 12 } },
+        grid: { left: 46, right: 46, top: 56, bottom: 26 },
+        xAxis: { type: "category", data: xData, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+        yAxis: [
+          { type: "value", name: "日志条数", nameTextStyle: { color: P.plumSoft, fontSize: 11 }, splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint } },
+          { type: "value", name: "创作%", nameTextStyle: { color: P.gold, fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: P.gold, formatter: "{value}%" } }
+        ],
+        series: [
+          { name: "月度系统日志", type: "bar", barWidth: "42%", data: ms.map(d => ({ value: d.syslog_total, itemStyle: { color: P.plum, borderWidth: 0 } })) },
+          { name: "创建与构建占比", type: "line", yAxisIndex: 1, smooth: 0.35, symbolSize: 8, data: ms.map(d => d.create_pct), lineStyle: { color: P.goldBright, width: 3 }, itemStyle: { color: P.goldBright } }
+        ]
+      }, true);
+    } else if (trendMode === "tomato_sleep") {
+      document.getElementById("trendTitle").textContent = "月度日均番茄（梅紫）vs 睡眠均值（芥末金）";
+      c.setOption({
+        animationDuration: 1050, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+        legend: { top: 0, left: "center", textStyle: { color: P.dim, fontSize: 12 } },
+        grid: { left: 46, right: 46, top: 56, bottom: 26 },
+        xAxis: { type: "category", data: xData, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+        yAxis: [
+          { type: "value", name: "日均番茄", nameTextStyle: { color: P.plumSoft, fontSize: 11 }, splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint } },
+          { type: "value", name: "睡眠(h)", min: 4, max: 9, nameTextStyle: { color: P.gold, fontSize: 11 }, splitLine: { show: false }, axisLabel: { color: P.gold, formatter: "{value}h" } }
+        ],
+        series: [
+          { name: "日均番茄", type: "line", smooth: 0.35, data: ms.map(d => d.tomato_avg), lineStyle: { color: P.plumSoft, width: 2.6 }, itemStyle: { color: P.plumSoft } },
+          { name: "月均睡眠(h)", type: "line", yAxisIndex: 1, smooth: 0.35, data: ms.map(d => d.sleep_avg), lineStyle: { color: P.goldBright, width: 3 }, itemStyle: { color: P.goldBright }, markLine: { silent: true, symbol: "none", lineStyle: { color: P.gold, type: "dashed" }, data: [{ yAxis: 7.0 }] } }
+        ]
+      }, true);
+    } else {
+      document.getElementById("trendTitle").textContent = "月度 AI 工具生态迁徙";
+      const cols = ["#4F3154", "#8C5E91", "#C69EC9", "#B5741E", "#F6CB7F"];
+      const tnames = DATA.top_tool_names || [];
+      c.setOption({
+        animationDuration: 1000, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+        legend: { top: 0, left: "center", textStyle: { color: P.dim, fontSize: 11 } },
+        grid: { left: 46, right: 18, top: 52, bottom: 26 },
+        xAxis: { type: "category", boundaryGap: false, data: xData, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+        yAxis: { type: "value", splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint } },
+        series: tnames.map((tn, i) => ({ name: tn, type: "line", stack: "tools", smooth: 0.35, showSymbol: false, areaStyle: { opacity: 0.56 }, itemStyle: { color: cols[i % cols.length] }, data: ms.map(d => (d.tools && d.tools[tn]) || 0) }))
+      }, true);
+    }
+  }
+  document.querySelectorAll("#trendModeTabs .ed-tab").forEach(b => b.addEventListener("click", () => {
+    trendMode = b.dataset.tmode;
+    document.querySelectorAll("#trendModeTabs .ed-tab").forEach(x => x.classList.toggle("active", x === b));
+    lazyRegistry["chart-monthly-trend"].done = true; renderTrend();
+  }));
+  registerLazyChart("chart-monthly-trend", renderTrend);
+
+  // ==================== P.03 3D 翻牌 ====================
+  const roasts = SLOTS.phrase_roasts || {};
+  const phraseGrid = document.getElementById("phraseGrid");
+  const phrases = (ls.catchphrases || []).slice(0, 8);
+  if (!phrases.length) {
+    phraseGrid.innerHTML = `<div class="ed-note" style="grid-column:1/-1;">本年暂未检出本地原生对话语言指纹，后续积累更多对话后将自动生成 8 张立体翻牌。</div>`;
+  } else {
+    phrases.forEach((item, idx) => {
+      const scene = document.createElement("div");
+      scene.className = "flip-scene"; scene.setAttribute("role", "button"); scene.setAttribute("tabindex", "0");
+      scene.innerHTML = `<div class="flip-card"><div class="flip-face flip-front"><span class="mono" style="font-size:0.72rem; color:var(--plum-soft);">#0${idx + 1} · 真实词频</span><div><div class="tile-num">${item.matched_messages.toLocaleString()}</div><div class="tile-title" style="margin-top:0.35rem;">${item.label}</div></div><div class="tile-hint"><span>点击立体翻面</span><span style="color:var(--gold);">↻</span></div></div><div class="flip-face flip-back"><span class="mono" style="font-size:0.72rem; color:var(--gold);">${item.label} · ${item.matched_messages.toLocaleString()} 次</span><div class="tile-roast">${roasts[item.label] || "这是你今年高频出现的核心思维习惯。"}</div><div class="tile-hint"><span>再次点击翻回</span><span>↺</span></div></div></div>`;
+      const toggle = () => scene.classList.toggle("flipped");
+      scene.addEventListener("click", toggle);
+      scene.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+      phraseGrid.appendChild(scene);
+    });
+  }
+  let allFlipped = false;
+  document.getElementById("flipAllBtn").addEventListener("click", () => {
+    allFlipped = !allFlipped;
+    document.querySelectorAll(".flip-scene").forEach((s, i) => setTimeout(() => s.classList.toggle("flipped", allFlipped), i * 55));
+    document.getElementById("flipAllBtn").textContent = allFlipped ? "一键全部合上" : "一键全部翻开";
+  });
+
+  // ==================== P.04 阅读与双轨标尺矩阵 ====================
+  const rd = DATA.reading || {};
+  const jse = DATA.jse || {};
+  document.getElementById("p04HeroNum").textContent = `${rd.books_count || 0} / ${rd.pool_book_dirs || 0}`;
+  document.getElementById("p04HeroLbl").textContent = `本人慢读书目 vs 蒸馏 ${rd.pool_cards_count || 0} 张卡片`;
+  document.getElementById("p04LeftBody").textContent = SLOTS.reading_note || "把效率交给知识库，把慢读和感受留给自己。";
+  const rbWrap = document.getElementById("realBooksWrap");
+  (rd.diary_recorded_books || []).forEach(([b]) => { const sp = document.createElement("span"); sp.className = "tag-item book"; sp.textContent = `《${b}》`; rbWrap.appendChild(sp); });
+  document.getElementById("kbUsageNote").innerHTML = `<strong>知识库实盘概况：</strong>知识池收录 <strong class="mono">${rd.pool_book_dirs || 0}</strong> 个书目目录（<strong class="mono">${rd.pool_cards_count || 0}</strong> 卡），立场卡 <strong class="mono">${rd.stance_cards_count || 0}</strong> 张，实录真改判断 <strong class="mono">${jse.jse_events || 0}</strong> 次。`;
+
+  const matrixEl = document.getElementById("bookMatrix");
+  const caseBox = document.getElementById("caseBox");
+  const topBooks = jse.top_books || [];
+  const zCases = jse.z_cases || [];
+  if (!topBooks.length) {
+    matrixEl.innerHTML = `<div class="ed-note">本年尚无真改判断书目落盘记录，开启知识检索后将自动点亮双轨矩阵。</div>`;
+  } else {
+    const maxCite = Math.max(...topBooks.map(b => b.cite || 0), 1);
+    const maxJse = Math.max(...topBooks.map(b => b.jse || 0), 1);
+    function showBookCase(bookName, rowIdx) {
+      matrixEl.querySelectorAll(".matrix-row").forEach((r, i) => r.classList.toggle("active", i === rowIdx));
+      const hit = zCases.find(z => (z.book || "").includes(bookName)) || zCases[rowIdx % Math.max(zCases.length, 1)];
+      if (!hit) { caseBox.textContent = "该书目暂无展开案例。"; return; }
+      caseBox.innerHTML = `<div class="mono" style="font-size:0.74rem; color:var(--gold);">${hit.date} · ${hit.host} · ${hit.card} · 改动 ${hit.written_files_count} 个文件</div><div class="ed-quote" style="font-family:var(--font-sans); font-size:0.88rem;">${hit.reason}</div>`;
+    }
+    topBooks.forEach((b, idx) => {
+      const row = document.createElement("div");
+      row.className = "matrix-row" + (idx === 0 ? " active" : "");
+      const pCite = Math.round(((b.cite || 0) / maxCite) * 100);
+      const pJse = Math.round(((b.jse || 0) / maxJse) * 100);
+      row.innerHTML = `<div><div class="mx-book">《${b.book}》</div><span class="mx-dom">${b.domain || ""}</span></div><div class="mx-tracks"><div class="mx-track"><div class="mx-bar-bg"><div class="mx-bar-fill plum" data-w="${pCite}%"></div></div><span class="mx-val">${b.cite || 0}</span></div><div class="mx-track"><div class="mx-bar-bg"><div class="mx-bar-fill gold" data-w="${pJse}%"></div></div><span class="mx-val" style="color:var(--gold-bright);">${b.jse || 0}</span></div></div><div class="mx-total">${(b.cite || 0) + (b.jse || 0)}</div>`;
+      row.addEventListener("click", () => showBookCase(b.book, idx));
+      matrixEl.appendChild(row);
+    });
+    showBookCase(topBooks[0].book, 0);
+    let matrixGrown = false;
+    new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (en.isIntersecting && !matrixGrown) {
+          matrixGrown = true;
+          matrixEl.querySelectorAll(".mx-bar-fill").forEach((bar, i) => setTimeout(() => { bar.style.width = bar.dataset.w; }, i * 45));
+        }
+      });
+    }, { threshold: 0.2 }).observe(matrixEl);
+  }
+
+  // ==================== P.05 双盲盒 + 反差条 ====================
+  const ach = DATA.achievements || {};
+  const lateN = ach.total_late_nights || ds.sleep_lt6_nights || 0;
+  const exN = ach.exercise_total || 0;
+  document.getElementById("p05HeroNum").textContent = `${lateN} vs ${exN}`;
+  document.getElementById("wolfLateNum").textContent = `${lateN} 夜`;
+  document.getElementById("wolfExNum").textContent = `${exN} 次`;
+  document.getElementById("roastBannerText").textContent = SLOTS.roast_banner || `全年实录 ${lateN} 个短睡/熬夜记录，对应运动打卡 ${exN} 次。`;
+
+  const sb = DATA.sleep_buckets || [];
+  const lowB = sb[0] || { sa_rating_pct: 0, avg_tomato: 0 };
+  const goodB = sb[2] || { sa_rating_pct: 0, avg_tomato: 0 };
+  const calmC = (DATA.calibration && DATA.calibration.calm) || { sample_days: 0, underestimate_pct: 0, overestimate_pct: 0 };
+  const bbs = (SLOTS.blindboxes && SLOTS.blindboxes.length) ? SLOTS.blindboxes : [
+    {
+      kicker: "盲盒 #01 · 先猜后揭",
+      question: "早上预测状态、晚上做实测，你今年更容易高估还是低估自己？",
+      opts: [["over", "高估自己"], ["under", "低估自己（其实比想的更稳）"]],
+      correct: calmC.underestimate_pct >= calmC.overestimate_pct ? "under" : "over",
+      answer: `有效 ${calmC.sample_days} 天实测：低估自己 ${calmC.underestimate_pct}% vs 高估自己 ${calmC.overestimate_pct}%。`
+    },
+    {
+      kicker: "盲盒 #02 · 先猜后揭",
+      question: "睡不够 5 小时硬扛，与睡满 6~7 小时稳推，哪一档的高光率更高？",
+      opts: [["short", "缺觉狂飙档"], ["enough", "睡够 6~7h 档"]],
+      correct: goodB.sa_rating_pct >= lowB.sa_rating_pct ? "enough" : "short",
+      answer: `睡 6~7h 高光率 ${goodB.sa_rating_pct}%（均 ${goodB.avg_tomato} 番茄），对比 <5h 档 ${lowB.sa_rating_pct}%（均 ${lowB.avg_tomato} 番茄）。`
+    }
+  ];
+  const bbGrid = document.getElementById("blindboxGrid");
+  bbs.slice(0, 2).forEach((bb, i) => {
+    const div = document.createElement("div");
+    div.className = "blindbox";
+    div.innerHTML = `<div><span class="mono" style="font-size:0.72rem; color:${i === 0 ? "var(--gold)" : "var(--plum-soft)"}; letter-spacing:0.14em;">${bb.kicker}</span><h3 class="bb-q" style="margin-top:0.45rem;">${bb.question}</h3></div><div class="bb-opts">${bb.opts.map(([k, l]) => `<button type="button" class="bb-btn" data-pick="${k}">${l}</button>`).join("")}</div><div class="bb-ans"></div>`;
+    const ansEl = div.querySelector(".bb-ans");
+    div.querySelectorAll(".bb-btn").forEach(btn => btn.addEventListener("click", () => {
+      const ok = btn.dataset.pick === bb.correct;
+      ansEl.innerHTML = `<span class="bb-badge">${ok ? "猜准了 · 账本与直觉一致" : "账本反转 · 真实数据替你校准"}</span><div>${bb.answer}</div>`;
+      ansEl.classList.add("show");
+    }));
+    bbGrid.appendChild(div);
+  });
+
+  // ==================== P.06 睡眠星图 3 步重排 ====================
+  document.getElementById("p06HeroNum").textContent = `${lowB.sa_rating_pct}% → ${goodB.sa_rating_pct}%`;
+  let morphStep = -1;
+  const nNights = ds.sleep_valid_nights || 0;
+  const morphCaptions = [
+    [`${nNights} 夜睡眠 × 番茄实测星图（逐月点亮）`, "镜头 01 / 03"],
+    [`6 小时红线劈开：${ds.sleep_lt6_nights || 0} 短睡夜 vs ${Math.max(0, nNights - (ds.sleep_lt6_nights || 0))} 充足夜`, "镜头 02 / 03"],
+    ["四档睡眠回报曲线（纯色无边柱）", "镜头 03 / 03"]
+  ];
+  function buildMorphOpt(step) {
+    if (step === 0 || step === 1) {
+      const isSplit = step === 1;
+      const pts = DATA.daily_points || [];
+      const shortPts = pts.filter(d => d.sleep < 6);
+      const goodPts = pts.filter(d => d.sleep >= 6 && d.rating !== "S" && d.rating !== "A");
+      const heroPts = pts.filter(d => d.rating === "S" || d.rating === "A");
+      return {
+        animationDuration: 1000, tooltip: { trigger: "item", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink, fontSize: 12 }, formatter: p => { const r = p.data.raw; return `<b style="color:${P.goldBright}">${r.date} · 评级 ${r.rating}</b><br/>睡眠 ${r.sleep}h（入睡 ${r.bedtime || "-"}）<br/>番茄 ${r.tomato} 颗`; } },
+        legend: { bottom: 0, left: "center", textStyle: { color: P.dim, fontSize: 11 } },
+        grid: { left: 44, right: 18, top: 34, bottom: 58 },
+        xAxis: { type: "value", name: "睡眠(h)", nameLocation: "middle", nameGap: 22, min: 2, max: 12, interval: 2, splitLine: { lineStyle: { color: P.grid } }, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+        yAxis: { type: "value", name: "番茄数", min: 0, splitLine: { lineStyle: { color: P.grid } }, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+        series: [
+          { name: "<6h 短睡夜", type: "scatter", data: shortPts.map(d => ({ value: [d.sleep, d.tomato], raw: d })), symbolSize: isSplit ? 10 : 8, itemStyle: { color: isSplit ? P.plumSoft : P.plum, opacity: 0.86 }, markArea: isSplit ? { silent: true, data: [[{ xAxis: 2, itemStyle: { color: "rgba(140,94,145,0.12)" } }, { xAxis: 6 }]] } : undefined },
+          { name: "≥6h 平稳夜", type: "scatter", data: goodPts.map(d => ({ value: [d.sleep, d.tomato], raw: d })), symbolSize: 8, itemStyle: { color: P.plumDeep, borderColor: P.plumSoft, borderWidth: 1, opacity: isSplit ? 0.45 : 0.7 } },
+          { name: "S/A 高光夜", type: "effectScatter", rippleEffect: { brushType: "stroke", scale: 2.2, period: 5 }, data: heroPts.map(d => ({ value: [d.sleep, d.tomato], raw: d })), symbolSize: isSplit ? 12 : 10, itemStyle: { color: P.goldBright }, markLine: isSplit ? { silent: true, symbol: "none", data: [{ xAxis: 6, lineStyle: { color: P.gold, type: "dashed", width: 1.4 }, label: { formatter: "6h 校准线", color: P.goldBright } }] } : undefined }
+        ]
+      };
+    }
+    return {
+      animationDuration: 900, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+      legend: { bottom: 0, left: "center", textStyle: { color: P.dim, fontSize: 11 } },
+      grid: { left: 46, right: 44, top: 42, bottom: 62 },
+      xAxis: { type: "category", data: sb.map(b => b.bucket.split(" ")[0] + "\n(" + b.days + "晚)"), axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.ink, fontSize: 11 } },
+      yAxis: [
+        { type: "value", name: "高光率%", splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.dim, formatter: "{value}%" } },
+        { type: "value", name: "日均番茄", splitLine: { show: false }, axisLabel: { color: P.plumSoft } }
+      ],
+      series: [
+        { name: "S/A 高光率", type: "bar", barWidth: 34, data: sb.map((b, i) => ({ value: b.sa_rating_pct, itemStyle: { color: [P.plumDeep, P.plum, P.gold, P.goldBright][i % 4], borderWidth: 0 } })), label: { show: true, position: "top", color: P.ink, formatter: "{c}%" } },
+        { name: "日均番茄", type: "line", yAxisIndex: 1, smooth: 0.35, symbolSize: 8, data: sb.map(b => b.avg_tomato), lineStyle: { color: P.plumSoft, width: 2.5 }, itemStyle: { color: P.plumSoft } }
+      ]
+    };
+  }
+  function goMorph(idx) {
+    if (idx === morphStep) return;
+    morphStep = idx;
+    document.getElementById("stageCaption").textContent = morphCaptions[idx][0];
+    document.getElementById("stagePill").textContent = morphCaptions[idx][1];
+    document.querySelectorAll("[data-goto]").forEach((b, i) => b.classList.toggle("active", i === idx));
+    const c = getChart("chart-sleep-morph");
+    if (c) c.setOption(buildMorphOpt(idx), true);
+  }
+  document.querySelectorAll("[data-goto]").forEach(btn => btn.addEventListener("click", () => { lazyRegistry["chart-sleep-morph"].done = true; goMorph(parseInt(btn.dataset.goto, 10)); }));
+  registerLazyChart("chart-sleep-morph", () => goMorph(0));
+
+  // ==================== P.07 元认知 + 周节律 ====================
+  const enC = (DATA.calibration && DATA.calibration.energy) || { sample_days: 0, underestimate_pct: 0, exact_pct: 0, overestimate_pct: 0 };
+  document.getElementById("p07HeroNum").textContent = `${calmC.underestimate_pct || enC.underestimate_pct || 0}%`;
+  const calibWrap = document.getElementById("calibBarsWrap");
+  [{ title: "精力预测校准", c: enC }, { title: "平静度预测校准", c: calmC }].forEach(item => {
+    const div = document.createElement("div");
+    div.style.cssText = "display:flex; flex-direction:column; gap:0.4rem;";
+    div.innerHTML = `<div style="display:flex; justify-content:space-between; font-size:0.88rem;"><span style="font-weight:600;">${item.title}（${item.c.sample_days || 0} 天）</span><span class="mono" style="color:var(--gold-bright);">低估 ${item.c.underestimate_pct || 0}%</span></div><div class="calib-track"><div style="width:${item.c.underestimate_pct || 0}%; background:var(--plum-soft);"></div><div style="width:${item.c.exact_pct || 0}%; background:var(--gold);"></div><div style="width:${item.c.overestimate_pct || 0}%; background:var(--plum-deep);"></div></div><div class="mono" style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--dark-faint);"><span>低估 ${item.c.underestimate_pct || 0}%</span><span>精准 ${item.c.exact_pct || 0}%</span><span>高估 ${item.c.overestimate_pct || 0}%</span></div>`;
+    calibWrap.appendChild(div);
+  });
+  const p72 = DATA.pre72 || { sa_days: {}, c_days: {} };
+  document.getElementById("pre72Box").innerHTML = `<strong>72 小时前兆公式：</strong>高光日前 3 天日均 <strong class="mono">${p72.sa_days.pre72_avg_tomato || 0}</strong> 番茄，低谷日前 3 天 <strong class="mono">${p72.c_days.pre72_avg_tomato || 0}</strong> 番茄。`;
+
+  const wk = DATA.weekday || [];
+  const validWk = wk.filter(x => x.avg_sleep > 0);
+  const minWk = validWk.length ? validWk.reduce((a, b) => a.avg_sleep < b.avg_sleep ? a : b) : null;
+  const maxWk = validWk.length ? validWk.reduce((a, b) => a.avg_sleep > b.avg_sleep ? a : b) : null;
+  if (minWk && maxWk) {
+    document.getElementById("weekdaySub").textContent = `${minWk.weekday}低谷 ${minWk.avg_sleep}h，${maxWk.weekday}回血至 ${maxWk.avg_sleep}h`;
+    document.getElementById("weekdayWarnTag").textContent = `${minWk.weekday}预警`;
+  }
+  registerLazyChart("chart-weekday", () => {
+    const c = getChart("chart-weekday");
+    if (!c) return;
+    c.setOption({
+      animationDuration: 1000, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+      grid: { left: 38, right: 16, top: 28, bottom: 24 },
+      xAxis: { type: "category", data: wk.map(x => x.weekday), axisLabel: { color: P.dim, fontSize: 11 }, axisLine: { lineStyle: { color: P.axis } } },
+      yAxis: { type: "value", min: 4.0, max: 8.5, splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint, fontSize: 10, formatter: "{value}h" } },
+      series: [{ type: "line", smooth: 0.35, symbolSize: 9, data: wk.map(x => ({ value: x.avg_sleep, itemStyle: { color: minWk && x.weekday === minWk.weekday ? P.plumSoft : maxWk && x.weekday === maxWk.weekday ? P.goldBright : P.gold } })), lineStyle: { color: P.gold, width: 2.6 }, areaStyle: { color: "rgba(229,164,70,0.14)" }, label: { show: true, position: "top", color: P.dim, fontSize: 11, formatter: "{c}h" } }]
+    }, true);
+  });
+
+  // ==================== P.08 认知迁徙 + 4 大坐标 + S 级顿悟 ====================
+  const eng = DATA.engineering || {};
+  document.getElementById("p08HeroNum").textContent = `${eng.iron_rules_count || 0} 条铁律`;
+  document.getElementById("p08HeroLbl").textContent = `${(DATA.transitions || []).length} 次认知迁徙 · ${(DATA.epiphanies || []).length} 条 S 级顿悟`;
+
+  const tlTabs = document.getElementById("timelineTabs");
+  const trList = (DATA.transitions && DATA.transitions.length) ? DATA.transitions : [{ tag: `${YEAR}`, short: "年度迭代", title: "持续记录与校准", old_cognition: "凭感觉判断推进与状态。", new_cognition: "用真实账本与复盘数据校准节奏。" }];
+  function showBelief(idx) {
+    const tr = trList[idx];
+    if (!tr) return;
+    tlTabs.querySelectorAll(".ed-tab").forEach((b, i) => b.classList.toggle("active", i === idx));
+    document.getElementById("beliefTitle").textContent = `${tr.tag} · ${tr.title}`;
+    document.getElementById("beliefOld").textContent = tr.old_cognition;
+    document.getElementById("beliefNew").textContent = tr.new_cognition;
+  }
+  trList.forEach((tr, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "ed-tab"; b.textContent = `${tr.tag} · ${tr.short}`;
+    b.addEventListener("click", () => showBelief(i)); tlTabs.appendChild(b);
+  });
+  showBelief(trList.length - 1);
+
+  const saluteGrid = document.getElementById("saluteGrid");
+  (SLOTS.milestones || []).slice(0, 4).forEach((m, i) => {
+    const art = document.createElement("article"); art.className = "salute-item";
+    art.innerHTML = `<span class="mono" style="font-size:0.72rem; color:${i % 2 === 0 ? "var(--gold)" : "var(--plum-soft)"};">${m.date || YEAR}${m.external ? " · 对外可证" : ""}</span><h4 class="serif-zh" style="margin:0; font-size:1rem; font-weight:600;">${m.title || ""}</h4><p style="margin:0; font-size:0.82rem; color:var(--dark-dim); line-height:1.68;">${m.desc || ""}</p>` + (m.evidence ? `<span class="mono" style="font-size:0.66rem; color:var(--faint); margin-top:0.25rem; display:block;">出处 · ${m.evidence}</span>` : "");
+    saluteGrid.appendChild(art);
+  });
+
+  const epRail = document.getElementById("epiphanyRail");
+  document.getElementById("epiphanyHeader").textContent = `全年 ${(DATA.epiphanies || []).length} 条 S 级顿悟档案卷`;
+  (DATA.epiphanies || []).forEach(ep => {
+    const card = document.createElement("article"); card.className = "ep-slip";
+    card.innerHTML = `<span class="mono" style="font-size:0.7rem; color:var(--gold);">S-${String(ep.id).padStart(2, "0")} · ${ep.date}</span><h4 class="serif-zh" style="margin:0; font-size:0.95rem; font-weight:600; line-height:1.38;">${ep.title}</h4><p style="margin:0; font-size:0.8rem; color:var(--dark-dim); line-height:1.6;">${ep.law}</p>`;
+    epRail.appendChild(card);
+  });
+
+  // ==================== P.09 来年校准控制台 ====================
+  const baseSleep = ds.sleep_avg_h > 0 ? ds.sleep_avg_h : 6.4;
+  const aiRec = SLOTS.ai_recommended_preset || { sleep: Math.min(7.2, +(baseSleep + 0.6).toFixed(1)), maint_cut: 30, note: "基于本年实测曲线推荐的稳态高光档。" };
+  const sSleep = document.getElementById("sliderSleep");
+  const sMaint = document.getElementById("sliderMaint");
+  sSleep.value = String(aiRec.sleep);
+  sMaint.value = String(aiRec.maint_cut);
+  document.getElementById("p09Title").textContent = `${NEXT_YEAR} 校准控制台：调出不用咬牙也能守住的节奏`;
+  document.getElementById("lblSliderSleep").textContent = `${NEXT_YEAR} 目标平均睡眠`;
+  document.getElementById("baseSleepMark").textContent = `${YEAR} 均值 ${baseSleep.toFixed(2)}h`;
+  document.getElementById("forecastTitle").textContent = `${YEAR} 实测月度满意度 vs ${NEXT_YEAR} 校准推演`;
+  document.getElementById("anchorPrompt").textContent = `封存一枚 ${NEXT_YEAR} 校准锚点（留给明年年底拆封）`;
+  document.getElementById("sealedStamp").textContent = `${NEXT_YEAR} · 已校准`;
+
+  const btnBase = document.getElementById("btnPresetBase");
+  const btnAi = document.getElementById("btnPresetAi");
+  const btnZen = document.getElementById("btnPresetZen");
+  btnBase.dataset.sleep = baseSleep.toFixed(1); btnBase.dataset.maint = "0"; btnBase.textContent = `${YEAR} 原速基线（${baseSleep.toFixed(1)}h / 0%）`;
+  btnAi.dataset.sleep = String(aiRec.sleep); btnAi.dataset.maint = String(aiRec.maint_cut); btnAi.textContent = `★ AI 推荐 · 稳态高光档（${aiRec.sleep}h / -${aiRec.maint_cut}%）`;
+  btnZen.dataset.sleep = "7.2"; btnZen.dataset.maint = "45"; btnZen.textContent = "极致留白创作档（7.2h / -45%）";
+
+  const presetNotes = {
+    base: `<strong>${YEAR} 原速基线：</strong>维持今年 ${baseSleep.toFixed(2)}h 均值与零减负。`,
+    ai: `<strong>★ AI 推荐依据：</strong>${aiRec.note}`,
+    zen: "<strong>极致留白档：</strong>把更多例行维护交给自动化，腾出最大创作与恢复带宽。"
+  };
+  let curPresetKey = "ai";
+  const baseSaRatio = (ds.diary_days > 0) ? (ds.sa_days_total / ds.diary_days) : 0.16;
+  const baseRedRatio = (ds.sleep_valid_nights > 0) ? (ds.sleep_lt6_nights / ds.sleep_valid_nights) : 0.35;
+  const baseSat = ds.sat_avg > 0 ? ds.sat_avg : 3.3;
+  const baseHoursPool = Math.max(400, (ds.tomato_total_yaml || 1200) * 0.42);
+
+  function updateForecastKPIs() {
+    const targetSleep = parseFloat(sSleep.value);
+    const maintCut = parseInt(sMaint.value, 10);
+    document.getElementById("valSleep").textContent = `${targetSleep.toFixed(1)} 小时 / 晚`;
+    document.getElementById("valMaint").textContent = `${maintCut}%`;
+    const deltaS = targetSleep - baseSleep;
+    const newSa = Math.max(0.06, Math.min(0.36, baseSaRatio + deltaS * 0.09 + (maintCut / 100) * 0.04));
+    const deltaSaDays = Math.round((newSa - baseSaRatio) * 365);
+    const newRed = Math.max(0.04, Math.min(0.80, baseRedRatio - deltaS * 0.32));
+    const deltaRed = Math.round((newRed - baseRedRatio) * 365);
+    const freedHrs = Math.round(baseHoursPool * (maintCut / 100));
+    const satBoost = deltaS * 0.22 + (maintCut / 100) * 0.15;
+    const newSat = Math.max(2.8, Math.min(4.6, baseSat + satBoost));
+    const saStr = `${deltaSaDays >= 0 ? "+" : ""}${deltaSaDays} 天`;
+    document.getElementById("simSaDays").textContent = saStr;
+    document.getElementById("heroSimBoost").textContent = saStr;
+    document.getElementById("simRedDrop").textContent = `${deltaRed <= 0 ? "" : "+"}${deltaRed} 晚`;
+    document.getElementById("simFreeHrs").textContent = `+${freedHrs} h`;
+    document.getElementById("simSat").textContent = newSat.toFixed(2);
+    document.getElementById("aiRecommendNote").innerHTML = presetNotes[curPresetKey] ||
+      `<strong>自定义校准档：</strong>目标睡眠 ${targetSleep.toFixed(1)}h ＋ 维护减负 ${maintCut}%，预计新增 ${saStr} 高光日、腾出 ${freedHrs} 小时创作时间。`;
+    return satBoost;
+  }
+  function renderForecast() {
+    const satBoost = updateForecastKPIs();
+    const c = getChart("chart-2027-forecast");
+    if (!c) return;
+    const ms = DATA.monthly || [];
+    const baseMonths = ms.map(d => d.month);
+    const baseSats = ms.map(d => d.sat_avg || baseSat);
+    const projSats = baseSats.map((v, i) => +Math.min(4.8, Math.max(2.5, v + satBoost * (0.75 + i * 0.04))).toFixed(2));
+    c.setOption({
+      animationDuration: 750, tooltip: { trigger: "axis", backgroundColor: P.tipBg, borderColor: P.tipBorder, textStyle: { color: P.ink } },
+      legend: { top: 0, left: "center", textStyle: { color: P.dim, fontSize: 12 } },
+      grid: { left: 40, right: 18, top: 46, bottom: 26 },
+      xAxis: { type: "category", data: baseMonths, axisLine: { lineStyle: { color: P.axis } }, axisLabel: { color: P.dim } },
+      yAxis: { type: "value", min: 2.5, max: 4.8, splitLine: { lineStyle: { color: P.grid } }, axisLabel: { color: P.faint } },
+      series: [
+        { name: `${YEAR} 实测满意度`, type: "line", smooth: 0.35, data: baseSats, lineStyle: { color: P.plumSoft, type: "dashed", width: 2 }, itemStyle: { color: P.plumSoft } },
+        { name: `${NEXT_YEAR} 校准推演`, type: "line", smooth: 0.35, symbolSize: 8, data: projSats, lineStyle: { color: P.goldBright, width: 3 }, itemStyle: { color: P.goldBright }, areaStyle: { color: "rgba(229,164,70,0.16)" } }
+      ]
+    }, true);
+  }
+  document.querySelectorAll("#presetBar .preset-btn").forEach(btn => btn.addEventListener("click", () => {
+    curPresetKey = btn.dataset.key; sSleep.value = btn.dataset.sleep; sMaint.value = btn.dataset.maint;
+    document.querySelectorAll("#presetBar .preset-btn").forEach(x => x.classList.toggle("active", x === btn));
+    lazyRegistry["chart-2027-forecast"].done = true; renderForecast();
+  }));
+  [sSleep, sMaint].forEach(sl => sl.addEventListener("input", () => {
+    curPresetKey = "custom"; document.querySelectorAll("#presetBar .preset-btn").forEach(x => x.classList.remove("active"));
+    lazyRegistry["chart-2027-forecast"].done = true; renderForecast();
+  }));
+  updateForecastKPIs();
+  registerLazyChart("chart-2027-forecast", renderForecast);
+
+  const storageKey = `buluotuo_yearring_${NEXT_YEAR}_anchor`;
+  const anchorInput = document.getElementById("anchorInput");
+  const anchorBadge = document.getElementById("anchorBadge");
+  const sealedStamp = document.getElementById("sealedStamp");
+  const savedAnchor = localStorage.getItem(storageKey);
+  if (savedAnchor) { anchorInput.value = savedAnchor; anchorBadge.style.display = "block"; anchorBadge.textContent = "已落印封存：「" + savedAnchor + "」"; sealedStamp.classList.add("show"); }
+  document.getElementById("sealAnchorBtn").addEventListener("click", () => {
+    const v = anchorInput.value.trim() || `守住睡眠底线，把 ${NEXT_YEAR} 年留给真正重要的作品。`;
+    localStorage.setItem(storageKey, v);
+    anchorBadge.style.display = "block"; anchorBadge.textContent = `已落印封存（${new Date().toLocaleDateString()}）：「${v}」`;
+    sealedStamp.classList.remove("show"); void sealedStamp.offsetWidth; sealedStamp.classList.add("show");
+  });
+  document.getElementById("exportAnchorBtn").addEventListener("click", () => {
+    const v = anchorInput.value.trim() || `守住睡眠底线，把 ${NEXT_YEAR} 年留给真正重要的作品。`;
+    const txt = `布洛陀 · 给 ${NEXT_YEAR} 年底自己的校准锚点\n封存时间：${new Date().toLocaleString()}\n\n「${v}」\n\n来自 ${YEAR} 年度实录（${AW}）\n`;
+    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `给${NEXT_YEAR}年底自己的校准锚点.txt`; a.click(); URL.revokeObjectURL(a.href);
+  });
+
+  // ==================== P.10 岁末长信 + 透明审计 ====================
+  const lt = SLOTS.letter || {};
+  document.getElementById("letterSalute").textContent = SLOTS.user_salutation || "朋友：";
+  document.getElementById("letterDate").textContent = lt.date_label || `${YEAR}.12 · 岁末收笔`;
+  document.getElementById("letterClosingNote").textContent = lt.closing_note || `${YEAR}，辛苦了。`;
+  document.getElementById("letterSignature").textContent = lt.signature || "";
+  const lBody = document.getElementById("letterBody");
+  (lt.paragraphs || []).forEach(pText => {
+    const p = document.createElement("p"); p.textContent = pText; lBody.appendChild(p);
+  });
+
+  document.getElementById("auditStamp").textContent = `数据真源：${(DATA.meta && DATA.meta.generated_at) || "-"}`;
+  document.getElementById("auditContent").innerHTML = `
+    <p style="margin:0 0 0.45rem;">全刊由 <code>yearring</code> 离线引擎实算生成，采用 Look 90/8/2（唯一一次暖棉纸转深炭黑 + 梅紫与暖芥末金双色阶，全部柱形图零黑边）。本机实盘口径如下：</p>
+    <ul>
+      <li><strong>日记覆盖：</strong>有效 ${ds.diary_days || 0} 天（${rng[0]} 至 ${rng[1]}），已排除非日记文件 ${(ds.excluded_non_diary_files || []).length} 个。</li>
+      <li><strong>睡眠与番茄：</strong>睡眠实测 ${ds.sleep_valid_nights || 0} 晚（均值 ${ds.sleep_avg_h || 0}h），日记番茄加总 ${ds.tomato_total_yaml || 0}。</li>
+      <li><strong>系统日志与工程：</strong>系统日志 ${sysSum.days || 0} 天 / ${sysSum.total_entries || 0} 条，Git ${YEAR} 提交 ${eng.git_commits_year || 0} 次，铁律 ${eng.iron_rules_count || 0} 条。</li>
+      <li><strong>知识库与认知：</strong>蒸馏书目 ${rd.pool_book_dirs || 0} 目录（${rd.pool_cards_count || 0} 卡），立场卡 ${rd.stance_cards_count || 0} 张，真改判断 ${jse.jse_events || 0} 次。</li>
+      <li><strong>真实对话源：</strong>${(DATA.local_sessions && DATA.local_sessions.source === "syslog_summary_fallback") ? "系统日志摘要回落（非对话原文）" : "本机原生对话记录"}，纯净用户消息 ${(DATA.local_sessions && DATA.local_sessions.total_clean_user_messages) || 0} 条；agent harness 现役 ${(DATA.active_apps || []).length} 款（AI 浏览器 ${(DATA.installed_ai_browsers || []).length} 款单列；已退役/曾用 ${(DATA.retired_harnesses || []).length} 个）。</li>
+      <li><strong>必读档案覆盖：</strong>已读 ${(SLOTS.reading_manifest && SLOTS.reading_manifest.read) || 0} / ${(SLOTS.reading_manifest && SLOTS.reading_manifest.total) || 0} 件，未读 ${((SLOTS.reading_manifest && SLOTS.reading_manifest.not_read) || []).length} 件。</li>
+      <li><strong>未标注条目：</strong>系统日志中 ${((sysSum.top_tools || []).find(x => x[0] === "未标注") || [0, 0])[1]} 条缺「工具」字段的条目记为未标注，不计入搭档榜。</li>
+    </ul>
+  `;
+
+  window.addEventListener("resize", () => Object.values(charts).forEach(ch => ch && ch.resize()));
+})();
+</script>
+</body>
+</html>

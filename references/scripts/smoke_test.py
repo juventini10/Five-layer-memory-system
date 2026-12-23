@@ -273,6 +273,10 @@ def _same_ver(a: str, b: str) -> bool:
     return b.count(".") == 1 and a.startswith(b + ".")
 
 
+# JSON 注记字段名（值=说明性引用·非版本宣称位）——真源唯一，_old_ver_hits 与自测共用
+_NOTE_KEY_RX = re.compile(r'^\s*"(?:reason|note|basis|decided_by|source|why)"\s*:')
+
+
 def _old_ver_hits(suffix, text, prev):
     """旧号命中行（注记豁免版·2026-10-08 B 类修正·负例实证）。
 
@@ -292,6 +296,15 @@ def _old_ver_hits(suffix, text, prev):
                     note_lines.update(range(tok.start[0], tok.end[0] + 1))
         except Exception:
             pass
+    elif suffix == ".json":
+        # JSON 没有注释语法，注记内容住在 reason/note/basis/... 这类字段值里——
+        # 与 .py 的 STRING/COMMENT 豁免同源（说明性引用，非版本宣称位）。
+        # 2026-12-23 实证假阳性：`todo-landing-whitelist.json` 的 reason 值写着
+        # 「2026-12-22 v2.2.42 发布轮 todo_landing_check 实抓登记」——那是**登记来源**，
+        # 把它改成 2.2.43 等于篡改历史账（铁律-002），所以修判据而不是修账。
+        for _i, _ln in enumerate(lines, 1):
+            if _NOTE_KEY_RX.match(_ln):
+                note_lines.add(_i)
     hits = []
     for i, ln in enumerate(lines, 1):
         if prev not in ln:
@@ -1221,10 +1234,67 @@ def _platform_roster_selftest() -> int:
     return 0 if fails == 0 else 1
 
 
+def _note_json_selftest() -> int:
+    """JSON 注记豁免腿自测：注记值里的旧号不判残留，真宣称里的旧号照判（含变异反证）。
+
+    变异锚＝_NOTE_KEY_RX 的字段名集合改成一个不可能出现的键 ⇒ 豁免失效，
+    N1 必须翻红。⛔只断言"函数返回空列表"＝恒真探针（同 铁律-032③）。"""
+    here = Path(__file__).resolve()
+    src = here.read_text(encoding="utf-8")
+
+    def _load(mut_from=None, mut_to=None):
+        code = src
+        if mut_from is not None:
+            n = src.count(mut_from)
+            if n != 1:
+                raise AssertionError("变异锚点命中 %d 次（应为 1）" % n)
+            code = src.replace(mut_from, mut_to)
+            if code == src:
+                raise AssertionError("变异体与源逐字相同＝自测恒真，拒绝出结论")
+        ns = {"__name__": "smoke_selftest_ns", "__file__": str(here)}
+        exec(compile(code, "<smoke-selftest>", "exec"), ns)
+        return ns
+
+    prev = "1.7.2"
+    # 形态与真包一致：json.dumps(indent) 下键名自成一行的 `"reason": "…"`
+    doc = "\n".join([
+        "{",
+        '  "items": [',
+        "    {",
+        '      "path": "a.md",',
+        '      "reason": "2026-12-22 v1.7.2 发布轮 todo_landing_check 实抓登记"',
+        "    }",
+        "  ],",
+        '  "package_version": "1.7.2",',
+        '  "declared": "布洛陀 1.7.2 多平台版"',
+        "}",
+    ])
+    cases = []
+    ns = _load()
+    hits = ns["_old_ver_hits"](".json", doc, prev)
+    cases.append(("N1 正例：reason 注记行（L5）不判残留", hits == [8, 9], "实得 %s" % hits))
+    cases.append(("N2 负例：真宣称字段（package_version/declared）照判",
+                  sorted(hits) == [8, 9], "实得 %s" % hits))
+    # 变异锚串⛔在源文件里逐字出现第二次（自引用会让"命中 1 次"断言当场失效），故拼接构造
+    _anchor = "(?:reason|note|basis|decided" + "_by|source|why)"
+    mns = _load(mut_from=_anchor, mut_to="(?:nonexistent-note-key-zz)")
+    mhits = mns["_old_ver_hits"](".json", doc, prev)
+    cases.append(("N3 变异：豁免键集合改坏 ⇒ 注记行 L5 必须翻红（证探针可证伪）",
+                  5 in mhits and 5 not in hits, "实得 %s" % mhits))
+    fails = 0
+    print("── JSON 注记豁免腿自测（旧号残留）──")
+    for name, ok, detail in cases:
+        fails += 0 if ok else 1
+        print("  %s %s — %s" % ("✅" if ok else "❌", name, detail))
+    print("═══ 注记腿自测 %d/%d ═══" % (len(cases) - fails, len(cases)))
+    return 1 if fails else 0
+
+
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         _rc1 = _version_selftest()
         _rc2 = _ledger_selftest()
         _rc3 = _platform_roster_selftest()
-        sys.exit(max(_rc1, _rc2, _rc3))
+        _rc4 = _note_json_selftest()
+        sys.exit(max(_rc1, _rc2, _rc3, _rc4))
     main()

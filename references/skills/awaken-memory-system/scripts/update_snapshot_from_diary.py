@@ -9,6 +9,8 @@ update_snapshot_from_diary.py — 懒加载模式快照实时更新脚本（自�
 设计：只操作「最近变更摘要」表格，不触碰快照其他部分（安全·原子性）
 依据：2026-09-02 小美轻量模式快照滞后10小时事故·童灵裁决懒加载模式
       2026-09-10 快照滞后7天（9/4-9/9无行）事故·缺失日回填
+      v7.37 新增：--archive 显式落点 ＋ 显式 --snapshot 时归档随快照目录派生
+      （WB端 v2.2.42 反馈 #1 根治：隔离试跑不再误写生产存档，兑现 CHANGELOG 承诺）
       v7.36 新增：滚动归档（默认窗口=同一常量 DEFAULT_WINDOW，与回填侧同值同源）——回填侧有窗口而淘汰侧无窗口，表格只进不出
       （实测 102 行/29.8KB 单调增长），把超窗行迁入 情境层/快照历史存档.md。
       与 --backfill-window 同值同源：写入侧窗口意识补齐淘汰侧对称（2026-09-20
@@ -69,6 +71,9 @@ def parse_args():
     parser.add_argument("--backfill-window", type=int, default=DEFAULT_WINDOW, help=f"历史缺失日回看窗口（天·默认{DEFAULT_WINDOW}）")
     parser.add_argument("--no-backfill", action="store_true", help="关闭历史缺失日回填，只处理当日行（v7.34行为）")
     parser.add_argument("--archive-window", type=int, default=DEFAULT_WINDOW, help=f"「最近变更摘要」保留窗口（天·默认{DEFAULT_WINDOW}）→ 超窗行迁入历史存档（v7.36）")
+    parser.add_argument("--archive", default=None,
+                        help="历史存档落点；缺省时若显式传了 --snapshot，则归档随该快照所在目录派生"
+                             "（隔离试跑⛔误写生产存档·v7.37 兑现 CHANGELOG 承诺）")
     parser.add_argument("--no-archive", action="store_true", help="关闭滚动归档，保留表格全部行（v7.35行为）")
     parser.add_argument("--no-normalize", action="store_true",
                         help="关闭表序自愈（v8.5.2）：把非降序表交给归档守卫判红，用于回归 eval-set#39 守卫路径")
@@ -806,7 +811,12 @@ def main():
     if args.no_archive:
         print(f"🗄 滚动归档: 已关闭（--no-archive）")
     else:
-        n_arch, amsg = archive_old_rows(snapshot_path, ARCHIVE_PATH, args.archive_window, dry_run=args.dry_run, today=today)
+        # v7.37 根治（2026-12-23·WB端 v2.2.42 升级反馈 #1）：CHANGELOG 承诺「显式传 --snapshot 时
+        #   归档路径随快照目录派生，隔离实写不再误写生产存档」，而 v7.36 实盘只有 --archive-window/
+        #   --no-archive，归档恒写 ARCHIVE_PATH（生产档）⇒ 用户拿隔离副本试跑就把真存档改了（P1）。
+        _arch_path = Path(args.archive) if getattr(args, "archive", None) else (
+            (snapshot_path.parent / ARCHIVE_PATH.name) if args.snapshot else ARCHIVE_PATH)
+        n_arch, amsg = archive_old_rows(snapshot_path, _arch_path, args.archive_window, dry_run=args.dry_run, today=today)
         print(f"🗄 滚动归档: {amsg}")
         arch_guard = amsg.startswith("⚠️")
 

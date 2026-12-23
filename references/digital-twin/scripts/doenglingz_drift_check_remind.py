@@ -134,7 +134,7 @@ def last_acceptance_review_date() -> tuple[date | None, str]:
         # v1.5（2026-12-02·验收抽查断链根治批）：补认 V- 行的你确认——
         # V- 段（8字段）记录人在拆分后索引 8（0='' 1=判定ID 2=日期 … 7=依据 8=记录人），
         # review_ingest.py 回写追加的「抽查确认」V- 行记录人=你，旧逻辑只认 M- 行索引 6
-        # ⇒ 回写后判定③仍看不见告警永不清（断链的最后一环）。
+        # ⇒ 回写后判定③仍看不见、告警永不清（断链的最后一环）。
         is_v = len(cells) > 1 and cells[1].startswith("V-")
         who = cells[8] if (is_v and len(cells) >= 9) else (cells[6] if len(cells) >= 7 else "")
         if who.startswith("你"):
