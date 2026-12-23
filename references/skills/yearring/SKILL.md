@@ -8,7 +8,7 @@ author: 皮叔
 source: [记忆共享中心]/技能配置/yearring
 upstream: 布洛陀·梯田
 modifiable: true
-version: "1.2.10"
+version: "1.2.11"
 license: MIT
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"

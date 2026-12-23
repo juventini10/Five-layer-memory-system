@@ -71,6 +71,14 @@ LETTER_FORBIDDEN_CLICHES = (
     "这份较真不只对着",
 )
 
+
+# G1-plain: 门面文案禁 AI 黑话/系统黑话（2026-12-23 皮叔问「落闸/出街这什么鬼东西」）
+AI_JARGON_WORDS = (
+    "赋能", "闭环", "抓手", "组合拳", "颗粒度", "链路", "底层逻辑", "顶层设计", "生态位", "心智",
+    "势能", "飞轮", "护城河", "杠杆", "底盘", "对齐", "拉齐", "打通", "沉淀", "反哺", "收口", "口径",
+    "落闸", "出街", "闸门", "档位", "台账",
+)
+
 REQUIRED_SLOTS = (
     ("annual_word", str),
     ("annual_word_note", str),
@@ -102,6 +110,11 @@ def validate_slots(slots: dict, raw_data: dict = None) -> list:
     aw = str(slots.get("annual_word") or "").strip()
     if aw and not (1 <= len(aw) <= 4):
         errors.append(f"FAIL[G1-annual_word]: 年度词长度应在 1~4 字（当前 {len(aw)} 字：{aw}）")
+
+    front_text = " ".join(str(slots.get(k) or "") for k in ("annual_word", "annual_word_note", "cover_headline", "cover_lead", "page_title"))
+    hit_plain = [w for w in AI_JARGON_WORDS if w in front_text]
+    if hit_plain:
+        errors.append(f"FAIL[G1-plain]: 门面文案含 AI 黑话/系统黑话 {hit_plain}（换成日常人话，干引号外不用行话）")
 
     letter = slots.get("letter") if isinstance(slots.get("letter"), dict) else {}
     paras = letter.get("paragraphs")
@@ -539,6 +552,7 @@ def run_self_test() -> int:
         def _add_orig(s):
             s["letter"]["paragraphs"][0] += _cl
         ok16 = _neg(_add_orig, "G8-originality", "bad_orig.json")
+        ok17 = _neg(lambda s: s.update({"annual_word": "落闸"}), "G1-plain", "bad_plain.json")
 
         checks = [
             ("S1 正例·合法数据与槽位编译全绿", ok1),
@@ -557,6 +571,7 @@ def run_self_test() -> int:
             ("S14 负例·印章写年度词字面（式①）→G1-seal 阻断", ok14),
             ("S15 负例·长信逐字复用写作心法示范句→G2-cliche 阻断", ok15),
             ("S16 负例·长信与心法/骨架共享 8 字片段→G8-originality 阻断", ok16),
+            ("S17 负例·门面文案含 AI 黑话→G1-plain 阻断", ok17),
         ]
         bad = 0
         for name, ok in checks:
