@@ -1024,8 +1024,12 @@ def _distill_todo_rows():
             out = []
             for dtype, info in reds:
                 days = info.get("days", 0)
-                out.append((dtype, info.get("expected", ""),
-                            "今日到期" if days <= 0 else "逾期 %d天" % days,
+                base = "今日到期" if days <= 0 else "逾期 %d天" % days
+                # first_run ＝ 该套账行零命中而待做区已挂 ⏳/🔴（从未激活）——2026-12-23 根治：
+                # 旧实现只看账行，这类项落 SKIP，派发块于是报「账面无欠账」＝该催的没催
+                if info.get("first_run"):
+                    base = "从未激活·" + base
+                out.append((dtype, info.get("expected", ""), base,
                             info.get("trigger", ""), "seal"))
             return out
     # ── 回落路径（旧 v1.5 表格解析·仅在装载失败时走）──
@@ -1058,6 +1062,13 @@ def _distill_todo_rows():
     return rows
 
 
+def _overdue_days(desc):
+    """从到期描述里取逾期天数（int）；取不到按 0（宁可少催一档，⛔不猜大）。"""
+    import re as _re
+    m = _re.search(r"(\d+)", str(desc or ""))
+    return int(m.group(1)) if m else 0
+
+
 def _distill_dispatch_block():
     """生成 W1 契约⑥的「本轮待做蒸馏清单」段（动态·含全部可执行项 + 全部做完义务）。
 
@@ -1087,7 +1098,12 @@ def _distill_dispatch_block():
                 when = "今日到期·本月必做"
             else:
                 when = "逾期 %s" % days
-            lines.append("· %s ｜ 预期 %s ｜ %s ｜ 说「%s」→ %s" % (dtype, expected, when, t, s))
+            # 点名催分级（2026-12-23 皮叔令「到期未激活就在对话里点名催·月报本身仍走原流程」）：
+            #   🔴 逾期≥3天或从未激活 → 每轮点名直到销账；🟡 1~2天 → 常规派发
+            #   ⛔不改成无人值守——月报必须走 Skill 完整步序（PAT-047 授权≠流程豁免）
+            bullet = ("🔴" if (_overdue_days(days) >= 3 or "从未激活" in str(days)) else "🟡") \
+                if state == "seal" else "·"
+            lines.append("%s %s ｜ 预期 %s ｜ %s ｜ 说「%s」→ %s" % (bullet, dtype, expected, when, t, s))
         if not rows:   # 月初空清单：派发段照出，但给的是复核动作而非空列表
             lines.append("· 月初复核：账面当前无到期套，仍跑一次 `--seal-check` 确认（12-02 病根＝做完即宣布完成）")
     else:

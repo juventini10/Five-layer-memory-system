@@ -13,8 +13,22 @@ extract_concepts.py — 三库联邦·概念抽取管道（D-F5/F6/F7实现）
   python3 extract_concepts.py prepare   # 收集未处理源文本→bundle文件，AI读它抽概念
   python3 extract_concepts.py commit <concepts.json>  # 校验AI产出→写概念卡+log+索引
   python3 extract_concepts.py status    # 查看进度状态
+  python3 extract_concepts.py reconcile [--apply]  # 游标对账：从概念库成果反推闭合日、
+                                       #   把 cursor 推到最长连续闭合尾（默认只读 DRY-RUN）
+  python3 extract_concepts.py --self-test   # 写账闭合夹具 4 例（临时目录·不碰真账）
+Version: 1.0.15 (2026-12-23 · 同日续刀·空洞分型：reconcile 此前只报「N 天须真抽」，
+  把「抽得早」与「没抽」混成一个数（首报 13 天真缺抽＝虚高，实测 8 天缺抽＋3 天只需增量复核，
+  另 2 天本轮已补掉）。新增 day_dim_closed() 作逐日双维判定的唯一实现（evidenced_closed 与
+  hole_kinds 共用，⛔两处各写一份尺），hole_kinds 按维度分报「缺抽／增量复核」；--self-test 复跑 rc=0）
+Version: 1.0.14 (2026-12-23 · Qoder Desktop·皮叔令「按独立观察从第一性原理根治」——写账链三处根治：
+  ①commit 收尾 `mark_closed(load_state())` 后又 `load_state()`，闭合账更新被自己丢弃（F4 变异体复现）
+  ②BACKFILL 分支把 cursor 与 closed_dates 捆成同一条「都不动」，补录历史整天的活干了不记账
+  ③existing_covered_sources 的覆盖判定不分维度（日记当晚写完即完整、日志全天追加），
+    未闭合日永不认存量卡为覆盖 → 每次 prepare 重收 36 天 → AI 重抽 → commit 又不动账 = 自锁。
+  新增 reconcile 成果自证对账（实测 cursor 11-17→11-21、闭合账 7→112 项、真空洞 13 天显形）
+  ＋ _persist_batch_state 可测缝 ＋ --self-test 3 夹具+变异 1 全绿 rc=0）
 """
-import sys, os, json, re, glob
+import sys, os, json, re, glob, shutil
 from datetime import datetime, timedelta, date
 from source_hash import source_content_hash  # 真相单一住所(守卫编写规范原则1)·v2026-07-28哈希谓词
 
@@ -282,6 +296,265 @@ def mark_closed(state):
     return sorted(newly - prev)
 
 
+DIARY_KEY, SYSLOG_KEY = "日记感悟", "系统日志"
+
+
+def _persist_batch_state(is_backfill):
+    """批次收尾写账（2026-12-23 从 cmd_commit 提出为可测缝·--self-test 四例）。
+
+    两字段两语义，分账处理（⛔捆在一起）：
+      · last_batch_date = 连续进度线——只有"从 cursor 起整天扫过"才配推进；
+      · closed_dates   = 逐日闭合账——只要那天的源被整日扫过就记，补录/backfill 同样记。
+    根治案（v1.0.14）：旧写法 `mark_closed(load_state())` 后紧跟 `state = load_state()`，
+    第二次 load 从磁盘读回**旧** closed_dates 再 save ⇒ 闭合账更新被自己丢弃。
+    """
+    dates = bundle_source_dates()
+    if not is_backfill and not dates:
+        # v2026-11-06 补闸（同日自犯实证）：无 bundle = 手工构造 JSON 补抽，本次没有任何
+        # "整日扫描"发生，⛔不得据此推进 cursor 也⛔不得据以闭合整天。
+        print("(无 bundle 的手工补抽：cursor/闭合账 均不动)")
+        return []
+    state = load_state()
+    closed = mark_closed(state)
+    if is_backfill:
+        # 2026-10-23 原意保留：补录⛔动日进度（防把 today 提前标 done 反造当日漏抽）；
+        # 2026-12-23 更正：但闭合账要动——补的是历史整天，源已冻结，活干了就该落账。
+        save_state(state)
+        print(f"(BACKFILL: 日进度不动；闭合账新增 {len(closed)} 日: {', '.join(closed)})"
+              if closed else "(BACKFILL: 无可闭合的历史源日（当日源不算，它还在长）)")
+        return closed
+    _t = today().isoformat()
+    # v2026-11-05 根治：cursor 不得越过"仍在生长的今天"——当日批次只看到半截日志，
+    # 把 today 标 done = 当天余下时段永久漏抽（11-04 实证 75 条）。
+    state["last_batch_date"] = ((today() - timedelta(days=1)).isoformat()
+                                if _t in dates else _t)
+    save_state(state)
+    if closed:
+        print(f"(闭合账新增 {len(closed)} 日: {', '.join(closed)})")
+    return closed
+
+
+def library_evidence():
+    """成果自证表：源日期 → {"diary": 最晚落款日, "syslog": 最晚落款日}（按维度分开）。
+
+    与 `existing_covered_sources()` 同一解析路径（⛔另写一套 grep 判据·双本账）。
+    分维是 2026-12-23 第一性原理根治的核心：日记「今日感悟」当晚写完即**内容完整**，
+    同日卡即可自证；系统日志全天追加，当晚批必然只看到半截，⛔同日卡自证——
+    旧实现把两者塞进同一个"闭合"维度，等于让日记被日志的保守判据永久拖累
+    （实测：11-18~12-20 每天都有卡，却因为都是当天落的款，一天都不算闭合）。
+    """
+    ev = {}
+    for path in glob.glob(os.path.join(CONCEPTS_DIR, "C-*.md")):
+        try:
+            txt = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        m = re.search(r"^source_cards:\n((?:[ \t]*-[^\n]*\n?)+)", txt, re.M)
+        if not m:
+            continue
+        mm = re.search(r"^(?:date|created):\s*\"?(\d{4}-\d{2}-\d{2})", txt, re.M)
+        card_day = mm.group(1) if mm else date.fromtimestamp(os.path.getmtime(path)).isoformat()
+        for line in m.group(1).splitlines():
+            s = line.strip()[1:].strip().strip('"').strip()
+            if not s:
+                continue
+            src = s.split("/")[0].strip()
+            dim = "diary" if src.startswith(DIARY_KEY) else ("syslog" if src.startswith(SYSLOG_KEY) else None)
+            if dim is None:
+                continue
+            for d in re.findall(r"\d{4}-\d{2}-\d{2}", src):
+                cur = ev.setdefault(d, {"diary": "", "syslog": ""})
+                if card_day > cur[dim]:
+                    cur[dim] = card_day
+    return ev
+
+
+def _syslog_last_write(d):
+    """该日系统日志文件的末次写入时间（epoch 秒）；文件不在/读不到 → None。"""
+    try:
+        f = os.path.join(SYSLOG_DIR, f"系统日志_{d}.md")
+        return os.path.getmtime(f) if os.path.isfile(f) else None
+    except OSError:
+        return None
+
+
+def day_dim_closed(d, ev=None):
+    """逐日两维闭合判定（唯一实现·evidenced_closed 与空洞分型共用，⛔两处各写一份）。
+
+    返回 (日记维, 日志维) 两个布尔。无源即无欠：该日没感悟/没日志 ⇒ 该维直接算闭合。
+    read_syslog/extract_diary_insight 收 date 对象，⛔传字符串（首版踩过，实测崩在 line 95）。
+    """
+    ev = ev if ev is not None else (library_evidence().get(d) or {"diary": "", "syslog": ""})
+    _dd = date.fromisoformat(d)
+    ok_d = True if extract_diary_insight(_dd) is None else (bool(ev["diary"]) and ev["diary"] >= d)
+    ok_s = False
+    if read_syslog(_dd) is None:
+        ok_s = True
+    elif ev["syslog"]:
+        last = _syslog_last_write(d)
+        # 落款只有日期精度：用当天 23:59 当卡时间上界会放水，故改用日志文件真实 mtime 比较
+        if last is not None:
+            ok_s = _card_seen_after_log(d, ev["syslog"], last)
+    return ok_d, ok_s
+
+
+def evidenced_closed(today=None, dim="both"):
+    """成果自证的已闭合日集合。dim="diary"｜"syslog"｜"both"。
+
+    判据从"日期比较"升级为**物理完整性**（2026-12-23 第一性原理根治）：
+      · 日记维：「今日感悟」当晚写完即内容完整 ⇒ 卡落款日 ≥ 源日 即可自证。
+      · 日志维：系统日志全天追加，真正的风险从来不是"抽得太早"这件事本身，
+        而是"抽的时候源还在长"。所以直接量那个不可再拆的事实——
+        **卡的时间戳 ≥ 该日日志文件的末次写入时间** ⇒ 抽的时候源已停止生长 ⇒ 闭合。
+        （旧判据"卡落款日严格晚于源日"是它的粗糙代理，代价是：当晚复盘这套
+         真实节奏下，日志维**永远**无法闭合——实测 11-18~12-20 每天有成串的卡，
+         却因都是当天落的款，一天都不算数，账因此永久欠着。）
+      · 日志文件读不到 / 卡时间早于日志末次写 → 不算闭合（宁欠勿假）。
+    """
+    _t = (today or date.today()).isoformat()
+    out = set()
+    ev_all = library_evidence()
+    empty = {"diary": "", "syslog": ""}
+    # 候选日 = 有卡的日 ∪ cursor+1..today-1 整段。⛔只遍历「有卡日」：那天既没卡也没源
+    #   就会被永久留在闭合账外，reconcile 把它当空洞（实测 2026-12-21/22 无卡即被误挂）。
+    cand = set(ev_all)
+    _c = load_state().get("last_batch_date") or ""
+    try:
+        _d = date.fromisoformat(_c)
+    except ValueError:
+        _d = date.fromisoformat(_t) - timedelta(days=40)
+    while _d.isoformat() < _t:
+        _d += timedelta(days=1)
+        cand.add(_d.isoformat())
+    for d in sorted(cand):
+        if d >= _t:
+            continue
+        ev = ev_all.get(d) or empty
+        ok_d, ok_s = day_dim_closed(d, ev)
+        if dim == "diary":
+            hit = ok_d
+        elif dim == "syslog":
+            hit = ok_s
+        else:
+            hit = ok_d and ok_s
+        if hit:
+            out.add(d)
+    return out
+
+
+def _card_seen_after_log(src_day, card_day, log_last_write):
+    """该源日是否存在一张"落款时间 ≥ 日志末次写入"的卡（用真实 mtime，⛔日期近似）。"""
+    lo = datetime.strptime(card_day, "%Y-%m-%d").timestamp()
+    hi = lo + 86400  # 落款日的当日窗口内取卡文件 mtime 上界
+    for path in glob.glob(os.path.join(CONCEPTS_DIR, "C-*.md")):
+        try:
+            cm = os.path.getmtime(path)
+        except OSError:
+            continue
+        if not (lo <= cm <= hi):
+            continue
+        try:
+            txt = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        m = re.search(r"^source_cards:\n((?:[ \t]*-[^\n]*\n?)+)", txt, re.M)
+        if not m:
+            continue
+        for line in m.group(1).splitlines():
+            s = line.strip()[1:].strip().strip('"').strip()
+            if s.startswith(SYSLOG_KEY) and src_day in s and cm >= log_last_write:
+                return True
+    return False
+
+
+def hole_kinds(holes):
+    """空洞分型·分维报（2026-12-23 二轮修正）。
+
+    ⛔用「库里有没有提到那天」当尺是粗尺——它分不清是哪一维欠：实测 12-20 有 18 张卡
+    引用该日，却因为**日记维**没有卡而挂空洞，首版分型把它报成"只需增量复核"＝把
+    真缺的那一维藏起来了（当日自纠，见系统日志 03:35 段）。现按维度各自判：
+      · 缺抽＝该维有源但无合格卡（需补抽）
+      · 增量复核＝该维有卡但卡早于该日日志末次写（源后来又长了）
+    """
+    ev_all = library_evidence()
+    rows = []
+    for d in holes:
+        ok_d, ok_s = day_dim_closed(d, ev_all.get(d) or {"diary": "", "syslog": ""})
+        _dd = date.fromisoformat(d)
+        has_diary = extract_diary_insight(_dd) is not None
+        has_log = read_syslog(_dd) is not None
+        miss, partial = [], []
+        if has_diary and not ok_d:
+            (partial if (ev_all.get(d) or {}).get("diary") else miss).append("日记")
+        if has_log and not ok_s:
+            (partial if (ev_all.get(d) or {}).get("syslog") else miss).append("日志")
+        rows.append((d, miss, partial))
+    return rows
+
+
+def cmd_reconcile(apply=False):
+    """游标对账：从成果反推闭合日并把 cursor 推到"最长连续闭合尾"（默认只读，--apply 才写）。
+
+    立法背景（2026-12-23·第一性原理根治轮）：cursor 与闭合账此前**只有**一条写入路径
+    ——带 bundle 的正常批次（`mark_closed`/`last_batch_date`）。11-18 起历次走了
+    「手工构造 JSON／无 bundle」分支 ⇒ 那些天既不闭合也永不推进，而概念库里
+    11-18~12-20 每天都有卡引用（实测 167 条 12 月引用）＝活干了、账没记。
+    后果是自锁：未闭合 ⇒ `existing_covered_sources()` 不认存量卡为覆盖 ⇒ 每次 prepare
+    把 36 天全列进 bundle（实测 208 KB）⇒ AI 重抽 ⇒ commit 又无 bundle ⇒ cursor 再不动。
+    本件把"成果在场"升为闭合的合法证据，⛔改探针写账（#C0329 探针落隔离根）。
+    """
+    st = load_state()
+    cur = st.get("last_batch_date") or ""
+    prev_closed = set(st.get("closed_dates", []))
+    ev = evidenced_closed()
+    newly_closed = {d for d in ev if d not in prev_closed}
+    # cursor 只能推到"连续闭合尾"，中间空洞必须显形（⛔跳到最大引用日＝把空洞标成已扫）
+    probe, holes = (date.fromisoformat(cur) if cur else date.today()), []
+    adv = probe
+    d = probe
+    while True:
+        nxt = (d + timedelta(days=1)).isoformat()
+        if nxt in (prev_closed | newly_closed):
+            adv, d = d + timedelta(days=1), d + timedelta(days=1)
+        else:
+            break
+    gap = [(adv + timedelta(days=i)).isoformat() for i in range(1, 40)
+           if (adv + timedelta(days=i)).isoformat() not in (prev_closed | newly_closed)
+           and (adv + timedelta(days=i)) < date.today()]
+    print("RECONCILE 只读模式" if not apply else "RECONCILE 写入模式")
+    print(f"  cursor：{cur or '(空)'} → 可推进至 {adv.isoformat()}（推进 {(adv - probe).days} 天）")
+    print(f"  成果自证新增闭合日：{len(newly_closed)} 天 {sorted(newly_closed)[:12]}")
+    print(f"  推进后仍空洞（须真抽，⛔被跳过）：{len(gap)} 天 {gap[:12]}")
+    if gap:
+        _rows = hole_kinds(gap)
+        _hard = [r for r in _rows if r[1]]
+        _soft = [r for r in _rows if not r[1] and r[2]]
+        print(f"    ├ 缺抽（该维有源无合格卡，须补）：{len(_hard)} 天 "
+              f"{[(r[0], '+'.join(r[1])) for r in _hard][:8]}")
+        print(f"    └ 增量复核（有卡但卡早于源停止生长，⛔整日重抽）：{len(_soft)} 天 "
+              f"{[(r[0], '+'.join(r[2])) for r in _soft][:8]}")
+    if not apply:
+        print("  DRY-RUN：未写状态。确认无误后跑 `python3 extract_concepts.py reconcile --apply`")
+        return
+    if not newly_closed and adv == probe:
+        print("  NO-OP：无新增闭合、cursor 不动（幂等）")
+        return
+    bak = os.path.join(FED, f".batch_state.json.bak-reconcile-{now_str()[:10]}")
+    if STATE_FILE and os.path.isfile(STATE_FILE):
+        shutil.copy2(STATE_FILE, bak)
+    merged = sorted(prev_closed | newly_closed)[-120:]
+    st["closed_dates"] = merged
+    st["last_batch_date"] = adv.isoformat()
+    save_state(st)
+    back = load_state()
+    ok = back.get("last_batch_date") == adv.isoformat() and len(back.get("closed_dates", [])) == len(merged)
+    append_log("reconcile", f"cursor {cur or '(空)'}→{adv.isoformat()} 新增闭合{len(newly_closed)}天 仍空洞{len(gap)}天 备份={os.path.basename(bak)}")
+    print(f"  回读断言：{'✅ 一致' if ok else '❌ 写后回读不符——立即人工核对'}")
+    print(f"  前后值：cursor {cur} → {adv.isoformat()}｜closed_dates {len(prev_closed)} → {len(merged)} 项")
+    if not ok:
+        raise SystemExit(4)
+
+
 def existing_covered_sources():
     """存量库已覆盖源段（日级粒度）——v2026-11-04 根治「假积压」：
 
@@ -313,8 +586,19 @@ def existing_covered_sources():
             out.add(s.split("/")[0].strip())  # 小节名截到日级
     # v2026-11-05 闭合闸：未闭合日的存量引用不算覆盖（当日批次看到的只是半截日志）。
     # 无 closed_dates 的旧 state → 视为全部未闭合 → 各源段最多补扫一次即闭合，自愈不丢数据。
-    cd = closed_dates()
-    return {s for s in out if any(d in cd for d in re.findall(r"\d{4}-\d{2}-\d{2}", s))}
+    # v2026-12-23 根治自锁：闭合账的唯一来源曾是"带 bundle 的批次在场"，绕开 prepare 的
+    #   批次让日子永不闭合，而未闭合又使存量卡不被承认为覆盖 ⇒ 36 天反复重抽、cursor 永不动。
+    #   现把成果自证并入同一闭合判据（同源函数 evidenced_closed，⛔另写一套日期比较）。
+    cd_all = closed_dates()
+    cd_diary = cd_all | evidenced_closed(dim="diary")
+    cd_syslog = cd_all | evidenced_closed(dim="syslog")
+    res = set()
+    for s in out:
+        ds = re.findall(r"\d{4}-\d{2}-\d{2}", s)
+        pool = cd_diary if s.startswith(DIARY_KEY) else (cd_syslog if s.startswith(SYSLOG_KEY) else cd_all)
+        if any(d in pool for d in ds):
+            res.add(s)
+    return res
 
 
 def check_bundle_coverage(concepts, json_path, meta=None):
@@ -449,29 +733,10 @@ def cmd_commit(json_path):
         with open(os.path.join(FED, "rejected_pending.json"), "a") as f:
             f.write(json.dumps({"date": today().isoformat(), "items": rejected}, ensure_ascii=False) + "\n")
     append_log("ingest", f"新增{len(written)}概念 合并{len(merged)} 拒收{len(rejected)} 去重{len(deduped)}")
-    # 2026-10-23 补录日期重扫：BACKFILL bundle 只插历史概念卡，不动日进度（last_batch_date/ts 保持），
-    # 防补录跑在当日批次之前时把 today 提前标 done → 反造当日漏抽
+    # 写账收尾（cursor 与闭合账分账·BACKFILL 也记闭合）——判据与立法背景见 _persist_batch_state
     _is_backfill = bool(BUNDLE_FILE and os.path.exists(BUNDLE_FILE)
                         and re.search(r"^# BACKFILL:", open(BUNDLE_FILE, encoding="utf-8").read(), re.M))
-    if not _is_backfill and not bundle_source_dates():
-        # v2026-11-06 补闸（同日自犯实证）：无 bundle = 手工构造 JSON 补抽，本次没有任何
-        # "整日扫描"发生，⛔不得据此推进 cursor——否则把未扫的整天标成已处理，与 11-04
-        # 上午批把未闭合的当天标 done 是同一个病的第二个入口。
-        print("(无 bundle 的手工补抽：cursor/闭合账 均不动)")
-    elif not _is_backfill:
-        _closed = mark_closed(load_state())
-        state = load_state()
-        # v2026-11-05 根治：cursor 不得越过"仍在生长的今天"。当日批次看到的只是半截日志，
-        # 把 today 标 done = 当天余下时段永久漏抽（11-04 实证 75 条）。
-        # 姿势：today 进过本批 → cursor 只推到 today-1，today 留给明天的批次做终扫并闭合。
-        _t = today().isoformat()
-        state["last_batch_date"] = ((today() - timedelta(days=1)).isoformat()
-                                    if _t in bundle_source_dates() else _t)
-        save_state(state)
-        if _closed:
-            print(f"(闭合账新增 {len(_closed)} 日: {', '.join(_closed)})")
-    else:
-        print("(BACKFILL: 日进度 last_batch_date/闭合账 保持不变)")
+    _persist_batch_state(_is_backfill)
     if os.path.exists(BUNDLE_FILE): os.remove(BUNDLE_FILE)
     regen_index()
     print(f"COMMITTED: 新增{len(written)} 合并{len(merged)} 拒收{len(rejected)} 去重{len(deduped)}(留待clock-loop呈报)")
@@ -578,10 +843,75 @@ def cmd_status():
     n = len(glob.glob(os.path.join(CONCEPTS_DIR, "C-*.md")))
     print(f"概念数:{n} | 上次批次:{state.get('last_batch_date')} | 待处理天数:{len(dates_to_process(state))}")
 
+def run_self_test():
+    """写账闭合夹具（v1.0.14·2026-12-23 第一性原理根治轮）——四例全在临时目录跑，⛔不碰真账。
+
+    测的不是"函数没崩"，是那笔账**有没有真的落盘**：
+      F1 正常批次 → closed_dates 与 cursor 双落盘
+      F2 BACKFILL → closed_dates 落盘而 cursor 不动（两字段两语义，⛔捆死）
+      F3 无 bundle 的手工补抽 → 两账均不动
+      F4 变异体（复现旧写法 mark_closed(load_state()) + 再 load_state()）→ 闭合更新丢失
+         意义：证明夹具真的摸到了判据。旧写法在 F1 同一输入下闭合账为空＝病根实证。
+    """
+    import tempfile
+    _STATE, _BUNDLE = STATE_FILE, BUNDLE_FILE
+    passed, failed = 0, 0
+    try:
+        for i, (name, dates, backfill, no_bundle) in enumerate([
+                ("F1 正常批次：闭合账+cursor 双落盘", ["2026-11-20", "2026-11-21"], False, False),
+                ("F2 BACKFILL：闭合账落盘·cursor 不动", ["2026-11-19"], True, False),
+                ("F3 无 bundle 手工补抽：两账均不动", [], False, True)]):
+            d = tempfile.mkdtemp(prefix="ec-selftest-")
+            globals()["STATE_FILE"] = os.path.join(d, ".batch_state.json")
+            globals()["BUNDLE_FILE"] = os.path.join(d, "pending_bundle.md")
+            with open(STATE_FILE, "w") as f:
+                json.dump({"last_batch_date": "2026-11-18", "closed_dates": ["2026-11-16"]}, f)
+            if not no_bundle:
+                with open(BUNDLE_FILE, "w") as f:
+                    f.write("# SOURCES: " + " | ".join(f"日记感悟 {x}" for x in dates) + "\n")
+                    if backfill:
+                        f.write("# BACKFILL: 补录历史日\n")
+            got = _persist_batch_state(backfill)
+            st = json.load(open(STATE_FILE))
+            cd, cur = set(st.get("closed_dates", [])), st.get("last_batch_date")
+            want_cd = {"2026-11-16"} | set(dates if not no_bundle else [])
+            want_cd = {x for x in want_cd if x < today().isoformat()}
+            ok = (cd == want_cd) and (got == sorted(want_cd - {"2026-11-16"}))
+            if backfill:
+                ok = ok and cur == "2026-11-18"
+            elif not no_bundle:
+                ok = ok and cur == today().isoformat()
+            else:
+                ok = ok and cur == "2026-11-18"
+            print(f"  {'✅' if ok else '❌'} {name}：闭合 {sorted(cd)} | cursor {cur}")
+            passed, failed = passed + ok, failed + (not ok)
+        # F4 变异体：旧写法逐字复现
+        d = tempfile.mkdtemp(prefix="ec-selftest-mut-")
+        globals()["STATE_FILE"] = os.path.join(d, ".batch_state.json")
+        globals()["BUNDLE_FILE"] = os.path.join(d, "pending_bundle.md")
+        with open(STATE_FILE, "w") as f:
+            json.dump({"last_batch_date": "2026-11-18", "closed_dates": ["2026-11-16"]}, f)
+        with open(BUNDLE_FILE, "w") as f:
+            f.write("# SOURCES: 日记感悟 2026-11-20\n")
+        _old = mark_closed(load_state())          # 改的是被丢弃的临时字典
+        _st = load_state()                        # ← 病根：第二次 load 读回旧值
+        _st["last_batch_date"] = today().isoformat()
+        save_state(_st)
+        _after = set(json.load(open(STATE_FILE)).get("closed_dates", []))
+        ok = (_old == ["2026-11-20"]) and (_after == {"2026-11-16"})
+        print(f"  {'✅' if ok else '❌'} F4 变异（旧双 load 写法）：stdout 报新增 {_old} "
+              f"而盘上仍为 {sorted(_after)} → 空转复现（F1 同输入下已能落账＝夹具摸到判据）")
+        passed, failed = passed + ok, failed + (not ok)
+    finally:
+        globals()["STATE_FILE"], globals()["BUNDLE_FILE"] = _STATE, _BUNDLE
+    print(f"MUT:OK 写账闭合自证（3 夹具＋变异 1）" if failed == 0 else f"❌ 失败 {failed} 例")
+    return 0 if failed == 0 else 1
+
+
 if __name__ == "__main__":
     from _engine_env import ensure_engine_python; ensure_engine_python()  # 有venv用venv·无则系统python
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    if cmd in ("prepare", "commit"):
+    if cmd in ("prepare", "commit", "reconcile"):
         _require_installed()
     ensure_dirs()  # 端用户版·首次自动建库（幂等·仅安装态）
     if cmd == "prepare":
@@ -599,4 +929,12 @@ if __name__ == "__main__":
         cmd_prepare(_force)
     elif cmd == "commit": cmd_commit(sys.argv[2])
     elif cmd == "status": cmd_status()
-    else: print(__doc__)
+    elif cmd == "reconcile": cmd_reconcile(apply=("--apply" in sys.argv[2:]))
+    elif cmd == "--self-test": sys.exit(run_self_test())
+    elif cmd in ("--help", "-h"):
+        print(__doc__)
+    else:
+        # 参数面防护（同 2026-12-23 单向真源同步.py 立法）：未知命令⛔静默 exit 0——
+        #   否则调用方拼错子命令名时既没干活又拿到成功码，把"没跑成"读成"跑过了"。
+        print(f"❌ 未知命令：{cmd}\n   本件只认 prepare|commit|status|reconcile|status|--help")
+        sys.exit(2)

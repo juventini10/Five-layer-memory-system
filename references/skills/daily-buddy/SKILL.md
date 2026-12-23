@@ -11,7 +11,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/daily-buddy/
 modifiable: true
-version: "3.57.9"
+version: "3.58.1"
 license: MIT
 complies_with: 文件格式规范 v2.0.0
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -131,7 +131,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh <script.py> [args...]
 | `finalize_diary.py` | 日记封口（完整性+次日骨架+概念进料门禁） | **exit 语义单一真相源=脚本头部**；核心：0=成功 / 3=当日无 ingest（`--skip-ingest` 有痕跳过） / 8=**当晚**封口时有实质系统日志条目但 `[童灵思考]`=0（`--skip-reflection` 有痕跳过；封口日早于今天=补录则自动 `backfill` 放行，两种让行均落当日系统日志一行，需 `--end-name`）；工作流C 终步 |
 | `monthly_data_snapshot.py` | 月报数据快照 | exit 0+快照JSON；F 第0步 |
 | `verify_report_data.py` | 月报数据回读校验 | exit 0=22条规则全过；F 第1.9步 |
-| `distill_containers.py` | 五容器回流骨架+校验 | exit 0=骨架齐备；`--verify` 校验；F 第6.5步 |
+| `distill_containers.py` | **八容器**回流：core 五容器骨架 + linked 三容器机械开采（人生版本/已接受边界/原型试验）+ `当前.md` 归主重链 + **区间回填**（`--months 2026-03:2026-11` 逐月补采，每件打「溯源回填」，判定类另打「裁决承接」并入现行周期） | exit 0=骨架齐备；`--verify` 五态校验（✅/🟡欠账带到期日/🔴假通过/⚪历史形态/↩回填）；判定真源=`container_contract.py` v1.4.0（⛔在两消费者内复制标记表）；⚠️`--generate --force` 会把已写的代行判定重置回待裁决模板，历史月复采一律不带 `--force`；F 第6.5步 |
 | `check_source_integrity.py` | 周/月报**数据源**完整性门禁（E/F共用·前置物理拦截·v3.56.0） | exit 0=齐备放行；5=周报级日记缺（先补录/`--skip-diary`有痕）；6=月报级周报缺（先补周报/`--skip-weekly`有痕·写欠账台账）；`--selftest` 负例内嵌必过；E 第0步 / F 第0步执行前检查 |
 | `finalize_report.py` | 周/月报终检收口（三层物理拦截末层） | exit 0=封口；非0=拒收；F 第7步 / E 第7步 |
 | `check_diary_titles.py` | 标题/日期一致性（QA·只读） | exit 0=校验完成 |
@@ -284,6 +284,8 @@ bash $SKILL_ROOT/scripts/dbbin.sh finalize_diary.py --date YYYY-MM-DD
 ```
 🔒 概念进料门禁已下沉脚本层（v3.20.1）：当日无 ingest 条目→exit 3 拒绝封口（`--skip-ingest` 有痕跳过）；⛔DO NOT AI 自行编写该行（文本层门禁 2026-07-26 被整段跳过实锤）。
 🔒 反思沉淀门禁已下沉脚本层（v3.57.8 装闸 / v3.57.9 补录口径）：当晚封口时系统日志有实质条目而 `[童灵思考]`=0 → exit 8 零写入拒绝（`--skip-reflection` 有痕跳过）；封口日早于真实今天（补录、跨午夜）自动 `backfill` 放行——不追认历史日的反思，也不逼执行者记 flag。两种让行均经 `append_log_entry.py` 落一行进当日系统日志（既有台账·不建平行账·需 `--end-name`，缺失则降级为 stderr 可执行命令不阻断封口），封口 JSON `reflection_gate`+`reflection_note` 显形；判据与 `tsl_verify.py` L7-5 同标记同源，⛔另立第二套计数（软义务 12-06~12-12 七天 134 条常规条目零反思实锤）。
+🔒 八容器判定已下沉契约层（v3.58.0 · v3.58.1 升 1.4.0）：占位符/假通过标记/三态判定的唯一真源 = `scripts/container_contract.py`，`distill_containers.py` 与 `finalize_report.py` 只 import 不复制（`--selftest` 漂移闸+接线闸机检，复制一份即红）。linked 三容器（人生版本/已接受边界/原型试验）自 v3.58.0 起有机械生产者，`--generate` 从月报/系统日志开采证据、价值判断留【待你确认】+到期日；core 假通过 exit 3/4 硬闸，linked 首轮只显形并入 `.容器欠账台账.json`，连续两轮未清自动升级 exit 4。自画像「我的指南针」须带 `上游：人生版本/<file>.md` 指针——空指针判红，⛔以"待生成"一类词冒充已做（该词自 v3.58.0 起是假通过标记）。
+🔒 尺子⛔把历史量成假红（v3.58.1）：`strip_instruction_lines()` 在判标记前先剥离**模板指令行**（`若…→写"…"`）与**诚实未产声明行**（含"本段待生成/不阻塞月报/尚未通过 Shall We Talk/先核对…本段只写"）。原因是实盘 2026-07~09 三个月指南针**有你写的真实正文**（且正文写在 `>` 引用块里），却因同段一句未产声明被整段判 🔴＝假红；假红多了，真红就没人信。边界：剥离后仍无实质内容（2026-06）照旧 🔴——**诚实声明不顶账**，⛔拿"我承认没做"换 ✅。同批 `--list` 兼容 `required_fields` 二/三元组（定义升级未跟消费者＝`ValueError`），`finalize_report.py` 把 compass `legacy` 与 `pending` 同档降 🟡（此前 legacy 被算成干净通过＝假绿），两消费者与 `verify_all` 同口径。
 
 **🎯 概念卡价值预筛（v3.49.0）**：概念卡写入概念库前由童灵预筛——个人感悟卡看认知增量，技术架构卡看复用价值；挡同义反复/空话/一次性问题，留推翻旧认知/新模式/可复用方案；重复卡先提价值合并再归档；主题熟悉→第一性原理先，不熟悉→抽象建模先。预筛记录追加 `[记忆共享中心]/数字分身/steps/step3-first-review-log.md` 概念卡预筛段（⛔不占 JOB-001 推翻率分母）。判定同时逐卡写回 `concepts_out.json` 的 `prescreen_note` 字段——v3.57.7 起 commit 侧机械校验，缺字段 exit 5 零写入（纸面义务已落写侧闸）。⛔查格式/⛔替皮叔做终审。
 
@@ -309,7 +311,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh finalize_diary.py --date YYYY-MM-DD
 ## 📊 工作流 E/F：周报与月报
 
 - **E 周报**：完整 SOP → `references/weekly-review-sop.md`。核心：数据采集→情境层→成就更新→生成周报(8模块)→**终检收口（`finalize_report.py --type weekly` 物理拦截）**→情境层更新→记忆层联动。
-- **F 月报**：完整 SOP → `references/monthly-review-sop.md` + `monthly-review-spec.md`。核心：月报生成→系统日志客观数据+日记提取纠偏→**系统日志工作模式信号 PULL（第1.1步）**→L2回流校验→SHADOW月度统计→L4情境层→L1底线审计→日志归档→**第6.5步五容器回流（distill_containers.py）→第7步终检+蒸馏中心登记（finalize_report.py 三层物理拦截）**。
+- **F 月报**：完整 SOP → `references/monthly-review-sop.md` + `monthly-review-spec.md`。核心：月报生成→系统日志客观数据+日记提取纠偏→**系统日志工作模式信号 PULL（第1.1步）**→L2回流校验→SHADOW月度统计→L4情境层→L1底线审计→日志归档→**第6.5步八容器回流（distill_containers.py，linked 三容器带🟡到期日）→第7步终检+蒸馏中心登记（finalize_report.py 三层物理拦截·欠账台账连续两轮未清升级硬闸 exit 4）**。
 - ⚠️ 月报含待确认内容时，对话末用醒目框汇总（对齐三明智结论块格式），不确认不生效。
 - ⚠️ 三级级联锁（产出物锁+上步校验锁+报告终检锁）强制嵌入每步。
 - 🏆 成就→最伟大的我联动两通道：成就证据自动写入 + 月报第6.5.5步系统建设成果蒸馏。

@@ -118,6 +118,16 @@ def is_tmp(name: str) -> bool:
     return name.startswith("_tmp_") or name.endswith(".tmp") or ".tmp." in name
 
 
+def is_oneshot(name: str) -> bool:
+    """一次性补丁执行器 `_apply_*.py` / `_patch_*.py`：作者侧工具，⛔不是发布内容。
+
+    实锤 2026-12-23：包内 references/scripts 与 references/hooks 各躺 4 件 `_apply_*.py`
+    （共 8 件·自 12-03 起·mirror-manifest 零登记）＝腿G「源修永不投影」判红。
+    ⛔与 开发工具/buluotuo-release-sync/mirror-sync.py 的 ONESHOT_PATCH_PAT 同源——两处必须一起改。
+    """
+    return bool(re.match(r"^_(?:apply|patch)_[A-Za-z0-9_]+\.py$", name))
+
+
 def is_log(name: str) -> bool:
     """运行时日志：*.log（技能运行生成·可能含会话/路径泄漏）。fixtures/ 下的静态夹具不适用。"""
     return name.endswith(".log")
@@ -185,7 +195,7 @@ def check_conffiles(pkg_root: Path):
 
 
 def scan(pkg_root: Path) -> dict:
-    hits = {"private_name": [], "username": [], "bak": [], "tmp": [], "runtime": [], "log": [], "pycache": [], "conffiles": [], "author_side": [], "tilde_prefixed": []}
+    hits = {"private_name": [], "username": [], "bak": [], "tmp": [], "oneshot": [], "runtime": [], "log": [], "pycache": [], "conffiles": [], "author_side": [], "tilde_prefixed": []}
     for dp, dn, fn in os.walk(pkg_root):
         parts = Path(dp).parts
         if ".git" in parts:
@@ -231,6 +241,9 @@ def scan(pkg_root: Path) -> dict:
                 continue
             if is_tmp(f):
                 hits["tmp"].append(rel)
+                continue
+            if is_oneshot(f):
+                hits["oneshot"].append(rel)
                 continue
             if f in RUNTIME_DOTFILES or (f.startswith('.') and f.endswith('_tmp')) or f.endswith('_runs.jsonl'):  # 2026-10-18 与 mirror-sync._source_skipped 同源补册
                 hits["runtime"].append(rel)
@@ -333,6 +346,7 @@ def main():
         "username": LABEL_USERNAME,
         "bak": "备份残留 .bak*",
         "tmp": "临时残留 _tmp_*/*.tmp*",
+        "oneshot": "一次性补丁件 _apply_*/_patch_*（作者侧工具·非发布内容）",
         "runtime": "运行时状态点文件",
         "log": "运行时日志 *.log",
         "author_side": "作者侧实验/运营件（应移出包·端用户零用途）",
@@ -348,7 +362,7 @@ def main():
                 if len(hits[k]) > 8:
                     print(f"         ... 另有 {len(hits[k]) - 8} 件")
     if total == 0:
-        print("  [PASS] 安装包干净度: 无私人称呼/无用户名/无 .bak 残留/无临时残留/无运行时状态文件/无运行时日志")
+        print("  [PASS] 安装包干净度: 无私人称呼/无用户名/无 .bak 残留/无临时残留/无一次性补丁件/无运行时状态文件/无运行时日志")
         return 0
     if hits["pycache"]:
         # 2026-09-18 童灵补：pycache 通道的**输出**（原只加了收集通道，未加打印 ⇒ 报"1 件污染"

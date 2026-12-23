@@ -185,6 +185,87 @@ def main():
             n_ver2 = IS.migrate_system_file_versions(mc, cfg, {})
         ck("Q12c 版本迁移幂等", n_ver2 == 0 and _md5(core) == h_core)
 
+        # 反馈#3（2026-12-23）：user-profile:// 端（WB）根层 USER.md 与用户档并存，
+        #   system_file_targets 只解析出用户档 ⇒ 根层旧版本戳漏迁。根层必须入迁移集，
+        #   且历史叙述/模板自身版本/非 md 件不动（负例双向）。
+        prof = os.path.join(cfg, "user-abc12345-personal")
+        os.makedirs(prof, exist_ok=True)
+        cap_prof = {"system_file_paths": {"USER.md": "user-profile://USER.md"},
+                    "system_file_profile_glob": "user-*-personal"}
+        root_user = os.path.join(cfg, "USER.md")
+        prof_user = os.path.join(prof, "USER.md")
+        custom_ord = os.path.join(cfg, "自定义指令")
+        open(root_user, "w", encoding="utf-8").write(
+            "> 布洛陀版本：2.2.38\n> 版本：v2.5\n"
+            "> 2026-07-21 已合并官方布洛陀 V1.2.1\n")
+        open(prof_user, "w", encoding="utf-8").write("> 布洛陀版本：2.2.38\n")
+        open(custom_ord, "w", encoding="utf-8").write("> 布洛陀版本：2.2.38\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            n_prof = IS.migrate_system_file_versions(mc, cfg, cap_prof)
+        root_after = open(root_user, encoding="utf-8").read()
+        ck("F3a 根层 USER.md 与用户档同迁",
+           n_prof == 2 and ("> 布洛陀版本：" + pkgver) in root_after
+           and ("> 布洛陀版本：" + pkgver) in open(prof_user, encoding="utf-8").read())
+        ck("F3b 历史叙述/模板版本/非md不动",
+           "已合并官方布洛陀 V1.2.1" in root_after and "> 版本：v2.5" in root_after
+           and "> 布洛陀版本：2.2.38" in open(custom_ord, encoding="utf-8").read())
+
+        # 反馈#4（2026-12-23）：Windows ROSTER 源名 .sh，_hook_command 改写为同名 .ps1；
+        #   find_hook 按 .sh 判重 ⇒ 每次升级追加一条（2→3）。修后须收敛到 1 且幂等，
+        #   用户自造 Hook 不得误并（负例）。
+        class _FakeNTOS:
+            name = "nt"
+            def __getattr__(self, k):
+                return getattr(os, k)
+        wcfg = os.path.join(tmp, "win_cfg")
+        whooks = os.path.join(wcfg, "hooks")
+        os.makedirs(whooks)
+        for n in ("run_registry_guards.sh", "run_registry_guards.ps1"):
+            open(os.path.join(whooks, n), "w", encoding="utf-8").write("# fixture\n")
+        wcmd = ("powershell -NoProfile -ExecutionPolicy Bypass -Command "
+                "\"$env:BULUOTUO_RUNTIME_PATHS='C:/u/.workbuddy/doenglingz/runtime_paths.json';"
+                "$env:MSYS_NO_PATHCONV='1';& 'C:/u/.workbuddy/hooks/run_registry_guards.ps1'\"")
+        wsettings = os.path.join(wcfg, "settings.json")
+        json.dump({"hooks": {"Stop": [
+            {"hooks": [{"type": "command", "command": wcmd}]},
+            {"hooks": [{"type": "command", "command": wcmd}]},
+            {"hooks": [{"type": "command", "command": "python3 /my/user_stop.py"}]},
+        ]}}, open(wsettings, "w", encoding="utf-8"), ensure_ascii=False)
+        _saved_os = IS.os
+        _saved_cap = getattr(IS, "_CAP", None)
+        _saved_globals4 = (IS._PLATFORM_ID, IS.HOOKS_ROOT, IS.SETTINGS, IS._CFG_ROOT_ABS)
+        IS.os = _FakeNTOS()
+        IS._CAP = {}
+        IS._PLATFORM_ID = "workbuddy"
+        IS.HOOKS_ROOT = whooks
+        IS.SETTINGS = wsettings
+        IS._CFG_ROOT_ABS = wcfg
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                IS.register_hooks([
+                    ("Stop", "run_registry_guards.sh", "references/scripts", "run_registry_guards.sh"),
+                ], dry=False)
+            wdata = json.load(open(wsettings, encoding="utf-8"))
+            wcmds = [h.get("command", "") for g in wdata["hooks"]["Stop"]
+                     for h in g.get("hooks", [])]
+            ck("F4a Windows 2条重复收敛到1",
+               sum("run_registry_guards.ps1" in c for c in wcmds) == 1)
+            ck("F4b 用户自造Hook保留",
+               sum("user_stop.py" in c for c in wcmds) == 1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                r4 = IS.register_hooks([
+                    ("Stop", "run_registry_guards.sh", "references/scripts", "run_registry_guards.sh"),
+                ], dry=False)
+            wdata2 = json.load(open(wsettings, encoding="utf-8"))
+            wcmds2 = [h.get("command", "") for g in wdata2["hooks"]["Stop"]
+                      for h in g.get("hooks", [])]
+            ck("F4c 二次升级幂等不增条",
+               r4 == (0, 0, 1) and len(wcmds2) == len(wcmds))
+        finally:
+            IS.os = _saved_os
+            IS._CAP = _saved_cap
+            (IS._PLATFORM_ID, IS.HOOKS_ROOT, IS.SETTINGS, IS._CFG_ROOT_ABS) = _saved_globals4
+
         # Q-09：Qoder CN 旧 provider 直挂收敛，但用户自造 Hook 必须保留
         qsettings = os.path.join(cfg, "settings.json")
         json.dump({"hooks": {

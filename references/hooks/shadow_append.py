@@ -119,6 +119,12 @@ def _check_memory_input(a):
             return False
         errors = []
         for field, value in vars(a).items():
+            # v1.x 根治（2026-12-23·WB端 v2.2.42 升级反馈 #2·群友 v2.2.41 反馈 #7 未收口）：
+            #   API 直调时可选参数常为 None，而 check_text(None) 实测抛
+            #   `TypeError: 新增文本必须为字符串` ⇒ 门卫自己变成崩溃点（CLI 默认空串才没暴露）。
+            #   None 与空串同义（无输入可检），跳过而非抛。
+            if value is None:
+                continue
             if field not in ("target", "dry_run"):
                 findings = checker.check_text(value)
                 if findings:

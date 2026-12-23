@@ -157,7 +157,10 @@ def _build_ctx(hit):
     shown = hit[:MAX_INJECT]
     summary = "【命中规则】" + _format_hit_summary(shown)
     parts.append(summary)
-    parts.append("请在本轮回复中保留上述汇总行；正文真正使用某条规则时，在该句后就地标 `（铁律-XXX）`。")
+    # 2026-12-23 根治：原句「请在本轮回复中保留上述汇总行」与 ups_aggregator 包头
+    # 「【UPS 元信息·⛔不进回复】」相邻后，模型把两条机器侧汇总行一并抄进回复＝用户视野噪音。
+    # 明确机器侧汇总行一律不进回复；只在真正使用某条规则的句后地标编号。
+    parts.append("【命中规则】汇总行与【UPS 元信息】行均⛔不进回复；正文真正使用某条规则时，在该句后就地标 `（铁律-XXX）`。")
     for t in shown:
         anchor = t.get("source_anchor", "")
         try:

@@ -65,6 +65,7 @@ from pathlib import Path
 # === 环境自愈（第一性原理根治·Hermes 沙箱 HOME 劫持·与其他脚本同律）===
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dbenv
+import container_contract as CC
 
 HOME = str(dbenv.HOME)
 # 2026-12-06 包面卫生：目录名走转义常量（同 workbuddy_skill_health_guard 先例）
@@ -165,8 +166,9 @@ def gate_candidates_echo():
                      % (i, p, os.path.isfile(p))
                      for i, p in enumerate(GATE_PATH_CANDIDATES, 1))
 
-# 占位符标记（校验时检测这些标记是否仍存在=AI未填充）
-PLACEHOLDER_MARKERS = ["【待填充】", "【AI填充】", "TODO", "待补充", "待填写"]
+# 占位符/假通过标记：单一真源 = container_contract.py（⛔ 本件再写字面量＝漂移，机检见契约 --selftest）
+# 病源（2026-12-22 取证）：本行原写一份缺「待生成」的黑名单，与 distill_containers.py:55 同缺，
+#   导致月报骨架教 AI 写的「待生成」两把闸都看不见＝2026 五份自画像第6段假通过三个月。
 
 # === 月报模块清单（从 monthly-review-spec.md 提取·必含模块·宽松关键词匹配）===
 # 注意：实际月报可能用中文数字编号（一、二、三）或emoji编号（1️⃣、2️⃣），
@@ -218,55 +220,59 @@ WEEKLY_REQUIRED_MODULES = [
     ("7️⃣ 本周计划+伙伴建议", r"7️⃣\s*本周计划|7️⃣.*伙伴建议"),
 ]
 
-# === 五容器定义（月报专属）===
+# === 八容器定义（月报专属）——定义单一真源 = container_contract.py ===
 def container_paths(month: str) -> dict:
-    """返回五容器的文件路径定义"""
-    return {
-        "自画像": {
-            "path": os.path.join(GREATEST_ME, "自画像", f"{month}.md"),
-            "required_fields": [
-                ("我现在怎么看自己", r"我现在怎么看自己"),
-                ("最近做对了什么", r"最近做对了什么"),
-                ("最近想通了什么", r"最近想通了什么"),
-                ("我在回避什么", r"我在回避什么"),
-                ("对比说明", r"对比说明"),
-                ("我的指南针", r"我的指南针"),
-                ("我的能量地图", r"我的能量地图"),
-            ],
-        },
-        "变化轨迹": {
-            "path": None,  # 变化轨迹是追加到现有文件的段，不是独立文件
-            "dir": os.path.join(GREATEST_ME, "变化轨迹"),
-            "month_pattern": rf"##\s*{re.escape(month)}",
-            "required_fields": [
-                ("旧认知", r"旧认知"),
-                ("新认知", r"新认知"),
-            ],
-        },
-        "认知发现": {
-            "path": None,  # 认知发现是 {month}-主题.md 格式，需要glob
-            "dir": os.path.join(GREATEST_ME, "认知发现"),
-            "file_pattern": rf"{re.escape(month)}-.+\.md",
-            "required_fields": [
-                ("发现", r"发现"),
-            ],
-        },
-        "回避模式": {
-            "path": None,  # 回避模式是 {month}-主题.md 格式
-            "dir": os.path.join(GREATEST_ME, "回避模式"),
-            "file_pattern": rf"{re.escape(month)}-.+\.md",
-            "required_fields": [
-                ("模式描述", r"模式描述"),
-                ("认知象限", r"认知象限"),
-            ],
-        },
-        "成就证据": {
-            "path": os.path.join(GREATEST_ME, "成就证据", f"{month}-系统建设成果.md"),
-            "required_fields": [
-                ("我做对了什么", r"我做对了什么"),
-            ],
-        },
-    }
+    """返回八容器定义（5 core + 3 linked）。
+
+    2026-12-22 收口：本函数原先自写五容器字段清单，与 distill_containers.py 的骨架
+    各写一份＝两本账（改一边另一边不知道）。现直接投影契约件。
+    """
+    return CC.containers(month)
+
+
+# linked 层欠账台账（⛔不落 /tmp——记忆规则：证据须有持久住所）
+DEBT_LEDGER = os.path.join(GREATEST_ME, ".容器欠账台账.json")
+
+
+def _prev_month(month: str) -> str:
+    y, m = int(month[:4]), int(month[5:7])
+    return f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
+
+
+def read_debt_ledger() -> dict:
+    try:
+        with open(DEBT_LEDGER, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def write_debt_ledger(month: str, names: list, core_pending: list = None,
+                      note: str = None) -> dict:
+    """本月欠账写台账，返回 {升级名单, 台账路径}。
+
+    升级判据（愿景③自主进化·欠账不会永远只显形）：同一 linked 容器在上月台账已挂账，
+    本月仍欠 ⇒ 连续两轮 ⇒ 从「显形不阻断」升级为硬闸，由你裁决清账或改契约。
+    core_pending 只记账不升级——那是你自己的裁决位，⛔我用超时逼他拍板。
+    """
+    ledger = read_debt_ledger()
+    prior = ledger.get(_prev_month(month), {})
+    carried = sorted(set(names) & set(prior.get("linked_debt", [])))
+    ledger[month] = {"linked_debt": sorted(names),
+                     "core_pending": sorted(core_pending or []),
+                     "recorded_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    if note:      # 事后补账必须留痕：这行记的是"何时清的"，不是"当月就有"
+        ledger[month]["note"] = note
+    try:
+        with open(DEBT_LEDGER, "w", encoding="utf-8") as f:
+            json.dump(ledger, f, ensure_ascii=False, indent=2, sort_keys=True)
+            f.write("\n")
+        ledger_written = True
+    except Exception as e:                       # 台账写不进＝升级判定失去记忆，必须显形
+        carried.append(f"⚠️台账写入失败（{e}）——连续两轮判定下轮会失忆")
+        ledger_written = False
+    return {"escalated": carried, "path": DEBT_LEDGER, "written": ledger_written}
 
 
 def read_file(path: str) -> str:
@@ -306,113 +312,20 @@ def check_modules(content: str, modules: list) -> tuple:
 
 
 def check_container(container_def: dict, month: str) -> dict:
-    """检查单个五容器，返回状态dict"""
-    result = {"status": "unknown", "missing_fields": [], "file": None, "has_placeholder": False}
+    """单容器三态判定——判定逻辑单一真源在 container_contract.py。
 
-    def check_placeholders(content: str) -> bool:
-        """检查内容中是否含未填充占位符"""
-        return any(p in content for p in PLACEHOLDER_MARKERS)
-
-    # 自画像/成就证据：独立文件
-    if container_def.get("path"):
-        path = container_def["path"]
-        result["file"] = path
-        if not os.path.exists(path):
-            result["status"] = "missing"
-            return result
-        content = read_file(path)
-        if len(content) < 50:
-            result["status"] = "incomplete"
-            result["missing_fields"] = ["文件内容过少（可能为空模板）"]
-            return result
-        # 占位符检测（整体）
-        if check_placeholders(content):
-            result["has_placeholder"] = True
-            result["status"] = "incomplete"
-            result["missing_fields"].append("文件含未填充占位符（【待填充】等），AI未完成蒸馏")
-            return result
-        # 检查必含字段
-        for field_name, field_pattern in container_def["required_fields"]:
-            if not re.search(field_pattern, content):
-                result["missing_fields"].append(field_name)
-        result["status"] = "pass" if not result["missing_fields"] else "incomplete"
-        return result
-
-    # 变化轨迹：追加到现有文件的段
-    if container_def.get("month_pattern"):
-        dir_path = container_def["dir"]
-        if not os.path.isdir(dir_path):
-            result["status"] = "missing"
-            result["file"] = dir_path
-            return result
-        # 扫描目录下所有.md文件，查找是否有本月段
-        month_found = False
-        month_content = ""
-        for fname in os.listdir(dir_path):
-            if not fname.endswith(".md"):
-                continue
-            fpath = os.path.join(dir_path, fname)
-            content = read_file(fpath)
-            if re.search(container_def["month_pattern"], content):
-                month_found = True
-                # 提取本月段内容
-                m = re.search(
-                    rf"(##\s*{re.escape(month)}.*?)(?=\n##\s|\Z)",
-                    content, re.DOTALL
-                )
-                if m:
-                    month_content = m.group(1)
-                result["file"] = fpath
-                break
-        if not month_found:
-            result["status"] = "missing"
-            result["file"] = dir_path
-            return result
-        # 占位符检测
-        if check_placeholders(month_content):
-            result["has_placeholder"] = True
-            result["status"] = "incomplete"
-            result["missing_fields"].append("本月段含未填充占位符（【待填充】等），AI未完成蒸馏")
-            return result
-        # 检查必含字段
-        for field_name, field_pattern in container_def["required_fields"]:
-            if not re.search(field_pattern, month_content):
-                result["missing_fields"].append(field_name)
-        result["status"] = "pass" if not result["missing_fields"] else "incomplete"
-        return result
-
-    # 认知发现/回避模式：{month}-主题.md 格式
-    if container_def.get("file_pattern"):
-        dir_path = container_def["dir"]
-        if not os.path.isdir(dir_path):
-            result["status"] = "missing"
-            result["file"] = dir_path
-            return result
-        # 扫描目录下匹配本月的文件
-        matched_files = []
-        for fname in os.listdir(dir_path):
-            if re.match(container_def["file_pattern"], fname):
-                matched_files.append(os.path.join(dir_path, fname))
-        if not matched_files:
-            result["status"] = "missing"
-            result["file"] = dir_path
-            return result
-        # 检查所有匹配文件中是否至少有一个含必含字段
-        all_content = "\n".join(read_file(f) for f in matched_files)
-        result["file"] = matched_files[0]
-        # 占位符检测（整体）
-        if check_placeholders(all_content):
-            result["has_placeholder"] = True
-            result["status"] = "incomplete"
-            result["missing_fields"].append("文件含未填充占位符（【待填充】等），AI未完成蒸馏")
-            return result
-        for field_name, field_pattern in container_def["required_fields"]:
-            if not re.search(field_pattern, all_content):
-                result["missing_fields"].append(field_name)
-        result["status"] = "pass" if not result["missing_fields"] else "incomplete"
-        return result
-
-    return result
+    本件只补一条契约外的启发式（文件过短＝可能空模板），其余全量委托，
+    ⛔ 不再自写占位符扫描/字段循环（原三份重复逻辑＝2026-12-22 假通过病的土壤）。
+    """
+    out = CC.check_container("", container_def, month)
+    state = {"status": out["status"], "missing_fields": out["missing_fields"],
+             "file": out["file"], "has_placeholder": out["marker"] == "bad",
+             "tier": out["tier"], "note": out.get("note", "")}
+    if state["status"] == "incomplete" and state["file"]:
+        content = read_file(state["file"])
+        if 0 < len(content) < 50:
+            state["missing_fields"].append("文件内容过少（可能为空模板）")
+    return state
 
 
 def get_report_path(report_type: str, month: str = None, week: str = None) -> str:
@@ -583,46 +496,108 @@ def main():
             print("⚠️ 已按 --skip-suspend 有痕跳过（确认JSON suspend_weekly.gate_missing=true＋"
                   "candidates_checked 留痕）", file=sys.stderr)
 
-    # === Step 4: 校验五容器（月报专属）===
+    # === Step 4: 校验八容器（月报专属·三态判定·真源=container_contract.py）===
     containers_check = {}
+    ledger = None
     if args.type == "monthly" and not args.skip_containers:
         containers = container_paths(args.month)
-        missing_containers = []
-        incomplete_containers = []
-
+        missing_core = []
+        incomplete_core = []
+        pending_core = []
+        linked_debt = []      # 阻断候选：linked 层没干活（⛔不再静默缺席）
+        linked_pending = []   # 合法欠账：等你裁决，带到期日，永不升级为红
         for cname, cdef in containers.items():
             cresult = check_container(cdef, args.month)
+            if cname == "自画像" and cresult.get("file"):
+                comp = CC.compass_provenance(read_file(cresult["file"]), args.month)
+                cresult["compass"] = comp
+                if comp["verdict"] == "fake" and cresult["status"] == "pass":
+                    cresult["status"] = "fake"
+                    cresult["missing_fields"].append("指南针溯源失败：" + comp["detail"])
+                elif comp["verdict"] in ("pending", "legacy") and cresult["status"] == "pass":
+                    # legacy（生效月前有内容无指针）与 pending 同档：记欠账，⛔算干净通过
+                    # 与 container_contract.verify_all 同一口径——两把尺不一致=2026-12-22 自查发现
+                    cresult["status"] = "pending"
             containers_check[cname] = cresult
-            if cresult["status"] == "missing":
-                missing_containers.append(cname)
-            elif cresult["status"] == "incomplete":
-                incomplete_containers.append(cname)
+            st = cresult["status"]
+            if cdef.get("tier", "core") == "core":
+                if st == "missing":
+                    missing_core.append(cname)
+                elif st in ("incomplete", "fake"):
+                    incomplete_core.append(cname)
+                elif st == "pending":
+                    pending_core.append(cname)
+            elif st in ("missing", "incomplete", "fake"):
+                linked_debt.append(cname)
+            elif st == "pending":
+                linked_pending.append(cname)
 
-        if missing_containers:
-            print(f"❌ 五容器文件缺失（{len(missing_containers)}/5）：", file=sys.stderr)
-            for c in missing_containers:
+        def _show_pending(label, names):
+            today = datetime.now().strftime("%Y-%m-%d")
+            for c in names:
+                cr = containers_check[c]
+                due = re.search(CC.DUE_PATTERN, read_file(cr.get("file") or ""))
+                mark = "🟡"
+                tail = "（⛔无到期日=不可追踪）"
+                if due:
+                    overdue = due.group(1) < today
+                    mark = "⚠️逾期" if overdue else "🟡"
+                    tail = f"（到期 {due.group(1)}{'·已过' if overdue else ''}）"
+                print(f"   {mark} {c}：待你确认欠账{tail}", file=sys.stderr)
+
+        if missing_core:
+            print(f"❌ core 容器文件缺失（{len(missing_core)}/5）：", file=sys.stderr)
+            for c in missing_core:
                 print(f"   - {c}（路径: {containers_check[c]['file']}）", file=sys.stderr)
             print("", file=sys.stderr)
             print("🔄 【自动补全指令】（自主进化·AI可自动执行）：", file=sys.stderr)
             print(f"   1. 调用骨架生成器：bash {SKILL_ROOT}/scripts/dbbin.sh distill_containers.py --generate --month {args.month}", file=sys.stderr)
-            print(f"   2. AI填充五个骨架文件中的【待填充】内容（按月报SOP第6.5步6.5.1-6.5.5规范）", file=sys.stderr)
+            print(f"   2. AI填充五个 core 骨架文件中的【待填充】内容（按月报SOP第6.5步6.5.1-6.5.5规范）", file=sys.stderr)
             print(f"   3. 校验完整性：bash {SKILL_ROOT}/scripts/dbbin.sh distill_containers.py --verify --month {args.month}", file=sys.stderr)
             print(f"   4. 校验通过后重新收口：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py --type monthly --month {args.month}", file=sys.stderr)
             sys.exit(3)
 
-        if incomplete_containers:
-            print(f"❌ 五容器必含字段缺失/含占位符（{len(incomplete_containers)}/5不完整）：", file=sys.stderr)
-            for c in incomplete_containers:
-                print(f"   - {c}：缺失字段 {containers_check[c]['missing_fields']}", file=sys.stderr)
+        if incomplete_core:
+            print(f"❌ core 容器必含字段缺失/含未填或假通过标记（{len(incomplete_core)}/5不完整）：", file=sys.stderr)
+            for c in incomplete_core:
+                print(f"   - {c}：{containers_check[c]['missing_fields']}", file=sys.stderr)
+            comp = containers_check.get("自画像", {}).get("compass")
+            if comp and comp["verdict"] != "pass":
+                print(f"   - 指南针溯源：{comp['verdict']}｜{comp['detail']}"
+                      + (f"｜{comp['upstream']}" if comp.get("upstream") else ""), file=sys.stderr)
             print("", file=sys.stderr)
             print("🔄 【自动补全指令】（自主进化·AI可自动执行）：", file=sys.stderr)
-            print(f"   1. 回溯补齐以下容器的缺失字段：", file=sys.stderr)
-            for c in incomplete_containers:
+            print(f"   1. 回溯补齐以下容器的缺失字段（⛔「待生成」等同未填，闸已能认出）：", file=sys.stderr)
+            for c in incomplete_core:
                 print(f"      - {c}：{', '.join(containers_check[c]['missing_fields'])}", file=sys.stderr)
-            print(f"   2. 确保文件中无【待填充】等占位符（AI未完成蒸馏的标记）", file=sys.stderr)
+            print(f"   2. 指南针段两种合法形态：`上游：人生版本/{args.month}-<条目>.md` 指向真实已填文件，"
+                  f"或 `【待你确认】…到期：YYYY-MM-DD` 显式挂欠账", file=sys.stderr)
             print(f"   3. 校验完整性：bash {SKILL_ROOT}/scripts/dbbin.sh distill_containers.py --verify --month {args.month}", file=sys.stderr)
             print(f"   4. 校验通过后重新收口：bash {SKILL_ROOT}/scripts/dbbin.sh finalize_report.py --type monthly --month {args.month}", file=sys.stderr)
             sys.exit(4)
+
+        # === Step 4.5: linked 三容器欠账显形 + 台账升级（2026-12-22 纳入管道）===
+        # 设计：三容器此前既无生产者也无校验者＝管道外的孤儿。一次性硬闸会让历史月报全炸，
+        #   故第一轮「显形+记台账」不阻断，连续两轮仍欠 → 升级 exit=4（欠账不许永远只显形）。
+        ledger = write_debt_ledger(args.month, linked_debt + linked_pending, pending_core)
+        if linked_debt:
+            print(f"🟡 linked 容器欠账显形（{len(linked_debt)}/3，本月不阻断）：", file=sys.stderr)
+            for c in linked_debt:
+                cr = containers_check[c]
+                why = "；".join(cr["missing_fields"]) or cr.get("note", "")
+                print(f"   - {c}（{cr['status']}）：{why}｜查过路径 {cr['file']}", file=sys.stderr)
+            print(f"   补法：bash {SKILL_ROOT}/scripts/dbbin.sh distill_containers.py --generate --month {args.month}"
+                  f"（三容器有机械开采器，开采不想象）", file=sys.stderr)
+            if ledger["escalated"]:
+                print(f"   🔴 连续两轮未清，升级为硬闸：{ledger['escalated']}（台账 {ledger['path']}）", file=sys.stderr)
+                print("   处置：清账后重跑，或由你显式改契约（⛔ 删台账蒙混过关＝换个姿势假通过）", file=sys.stderr)
+                sys.exit(4)
+        if linked_pending:
+            print("🟡 linked 容器待你确认（有到期日=合法欠账，⛔不升级为红）：", file=sys.stderr)
+            _show_pending("linked", linked_pending)
+        if pending_core:
+            print("🟡 core 容器待你确认（段内容齐，仅裁决位挂账）：", file=sys.stderr)
+            _show_pending("core", pending_core)
 
         # === Step 4.6: 悬置显形判定回填 + 月报产出物对账（月报SOP第1.6步·物理拦截）===
         # 判据真源=脚本中心/记忆蒸馏/suspend_verdict_gate.py；本处只调用+转译退出码，⛔不复制判据（防双本账）
@@ -755,7 +730,18 @@ def main():
             if k == "_suspend_gate":
                 result["containers_check"][k] = dict(v)
             else:
-                result["containers_check"][k] = {"status": v["status"], "file": v.get("file")}
+                # 三态判定全量透传（2026-12-22）：原先只留 status/file，把「为什么 fake」
+                #   和指南针溯源洗掉＝确认JSON里只剩结论没有依据，你无法抽检。
+                result["containers_check"][k] = {
+                    "status": v["status"], "file": v.get("file"),
+                    "tier": v.get("tier"), "missing_fields": v.get("missing_fields", []),
+                    "compass": v.get("compass"),
+                }
+        if ledger is not None:
+            result["linked_debt"] = {"month": args.month,
+                                     "ledger": ledger["path"],
+                                     "written": ledger["written"],
+                                     "escalated": ledger["escalated"]}
         if args.skip_containers:
             result["containers_check"] = {"_skip": "显式跳过五容器校验（--skip-containers）"}
 
@@ -766,7 +752,18 @@ def main():
     print(f"✅ {args.type}报告收口成功：{period}", file=sys.stderr)
     print(f"   模块校验：{modules_passed}/{modules_total} 通过", file=sys.stderr)
     if args.type == "monthly" and not args.skip_containers:
-        print(f"   五容器校验：5/5 通过", file=sys.stderr)
+        # 计数从判定结果实算（⛔ 写死 5/5——2026-12-22 五份自画像「待生成」期间，
+        #   distill_containers 的 `5/5容器完整` 就是被这样写死后照抄进蒸馏中心的）
+        _st = {k: v.get("status") for k, v in containers_check.items()
+               if v.get("tier") == "core"}
+        _lt = {k: v.get("status") for k, v in containers_check.items()
+               if v.get("tier") == "linked"}
+        _bad = ("missing", "incomplete", "fake")
+        print(f"   八容器三态：core ✅{sum(1 for s in _st.values() if s == 'pass')}/5"
+              f" 🟡待你裁决{sum(1 for s in _st.values() if s == 'pending')}"
+              f"｜linked 🟡欠账显形{sum(1 for s in _lt.values() if s in _bad)}"
+              f" 🟡待你裁决{sum(1 for s in _lt.values() if s == 'pending')}"
+              f"｜台账 {DEBT_LEDGER}", file=sys.stderr)
 
 
 if __name__ == "__main__":

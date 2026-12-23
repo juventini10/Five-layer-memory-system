@@ -1,6 +1,9 @@
 # LobsterAI 能力矩阵（v2.0 合并包读取·install_scripts.py Step0 据此分支）
 platform: lobsterai
 config_root: "~/Library/Application Support/LobsterAI/openclaw/state"
+# 2026-12-23 补声明（skill_layer_align 实测需要）：本端有两个技能目录——
+#   state/skills（openclaw 侧）与 ../SKILLs（应用权威侧，见下方 skill_symlink 注）
+skills_dirs: ["skills", "../SKILLs"]
 display_name: "LobsterAI"
 emoji: "🧭"
 capabilities:

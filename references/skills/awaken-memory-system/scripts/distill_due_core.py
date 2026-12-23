@@ -26,6 +26,12 @@
 scheduler 旧版只扫「最新月段」→ 类型在最新月段无行时整体隐身=调度盲区
 （v1.1 已修）。本模块统一走全文倒序，消除该盲区且不再依赖月段切分。
 
+【v1.6 新增·2026-12-23 皮叔令「到期未激活就在对话里点名催」】
+seal_audit 的输入面由「账行」单面扩成**账行＋待做区两面**：账行零命中而待做区挂 ⏳/🔴 ⇒ 判红并标
+`first_run=True`（旧行为落 SKIP，使 W1 派发块对真正没跑的套报「账面无欠账」——正是 铁律-046
+「零命中只证明这把尺没测到」的实盘反例）；账行说未到期而待做区挂 ⏳ ⇒ 判 warn 显形两尺不一致。
+分桶沿用 `_row_type_hit()` 单一真源，⛔在待做区解析里另写一套字面比较。
+
 【本模块不硬编码蒸馏类型】
 类型表由调用方传入（各 Skill 的类型登记可能不同），本模块只管
 "给定类型表 → 给出每种的预期下次 + 逾期判定"。
@@ -200,6 +206,45 @@ def _row_type_hit(raw_type: str, cfg: dict) -> bool:
     return needle in raw_type or needle in norm or raw_type == needle
 
 
+def todo_rows(content: str) -> list:
+    """待做区（DISTILLATION-TODO 标记区）行 → cells 列表。
+
+    与 `seal_rows()` 互补且⛔不混读：seal_rows 读**账行**（做过什么），本件读**待做区**
+    （该做而尚未销账的）。混读会把调度器自生成的行当账行（v1.1.1 自引用伪影同病）。
+    """
+    m = TODO_REGION.search(content)
+    if not m:
+        return []
+    rows = []
+    for ln in m.group(0).split("\n"):
+        if not ln.strip().startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        if "蒸馏类型" in cells[0] or set(cells[0]) <= set("-: "):
+            continue          # 表头／分隔线
+        rows.append(cells)
+    return rows
+
+
+def pending_todo(content: str, types_config: dict) -> dict:
+    """待做区里状态含 ⏳／🔴 的类型 → {类型: {"expected","days","raw"}}。
+
+    分桶复用 `_row_type_hit()`（账行与待做区同一把分桶尺，⛔另写一份字面比较）。
+    """
+    out = {}
+    for cells in todo_rows(content):
+        state = cells[3] if len(cells) > 3 else ""
+        if ("⏳" not in state) and ("🔴" not in state):
+            continue
+        for dtype, cfg in types_config.items():
+            if _row_type_hit(cells[0], cfg):
+                out[dtype] = {"expected": cells[1], "days": cells[2], "raw": cells[0]}
+                break
+    return out
+
+
 def seal_audit(content: str, types_config: Dict[str, dict], today: Optional[datetime.date] = None) -> dict:
     """逐类型对账本周期是否真落账。返回 {"red":[...], "warn":[...], "green":[...], "skip":[...]}
 
@@ -210,10 +255,25 @@ def seal_audit(content: str, types_config: Dict[str, dict], today: Optional[date
     """
     today = today or datetime.date.today()
     rows = seal_rows(content)
+    pend_all = pending_todo(content, types_config)
     out = {"red": [], "warn": [], "green": [], "skip": []}
     for dtype, cfg in types_config.items():
         own = [c for c in rows if _row_type_hit(c[1], cfg)]
+        pend = pend_all.get(dtype)
         if not own:
+            # 从未落账 ≠ 无欠账（2026-12-23 实锤：🧲 概念蒸馏月检在待做区挂 ⏳逾期4天，
+            # 射程尺只看账行 → 判 SKIP → W1 派发块报「本周期账面无欠账」＝该催的没催）。
+            # 待做区已列 ⏳/🔴 而账行零命中 ⇒ 判红并标 first_run，交派发块点名催激活。
+            if pend:
+                exp = pend["expected"] if _SEAL_DATE_RE.match(pend["expected"] or "") else ""
+                days = ((today - datetime.datetime.strptime(exp, "%Y-%m-%d").date()).days
+                        if exp else 0)
+                out["red"].append((dtype, {
+                    "expected": exp or "—", "days": days,
+                    "trigger": cfg.get("trigger", ""), "skill": cfg.get("skill", ""),
+                    "last_row": "账行零命中（从未落账）·待做区标 %s" % (pend["days"] or "⏳"),
+                    "first_run": True}))
+                continue
             out["skip"].append((dtype, "账行零命中（该类型从未落账·检查类型列字面）"))
             continue
         last = own[-1]
@@ -222,6 +282,11 @@ def seal_audit(content: str, types_config: Dict[str, dict], today: Optional[date
             out["skip"].append((dtype, "预期下次非日期串 %r（不参与节律检测·同 core 口径）" % expected))
             continue
         if expected > today.strftime("%Y-%m-%d"):
+            if pend:   # 账行说没到期，待做区却挂 ⏳/🔴 ⇒ 两把尺不一致，显形不静默
+                out["warn"].append((dtype, "账行示预期 %s 未到期，待做区却挂 ⏳/🔴（标 %s）"
+                                           "⇒ 两把尺不一致，本套不派发，请核调度器写区逻辑"
+                                           % (expected, pend["days"] or "—")))
+                continue
             out["green"].append((dtype, "预期 %s 未到期" % expected))
             continue
         done_this_cycle = [c for c in own if c[0] >= expected and _DONE_RE.search(c[2])]
@@ -246,8 +311,9 @@ def seal_check(content: str, types_config: Dict[str, dict], today: Optional[date
           % (today_s, len(types_config), len(res["red"]), len(res["warn"]),
              len(res["green"]), len(res["skip"])))
     for dtype, info in res["red"]:
-        print("SEAL:RED %s ｜ 预期 %s 已过 %d 天 ｜ 最后账行 %s ｜ 触发词「%s」 ｜ 执行体 %s"
-              % (dtype, info["expected"], info["days"], info["last_row"], info["trigger"], info["skill"]))
+        tag = " ｜ 🔴从未激活（本月一次没跑过·说触发词即启动）" if info.get("first_run") else ""
+        print("SEAL:RED %s ｜ 预期 %s 已过 %d 天 ｜ 最后账行 %s ｜ 触发词「%s」 ｜ 执行体 %s%s"
+              % (dtype, info["expected"], info["days"], info["last_row"], info["trigger"], info["skill"], tag))
     for dtype, detail in res["warn"]:
         print("SEAL:WARN %s ｜ %s" % (dtype, detail))
     for dtype, detail in res["skip"]:
