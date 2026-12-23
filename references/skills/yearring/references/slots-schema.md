@@ -7,7 +7,8 @@
 ```json
 {
   "annual_word": "校准",
-  "annual_word_note": "年度词解读：≥20 字，交代这个词从哪来、对应全年什么主旋律。",
+  "annual_word_note": "年度词解读：≥50 字，写三步结论——从哪来、对应哪些当年事实、2027 接向哪。",
+  "annual_word_candidates": [{"word": "落选词A", "reason": "为什么落选（≥6字）"}, {"word": "落选词B", "reason": "为什么落选（≥6字）"}],
   "seal_text": "年度<br>词✦",
   "user_salutation": "朋友：",
   "reading_manifest": {"total": 202, "read": 202, "not_read": [], "manifest_file": "annual_2026_reading_manifest.json"},
@@ -56,8 +57,9 @@
 
 | 字段 | 规约 | 门禁 |
 |:---|:---|:---|
-| `annual_word` | 1~4 字，AI 基于全量档案独选，反映全年真实主旋律 | G1 |
-| `annual_word_note` | **年度词解读**：≥20 字，必须交代年度词从何而来、对应哪条年度主旋律（⛔不写空泛读后感） | G1-annual_word_note |
+| `annual_word` | 1~4 字，必须走 `references/annual-word-method.md` 三步法（抽象建模→第一性原理→批判验证） | G1 |
+| `annual_word_note` | **年度词解读**：**≥50 字**，写三步结论——从哪来 / 对应哪些当年事实 / 2027 接向哪（⛔不写空泛读后感） | G1-annual_word_note |
+| `annual_word_candidates` | **≥2 个落选候选词** `{word, reason≥6字}`——批判验证的留痕；grep 只做防伪不做依据 | G1-annual_word_method |
 | `seal_text` | **印章唯一式 2 行 × 2 字**（`年度<br>词+宿主端符号`，字面已锁）：第一行固定「年度」，第二行「词」+当前宿主端符号（谁的工具就用谁的符号：Qoder Desktop 🖥️ / Antigravity 🪐 / WorkBuddy ⚡ / Qoder CN 🔮 / Trae Work 🤖…，同 `letter.signature` emoji；无则 ✦），例 `年度<br>词⚡`；⛔DO NOT 把年度词写进印章字面（如 `落闸<br>🖥️🖥️`），⛔DO NOT 再写年份中文数字「贰零贰陆」「2026」 | G1-seal |
 | `user_salutation` | **来自当前端自己的系统文件**（⛔不读共享核心）：当前端 AI 读本端规则里的用户称呼设置（例：Qoder Desktop → `~/.qoder/rules/core-user.md` 的「称呼：」），传 `--salutation` 或写 `data.user_profile.salutation`；读不到用中性默认「朋友：」；⛔DO NOT 硬编码作者私称（私称只属于那一位用户） | G1-salutation |
 | `reading_manifest` | `{total, read, not_read, manifest_file}`：total 取 `annual_<YYYY>_reading_manifest.json`；`read` 必须 ≥ total 且 `not_read` 为空 | G1-reading_manifest |

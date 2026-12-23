@@ -8,7 +8,7 @@ author: 皮叔
 source: [记忆共享中心]/技能配置/yearring
 upstream: 布洛陀·梯田
 modifiable: true
-version: "1.2.11"
+version: "1.2.16"
 license: MIT
 complies_with: 文件格式规范 v2.7.1
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -104,13 +104,13 @@ python3 scripts/year_reading_manifest.py --year <YYYY> --memory-root "[记忆共
 4. `最伟大的我/` —— **当年全部 md**（自画像全月、认知发现、变化轨迹、人生版本、原型试验、回避模式、已接受边界、成就证据）——「年度」= 这一年，不是最近几个月
 5. `未知未知/` —— `显形台账.md`、`断言台账.md`（盲区残差与断言台账）
 6. `记忆规则/用户基本规则-铁律版.md`、`成长箱/learnings/LEARNINGS.md`
-7. `references/slots-schema.md`、`references/letter-craft-guide.md`、`references/letter-skeleton.md`（长信骨架速查）、`references/roast-craft-guide.md`
+7. `references/slots-schema.md`、`references/letter-craft-guide.md`、`references/letter-skeleton.md`（长信骨架速查）、`references/roast-craft-guide.md`、`references/annual-word-method.md`（年度词三步法）、`references/copy-modules-guide.md`（卷首语/判词/翻牌等文案模块规范）
 
 ✅DO 读完后把清单总数与实读数写入 `slots.reading_manifest`：`{"total": N, "read": N, "not_read": [], "manifest_file": "annual_<YYYY>_reading_manifest.json"}`；⛔DO NOT 未读满就填 read=total —— `compile_report.py` 的 `G1-reading_manifest` 门禁会按 read<total 或 not_read 非空直接阻断。
 
 ✅DO 按 `references/slots-schema.md`、`references/letter-craft-guide.md` 与 `references/roast-craft-guide.md` 生成 `annual_<YYYY>_slots.json`，用 `Write` 落盘到输出目录。生成过程必须同时满足以下硬纪律：
 
-1. **年度词由 AI 基于全量档案独选（1~4 字）+ 年度词解读 `annual_word_note`（≥20 字，必填）**：解读须交代这个词从哪来、对应全年什么主旋律；配一句克制、不端着、无鸡汤味的卷首语。
+1. **年度词必须走「年度词三步法」（`references/annual-word-method.md`）**：① 抽象建模（≥5 件跨月事实找共同结构）→ ② 第一性原理（剥到最深需求与张力）→ ③ 批判验证（≥3 个候选逐个过五问枪毙，留一个）。产出 `annual_word`（1~4 字）＋ `annual_word_note`（**≥50 字**，写三步结论）＋ `annual_word_candidates`（≥2 个落选词＋reason）；grep 只做防伪（证明确属用户），⛔当选择依据。「G1-annual_word_note」/「G1-annual_word_method」机械阻断。
 2. **所有时刻、里程碑、盲盒与吐槽 100% 绑定实录**：只能引用 `annual_<YYYY>_data.json` 与原始档案里真实存在的数据和原话，⛔DO NOT 编造任何未发生的合作、书籍或对话。
 3. **重要时刻（milestones）必须按标准选、严格执行（`G7-milestones` 机械阻断）**：固定 4 个；每个必须带 `evidence`（档案出处文件/日期）与 `external` 布尔；**至少 2 个 `external: true`（对外发生、有第三方或公开作品可证）**；⛔DO NOT 用内部系统事件凑数；标准细则见 `references/slots-schema.md` §重要时刻标准。
 4. **P.10 岁末长信先照 `references/letter-skeleton.md` 九段骨架排段，再遵循「隐性三思维 + 实证底色 + 去 AI 味」法则**（细则见 `references/letter-craft-guide.md`）：
