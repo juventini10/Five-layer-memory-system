@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""antigravity_title_namer.py v1.4 — Antigravity 端会话标题自动命名适配器
+"""antigravity_title_namer.py v1.5 — Antigravity 端会话标题自动命名适配器
 
 复用公共原语 `session_title_utils.py`（classify / extract_theme / make_title /
 is_hook_title），按 `YYMMDD | 类型 | 主题` 格式在会话首轮（或标题为空时）通过 Antigravity
@@ -31,6 +31,10 @@ v1.4（2026-12-24·P1 两项）:
     进程的句柄时仍返回非零），补 `GetExitCodeProcess` 校验 exit_code==259
     （STILL_ACTIVE）。注：此判据治僵尸句柄误判，治不了 PID 复用（复用 PID 真
     存活），后者由 v1.3 候选回退兜底——两层各管各的失效面。
+v1.5（2026-12-24·P2 可观测性）:
+    失败 reason 带最后尝试地址与错误摘要（`ls-err:{类型}:{addr}:{摘要}`，URLError
+    取 reason 如 WinError 10061）——原只记 `ls-err:URLError`，装机端无法从台账
+    一眼区分「命中死端口」vs「超时/鉴权失败」（反馈件缺陷4）。
 """
 
 # Win console & stdin UTF-8 guard (V9 · 跨平台对等)
@@ -243,7 +247,9 @@ def maybe_name_conversation(
         return False, "no-ls-env"
 
     last_exc: Exception | None = None
+    last_addr = ""
     for cand_addr, cand_csrf in candidates:
+        last_addr = cand_addr
         try:
             conv = _ls_post(cand_addr, cand_csrf, "GetConversation", {"conversationId": conv_id})
             existing = ((conv.get("annotations") or {}).get("title") or "").strip()
@@ -269,10 +275,13 @@ def maybe_name_conversation(
         except Exception as exc:
             # 连接级失败（URLError/拒连/超时，URLError⊂OSError）或撞上残骸端口上
             # 的非协议服务（残骸 PID 被他进程复用·反馈件实测微信进程撞车）→ 换
-            # 下一候选；全候选尽 → 带最后异常类型落账（v1.2 语义不变）。
+            # 下一候选；全候选尽 → 带最后尝试地址与错误摘要落账（v1.5·P2：
+            # 让装机端从台账一眼区分死端口/超时/鉴权，不再只有孤零零的类名）。
             last_exc = exc
             continue
-    return False, f"ls-err:{type(last_exc).__name__}"
+    # URLError 的 reason 带原始错误码（如 WinError 10061）；其余 OSError 用 str()
+    detail = str(getattr(last_exc, "reason", None) or last_exc).strip()
+    return False, f"ls-err:{type(last_exc).__name__}:{last_addr}:{detail}"
 
 
 def _selftest() -> int:
@@ -404,6 +413,8 @@ def _selftest() -> int:
                     "conv-11", "全残骸场景", state_path=sp, discover_hub=True
                 )
                 assert not ok11 and reason11.startswith("ls-err:"), (ok11, reason11)
+                # v1.5·P2：reason 必须带最后尝试地址与错误摘要（5 段冒号结构）
+                assert ":127.0.0.1:1:" in reason11 and len(reason11.split(":")) >= 5, reason11
             finally:
                 os.environ.pop("ANTIGRAVITY_HUB_DIR", None)
             # 第 12 例（v1.4·P1）：localhost→127.0.0.1 归一双态 + nt 下实连证据
