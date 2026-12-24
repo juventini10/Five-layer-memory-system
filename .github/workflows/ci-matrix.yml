@@ -100,3 +100,22 @@ jobs:
           if ($pr.ExitCode -ne 0) { throw "探针脚本非零退出 rc=$($pr.ExitCode) : $got" }  # 先分夹具病/产品病；用 $pr.ExitCode 不用 $LASTEXITCODE（后者会被前面 Get-Command 等覆盖）
           if ($got -notmatch "GOT:你好") { throw "中文往返失败（疑 GBK 解码）: $got" }
           Write-Host "OK 中文 stdin UTF-8 往返有证"
+
+      # 标题钩子双端 Windows 真机复验腿（2026-12-24 反馈件闭环·f256abd/e692fe0/0bb5216/5fd25f5/后续 v1.6）
+      # 判据：⛔拿 mac 自测全绿当 Windows 已验——本腿在真机 Windows 上取证据：
+      #   腿1 AGY 适配器全量自测（13例·含 STILL_ACTIVE ctypes 分支的真机实跑路径）
+      #   腿2 WB wrapper 探针（python -c + runpy 病灶形态原样复跑·rc=0 且无 Traceback）
+      - name: 标题钩子双端 Windows 真机复验（2026-12-24 反馈件闭环）
+        if: always()  # ⛔被前置 harness 失败掩盖＝复验腿白加
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:PYTHONIOENCODING = "utf-8"
+          python adapters/antigravity/hooks/antigravity_title_namer.py --selftest
+          if ($LASTEXITCODE -ne 0) { throw "AGY 标题钩子自测 rc=$LASTEXITCODE" }
+          $probe = '{"session_id":"__ci_probe__","prompt":"CI真机探针"}'
+          $out = $probe | python -c 'import os,runpy,sys;_s=sys.argv[1];sys.path.insert(0,os.path.dirname(_s));sys.argv=[_s];runpy.run_path(_s,run_name="__main__")' references/hooks/session_title_namer.py UserPromptSubmit 2>&1
+          Write-Host "DIAG wrapper 原始输出:[$out]"
+          if ($LASTEXITCODE -ne 0) { throw "WB wrapper 探针 rc=$LASTEXITCODE : $out" }
+          if (($out -join "`n") -match "Traceback") { throw "WB wrapper 探针出现 Traceback（死件病复发）: $out" }
+          Write-Host "OK 标题钩子双端 Windows 真机复验有证"
