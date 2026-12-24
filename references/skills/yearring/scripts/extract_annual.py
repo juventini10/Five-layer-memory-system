@@ -1062,7 +1062,7 @@ def main():
     ap.add_argument("--diary-root", default=DEFAULT_DIARY_ROOT, help="日记仓库根目录")
     ap.add_argument("--diary-subdir", default=DEFAULT_DIARY_SUBDIR, help="日记相对子目录")
     ap.add_argument("--knowledge-root", default=DEFAULT_KNOWLEDGE_ROOT, help="知识库目录")
-    ap.add_argument("--output-dir", default="", help="输出目录（默认 <memory-root>/可视化呈现/yearring_<year>）")
+    ap.add_argument("--output-dir", default="", help="输出目录（默认 <memory-root>/年度报告/yearring_<year>）")
     ap.add_argument("--no-app-scan", action="store_true", help="跳过本机客户端与原生会话扫描")
     ap.add_argument("--salutation", default="", help="用户称呼（由当前端 AI 从自己端的系统文件读到后传入；缺省时脚本按本端安装路径找本端系统文件）")
     ap.add_argument("--self-test", action="store_true", help="运行合成夹具正负例自验证（不触碰真实档案）")
@@ -1077,7 +1077,7 @@ def main():
     diary_subdir = "" if (args.diary_subdir.startswith("[") and args.diary_subdir.endswith("]")) else args.diary_subdir
     diary_dir = (diary_root / diary_subdir) if diary_subdir else diary_root
     knowledge_root = resolve_path(args.knowledge_root, diary_root / "2-知识库")
-    out_dir = Path(args.output_dir).expanduser() if args.output_dir else (memory_root / "可视化呈现" / f"yearring_{args.year}")
+    out_dir = Path(args.output_dir).expanduser() if args.output_dir else (memory_root / "年度报告" / f"yearring_{args.year}")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     diary_dyn = extract_diary_dynamics(diary_dir, args.year)

@@ -159,7 +159,7 @@ def reachable(pkg_root: Path, rel: str, steps_txt: str) -> bool:
     first = rel.split("/")[0]
     if first in RUNTIME_ROOTS:
         return True                                   # 腿③
-    if first in ("开发工具", "发布库", "AutoClaw", "Trae记忆", "可视化呈现", "脚本中心家族"):
+    if first in ("开发工具", "发布库", "AutoClaw", "Trae记忆", "可视化呈现", "系统看板", "脚本中心家族"):
         return True                                   # 作者侧旧位/发布产物（fallback 探测用·非端用户硬依赖·2026-10-24 声明）
     base = os.path.basename(rel)
     for cand in (

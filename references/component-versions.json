@@ -1,6 +1,6 @@
 {
- "package_version": "2.2.43",
- "as_of": "2026-12-23",
+ "package_version": "2.2.44",
+ "as_of": "2026-12-24",
  "components": {
   "system_rules": "v8.65",
   "skills": {
