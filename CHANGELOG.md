@@ -33,9 +33,11 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.43 (GitHub release v2.2.43 · 2026-12-23 · tag v2.2.43 · asset Buluotuo-AllPlatform-V2.2.43.zip（12,441,597 B · sha256 c3158eef9fe8ca0f9e375a6c0203dde52bb86d8bd84390ad5b4e0d2abd3905dd）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.44 (GitHub release v2.2.44 · 2026-12-24 · tag v2.2.44 · asset Buluotuo-AllPlatform-V2.2.44.zip（12,444,816 B · sha256 7f09885c958f1df4c013b0cf6fcfb0e8ad8bad4be3c18b56a3011307301b1cd7）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.2.44] — 2026-12-24
+
+- **已发布（2026-12-24 10:10 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.43 上移为 **2.2.44**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.44` 与 `main` 同步推进至 `d2a1514`（切包链第五腿 RECONCILED：件 1611／内容一致 1581／补行 2／整件替换 28）；打 annotated tag **v2.2.44**；Release 资产 `Buluotuo-AllPlatform-V2.2.44.zip`（1611 件 · 12,444,816 B · sha256 `7f09885c958f1df4`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.44.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.44/post-release-verify-v2.2.44.json`）；公开入口腿 PASS；ci-matrix run **51486819668**（main · sha `d2a1514`）全作业 success（含 `win-full` 真机腿与各端适配 dryrun）；preflight 16/16 绿 RC=0（`--head-sha d2a151426be6`）。
 
 ### 修复：WorkBuddy 升级后技能面不落位（主流程接 deploy_skills）
 
@@ -54,6 +56,11 @@
 - **病根（反馈 #3）**：手工回填用全正斜形态（`C:/…/记忆库`），而安装器对 `.md` 等非转义面按 mc 原样填（Windows 的 `os.path.join` 产混用形态 `C:/…\记忆库`）⇒ 同一内容判不等 → 假「本机改动／未登记差异」（yearring 3 件）。
 - **改法**：`deploy_skills` 的 `same` 判等在 md5 不等时再比「两侧字节统一 `/` 后 md5」——只影响判等（同内容异斜杠→skip），⛔不改写盘字节。
 - **自证**：夹具（把一件技能文件的 mc 路径改反斜杠形态）复跑 → 判等同 skip、无 `upgrade-losses.md`、盘上写法未动。
+
+### 其他：目录归位（可视化呈现 → 系统看板 / 年度报告）
+
+- 另一窗 2026-12-24 09:31–09:36 改名定稿（发布轮统一跟平提交 `16c9aad51`）：`可视化呈现/` 拆为 `系统看板/`（面板工具链：panel_live.html／panel_snapshot.py／buluotuo_panel.py／scripts/*）＋ `年度报告/`（年度报告产物：yearring_<年>/、annual_2026/）。同批 8 件源文件改口径（guard_scan_domain_ssot.py／reference_path_check.py／buluotuo_panel.py／panel_live_watch.sh／panel_snapshot.py／环节维护台账.py／yearring/scripts/extract_annual.py／year_reading_manifest.py）；`reference_path_check` 保留旧名兼容。
+- **同批带入**：本批随 2.2.44 切包投影进包（mirror-sync 更新 14 件·载体第五腿 28 件整件替换含此 8 件），发布轮未改其语义。
 
 ## [2.2.43] — 2026-12-23
 
