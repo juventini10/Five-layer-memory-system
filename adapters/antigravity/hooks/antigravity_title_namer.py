@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""antigravity_title_namer.py v1.3 — Antigravity 端会话标题自动命名适配器
+"""antigravity_title_namer.py v1.4 — Antigravity 端会话标题自动命名适配器
 
 复用公共原语 `session_title_utils.py`（classify / extract_theme / make_title /
 is_hook_title），按 `YYMMDD | 类型 | 主题` 格式在会话首轮（或标题为空时）通过 Antigravity
@@ -22,6 +22,15 @@ v1.3（2026-12-24·P0 抽签式失效根治）:
     ②命名主流程候选遍历：连接级失败（OSError 族·URLError⊂OSError）自动换下一
     候选；③env 候选优先但失败仍回退候选列表（原实现 env 直通短路发现腿，env
     过期即全挂）；④hub 目录 env 可覆盖（测试隔离·同 TITLE_STATE/RESULT_DIR 惯例）。
+v1.4（2026-12-24·P1 两项）:
+    ①IPv4 直连修慢延迟：Windows 解析 localhost 优先连 ::1，对 IPv4-only 监听
+    的 language_server 白耗约 2 秒 SYN 重试才回退（实测 2078ms vs 17ms·差 122 倍，
+    单次命名 4.3s → 约 35ms）。发现腿直接产 127.0.0.1（全平台·纯赢无行为风险）；
+    env 注入的 localhost: 前缀仅 nt 归一（POSIX 行为零变更·`_nt_ipv4`）。
+    ②Windows 进程存活判据补全：`OpenProcess` 成功 ≠ 存活（他进程持有已退出
+    进程的句柄时仍返回非零），补 `GetExitCodeProcess` 校验 exit_code==259
+    （STILL_ACTIVE）。注：此判据治僵尸句柄误判，治不了 PID 复用（复用 PID 真
+    存活），后者由 v1.3 候选回退兜底——两层各管各的失效面。
 """
 
 # Win console & stdin UTF-8 guard (V9 · 跨平台对等)
@@ -111,8 +120,16 @@ def _is_pid_alive(pid: int) -> bool:
             import ctypes
             h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
             if h:
+                # v1.4（P1）：OpenProcess 成功≠存活——他进程持有已退出进程的句柄时
+                #   仍返回非零句柄（僵尸句柄误判）。补 GetExitCodeProcess，仅
+                #   exit_code==259（STILL_ACTIVE）才算活。PID 复用（真存活）归
+                #   v1.3 候选回退管，两层各管各的失效面。
+                code = ctypes.c_ulong()
+                ok = ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
                 ctypes.windll.kernel32.CloseHandle(h)
-                return True
+                if ok and code.value == 259:  # STILL_ACTIVE
+                    return True
+                return False
             return False
         except Exception:
             return False
@@ -150,7 +167,10 @@ def _discover_live_hubs() -> list[tuple[str, str]]:
             http_port = data.get("httpPort")
             csrf = str(data.get("csrfToken") or "")
             if http_port and csrf and _is_pid_alive(int(pid)):
-                out.append((f"localhost:{http_port}", csrf))
+                # v1.4（P1）：产 127.0.0.1 不产 localhost——Windows 解析 localhost
+                #   优先 ::1，对 IPv4-only 监听白耗约 2 秒 SYN 重试（实测 2078ms
+                #   vs 17ms）。IPv4 直连全平台纯赢，跳过 DNS 解析零行为风险。
+                out.append((f"127.0.0.1:{http_port}", csrf))
         except Exception:
             continue
     return out
@@ -170,8 +190,16 @@ def _is_resumed(summary: str, prompt: str) -> bool:
     return not (p[:40] in s or s[:40] in p)
 
 
+def _nt_ipv4(addr: str) -> str:
+    """v1.4（P1）：仅 nt 把 localhost: 前缀归一为 127.0.0.1:（env 注入地址同治）。
+    POSIX 无 ::1 回退代价 → 行为零变更，原样透传。"""
+    if os.name == "nt" and addr.startswith("localhost:"):
+        return "127.0.0.1:" + addr[len("localhost:"):]
+    return addr
+
+
 def _ls_post(ls_addr: str, csrf: str, method: str, body: dict, timeout: float = 15.0) -> dict:
-    url = f"http://{ls_addr}/product.v1.ConversationService/{method}"
+    url = f"http://{_nt_ipv4(ls_addr)}/product.v1.ConversationService/{method}"
     req = urllib.request.Request(
         url,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -353,6 +381,7 @@ def _selftest() -> int:
                 # 先钉死排序腿：mtime 倒序 ⇒ 死残骸（最新）排最前＝旧字典序必挂的抽签位
                 hubs9 = _discover_live_hubs()
                 assert hubs9[0][0].endswith(":1") and len(hubs9) == 2, hubs9
+                assert hubs9[0][0].startswith("127.0.0.1:"), hubs9  # v1.4：发现腿直接产 IPv4
                 ok9, reason9 = maybe_name_conversation(
                     "conv-9", "抽签失效复现场景", state_path=sp, discover_hub=True
                 )
@@ -377,9 +406,22 @@ def _selftest() -> int:
                 assert not ok11 and reason11.startswith("ls-err:"), (ok11, reason11)
             finally:
                 os.environ.pop("ANTIGRAVITY_HUB_DIR", None)
+            # 第 12 例（v1.4·P1）：localhost→127.0.0.1 归一双态 + nt 下实连证据
+            #   （Windows ::1 白耗 2 秒的病灶，在 nt 模拟态下走归一通道实连 srv）
+            _old_os_name = os.name
+            try:
+                os.name = "nt"
+                assert _nt_ipv4("localhost:49837") == "127.0.0.1:49837"
+                assert _nt_ipv4("127.0.0.1:49837") == "127.0.0.1:49837"
+                conv12 = _ls_post("localhost:%d" % srv.server_port, "tok",
+                                  "GetConversation", {"conversationId": "conv-12"})
+                assert conv12.get("id") == "conv-12", conv12  # 归一后实连成功=端到端证据
+            finally:
+                os.name = _old_os_name
+            assert _nt_ipv4("localhost:49837") == "localhost:49837"  # posix 原样零变更
     finally:
         srv.shutdown()
-    print("antigravity_title_namer selftest OK (11/11)")
+    print("antigravity_title_namer selftest OK (12/12)")
     return 0
 
 
