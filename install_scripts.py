@@ -3013,6 +3013,49 @@ def register_hooks(deployed, dry=False):
     return added, migrated, skipped
 
 
+def _smoke_registered_hooks(deployed, dry=False):
+    """④装后冒烟（2026-12-24·WB Windows 死件根治配套·反馈件 20261224）：
+    「文件落盘+已注册」两层自检探不到 import 级死件——title 钩子在 Windows wrapper
+    下 ModuleNotFoundError 即死且零日志，②③全绿。冒烟=用装机器自己生成的注册命令
+    真跑一遍（stdin 喂 {} 探针·15s 短超时），stderr 含 Traceback 当场红。
+    语义：rc=0=过；rc≠0 且 stderr 含 Traceback=死件；rc≠0 无 Traceback=非零退出
+    （多数钩子对空输入正常 no-op 走此路·不算死件只计数）。
+    作用域：只冒烟 .py 件（本次死件类）；只挂标准注册分支——setup 模式注册面归端
+    setup，本函数生成的命令≠端实际注册命令，测了是假证据。"""
+    subs = []
+    for _ev, sub, _sd, _m in deployed:
+        if sub.endswith(".py") and sub not in subs:
+            subs.append(sub)
+    if dry:
+        print("[dry-run] ④装后冒烟将真跑 %d 件 .py 钩子（探针 stdin={}·15s 超时）" % len(subs))
+        return 0
+    import subprocess as _sp
+    ok = dead = nonzero = 0
+    for sub in subs:
+        cmd = _hook_command(sub)
+        try:
+            p = _sp.run(cmd, shell=True, input="{}\n", capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=15)
+            err = (p.stderr or "").strip()
+            if p.returncode == 0:
+                ok += 1
+            elif "Traceback" in err:
+                tail = err.splitlines()[-1].strip() if err else ("rc=%d" % p.returncode)
+                print("   ❌ 冒烟死件：%s → %s" % (os.path.basename(sub), tail[:160]))
+                dead += 1
+            else:
+                nonzero += 1
+        except _sp.TimeoutExpired:
+            print("   ❌ 冒烟死件：%s → 15s 超时（疑似悬挂·人工核查）" % os.path.basename(sub))
+            dead += 1
+        except OSError as e:
+            print("   ⚠️ 冒烟无法启动：%s（%s）——按非零退出计" % (os.path.basename(sub), e))
+            nonzero += 1
+    print("🧭 ④装后冒烟：%d 件 .py → OK %d · 死件 %d · 非零退出 %d"
+          % (len(subs), ok, dead, nonzero))
+    return dead
+
+
 def _landing_bases(mc_):
     """落盘核共享基座清单（2026-10-06 G3·单一真源）：装机态=hooks 副本；作者机=档案树直连
     （5c/8 公共部署→脚本中心 + 各端 setup 指向真源）。文件必须真实存在于任一位——判据变宽不变松。"""
@@ -5579,6 +5622,17 @@ def main():
         else:
             print("!! 包内缺失在列 → 跳过基线写入（装机器缺陷不算到用户头上·C4-D GIGO闸）")
         print("%s③ 钩子注册：新增 %d · 迁移纠正 %d · 已存在跳过 %d → %s" % (tag, added, migrated, skipped, SETTINGS))
+
+        # ④装后冒烟（2026-12-24）：注册≠能跑——Windows wrapper 死件类只能真跑抓。
+        #   死件不阻断安装（半装好优于装一半），但必须当场显红，禁静默。
+        if not missing:
+            if os.environ.get("BULUOTUO_SKIP_SMOKE"):
+                print("%s④装后冒烟：跳过（BULUOTUO_SKIP_SMOKE=1）" % tag)
+            else:
+                _n_dead = _smoke_registered_hooks(deployed, a.dry_run)
+                if _n_dead:
+                    print("⛔ 冒烟发现死件 %d 件——已注册但启动即死，对应功能将静默失效，请勿静默忽略" % _n_dead)
+                    print("   （病类样本：反馈件 20261224 title 钩子 Windows wrapper ModuleNotFoundError·零日志）")
 
     # ★ 二次委派（2026-11-01 D7 顺序根治）：端 setup 第一次跑时 **MC 尚未成型**（公共资产
     #   尚未落盘）⇒ 端指纹自检/分身核组装/模板取件会落空 ⇒ 端面半残（2026-11-01 多端沙箱
