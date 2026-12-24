@@ -2628,8 +2628,12 @@ def _hook_command(subpath):
         rp = os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json").replace("\\", "/")
         ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
         if ext == "py":
+            # 2026-12-24·WB Windows 装机失效根治（治一类）：runpy.run_path 不会把脚本
+            #   目录加进 sys.path（装机端实测 ModuleNotFoundError 静默死），凡经此
+            #   wrapper 的 py 钩子一律补 sys.path → 同目录件互见；组件侧自守为第二腿。
             code = ("import os,runpy,sys;os.environ['BULUOTUO_RUNTIME_PATHS']=sys.argv[1];"
-                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];sys.argv=[_s];"
+                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];"
+                    "sys.path.insert(0,os.path.dirname(_s));sys.argv=[_s];"
                     "runpy.run_path(_s,run_name='__main__')")
             return '%s -c "%s" "%s" "%s"' % (interp, code, rp, p)
         if ext == "sh":
