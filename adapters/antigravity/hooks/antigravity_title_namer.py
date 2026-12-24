@@ -453,7 +453,12 @@ def _selftest() -> int:
                 assert conv12.get("id") == "conv-12", conv12  # 归一后实连成功=端到端证据
             finally:
                 os.name = _old_os_name
-            assert _nt_ipv4("localhost:49837") == "localhost:49837"  # posix 原样零变更
+            # 恢复现场后的断言按本端真实 os.name 分支（⛔写死 posix 假设——
+            #   Windows 真机 os.name 恒为 nt，归一恢复后仍生效，写死必炸·CI 实锤）
+            if os.name == "nt":
+                assert _nt_ipv4("localhost:49837") == "127.0.0.1:49837"
+            else:
+                assert _nt_ipv4("localhost:49837") == "localhost:49837"
             # 第 13 例（v1.6·治堆积）：pid 已死的残骸 hub → 扫描时顺手删除；
             #   pid 存活（含复用）一律保留——不确定不动手
             import subprocess as _subp
