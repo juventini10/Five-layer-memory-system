@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""antigravity_title_namer.py v1.5 — Antigravity 端会话标题自动命名适配器
+"""antigravity_title_namer.py v1.6 — Antigravity 端会话标题自动命名适配器
 
 复用公共原语 `session_title_utils.py`（classify / extract_theme / make_title /
 is_hook_title），按 `YYMMDD | 类型 | 主题` 格式在会话首轮（或标题为空时）通过 Antigravity
@@ -35,6 +35,10 @@ v1.5（2026-12-24·P2 可观测性）:
     失败 reason 带最后尝试地址与错误摘要（`ls-err:{类型}:{addr}:{摘要}`，URLError
     取 reason 如 WinError 10061）——原只记 `ls-err:URLError`，装机端无法从台账
     一眼区分「命中死端口」vs「超时/鉴权失败」（反馈件缺陷4）。
+v1.6（2026-12-24·可选加固·治堆积）:
+    扫描时顺手删除「解析成功且 pid 确认已死」的 hub 残骸（反馈件实测 110 个堆积·
+    抽签失效的温床）。只删实锤：解析失败/无 pid/pid 存活（含被复用）一律不动
+    ——不确定不动手；被复用残骸由 v1.3 候选回退兜底。删除 best-effort 失败静默。
 """
 
 # Win console & stdin UTF-8 guard (V9 · 跨平台对等)
@@ -148,35 +152,55 @@ def _is_pid_alive(pid: int) -> bool:
         return False
 
 
+def _hub_dir() -> str:
+    return os.environ.get("ANTIGRAVITY_HUB_DIR") or os.path.expanduser(
+        "~/.gemini/antigravity/daemon")
+
+
+def _prune_dead_hubs(paths: list) -> None:
+    """v1.6（治堆积）：pid 确认已死的 hub 文件＝Antigravity 退出残骸（反馈件实测
+    110 个堆积）→ 扫描后顺手删。best-effort，失败静默（不阻塞命名主流程）。"""
+    for p in paths:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
 def _discover_live_hubs() -> list[tuple[str, str]]:
     """v1.3（P0）：扫描 daemon/hub_*.json，返回全部存活候选 [(addr, csrf), …]。
 
     按 mtime 倒序（最新启动的 hub 排最前）；调用方遇连接级失败逐个回退。
-    ⛔ 不在此处做端口连通性探测（ discoveries 每次只该做零网络 IO 的静态筛），
+    ⛔ 不在此处做端口连通性探测（发现每次只该做零网络 IO 的静态筛），
     探测/重试由 maybe_name_conversation 的调用循环负责。
+    v1.6：扫描结束后顺手清理「pid 确认已死」的残骸（实锤才删·不确定不动手）。
     """
-    hub_dir = os.environ.get("ANTIGRAVITY_HUB_DIR") or os.path.expanduser(
-        "~/.gemini/antigravity/daemon")
-    paths = glob.glob(os.path.join(glob.escape(hub_dir), "hub_*.json"))
+    paths = glob.glob(os.path.join(glob.escape(_hub_dir()), "hub_*.json"))
     try:
         paths.sort(key=os.path.getmtime, reverse=True)
     except OSError:
         paths.sort()  # mtime 不可得（竞态窗内被删）→ 退回字典序，宁保守不崩
     out: list[tuple[str, str]] = []
+    residue: list = []
     for path in paths:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             pid = data.get("pid")
+            alive = _is_pid_alive(int(pid)) if isinstance(pid, int) else False
             http_port = data.get("httpPort")
             csrf = str(data.get("csrfToken") or "")
-            if http_port and csrf and _is_pid_alive(int(pid)):
+            if alive and http_port and csrf:
                 # v1.4（P1）：产 127.0.0.1 不产 localhost——Windows 解析 localhost
                 #   优先 ::1，对 IPv4-only 监听白耗约 2 秒 SYN 重试（实测 2078ms
                 #   vs 17ms）。IPv4 直连全平台纯赢，跳过 DNS 解析零行为风险。
                 out.append((f"127.0.0.1:{http_port}", csrf))
+            elif isinstance(pid, int) and pid > 0 and not alive:
+                residue.append(path)  # pid 已死＝残骸实锤（v1.6）
         except Exception:
-            continue
+            continue  # 解析不动的不动（保守：不确定≠残骸）
+    if residue:
+        _prune_dead_hubs(residue)
     return out
 
 
@@ -430,9 +454,36 @@ def _selftest() -> int:
             finally:
                 os.name = _old_os_name
             assert _nt_ipv4("localhost:49837") == "localhost:49837"  # posix 原样零变更
+            # 第 13 例（v1.6·治堆积）：pid 已死的残骸 hub → 扫描时顺手删除；
+            #   pid 存活（含复用）一律保留——不确定不动手
+            import subprocess as _subp
+            _p13 = _subp.Popen([sys.executable, "-c", "pass"])
+            _dead_pid = _p13.pid
+            _p13.wait()
+            for _ in range(50):  # 等夹具进程彻底退场（防 pid 复用竞态误判夹具）
+                if not _is_pid_alive(_dead_pid):
+                    break
+                time.sleep(0.02)
+            assert not _is_pid_alive(_dead_pid), "夹具进程仍在跑（pid 复用竞态）"
+            hub_prune_dir = os.path.join(td, "daemon-prune")
+            os.makedirs(hub_prune_dir, exist_ok=True)
+            hp_dead = os.path.join(hub_prune_dir, "hub_11111.json")
+            hp_alive = os.path.join(hub_prune_dir, "hub_22222.json")
+            with open(hp_dead, "w", encoding="utf-8") as f:
+                json.dump({"pid": _dead_pid, "httpPort": 12345, "csrfToken": "tok"}, f)
+            with open(hp_alive, "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "httpPort": 23456, "csrfToken": "tok"}, f)
+            os.environ["ANTIGRAVITY_HUB_DIR"] = hub_prune_dir
+            try:
+                hubs13 = _discover_live_hubs()
+                assert [h[0] for h in hubs13] == ["127.0.0.1:23456"], hubs13
+                assert not os.path.exists(hp_dead), "死 pid 残骸未被清理"
+                assert os.path.exists(hp_alive), "存活 pid hub 被误删"
+            finally:
+                os.environ.pop("ANTIGRAVITY_HUB_DIR", None)
     finally:
         srv.shutdown()
-    print("antigravity_title_namer selftest OK (12/12)")
+    print("antigravity_title_namer selftest OK (13/13)")
     return 0
 
 
