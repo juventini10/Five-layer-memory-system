@@ -15,7 +15,7 @@
   - 壮族语呈现：铜鼓(goengqreng)/太阳纹/蛙(守护)/羽人(布洛陀鸟首人身·路由)/米洛甲(镜像生成)。
   - 失败放行：任一源读不到 → 该块标「信号静默」(N/A由脚本产出)，exit 0。
 
-用法：python3 buluotuo_panel.py  → 输出 HTML 到 可视化呈现/铜鼓活面板.html
+用法：python3 buluotuo_panel.py  → 输出 HTML 到 系统看板/铜鼓活面板.html
 """
 # Win console UTF-8 guard (auto by build chain · V9)
 try:
@@ -33,7 +33,7 @@ SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 DEV = os.path.join(MC, "开发工具")
 GUARD_SPEC = os.path.join(MC, "记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md")
 KANBAN = os.path.join(MC, "记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md")
-OUT_DIR = os.path.join(MC, "可视化呈现")
+OUT_DIR = os.path.join(MC, "系统看板")
 OUT = os.path.join(OUT_DIR, "铜鼓活面板.html")
 
 

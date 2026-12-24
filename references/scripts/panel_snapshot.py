@@ -21,7 +21,7 @@ v1.1.0（2026-10-25·皮叔令「三个都可以，点一个切换一个模板�
     （--c-detected/--c-fixed/--c-immune/--chart-grid/--chart-axis），切主题自动重绘
   - 设计语言来源：huashu-design 风格库（web 11-Dark Editorial / app 01-Hardware Panel /
     info 01-Personal Annual Report·参照系 Linear/Teenage Engineering/Feltron）·
-    三方向真实数据预览页见 可视化呈现/design-demos/·你裁定三套全要
+    三方向真实数据预览页见 系统看板/design-demos/·你裁定三套全要
   - 可读性底线落地（huashu-design 硬规则）：全站字号 ≥12px（v4 的 9.5-10px 微字全升档）
   - 配套：merge_collision_viz.py DASHBOARD_CSS 改引用面板 CSS 变量（--accent/--panel2 等）
     ——碰撞模块自身零主题逻辑，自动随面板主题换肤
@@ -226,7 +226,7 @@ MC = os.path.expanduser("[记忆共享中心]")
 AILIB_DIR = os.path.expanduser("~/[日记仓库]/2-知识库/09-AI学习库")  # 2026-10-13 C''波次2迁移后路径同步
 SYSLOG = os.path.join(MC, "脚本中心/logs/runtime")
 TS_PATH = os.path.join(SYSLOG, "panel_timeseries.jsonl")
-LIVE_HTML = os.environ.get("PANEL_TARGET") or os.path.join(MC, "可视化呈现/panel_live.html")  # 2026-12-10 原子发布：watch 传 build 副本路径，全链完成后 rename 覆盖
+LIVE_HTML = os.environ.get("PANEL_TARGET") or os.path.join(MC, "系统看板/panel_live.html")  # 2026-12-10 原子发布：watch 传 build 副本路径，全链完成后 rename 覆盖
 OKR_PATH = os.path.join(MC, "自定义层/待完成工作/okr_quarter.json")   # 季度目标 SSOT（详见愿景看板v3任务交接§五-B）
 
 def latest_json(prefix):
@@ -255,7 +255,7 @@ def check_registry_governance(platform_names, changelog_path=None, state_path=No
         if changelog_path is None:
             changelog_path = os.path.join(MC, "变更日志.md")
         if state_path is None:
-            state_path = os.path.join(MC, "可视化呈现", ".registry_state.json")
+            state_path = os.path.join(MC, "系统看板", ".registry_state.json")
         fp = hashlib.sha1("|".join(sorted(platform_names or [])).encode("utf-8")).hexdigest()[:12]
         today = datetime.now().strftime("%Y-%m-%d")
         state = load_json(state_path) or {}
@@ -972,7 +972,7 @@ def take_snapshot():
         snap["quarter_time_pct"] = None
 
     # 知识库可视化3模块数据（2026-09-08 童灵根治·合并入panel_snapshot.py）
-    kb_metadata_path = os.path.join(MC, "可视化呈现/data/kb_metadata.json")
+    kb_metadata_path = os.path.join(MC, "系统看板/data/kb_metadata.json")
     try:
         with open(kb_metadata_path, encoding="utf-8") as f:
             snap["knowledge_base"] = json.load(f)
@@ -2376,7 +2376,7 @@ if __name__ == "__main__":
     # 分身/盲区轴变空壳（twin-mount 无内容·你面板丢模块）——生成覆盖则注入必须重跑。
     # 纪律=幂等 marker 对（注入脚本自带）·失败只显形不阻断（fail-observe·⛔静默吞抹轴）。
     import subprocess as _sp
-    _AXIS_DIR = os.path.expanduser("[记忆共享中心]/可视化呈现/scripts")
+    _AXIS_DIR = os.path.expanduser("[记忆共享中心]/系统看板/scripts")
     for _ax in ("merge_collision_viz.py", "merge_twin_axis.py", "merge_suspend_axis.py"):
         try:
             _r = _sp.run([sys.executable, os.path.join(_AXIS_DIR, _ax)], capture_output=True, text=True, timeout=90)

@@ -56,16 +56,16 @@ ALERT_SH=$(resolve_py "内容创作" "panel_alert.sh" || true)
 EVO_PY=$(resolve_py "记忆蒸馏" "evolution_deviation.py" || true)
 # 2026-09-27 童灵根治：渲染后必须补碰撞合并——panel_snapshot 重渲染会整体覆盖 HTML，
 # 冲掉 07:30 链 merge_collision_viz.py 合并的碰撞仪表盘（幂等，重复跑安全）
-MERGE_PY="$MC_ROOT/可视化呈现/scripts/merge_collision_viz.py"
+MERGE_PY="$MC_ROOT/系统看板/scripts/merge_collision_viz.py"
 # 2026-10-26 五环节环P3：认知盲区轴模块同病同治——重渲染覆盖HTML，注入器必须同链补跑（幂等·重复安全）
-MERGE2_PY="$MC_ROOT/可视化呈现/scripts/merge_suspend_axis.py"
-MERGE3_PY="$MC_ROOT/可视化呈现/scripts/merge_twin_axis.py"
+MERGE2_PY="$MC_ROOT/系统看板/scripts/merge_suspend_axis.py"
+MERGE3_PY="$MC_ROOT/系统看板/scripts/merge_twin_axis.py"
 
 # 2026-12-10 原子发布（根治"数字分身板块时有时无"）：
 #   病根＝重渲染链分 4 步各写一次活面板（snapshot 重写整页→collision→suspend→twin 才把板块补回），
 #   中间 0.3~1.2s 活面板里 twin 板块整个不存在；任何此刻打开/刷新的人看到的就是"数据不显示"。
 #   修法＝全链写 build 副本，四步全绿才 mv（同目录 rename 原子）覆盖活面板，读者永远只看到完整态。
-PANEL_HTML="$MC_ROOT/可视化呈现/panel_live.html"
+PANEL_HTML="$MC_ROOT/系统看板/panel_live.html"
 PANEL_BUILD="$PANEL_HTML.build"
 render_panel() {
   PANEL_TARGET="$PANEL_BUILD" run_py "$PANEL_PY" && \

@@ -84,14 +84,14 @@ def main():
     ap = argparse.ArgumentParser(description="yearring 年度必读全量清单生成器")
     ap.add_argument("--year", type=int, default=datetime.now(TZ_LOCAL).year, help="目标年份，如 2026")
     ap.add_argument("--memory-root", default=DEFAULT_MEMORY_ROOT, help="记忆共享中心根目录（省略时按结构指纹自动探测）")
-    ap.add_argument("--output-dir", default="", help="输出目录（默认 <memory-root>/可视化呈现/yearring_<year>）")
+    ap.add_argument("--output-dir", default="", help="输出目录（默认 <memory-root>/年度报告/yearring_<year>）")
     args = ap.parse_args()
 
     memory_root = resolve_path(args.memory_root, _find_memory_root(Path.home()))
     if not memory_root.is_dir():
         print(f"ERROR: memory-root 不存在：{memory_root}", file=sys.stderr)
         sys.exit(2)
-    out_dir = Path(args.output_dir).expanduser() if args.output_dir else (memory_root / "可视化呈现" / f"yearring_{args.year}")
+    out_dir = Path(args.output_dir).expanduser() if args.output_dir else (memory_root / "年度报告" / f"yearring_{args.year}")
     out_dir.mkdir(parents=True, exist_ok=True)
 
     items = collect(memory_root)

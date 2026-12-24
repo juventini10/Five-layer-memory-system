@@ -35,6 +35,26 @@
 
 <!-- LAST-PUBLISHED: 2.2.43 (GitHub release v2.2.43 · 2026-12-23 · tag v2.2.43 · asset Buluotuo-AllPlatform-V2.2.43.zip（12,441,597 B · sha256 c3158eef9fe8ca0f9e375a6c0203dde52bb86d8bd84390ad5b4e0d2abd3905dd）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
+## [2.2.44] — 2026-12-24
+
+### 修复：WorkBuddy 升级后技能面不落位（主流程接 deploy_skills）
+
+- **病根（WB 2.2.43 升级实测反馈 #1·阻断级）**：WorkBuddy（默认端）主安装流程此前**不调用 `deploy_skills`**——全仓只有两个调用点：`--deploy-skills` 显式分支与「非 WB 端 setup 委派前」（后者在 `platform != "workbuddy"` 分支内）⇒ WB 主命令跑完 rc=0 而 `<MC>/技能配置/` 可**整面为空**。隔离实测 2.2.43：主命令后 0 件落位；升级（upgrade-plan A–E 步，不跑 step6）的 WB 用户因此拿不到新 Skill（yearring 17 件）、新增件（daily-buddy/scripts/container_contract.py）与已有 Skill 当版更新，且 `--verify` 还全绿（看不出来）。反馈归因「安装器对已存在的技能目录走保护策略」不成立：`deploy_skills` 逐件 md5 比对全量落（唯一保护名单 triwich/references/decision-room.md 1 件运行台账），`--deploy-skills` 一跑即整面 369 件齐。
+- **改法**：`install_scripts.py` WorkBuddy 主流程「①a++ 端规则投影」后接 `deploy_skills(MC_PATH, dry=a.dry_run)`（`if _plat_args.platform == "workbuddy"`）——与 `--deploy-skills` 同一腿（逐件 md5 比对／损失清单／覆盖前备份／幂等），⛔不另造判据。
+- **自证（隔离 HOME + 临时 MC 实跑）**：主命令 rc=0 →「④ Skill 面程序化部署：落位 437 件」（发布库树·11 技能：yearring 17 件、container_contract.py 在位）；二跑幂等跳过 432 件；`--dry-run` rc=0；`e2e_install_check.py --platform workbuddy` 15 项全过。
+
+### 修复：--verify 不查 Skill 面（补 _verify_skill_face）
+
+- **病根**：`--verify` 此前只核钩子／规则层／脚本中心——技能面 0 件仍 rc=0 全绿（隔离实测 2.2.43），即反馈 #1「安装回执层面看不出没装上」。
+- **改法**：新增 `_verify_skill_face` ＋ `_end_takes_skills`（按 `capability.skill_symlink` 门控，⛔不判 antigravity／doubaowork／zwork 三端）入 `verify_deployed`：按包内 `references/skills` 动态枚举逐件核 `<MC>/技能配置/<name>/`；缺＝红并打印 `--deploy-skills` 修复入口；齐＝打「✅ Skill 面：N 个技能 M 件在位」。
+- **自证**：隔离删 `yearring/scripts/extract_annual.py` → `--verify` rc=1 报「Skill 面缺失 1 件」＋修复入口；补齐后 rc=0。
+
+### 修复：斜杠形态等价
+
+- **病根（反馈 #3）**：手工回填用全正斜形态（`C:/…/记忆库`），而安装器对 `.md` 等非转义面按 mc 原样填（Windows 的 `os.path.join` 产混用形态 `C:/…\记忆库`）⇒ 同一内容判不等 → 假「本机改动／未登记差异」（yearring 3 件）。
+- **改法**：`deploy_skills` 的 `same` 判等在 md5 不等时再比「两侧字节统一 `/` 后 md5」——只影响判等（同内容异斜杠→skip），⛔不改写盘字节。
+- **自证**：夹具（把一件技能文件的 mc 路径改反斜杠形态）复跑 → 判等同 skip、无 `upgrade-losses.md`、盘上写法未动。
+
 ## [2.2.43] — 2026-12-23
 
 - **已发布（2026-12-23 19:34 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.42 上移为 **2.2.43**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.43` 与 `main` 同步推进至 `6182a73`（切包链第五腿 RECONCILED：成员 1611 件，载体 git 树 ⊇ zip 且 zip 独有件 0，抽样 40 件逐字节一致）；打 annotated tag **v2.2.43**；Release 资产 `Buluotuo-AllPlatform-V2.2.43.zip`（1611 件 · 12,441,597 B · sha256 `c3158eef9fe8ca0f`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.43.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.43/post-release-verify-v2.2.43.json`）；公开入口腿 PASS；ci-matrix run **51319326149**（main · sha `6182a73`）全作业 success（含 `win-full` 真机腿与 8 个端适配 dryrun）。

@@ -1444,6 +1444,16 @@ def deploy_skills(mc, dry=False, only=None):
                             same = False
                     else:
                         same = _md5(pathlib.Path(sp)) == _md5(pathlib.Path(dp))
+                    if not same and body is not None:
+                        # 2026-12-24 反馈#3（WB 2.2.43 升级实测）：斜杠形态等价——手工回填
+                        # 常写全正斜（C:/…/记忆库），安装器对 .md 等非转义面按 mc 原样填
+                        # （Windows 的 os.path.join 产混用形态 C:/…\记忆库）⇒ 同一内容被判
+                        # 「本机改动/未登记差异」并进损失清单。判等前两侧统一正斜，⛔不改写盘字节。
+                        try:
+                            same = (hashlib.md5(body.encode("utf-8").replace(b"\\", b"/")).hexdigest()
+                                    == hashlib.md5(pathlib.Path(dp).read_bytes().replace(b"\\", b"/")).hexdigest())
+                        except Exception:
+                            same = False
                     if same:
                         n_skip += 1
                         continue
@@ -3644,6 +3654,36 @@ def _verify_deployed_forms(mc=None, hooks_root=None, settings_path=None):
     return 0
 
 
+def _end_takes_skills():
+    """本端是否承载 Skill 面落位（capability.skill_symlink 声明；缺省 True＝按承载算）。"""
+    caps = _cap_get("capabilities") or {}
+    v = caps.get("skill_symlink") if isinstance(caps, dict) else None
+    return True if v is None else bool(v)
+
+
+def _verify_skill_face(mc):
+    """Skill 面核验（v2.2.44·2026-12-24·WB 2.2.43 升级实测反馈#1）：包内 references/skills/
+    <name>/（含 SKILL.md 的目录=必装清单·动态枚举·⛔手抄名单）逐件核 <MC>/技能配置/<name>/
+    是否在位。此前 --verify 只核钩子/规则层/脚本中心 ⇒ 技能面整面 0 件仍 rc=0 全绿。
+    返回 (缺失件键列表, 技能数, 总件数)；缺失键形如 "yearring/scripts/extract_annual.py"。"""
+    sk_root = os.path.join(PKG, "references", "skills")
+    if not os.path.isdir(sk_root):
+        return [], 0, 0
+    miss, n_skill, n_file = [], 0, 0
+    for name in sorted(os.listdir(sk_root)):
+        sdir = os.path.join(sk_root, name)
+        if not os.path.isfile(os.path.join(sdir, "SKILL.md")):
+            continue
+        n_skill += 1
+        for cur, _dirs, files in os.walk(sdir):
+            for fn in files:
+                n_file += 1
+                rel = os.path.relpath(os.path.join(cur, fn), sdir).replace(os.sep, "/")
+                if not os.path.isfile(os.path.join(mc, "技能配置", name, rel)):
+                    miss.append("%s/%s" % (name, rel))
+    return miss, n_skill, n_file
+
+
 def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     """已装态核验入口（2026-12-16 端用户反馈根治）：存在性核验（forms）之外，
     加**内容对账红黄分级**——堵「35 个 sidecar 在场仍全绿」假象。
@@ -3653,6 +3693,16 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     _VERIFY_CONTENT_STATE.clear()
     rc = _verify_deployed_forms(mc, hooks_root, settings_path)
     red, yel = [], []
+    # v2.2.44（2026-12-24·WB 2.2.43 反馈#1）：Skill 面核验入 --verify——此前技能面 0 件仍全绿。
+    _sk_miss = []
+    if mc and _end_takes_skills():
+        _sk_miss, _sk_n, _sk_f = _verify_skill_face(mc)
+        if _sk_miss:
+            red.append("Skill 面缺失 %d 件（<MC>/技能配置 未落）: %s%s"
+                       % (len(_sk_miss), ", ".join(_sk_miss[:8]),
+                          " …" if len(_sk_miss) > 8 else ""))
+        else:
+            print("✅ Skill 面：%d 个技能 %d 件在位（<MC>/技能配置）" % (_sk_n, _sk_f))
     for _lab, _k in (("hooks", "hooks"), ("脚本中心", "sc")):
         _st = _VERIFY_CONTENT_STATE.get(_k) or {}
         if _st.get("both"):
@@ -3673,6 +3723,9 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     if not red and not yel:
         print("✅ 内容对账：hooks/脚本中心 无偏离（三态同 · 无 sidecar 残留）")
     if red:
+        if _sk_miss:
+            print("↳ Skill 面修复入口：python3 install_scripts.py --platform %s --deploy-skills <MC>"
+                  % (_PLATFORM_ID or "workbuddy"))
         return 1
     return rc
 
@@ -5408,6 +5461,16 @@ def main():
     for _bs in bootstrap_runtime_state(MC_PATH, a.dry_run):
         print("   %s①a+ 运行落点自举：%s" % (tag, _bs))
     print("   %s①a++ 端规则投影：%s" % (tag, install_end_rules(a.dry_run)))
+
+    # v2.2.44（2026-12-24·WB 2.2.43 升级实测反馈#1 阻断级根治）：WorkBuddy 主流程此前
+    #   ⛔没有 Skill 面部署腿——deploy_skills 只在 `--deploy-skills` 显式分支与非 WB 端
+    #   setup 委派前被调 ⇒ WB 主命令跑完 rc=0 而 <MC>/技能配置 可整面为空（隔离实测 2.2.43：
+    #   0 件落位·--verify 还全绿）⇒ 升级用户的新 Skill（yearring）/新增件
+    #   （daily-buddy/scripts/container_contract.py）落不了地。此处接上同一腿（幂等）。
+    if _plat_args.platform == "workbuddy":
+        _skd, _sks, _skl = deploy_skills(MC_PATH, dry=a.dry_run)
+        print("%s④ Skill 面程序化部署：落位 %d 件 · 幂等跳过 %d 件 · 本机改动待覆盖 %d 件"
+              % (tag, _skd, _sks, _skl))
 
     rd = install_rule_data(MC_PATH, a.dry_run)
     rf = install_rule_files(MC_PATH, a.dry_run)
