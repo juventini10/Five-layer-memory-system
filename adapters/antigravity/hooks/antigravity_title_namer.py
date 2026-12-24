@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""antigravity_title_namer.py v1.2 — Antigravity 端会话标题自动命名适配器
+"""antigravity_title_namer.py v1.3 — Antigravity 端会话标题自动命名适配器
 
 复用公共原语 `session_title_utils.py`（classify / extract_theme / make_title /
 is_hook_title），按 `YYMMDD | 类型 | 主题` 格式在会话首轮（或标题为空时）通过 Antigravity
@@ -12,6 +12,16 @@ v1.1（2026-12-17）：用户标题保护闸门（`already-named-hook` / `resume
 v1.2（2026-12-17）：D 命名腿移出阻塞墙——被适配器 detached 拉起，父进程不等结果，
     故本轮结论落 `_write_result()` 结果台账，由下一轮 PreInvocation 认领回显；
     E 形状判据下沉 stu 唯一真源（本端 ⛔ 自带正则副本）。
+v1.3（2026-12-24·P0 抽签式失效根治）:
+    根因（反馈件 20261224 实锤）：Antigravity 退出不清理 daemon/hub_*.json（残骸
+    110 个），Windows PID 复用频繁（残骸 PID 被微信等复用仍判存活），原
+    `_discover_live_hub` 按文件名字典序首中即返、不探测端口、失败不重试 ⇒
+    真实 hub 端口排在残骸之后时必挂（约 58% 概率），且「昨晚连挂 4 次、今天
+    碰巧好」的假自愈假象全由此而来。
+    修复＝①候选列表化：`_discover_live_hubs()` 按 mtime 倒序返回全部存活候选；
+    ②命名主流程候选遍历：连接级失败（OSError 族·URLError⊂OSError）自动换下一
+    候选；③env 候选优先但失败仍回退候选列表（原实现 env 直通短路发现腿，env
+    过期即全挂）；④hub 目录 env 可覆盖（测试隔离·同 TITLE_STATE/RESULT_DIR 惯例）。
 """
 
 # Win console & stdin UTF-8 guard (V9 · 跨平台对等)
@@ -117,10 +127,22 @@ def _is_pid_alive(pid: int) -> bool:
         return False
 
 
-def _discover_live_hub() -> tuple[str, str]:
-    """扫描 daemon/hub_*.json，返回首个存活 pid 对应的 (localhost:httpPort, csrfToken)。"""
-    pattern = os.path.expanduser("~/.gemini/antigravity/daemon/hub_*.json")
-    for path in sorted(glob.glob(pattern)):
+def _discover_live_hubs() -> list[tuple[str, str]]:
+    """v1.3（P0）：扫描 daemon/hub_*.json，返回全部存活候选 [(addr, csrf), …]。
+
+    按 mtime 倒序（最新启动的 hub 排最前）；调用方遇连接级失败逐个回退。
+    ⛔ 不在此处做端口连通性探测（ discoveries 每次只该做零网络 IO 的静态筛），
+    探测/重试由 maybe_name_conversation 的调用循环负责。
+    """
+    hub_dir = os.environ.get("ANTIGRAVITY_HUB_DIR") or os.path.expanduser(
+        "~/.gemini/antigravity/daemon")
+    paths = glob.glob(os.path.join(glob.escape(hub_dir), "hub_*.json"))
+    try:
+        paths.sort(key=os.path.getmtime, reverse=True)
+    except OSError:
+        paths.sort()  # mtime 不可得（竞态窗内被删）→ 退回字典序，宁保守不崩
+    out: list[tuple[str, str]] = []
+    for path in paths:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
@@ -128,10 +150,10 @@ def _discover_live_hub() -> tuple[str, str]:
             http_port = data.get("httpPort")
             csrf = str(data.get("csrfToken") or "")
             if http_port and csrf and _is_pid_alive(int(pid)):
-                return f"localhost:{http_port}", csrf
+                out.append((f"localhost:{http_port}", csrf))
         except Exception:
             continue
-    return "", ""
+    return out
 
 
 def _is_hook_title(title: str) -> bool:
@@ -180,35 +202,49 @@ def maybe_name_conversation(
         return False, "already-named"
 
     title = stu.make_title(prompt, int(time.time() * 1000))
-    if (not ls_addr or not csrf) and discover_hub:
-        ls_addr, csrf = _discover_live_hub()
-    if not ls_addr or not csrf:
+    # v1.3（P0）：候选遍历取代首中即返。env 候选优先（宿主注入最可信），
+    # 但失败仍回退发现候选——原实现 env 直通短路发现腿，env 过期即全挂。
+    candidates: list[tuple[str, str]] = []
+    if ls_addr and csrf:
+        candidates.append((ls_addr, csrf))
+    if discover_hub:
+        for cand in _discover_live_hubs():
+            if cand not in candidates:
+                candidates.append(cand)
+    if not candidates:
         return False, "no-ls-env"
 
-    try:
-        conv = _ls_post(ls_addr, csrf, "GetConversation", {"conversationId": conv_id})
-        existing = ((conv.get("annotations") or {}).get("title") or "").strip()
-        summary = ((conv.get("state") or {}).get("summary") or "").strip()
-        if existing and _is_hook_title(existing):
-            state[conv_id] = existing
-            _save_state(state_path, state)
-            return False, "already-named-hook"
-        if existing and _is_resumed(summary, prompt):
-            state[conv_id] = existing
-            _save_state(state_path, state)
-            return False, "resumed-skip"
+    last_exc: Exception | None = None
+    for cand_addr, cand_csrf in candidates:
+        try:
+            conv = _ls_post(cand_addr, cand_csrf, "GetConversation", {"conversationId": conv_id})
+            existing = ((conv.get("annotations") or {}).get("title") or "").strip()
+            summary = ((conv.get("state") or {}).get("summary") or "").strip()
+            if existing and _is_hook_title(existing):
+                state[conv_id] = existing
+                _save_state(state_path, state)
+                return False, "already-named-hook"
+            if existing and _is_resumed(summary, prompt):
+                state[conv_id] = existing
+                _save_state(state_path, state)
+                return False, "resumed-skip"
 
-        _ls_post(
-            ls_addr,
-            csrf,
-            "UpdateConversation",
-            {"conversationId": conv_id, "annotations": {"title": title}},
-        )
-        state[conv_id] = title
-        _save_state(state_path, state)
-        return True, "named"
-    except Exception as exc:
-        return False, f"ls-err:{type(exc).__name__}"
+            _ls_post(
+                cand_addr,
+                cand_csrf,
+                "UpdateConversation",
+                {"conversationId": conv_id, "annotations": {"title": title}},
+            )
+            state[conv_id] = title
+            _save_state(state_path, state)
+            return True, "named"
+        except Exception as exc:
+            # 连接级失败（URLError/拒连/超时，URLError⊂OSError）或撞上残骸端口上
+            # 的非协议服务（残骸 PID 被他进程复用·反馈件实测微信进程撞车）→ 换
+            # 下一候选；全候选尽 → 带最后异常类型落账（v1.2 语义不变）。
+            last_exc = exc
+            continue
+    return False, f"ls-err:{type(last_exc).__name__}"
 
 
 def _selftest() -> int:
@@ -298,9 +334,52 @@ def _selftest() -> int:
                 assert sorted(os.listdir(rd)) == ["conv-8.json"], os.listdir(rd)
             finally:
                 os.environ.pop("ANTIGRAVITY_TITLE_RESULT_DIR", None)
+            # 第 9 例（v1.3·P0）：残骸 hub 排最前（最新 mtime·PID 存活但端口死）→
+            #   发现腿不再首中即返，重试落到真 hub ⇒ named（抽签式失效根治闭环）
+            hub_dir = os.path.join(td, "daemon")
+            os.makedirs(hub_dir, exist_ok=True)
+            hub_dead = os.path.join(hub_dir, "hub_65500.json")
+            hub_real = os.path.join(hub_dir, "hub_49837.json")
+            with open(hub_dead, "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "httpPort": 1, "csrfToken": "tok-dead"}, f)
+            with open(hub_real, "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "httpPort": srv.server_port, "csrfToken": "tok"}, f)
+            os.utime(hub_dead, (time.time() + 10, time.time() + 10))  # 残骸=最新 → 排最前
+            os.utime(hub_real, (time.time() - 10, time.time() - 10))
+            seen["title"] = ""
+            seen["summary"] = ""
+            os.environ["ANTIGRAVITY_HUB_DIR"] = hub_dir
+            try:
+                # 先钉死排序腿：mtime 倒序 ⇒ 死残骸（最新）排最前＝旧字典序必挂的抽签位
+                hubs9 = _discover_live_hubs()
+                assert hubs9[0][0].endswith(":1") and len(hubs9) == 2, hubs9
+                ok9, reason9 = maybe_name_conversation(
+                    "conv-9", "抽签失效复现场景", state_path=sp, discover_hub=True
+                )
+                assert ok9 and reason9 == "named" and _is_hook_title(seen["title"]), (ok9, reason9, seen)
+                # 第 10 例（v1.3·P0）：env 指向死端口 → 候选回退仍能命名
+                #   （原实现 env 直通短路发现腿 ⇒ env 过期即全挂）
+                seen["title"] = ""  # 重置夹具：否则第 9 例产物会触发 already-named-hook 拦截
+                ok10, reason10 = maybe_name_conversation(
+                    "conv-10", "env过期回退场景",
+                    ls_addr="127.0.0.1:1", csrf="tok-env", state_path=sp, discover_hub=True
+                )
+                assert ok10 and reason10 == "named" and _is_hook_title(seen["title"]), (ok10, reason10, seen)
+                # 第 11 例：全候选尽 → 带最后异常类型落账（不吞异常不假绿）
+                hub_only_dead = os.path.join(td, "daemon-dead-only")
+                os.makedirs(hub_only_dead, exist_ok=True)
+                with open(os.path.join(hub_only_dead, "hub_1.json"), "w", encoding="utf-8") as f:
+                    json.dump({"pid": os.getpid(), "httpPort": 1, "csrfToken": "tok-dead"}, f)
+                os.environ["ANTIGRAVITY_HUB_DIR"] = hub_only_dead
+                ok11, reason11 = maybe_name_conversation(
+                    "conv-11", "全残骸场景", state_path=sp, discover_hub=True
+                )
+                assert not ok11 and reason11.startswith("ls-err:"), (ok11, reason11)
+            finally:
+                os.environ.pop("ANTIGRAVITY_HUB_DIR", None)
     finally:
         srv.shutdown()
-    print("antigravity_title_namer selftest OK (8/8)")
+    print("antigravity_title_namer selftest OK (11/11)")
     return 0
 
 
