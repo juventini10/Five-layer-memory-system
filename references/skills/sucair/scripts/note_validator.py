@@ -876,8 +876,8 @@ def verify_index(pool_root, index_path=None):
         if not os.path.isfile(link_path):
             issues.append(f"[{title}] master 行精华链接失效（{link}）")
         dirname = os.path.basename(os.path.dirname(link))
-        if stype != 'book' or dirname == '文章卡片' or not dirname:
-            # 非书行（article/paper/thread）与文章卡片行：仅做链接存在性校验（上方），
+        if stype != 'book' or dirname in ('文章卡片', '精选文章') or not dirname:
+            # 非书行（article/paper/thread）与文章目录行（旧 文章卡片 + 新 精选文章）：仅做链接存在性校验（上方），
             # ⛔不套书行"目录卡片数"核对——多文共居一夹（如毛选）会假阳性（2026-09-01 清零批#14）
             continue
         d = os.path.join(pool_root, dirname)

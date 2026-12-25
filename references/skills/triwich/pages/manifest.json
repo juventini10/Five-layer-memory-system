@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-11-17 13:01:21",
+  "generated_at": "2026-12-25 10:39:14",
   "algorithm": "sha256(body-after-frontmatter)[:8] (真源=make_manifest.py)",
   "pages": [
     {
       "path": "pages/p-mechanism.md",
-      "fingerprint": "70dc2fb0",
-      "bytes": 20239
+      "fingerprint": "7e4a3b3c",
+      "bytes": 26601
     },
     {
       "path": "pages/p0-step0.md",

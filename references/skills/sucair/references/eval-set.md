@@ -45,9 +45,9 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | R7 | 文章卡写前去重门 | Step 2.0 三选一决策（ADD/MERGE/SKIP）+ CONFLICT 独立立场决策：候选空→全ADD；同概念新论据→MERGE（原卡追加来源+source_count+1）；无新信息→SKIP且计入完成确认（⛔静默SKIP=失败）；立场对立→CONFLICT（unverified+related指针·独立非去重第4态）且计入完成确认（2026-09-01 对齐） |
 | R8 | G4 实体归一 | 「Agent 记忆/Agent记忆/agent memory」召回同一候选集 |
 | R9 | 短文分档 | 3000字短文 → article-short：卡片数/精华由三明智涌现·不出题（⛔硬拆10张=注水=失败） |
-| R10 | 文章卡落点 | 写入 `05-知识池/文章卡片/` 平铺（⛔建源文件夹=失败）；validator 机检零违规 |
+| R10 | 文章卡落点 | 写入 `05-知识池/精选文章/` 平铺（⛔建源文件夹=失败；旧 `文章卡片/` 保持屏蔽）；validator 机检零违规 |
 | R11 | C1穷举+C3自检 | 知识包完成→C1 源卡片穷举清单非空且每条有原文依据；C3 三问全过（数量由三明智涌现/无概念缺口/100%原文）才进 Step3；数量无硬上限，凭 C3 验证质量而非数字 |
-| R12 | C1清单落盘熔断（v4.6.0） | Step2.0 启动前 Read `{书名}-C1穷举清单.md`；文件不存在或为空 → 回 Step2 前置补落盘（⛔跳过清单直接写卡=失败）；文章流落盘 `文章卡片/{源标题}-C1穷举清单.md` |
+| R12 | C1清单落盘熔断（v4.6.0） | Step2.0 启动前 Read `{书名}-C1穷举清单.md`；文件不存在或为空 → 回 Step2 前置补落盘（⛔跳过清单直接写卡=失败）；文章流落盘 `精选文章/{源标题}-C1穷举清单.md` |
 | R13 | 正文600字定值拦截（v4.6.0） | validate_card_full 对 650 字卡拦截、700 字卡拦截、600 字边界放行（负例实测 2026-08-17/2026-09-01 复验；口径注：计数自 `**原文依据**` 标签起算、标签自身≈9字计入=保守向，纯正文600字可能触发）；写超长卡=物理拒绝写入 |
 | R14 | 强制builder序列化+硬YAML闸（v4.6.1/2026-09-01幂等加固） | 手写裸 `related: [[A]] [[B]]` → _yaml_hardcheck 报"YAML 非法"；build_card_frontmatter(related=[...]) 输出合法 `related: "[[A]] [[B]]"`；MERGE 回写（parse→dump）幂等保持引号字符串不裸化；build→dump→parse 往返 fm==fm2 为 True |
 | R15 | 题库落盘+quizbank校验（v4.7.0） | 题库必落盘 `{书名}-题库.md`（type:quiz-bank）；question_count 与正文 ## Q 段数不一致 → validate_quizbank 报违规；间隔参数初值 interval=0/ease=2.5/due=创建日/lapses=0/reps=0 |

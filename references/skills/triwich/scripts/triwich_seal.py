@@ -1,7 +1,57 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-三明智结论块封口（triwich_seal v1.6.4）—— 阶段3 物理锁层 + 决策卡回访挂载
+三明智结论块封口（triwich_seal v1.6.9）—— 阶段3 物理锁层 + 决策卡回访挂载
+
+v1.6.9（2026-12-25·Qoder Desktop·皮叔令「✓」=给 `滞留处置：` 补机械读取腿）：**规则有文本无消费者＝没规则**。
+  v1.6.6 立的义务「读到红行那一轮须三选一出口，仍不动则在键文件写 `滞留处置：不动，理由…`」落地至今
+  **零脚本读那一行**（当场自查：`grep -rn "滞留处置" scripts/` 无命中）——红行每轮显形、每轮被人眼跳过一次，
+  正是 #C0145「告警没人接」+#C091「无人消费的记录是死数据」的现形。本批改：`record` 封口前算一次当前红级卡
+  （复用筛查腿同一把尺：`_pending_items`/`_stall_flags` 抽取，⛔在封口处再写一遍判据），红行没在键文件被逐张
+  点名即 `STALL-DISPOSITION:FAIL` 拒绝封口并给三态出口补法；无红行 `STALL-DISPOSITION:OK red=0`。
+  机器行**成功也打印**（⛔只在失败时出声＝又一沉默尺）。边界：本腿只判"点没点名"，⛔评价理由文本质量
+  （理由真假靠人审+抽检，脚本装评价=造第二裁判）；⛔不动 `no-op` 到期默认（v1.4.2 安全阀），
+  升的是追账强度不是代裁权限。夹具 `tests/test_triwich_stall_disposition.py` 6 例（含"理由写了但没点名"必红）。
+
+v1.6.8（2026-12-25·Qoder Desktop·皮叔令「按三明治推荐推进」=消费面读数一致性刀）：**一个语义四套尺**。
+  v1.6.7 只松了筛查腿自己那一支，实测同一份 decision-room（267 张卡头）在队集合仍分叉：
+  `triwich_m3_count`/`triwich_improve_gen` 用 `状态:([^·\n]+)` 在**中点处截断**，把 FU-126「已落地·待回访验证」
+  读成「已落地」→ 判 14；`triwich_metrics` 用整行＋**子串**判作废，把 FU-256「待回访（…原批量作废误杀）」
+  当成作废 → 有效登记少 1、作废多 1（该误伤正是 12-24 我写复活注记时埋的，本轮自曝）。
+  根治＝判据只住一处：新增 `scripts/fu_status.py`（整行捕获＋前缀排除），四个消费面一律 import；
+  一致性腿进 `scripts/run.sh`（结构腿禁 `状态:(` 自定义正则、现网腿要求四方在队集合相等），分叉即红。
+
+v1.6.7（2026-12-24·Qoder Desktop·皮叔令「怎么做是最优解，就去执行」=170 张作废卡抽验）：**状态行写注解＝卡片从筛查里消失**。
+  病名=整段相等判定吞注解卡：`followup_list` 用 `状态:(\\S+) == "待回访"` 判在队，人写的任何注解（`已落地·待回访验证`、
+  `待回访（抽验复活）`）都不等于该串 → 无声掉队、无告警。实证两例：FU-126（2026-10-06 登记·四件套全空·从未进过任何一轮
+  筛查，也在 12-24 的 183 计数之外）、FU-256（抽验复活当场自逮）。同族消费面（`triwich_metrics/m3_count/improve_gen`）
+  本就按「含关键词」判定，筛查腿是全族最严的一支——严到把要管的东西筛没了。修法：pending = 含「待回访」且非
+  作废/已回访前缀；夹具 S9 + 变异体「回到整段相等」各补一条。
+  ⚠️本段「同族已按含关键词判定」不完整（v1.6.8 实测纠正）：同族虽用子串，却在 `·` 处截断 token，
+  FU-126 在 `m3_count`/`improve_gen` 两面当时仍不可见——只修一支＝把分叉从「相等 vs 子串」换成「截断 vs 整行」。
+
+v1.6.6（2026-12-24·Qoder Desktop·皮叔令「那就写」=出队腿升规则层）：**显形之后必须有人对它负责**。
+  病名=显形≠消费：v1.6.5 把 32.8KB 压成 2.6KB 桶表后，队列确实能被读完了，但「读完」依然不产生处置义务——
+  实证：12-24 的 183→13 是靠你临时授权一次性批量裁决，`invoke_legs` 仍为 0（无任何自动腿），同型堆积三个月会长回来。
+  规则层只加**追账**，不加**代裁**：⛔把价值动作写进到期默认违反 v1.4.2 安全阀（no-op 仍是唯一默认分支）。
+  修法：超期卡按「跑过筛查的日期」计连击（`_stall_days`，真源=既有 followup_ledger.log·⛔另建第二本账·⛔回写卡面），
+  同一张卡连续 ≥STALL_RED_DAYS(3) 个筛查日在场零处置 ⇒ 判「显形已失效」，出 `🔴滞留升级` 行 + 机器段
+  `FOLLOWUP-STALL:RED|OK max_days=… overdue=… red=…`（供 Step0 前置筛查的消费者与守卫解析）；桶行同步带
+  `｜最久滞留 Nd`，逐条档带 `⏳滞留Nd`（阈值以下同样显形，⛔让小积压继续静默腐烂）。三态出口固定：
+  resolve 销账 / 改到期日顺延 / 头行作废（先例 FU-10）；本轮仍不动则须在本轮键文件写明不动的理由。
+  夹具：tests/test_triwich_followup_buckets.py S1-S8（首轮不假红/连击必红/断击归 1/同日不膨胀/无活动日不断击/
+  未到期不追/逐条档同显/留痕口径不变），变异体三条（连击恒 1、阈值虚宽 30、升级行只在桶档）各造 ≥1 红。
+
+v1.6.5（2026-12-24·Qoder Desktop·皮叔令「按第一性原理的最优解去做」）：**显形物自己变成了噪音**。
+  病名=出队侧唯一信号不可读：`followup` 前置筛查把 183 条待回访逐条铺开＝单轮 32,817 字节（实测），
+  其中 170 条已超期；48 天 0 销账（末次 2026-11-06）——不是没显形，是显形到没人能读，等价于没显形。
+  取证纠正了上一轮的处方：`no-op` 当「到期默认」**不是黑洞**，是 v1.4.2 明文的安全阀（⛔默认分支只允许
+  no-op，禁承载发版/晋升/回滚/写规则＝价值层不自动裁决）。所以病在呈现层，不在立单层——⛔不改登记门禁。
+  修法（只换形态、不删信息、不回写卡面）：超期项 >OVERDUE_DETAIL_MAX(4，口径同 core-soul 待你块
+  「每轮开口项 ≤4 条」) 时出「批量裁决桶」——按到期月分桶＋序号折叠＋按端归一计数（`Qoder CN`/`qodercn`
+  同端两写法规并，实测 41+30 不并则按端派单漏掉一半）；未到期/黑洞/少量超期仍逐条；`--full` 回到 v1.6.4
+  全量形态。留痕 `_ledger_append` 的 seqs 口径一字未动（⛔不缩窄 mechanism 锚的覆盖面）。
+  负例夹具：tests/test_triwich_followup_buckets.py（桶档必现/阈值下必逐条/--full 必回全量/留痕口径不变）。
 
 v1.6.4（2026-11-17·Qoder Desktop·你对「audit-ledger 接进哪条自动链」批「符合愿景最优解处理」）：**读数有了消费方**。
   病名=有闸无监控（LRN-202610-02 睡眠闸上线因路径写错空转 21 天的同款病）：v1.6.3 的 `audit-ledger` 能复算读数，
@@ -173,6 +223,14 @@ import json
 import re
 import hashlib
 from datetime import datetime, timedelta
+
+# v1.6.8（2026-12-25·消费面读数一致性刀）：卡头「状态」解析改指唯一真源 fu_status.py。
+# 本件 v1.6.7 只修了自己这一支（筛查腿），实测同族另两面仍各写各的尺：`triwich_m3_count`／
+# `triwich_improve_gen` 用 `状态:([^·\n]+)` 在中点处截断 → FU-126「已落地·待回访验证」读成「已落地」，
+# 三者对同一份台账的在队集合分叉。判据外置＝⛔再在此处写第二条状态正则。
+sys.dont_write_bytecode = True  # 直跑本件会现生 scripts/__pycache__/*.pyc（杂物闸判「随包分发的编译缓存」＝仪器自污染）；run.sh 的 export 只覆盖经 run.sh 的那条路
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fu_status import FU_HEAD_RX, is_pending, is_resolved  # noqa: E402
 
 SEAL_SALT = "triwich-seal-v1"
 _SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 2026-10-23 P10：自我定位改 __file__ 推导
@@ -396,6 +454,13 @@ def record(tool=None, text_file=None, key_file=None):
     seal = compute_seal(sess, text)
     if seal is None:
         return 0, "无三明智完成签名（合规放行，不记录）", False, None
+    # v1.6.9 读取腿（皮叔令「✓」）：v1.6.6 的 `滞留处置：` 义务至今零消费者——红行每轮显形却没人读，
+    # 正是 #C0145「告警没人接≠机制没抓到」与 #C091「无人消费的记录是死数据」的现形。缺出口即拒封。
+    red_now, room_state = stall_red_now()
+    d_ok, d_line, d_hint = stall_disposition(key_file, red_now, room_state)
+    print(d_line)  # 机器行成功也出声：run.sh/守卫与接手方都要能解析，⛔只在失败时打印=又一沉默尺
+    if not d_ok:
+        return 1, d_hint, False, None
     if not _acquire_path_lock(LOG_PATH + ".lock"):  # v4.4.10·R2根治：读链→算prev→append 临界区（24并发分叉实测复现——v4.4.9只锁了DR锁没锁链=修面不修链第五实例·本Loop自逮）
         return 1, (f"seal.log 锁获取超时——本次封口拒绝，请重试（Fail-Closed·防链分叉）"
                    f"；若锁残留且目录非空(持锁者崩溃于写入前)人工恢复：rm -rf '{LOG_PATH}.lock'（v4.4.12·R4-TW-05）"), False, None
@@ -823,7 +888,7 @@ def verify(tool=None, text_file=None):
 # → 对探测到的**他端老会话**真写了一条封口（幻影链尾）。未知 flag 必须显式拒绝，⛔不猜测。
 KNOWN_FLAGS = {"tool", "text-file", "followup", "predict", "falsify", "deadline",
                "default", "window", "depth", "bias", "actual", "cause", "fix", "mechanism",
-               "key-file", "tolerance"}
+               "key-file", "tolerance", "full"}
 
 
 def parse_kv(args):
@@ -1084,50 +1149,249 @@ def _mechanism_anchored(seq):
                    % (seq, min_age, fresh))
 
 
-def followup_list():
-    """待回访前置筛查：列出全部 状态:待回访 条目（Step0 键铸造后跑·命中即先回访再分析）。
-    无待回访也 exit 0（筛查本身不阻塞，命中后的处置由步序约束）。"""
+OVERDUE_DETAIL_MAX = 4  # 超期项逐条显形的上限——口径同 core-soul 待你块「每轮开口项 ≤4 条」：
+# 超过 4 条时逐条列＝没列（实测 183 条全量逐条＝32.8KB/轮，48 天 0 处置），改出「批量裁决桶」行。
+STALL_RED_DAYS = 3      # 同一张超期卡连续出现在 ≥3 个「跑过筛查的自然日」而零处置 ⇒ 判「显形已失效」升红。
+# 单位取「有留痕的不同自然日」而非日历日/轮次：日历日会让周末无跑轮时虚高，轮次会让同一天双跑（dry-run+实跑）
+# 把连击吹起来。一天最多算一次处置机会=48 天 0 销账那种堆积在第 3 个有活动的日子就必红。
+END_TOP_N = 6           # 按端行只列前 6 类：实测 170 条超期散在 20 种会话形态上（含 12 类各 1 条的长尾），
+                        # 全列等于把噪音从「逐条」搬到「按端」——长尾折成一条计数，明细走 --full。
+
+
+def _stall_days(seq, rows, today):
+    """这张卡已连续在多少个「跑过筛查的日期」里在场而没被处置（含本轮·算到 STALL_RED_DAYS 即止）。
+    真源=既有 `followup_ledger.log` 留痕（⛔为滞留另建第二本账）：每行 seqs=当轮全部待回访。
+    先按天折叠再走连击——同一天多行（dry-run+实跑）只算一次处置机会；某天完全没跑轮则跳过不算断
+    （无活动日≠错过处置）；某天跑了但没这张卡 ⇒ 当时已被销账/作废 ⇒ 连击断
+    （⛔不断的话，一张 48 天没人动的卡反而永远算不出滞留）。"""
+    by_day = {}
+    for ts, seqs in rows:
+        d = str(ts)[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d) or d > today:
+            continue  # 坏行/未来行不污染计数
+        by_day[d] = by_day.get(d, False) or (seq in seqs)
+    n = 1  # 本轮：调用方只喂当前在场的超期卡，今天必然算一次处置机会
+    for d in sorted(by_day, reverse=True):
+        if d >= today:
+            continue
+        if not by_day[d]:
+            break
+        n += 1
+        if n >= STALL_RED_DAYS:
+            break
+    return n
+
+
+def _norm_end(raw):
+    """端名形态归一：只用于显示层分桶键，⛔不回写卡面（卡面文本是六端共写的历史账）。
+    构造事实：record --text-file 路径的会话键 = `端名:文本sha1前12`（:391）⇒ 首段即端名；
+    旧形态无冒号（尾部直接跟哈希）与探测回退形态（`agent%3A…%3A….json`，未定向）各自折叠/归未标端。
+    实测同一端两种写法（`Qoder CN` 41 / `qodercn` 30、`workbuddy` 12 / `WorkBuddy` 11），
+    不归一则任何「按端派单/按端统计」漏掉近一半 CN 项。"""
+    s = (raw or "").replace("%3A", ":").replace("%3a", ":")
+    if ":" in s and s.split(":", 1)[0].strip().lower() in ("", "agent"):
+        return "未标端"          # 探测回退形态=会话 id 不是端名，不许冒充一个端
+    s = s.split(":", 1)[0]
+    s = re.sub(r"[0-9a-f]{12,}.*$", "", s)  # 无冒号旧形态：折叠尾部哈希尾巴
+    return re.sub(r"[^a-z0-9]", "", s.lower()) or "未标端"
+
+
+def _seq_ranges(seqs):
+    """序号折叠：['1','2','3','7'] → '1-3,7'。桶的抓手是序号不是任务文本（批量裁决按号点名）。"""
+    ns = sorted({int(s) for s in seqs if str(s).isdigit()})
+    out, i = [], 0
+    while i < len(ns):
+        j = i
+        while j + 1 < len(ns) and ns[j + 1] == ns[j] + 1:
+            j += 1
+        out.append(str(ns[i]) if i == j else "%d-%d" % (ns[i], ns[j]))
+        i = j + 1
+    return ",".join(out)
+
+
+def _followup_marks(it, today):
+    """单卡显形标记（v1.5.1 三态 + v1.4.1 弱判据族）——返回 (超期?, 标记串)。
+    ⛔筛查只显形，不替立单端代写判据（判据属立单者的判断，代写=制造第二本账）。"""
+    weak = ""
+    if not it["falsify"]:
+        weak += " ⚠️无判假式(回访无法计分·请立单端自补·v1.4.1 起 record 已硬拒此类)"
+    elif it["falsify"].startswith("（缺"):
+        weak += " ⚠️弱判据"
+    md = re.match(r"^(\d{4}-\d{2}-\d{2})", it["deadline"].strip())
+    overdue = bool(md and md.group(1) < today)
+    if overdue:
+        weak += " 🔴超期未裁(到期%s)" % md.group(1)
+    elif not it["default"] or it["default"].startswith("（无"):
+        # 存量卡根本没有"- 到期默认："行（解析成空串）时同样必须显形——
+        # 只认新格式占位符＝老卡永远静默绿，正是本机制要根治的那个洞（2026-09-18 自查抓到）
+        weak += " ⚪无到期默认(黑洞候选)"
+    return overdue, weak
+
+
+def _pending_items():
+    """读 decision-room 全部「在队」卡的字段（纯读·⛔不留痕——留痕是 followup 筛查腿的动作）。
+    判定本体一律在 fu_status（唯一住所），本函数只搬运不判定（v1.6.9 抽取：封口核验腿与筛查腿
+    必须共用同一把尺，否则又长成"一个语义两套读"——FU-126 隐身 79 天就是这么来的）。"""
     if not os.path.exists(DECISION_ROOM_PATH):
-        return 0, "decision-room.md 不存在——无待回访（台账未建）"
+        return []
     items, cur = [], None
     with open(DECISION_ROOM_PATH, encoding="utf-8") as fh:
         for ln in fh:
             s = ln.strip()
-            m = re.match(r"^## FU-(\d+) · 状态:(\S+)", s)
+            m = FU_HEAD_RX.match(s)
             if m:
-                cur = {"seq": m.group(1), "pending": m.group(2) == "待回访",
+                # v1.6.7 状态判定放宽：按「含待回访」而非整段相等——实证两类卡被精确相等静默吞掉：
+                # FU-126「已落地·待回访验证」（2026-10-06 登记，四件套至今未回填，从未进过任何一轮筛查）、
+                # FU-256「待回访（2026-12-24 抽验复活）」（人写的注解=卡片从队列消失，且无任何告警）。
+                # v1.6.8 判据本体迁至 fu_status.is_pending（作废/已回访按前缀排除，整行不截断）。
+                cur = {"seq": m.group(1),
+                       "pending": is_pending(m.group(2)),
                        "task": "", "predict": "", "window": "", "falsify": "",
-                       "deadline": "", "default": ""}
+                       "deadline": "", "default": "", "reg": ""}
                 if cur["pending"]:
                     items.append(cur)
             elif cur and cur["pending"]:
                 for pre, key in (("- 任务：", "task"), ("- 预测：", "predict"),
                                  ("- 回访窗口：", "window"), ("- 判假方式：", "falsify"),
-                                 ("- 到期日：", "deadline"), ("- 到期默认：", "default")):
+                                 ("- 到期日：", "deadline"), ("- 到期默认：", "default"),
+                                 ("- 登记：", "reg")):
                     if s.startswith(pre):
                         cur[key] = s[len(pre):].strip()
+    return items
+
+
+def _stall_flags(overdue, today):
+    """给超期卡打「连续在场零处置」计数并划出红级，返回红卡列表（真源=followup_ledger.log 留痕）。"""
+    rows = _ledger_rows()
+    for it in overdue:
+        it["stall"] = _stall_days(it["seq"], rows, today)
+    return [it for it in overdue if it["stall"] >= STALL_RED_DAYS]
+
+
+def stall_red_now():
+    """封口核验用的当前红级卡（只读）。⛔顺手 `_ledger_append` 留痕——那会把「验了一次」冒充
+    「今天筛过一轮」，直接污染滞留计数（连击判据的前提是留痕=处置机会在场）。
+    返回 (红卡列表, 台账态)：台账态 ∈ {"ok","room-missing","room-unreadable"}——
+    ⛔把「卡面不可达」混进「红=0」（#C440 边界态出独立状态名，判据同 `fu_status.read_pending`：
+    不可达≠0 条；静默当 0 就是 FU-126 那类"某一面看不见"的复读）。"""
+    if not os.path.exists(DECISION_ROOM_PATH):
+        return [], "room-missing"
+    try:
+        items = _pending_items()
+    except OSError:
+        return [], "room-unreadable"
+    if not items:
+        return [], "ok"
+    today = datetime.now().strftime("%Y-%m-%d")
+    for it in items:
+        it["overdue"], it["weak"] = _followup_marks(it, today)
+    return _stall_flags([it for it in items if it["overdue"]], today), "ok"
+
+
+# v1.6.9 读取腿：键文件红行出口行（格式真源=pages/p-mechanism.md 回访锁段·⛔在别处另写一份判据）
+DISPOSE_RX = re.compile(r"滞留处置\s*[:：]\s*([^\n]*)")
+FU_SEQ_RX = re.compile(r"FU-(\d+)")
+
+
+def stall_disposition(key_file, red, state="ok"):
+    """红行必须有出口——v1.6.6 规则只写在文本里，2026-12-25 实测零消费者（皮叔令「✓」补这条腿）。
+    只判「键文件有没有逐张点名」，⛔评价理由文本质量（那是人审面，脚本装评价=第二次本账）。
+    卡面不可达 → SKIP（⛔冒充 red=0，也⛔把环境缺失做成封口死锁——拒封只针对"有红卡却没出口"）。
+    返回 (ok, 机器行, 补法说明)。"""
+    if state != "ok":
+        return True, "STALL-DISPOSITION:SKIP %s（判定面缺失·⛔读作 red=0/已验证）" % state, ""
+    if not red:
+        return True, "STALL-DISPOSITION:OK red=0", ""
+    ids = {it["seq"] for it in red}
+    if not key_file:
+        return False, "STALL-DISPOSITION:FAIL red=%d 无键文件可核" % len(ids), (
+            "有 %d 张红级滞留卡，但本次封口没带 --key-file——红行出口无法核验，"
+            "拒绝封口（Fail-Closed·带上本轮键文件重跑）" % len(ids))
+    path = os.path.expanduser(key_file)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except Exception as e:
+        return False, "STALL-DISPOSITION:FAIL red=%d 键文件不可读" % len(ids), (
+            "键文件 %s 读不到（%s）——红行出口无法核验，拒绝封口（Fail-Closed）" % (path, e))
+    stated = set()
+    for seg in DISPOSE_RX.findall(text):
+        stated |= set(FU_SEQ_RX.findall(seg))
+    missing = sorted(ids - stated, key=int)
+    if missing:
+        named = "、".join("FU-" + m for m in missing)
+        return False, "STALL-DISPOSITION:FAIL red=%d 未点名=%s" % (len(ids), named), (
+            "本轮有 %d 张红级滞留卡（连续 ≥%d 个筛查日在场零处置），键文件 `滞留处置：` 行未点名 %s。\n"
+            "       三态出口任一：① `triwich_seal.py resolve <seq>` 销账 ② 改卡面到期日顺延 ③ 头行作废（先例 FU-10）；\n"
+            "       本轮确要不动 → 在键文件写一行：`滞留处置：%s 不动，理由：<一句话>`"
+            "（理由质量归人审，本腿只判点名）" % (len(ids), STALL_RED_DAYS, named, named))
+    return True, "STALL-DISPOSITION:OK red=%d 已点名" % len(ids), ""
+
+
+def followup_list(full=False):
+    """待回访前置筛查：列出全部状态含「待回访」的条目（Step0 键铸造后跑·命中即先回访再分析）。
+    无待回访也 exit 0（筛查本身不阻塞，命中后的处置由步序约束）。
+    v1.6.5 显形分档：超期项 >OVERDUE_DETAIL_MAX 条时出「批量裁决桶」（按月×序号段＋按端归一计数），
+    其余（未到期/黑洞/少量超期）仍逐条；--full 回到 v1.6.4 全量逐条形态（⛔不删信息只换形态）。
+    v1.6.6 滞留连击：超期项带「连续几个筛查日在场零处置」计数，≥STALL_RED_DAYS 升红并给三态出口；
+    两种档位都出 FOLLOWUP-STALL 机器段（滞留显形⛔只挂桶档）。"""
+    if not os.path.exists(DECISION_ROOM_PATH):
+        return 0, "decision-room.md 不存在——无待回访（台账未建）"
+    items = _pending_items()
     if not items:
         _ledger_append([], 0)  # 空结果同样留痕=「这次确实查过」的证据
         return 0, "无待回访条目（0 条）"
-    parts = [f"{len(items)} 条待回访"]
+    today = datetime.now().strftime("%Y-%m-%d")
     for it in items:
-        weak = ""
-        if not it["falsify"]:
-            # 存量卡在 v1.4.1「--falsify 硬门禁」之前登记，卡上根本没有判假方式行 →
-            # 只认"（缺…"占位符＝这类卡静默通过筛查，到点凭印象写「实际」（FU-4 恒真预测同型）。
-            # 处置边界：⛔筛查只显形，不替立单端代写判据（判据属立单者的判断，代写=制造第二本账）。
-            weak += " ⚠️无判假式(回访无法计分·请立单端自补·v1.4.1 起 record 已硬拒此类)"
-        elif it["falsify"].startswith("（缺"):
-            weak += " ⚠️弱判据"
-        dl = it["deadline"].strip()
-        md = re.match(r"^(\d{4}-\d{2}-\d{2})", dl)
-        if md and md.group(1) < datetime.now().strftime("%Y-%m-%d"):
-            weak += " 🔴超期未裁(到期%s)" % md.group(1)
-        elif not it["default"] or it["default"].startswith("（无"):
-            # 存量卡根本没有"- 到期默认："行（解析成空串）时同样必须显形——
-            # 只认新格式占位符＝老卡永远静默绿，正是本机制要根治的那个洞（2026-09-18 自查抓到）
-            weak += " ⚪无到期默认(黑洞候选)"
-        parts.append(f"FU-{it['seq']}「{it['task']}」默认:{it['default'][:26]}{weak}")
+        it["overdue"], it["weak"] = _followup_marks(it, today)
+        m2 = re.search(r"会话:(.+)$", it["reg"])
+        it["end"] = _norm_end(m2.group(1).rsplit(":", 1)[0] if m2 else "")
+    parts = [f"{len(items)} 条待回访"]
+
+    def _detail(it):
+        st = " ⏳滞留%dd" % it["stall"] if it.get("stall", 0) >= 2 else ""
+        return f"FU-{it['seq']}「{it['task']}」默认:{it['default'][:26]}{it['weak']}{st}"
+
+    overdue = [it for it in items if it["overdue"]]
+    # v1.6.6 滞留连击：显形≠消费——同一张超期卡连着几天被摆出来而没人动，说明"摆出来"这个动作
+    # 已经不再产生处置（48 天 0 销账实证）。计数器只读既有留痕，⛔新增第二本账、⛔不改卡面。
+    red = _stall_flags(overdue, today)  # v1.6.9 抽取：筛查腿与封口读取腿共用同一把尺（⛔两处各算一遍）
+    worst = max(overdue, key=lambda x: (x["stall"], -int(x["seq"])), default=None)
+    if full or len(overdue) <= OVERDUE_DETAIL_MAX:
+        for it in items:
+            parts.append(_detail(it))
+    else:
+        rest = [it for it in items if not it["overdue"]]
+        by_mon, by_end = {}, {}
+        for it in overdue:
+            by_mon.setdefault(it["deadline"][:7], []).append(it)
+            by_end[it["end"]] = by_end.get(it["end"], 0) + 1
+        nolaw = sum(1 for it in overdue if "无判假式" in it["weak"] or "弱判据" in it["weak"])
+        parts.append("🔴超期未裁 %d 条 → 批量裁决桶（超 %d 条逐条＝没列·回「桶名+处置」即可整桶裁；--full 看逐条）"
+                     % (len(overdue), OVERDUE_DETAIL_MAX))
+        for mon in sorted(by_mon):
+            grp = by_mon[mon]
+            parts.append("桶[%s到期] %d 条: %s ｜最久滞留 %dd"
+                         % (mon, len(grp), _seq_ranges([g["seq"] for g in grp]),
+                            max(g["stall"] for g in grp)))
+        ends = sorted(by_end.items(), key=lambda x: (-x[1], x[0]))
+        head, tail = ends[:END_TOP_N], ends[END_TOP_N:]
+        seg = " / ".join("%s×%d" % (e, n) for e, n in head)
+        if tail:
+            seg += " / 其余 %d 类共 %d 条" % (len(tail), sum(n for _e, n in tail))
+        parts.append("按端: " + seg)
+        if nolaw:
+            parts.append("桶内 ⚠️无判假式/弱判据 %d 条（销账时无法计分）" % nolaw)
+        for it in rest:
+            parts.append(_detail(it))
+    if red:
+        parts.append("🔴滞留升级 %d 张：连续 ≥%d 个筛查日在场零处置（最久 %dd·FU-%s）"
+                     "→ 三态出口：resolve 销账 / 改到期日顺延 / 头行作废（先例 FU-10）；"
+                     "本轮仍不动则须在本轮键文件写明不动的理由"
+                     % (len(red), STALL_RED_DAYS, worst["stall"], worst["seq"]))
+    parts.append("FOLLOWUP-STALL:%s max_days=%d overdue=%d red=%d"
+                 % ("RED" if red else "OK", worst["stall"] if worst else 0,
+                    len(overdue), len(red)))
     warn = _ledger_append([it["seq"] for it in items], len(items))
     if warn:
         parts.append("⚠️followup 留痕写入失败(%s)——本次销账将无法标注 mechanism（A 值口径依赖留痕）" % warn)
@@ -1174,7 +1438,8 @@ def resolve(seq, kv):
         out = []
         for ln in lines:
             if ln.startswith(head):
-                if "状态:已回访" in ln:
+                _h = FU_HEAD_RX.match(ln.strip())
+                if _h and is_resolved(_h.group(2)):
                     return 1, f"FU-{seq} 已销过账——拒绝重复销账"
                 hit, in_scope = True, True
                 out.append(f"## FU-{seq} · 状态:已回访({today}) · 发起方式:{mech}\n")
@@ -1212,7 +1477,7 @@ def main():
         print("用法：triwich_seal.py record|verify --tool 端名 --text-file 结论文本文件 "
               "[--followup 任务 --predict 预测 --falsify 判假方式 --deadline YYYY-MM-DD --default no-op：… "
               "--window 窗口 --depth L1|L2|L3]")
-        print("       triwich_seal.py followup | list | resolve 序号(裸数字或 FU-N 均可·如 3 / FU-3) --bias B? --actual … --cause … --fix … [--mechanism …]")
+        print("       triwich_seal.py followup [--full]| list | resolve 序号(裸数字或 FU-N 均可·如 3 / FU-3) --bias B? --actual … --cause … --fix … [--mechanism …]")
         print("       triwich_seal.py linkcheck --key-file 本轮键文件   (v1.6.0 键-链对账三态)")
         print("       triwich_seal.py audit-ledger [--tolerance 秒=3600]   (v1.6.3 台账↔封印链对账·只读)")
         print("       triwich_seal.py audit-watch  [--tolerance 秒=3600]   (v1.6.4 对账→相对基线差分→机器卡显形·日频自动链棒)")
@@ -1261,7 +1526,7 @@ def main():
                 out += f"\nFOLLOWUP:SKIP 本轮未入链·不登记（原因见上一行：{msg[:40]}）"
     elif mode in ("followup", "list"):
         # v4.4.11·R3-N2：list 曾列 allow-list 却无 dispatch=静默落 verify（P3-08"消息错位"同型残留）——名实对齐
-        code, msg = followup_list()
+        code, msg = followup_list(full="full" in kv)
         out = f"FOLLOWUP-LIST:{'OK' if code == 0 else 'FAIL'} {msg}"
     elif mode == "resolve":
         code, msg = resolve(args[1] if len(args) > 1 else "", kv)

@@ -83,6 +83,19 @@ EMPTY_MARKERS = [
 ]
 
 
+def read_concept_cursor():
+    """读概念管道连续闭合游标 last_batch_date（.batch_state.json·与 log.md 同目录）。
+    引擎不在 / 状态文件缺失 / 不可读 → None（端用户无引擎属正常·跳过本门禁）。"""
+    for fed in (FED_LOG, FED_LOG_LEGACY):
+        st = fed.parent / ".batch_state.json"
+        if fed.exists() and st.exists():
+            try:
+                return (json.loads(st.read_text(encoding="utf-8")).get("last_batch_date") or "") or None
+            except Exception:
+                return None
+    return None
+
+
 def read_concept_ingest(date: datetime.date, ingest_date: datetime.date = None):
     """读知识联邦 log.md 的 ingest 条目。
     date=日记日期；ingest_date=实际抽取日（补录场景，默认同 date）。
@@ -613,6 +626,28 @@ def main():
         sys.exit(3)
     if ingest_status == "missing" and args.skip_ingest:
         ingest_text = "⚠️ 概念抽取未跑（--skip-ingest 显式跳过）"
+
+    # === Step 1.52: 概念日闭合门禁（2026-12-25·根治「空洞日攒到月检」） ===
+    # 病根：1.5 只查「当日有没有 ingest 条目」，当日跑过 5.5 就过；但概念账的连续闭合尾
+    #   （.batch_state.json last_batch_date）可能没跟上（跳过/半跑/未收口），欠账一直攒到
+    #   月检 31 天到期才被发现（实证 2026-12-24：8 个空洞日）。
+    # 判据：last_batch_date 必须 ≥ 昨天（日记日期-1）。当晚 5.5 的 prepare 是补齐式窗口
+    #   （从 cursor+1 全量含欠账天），commit 后 cursor 恰好=昨天 → 正常日必过；
+    #   不过 → exit 3，先把欠账天一起补掉再封口（⛔ --skip-ingest 不绕本闸）。
+    _cur = read_concept_cursor()
+    if _cur:
+        try:
+            _curd = datetime.date.fromisoformat(_cur[:10])
+        except ValueError:
+            _curd = None
+        _floor = today - datetime.timedelta(days=1)
+        if _curd is not None and _curd < _floor:
+            _gap = (_floor - _curd).days
+            print("❌ 概念日闭合门禁：概念账未闭合到昨天（last_batch_date=%s，应 ≥ %s，欠 %d 天）。"
+                  % (_cur[:10], _floor.isoformat(), _gap), file=sys.stderr)
+            print("   先走步骤5.5：extract_concepts.py prepare（补齐式窗口自动从 cursor+1 全量含欠账天）→ AI抽概念 → commit", file=sys.stderr)
+            print("   补完再重跑 finalize_diary.py。", file=sys.stderr)
+            sys.exit(3)
 
     # v3.57.9 变更注记：①补录豁免——封口日早于真实今天时 missing 不再 exit 8，改记 backfill
     #   （历史日的反思不可追认，且不能逼执行者记 flag）；②skipped/backfill 均经

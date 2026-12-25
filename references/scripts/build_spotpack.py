@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# build_spotpack.py v1.1 — 童灵抽检包生成器（校准飞轮补燃料·工序端机械封装）
+# build_spotpack.py v1.3 — 童灵抽检包生成器（校准飞轮补燃料·工序端机械封装）
 # 创建: 2026-10-08 (Qoder CN·校准飞轮第二圈补燃料 T3)
+# v1.3: 2026-12-24 (Qoder Desktop·消警轮)——合并操作抽查排除已结案原判定行：
+#   确认/推翻以追加「抽查确认（原 X）」行记账，原行确认人仍是童灵，不过滤会把
+#   同一批重抽给你（实证：12-02 已确认的 V-20261116-001/002/003 在 12-24 包被重抽）。
 # v1.1: 2026-10-08 (豆包办公·K007融入飞轮 T11-3)——新增「合并操作抽查」分层：
 #   扫描 AI学习库/合并台账.md 的"确认人=童灵"行，作为抽检包额外section（童灵合并的
 #   卡是否正确？主卡是否保留次卡精华？）。合并台账不存在=该分层静默跳过（不影响
@@ -100,8 +103,10 @@ def scan_merge_operations() -> list[dict]:
     合并台账不存在=返回空列表（该分层静默跳过·向后兼容）。"""
     if not MERGE_LEDGER.exists():
         return []
+    text = MERGE_LEDGER.read_text(encoding="utf-8")
+    closed = set(re.findall(r"抽查(?:确认|推翻)（原\s*((?:M|V)-\d{8}-\d{3})", text))
     ops: list[dict] = []
-    for lineno, raw in enumerate(MERGE_LEDGER.read_text(encoding="utf-8").splitlines(), 1):
+    for lineno, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line.startswith("|"):
             continue
@@ -113,6 +118,8 @@ def scan_merge_operations() -> list[dict]:
         who = cells[5] if not cells[0].startswith("M-") else cells[5]
         is_m, is_v = cells[0].startswith("M-"), cells[0].startswith("V-")
         if not (is_m or is_v):
+            continue
+        if cells[0] in closed:  # v1.3 已被你抽查确认/推翻的原判定行不再重抽
             continue
         # 判定人位：M- 在第 6 列（索引 5）；V- 是 8 字段行，记录人落在末列（索引 7）
         judge_col = 5 if is_m else (len(cells) - 1)

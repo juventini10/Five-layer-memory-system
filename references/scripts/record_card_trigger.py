@@ -488,11 +488,27 @@ def _maybe_promote(date_str, ev_path, session):
     try:
         env = os.environ.copy()
         env["JUDGMENT_SHIFT_EVENTS"] = ev_path
-        subprocess.run(
-            [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=8, env=env,
-        )
+        cmd = [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str]
+        if os.environ.get("PROMOTE_SYNC") == "1":
+            subprocess.run(
+                cmd,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=30, env=env,
+            )
+        else:
+            # 2026-12-25 P1 活体防腐：有新改判引用时 promote 会串联 derive+sync 扫 1385+ 卡，
+            # 耗时常超 8s 导致 Stop 钩子（adapter 10s 墙）反复报 TimeoutExpired。改为独立会话后台拉起
+            # （promote 内自带 fcntl/msvcrt 写锁幂等），Stop 钩子毫秒级返回零阻塞。
+            detach_kw = ({"creationflags": 0x00000008 | 0x00000200}
+                         if os.name == "nt" else {"start_new_session": True})
+            subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                **detach_kw,
+            )
     except Exception as _e:
         print("[PROMOTE:WARN] 改判卡晋升回调失败(%s): %s" % (type(_e).__name__, _e),
               file=sys.stderr)

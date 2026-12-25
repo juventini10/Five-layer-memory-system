@@ -7,6 +7,7 @@ try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
 import sys, os, re, argparse
+sys.dont_write_bytecode = True  # 直跑本件 import 兄弟件会现生 scripts/__pycache__/*.pyc（杂物闸判「随包分发的编译缓存」＝仪器自污染）；run.sh 的 export 只覆盖经 run.sh 的那条路
 from make_manifest import check_manifest
 
 # M1 分家（内核 47KB+回执制）实落窗口 15:5x；分家前最后一枚真实键=20261021_153149（L2 设计轮）

@@ -1,6 +1,6 @@
 {
- "package_version": "2.2.44",
- "as_of": "2026-12-24",
+ "package_version": "2.2.45",
+ "as_of": "2026-12-25",
  "components": {
   "system_rules": "v8.65",
   "skills": {
@@ -11,9 +11,9 @@
    "growth-box": "4.23.2",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
-   "sucair": "4.20.5",
+   "sucair": "4.20.6",
    "system-logger": "3.20.5",
-   "triwich": "4.12.42",
+   "triwich": "4.12.47",
    "yearring": "1.2.16"
   },
   "script_system": {
