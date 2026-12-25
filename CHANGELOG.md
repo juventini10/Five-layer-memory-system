@@ -35,6 +35,23 @@
 
 <!-- LAST-PUBLISHED: 2.2.44 (GitHub release v2.2.44 · 2026-12-24 · tag v2.2.44 · asset Buluotuo-AllPlatform-V2.2.44.zip（12,444,816 B · sha256 7f09885c958f1df4c013b0cf6fcfb0e8ad8bad4be3c18b56a3011307301b1cd7）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
+## [2.2.45] — 2026-12-24
+
+### 修复：WB Windows 装机端标题钩子静默失效（v0.7.1）
+
+- **病根（反馈件 20261224 实锤·cache/title-namer 从未创建）**：Windows 注册走 `python -c … runpy.run_path(...)` wrapper，`sys.path[0]=cwd` 而非 hooks 目录 → 模块级 `from session_title_utils import make_title` 直接 ModuleNotFoundError，进程死于 STATE_DIR.mkdir 之前 → 零日志零留痕。
+- **改法（治一类·两腿）**：① `session_title_namer.py` v0.7.1 import 前自守 `sys.path`（与兄弟钩子 `doenglingz_inject_prompt.py` 同款）；② `install_scripts.py` Windows wrapper 统一补 `sys.path.insert(0,os.path.dirname(_s))`——凡经此 wrapper 的 py 钩子同目录件互见。直跑分支（macOS/Linux）不受影响。
+- **配套**：④装后冒烟腿（用安装器自产注册命令真跑每件 .py 钩子·探针 stdin·15s 超时，stderr 含 Traceback 当场显红禁静默；死件不阻断安装但必报）；安装说明 v1.4（组件已随安装包分发·安装器优先＋嵌入代码历史快照警示＋注册步骤补冒烟验证要求）。
+
+### 修复：AGY 标题钩子「抽签式失效」根治（v1.3–v1.6）
+
+- **病根（反馈件 20261224·约 58% 概率挂）**：Antigravity 退出不清理 daemon/hub_*.json（残骸 110 个），Windows PID 复用频繁；原 `_discover_live_hub` 按文件名字典序首中即返、不探测端口、失败不重试 ⇒ 真实 hub 排在残骸之后时必挂，且「昨晚连挂今天碰巧好」的假自愈全由此来。
+- **P0（v1.3）**：候选列表化 `_discover_live_hubs()`（mtime 倒序全量存活候选）＋命名主流程逐候选回退（连接级失败自动换下一候选）＋hub 目录 env 可覆盖（测试隔离）。
+- **P1（v1.4）**：①发现腿直产 `127.0.0.1`（Windows 解析 localhost 优先 ::1，对 IPv4-only 监听白耗约 2s SYN 重试·实测 2078ms vs 17ms，单次命名 4.3s→约 35ms）；②Windows 存活判据补 `GetExitCodeProcess`==STILL_ACTIVE（治僵尸句柄误判；PID 复用由 v1.3 回退兜底）。env 注入的 localhost: 前缀仅 nt 归一，POSIX 零变更。
+- **P2（v1.5）**：失败 reason 带最后尝试地址与错误摘要（`ls-err:{类型}:{addr}:{摘要}`），装机端可从台账一眼区分「命中死端口」vs「超时/鉴权失败」。
+- **v1.6（治堆积）**：扫描时顺手删「解析成功且 pid 确认已死」的残骸；只删实锤，不确定不动手，best-effort 失败静默。
+- **自证**：AGY 自测 13/13（含第 12 例平台假设修正：posix 原样断言按真实 `os.name` 分支）；CI win-full 真机复验腿（AGY 自测 13 例＋WB wrapper 探针）入 ci-matrix。
+
 ## [2.2.44] — 2026-12-24
 
 - **已发布（2026-12-24 10:10 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.43 上移为 **2.2.44**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.44` 与 `main` 同步推进至 `d2a1514`（切包链第五腿 RECONCILED：件 1611／内容一致 1581／补行 2／整件替换 28）；打 annotated tag **v2.2.44**；Release 资产 `Buluotuo-AllPlatform-V2.2.44.zip`（1611 件 · 12,444,816 B · sha256 `7f09885c958f1df4`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.44.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.44/post-release-verify-v2.2.44.json`）；公开入口腿 PASS；ci-matrix run **51486819668**（main · sha `d2a1514`）全作业 success（含 `win-full` 真机腿与各端适配 dryrun）；preflight 16/16 绿 RC=0（`--head-sha d2a151426be6`）。

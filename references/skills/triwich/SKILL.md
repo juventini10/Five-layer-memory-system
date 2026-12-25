@@ -15,7 +15,7 @@ author: 皮叔
 source: self-built  
 upstream: [记忆共享中心]/技能配置/triwich/  
 modifiable: true  
-version: "4.12.42"
+version: "4.12.47"
 cured_snapshot:  
   consumer: clock-loop  
   reference: 技能配置/clock-loop/references/triwich-integration.md  
@@ -142,7 +142,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 - **Step0 三锁**：本轮键唯一（`date "+%Y%m%d_%H%M%S"` stdout 铸造·⛔凭记忆/通配/固定名）+ 会话戳（date 实取）+ 熔断器（读不到本轮键=中止⛔自补）
 - **键文件熔断器**：Step1 前 Read 本轮键文件——缺失/他轮键/格式不对/**会话戳锁**判定陈旧 → 中止全过程,⛔沿用⛔补写（细判 → 本节下文「🔌 熔断器（键写入·外部写文件）」）
 - **封口锁**：`triwich_seal record`（含签名行文本·`--tool` 必填·同轮 FU 挂载·键-链强互锁 `--key-file` 键hash入链）;收尾首选 `scripts/triwich_closeout.py` 一条命令
-- **回访锁**：Step0 键铸造后跑 `triwich_seal.py followup` 前置筛查（留痕即 mechanism 物理锚）
+- **回访锁**：Step0 键铸造后跑 `triwich_seal.py followup` 前置筛查（留痕即 mechanism 物理锚）；超期卡连续 3 个筛查日零处置即升红 `FOLLOWUP-STALL`，读到红行的那一轮须三选一（销账/顺延/作废）或在本轮键文件写明不动理由；该行 v1.6.9 起**有机械消费者**——`record` 封口前置 `stall_disposition()` 校验红卡是否逐张点名，未点名出 `STALL-DISPOSITION:FAIL red=N 未点名=…` 并拒绝封口（细则 → `pages/p-mechanism.md` §防跳步机制 回访前置筛查锁）
 - **降档闸**：词表命中 L2/L3 拟浅做 → `pages/p05-assumption-gates.md#§深度四格`（纯 L1/升档免装）
 - **落盘基准**：裸 `steps/` 基准=当前工作区（pwd==家根走应急落点·细则 → `pages/p0-step0.md` §路径基准声明·家根红线在该段正文）
 - **证据闸**：结论块第三层必含 证据等级行+逐行依据档位;🔴缺料具名或条件式（规则=§结论块模板（模板下注记段））

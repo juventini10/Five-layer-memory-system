@@ -104,8 +104,7 @@ def calc_closure():
 
     # ③ 回访验证
     dr = _read(DECISION_ROOM) or ""
-    resolved_n = len([s for s in re.findall(r"^## FU-\d+\s*·\s*状态:([^\n]*)$", dr, re.MULTILINE)
-                      if "已回访" in s])
+    resolved_n = len([m for m in FU_HEAD_RX.finditer(dr) if is_resolved(m.group(2))])
     body_hits = bool(re.search(r"归因[:：][^\n]*(?:diff|采纳|落正文)", dr))
     out["③ 回访已验证"] = (
         f"✅ 命中（已回访 {resolved_n} 条·含 diff/采纳/落正文 归因）" if body_hits
@@ -117,10 +116,13 @@ def calc_closure():
     out["诚实边界"] = "②为代理判据（mtime 比较·⛔非精确）——其他原因改 SKILL.md 亦会命中"
     return out
 
-FU_HEAD_RX = re.compile(r"^## FU-(\d+)\s*·\s*状态:([^\n]*)$", re.MULTILINE)
+# v1.6.8（2026-12-25·消费面读数一致性刀）：卡头解析与在队/作废/已回访判据一律指 fu_status（唯一真源）。
+# 旧尺虽整行捕获，但 void/resolved 用**子串**判定 → FU-256「待回访（…原批量作废误杀）」被判作废，
+# 实测有效登记 94（应 95）、作废 173（应 172）——该注记是我 12-24 复活卡时写的，本轮自曝纠正。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # 直跑本件 import 兄弟件会现生 scripts/__pycache__/*.pyc（杂物闸判「随包分发的编译缓存」＝仪器自污染）；run.sh 的 export 只覆盖经 run.sh 的那条路
+from fu_status import FU_HEAD_RX, is_pending, is_resolved, is_void  # noqa: E402
 STATUS_MECH_RX = re.compile(r"发起方式[:：]\s*(\w+)")
-VOID_KW = "作废"
-RESOLVED_KW = "已回访"
 
 LEDGER_ROW_RX = re.compile(r"^\|\s*(\d+)\s*\|", re.MULTILINE)
 HOP_LEVEL_RX = re.compile(r"\[(证据|推理|表达|执行|输入)\]\[(L[012])\]")
@@ -147,11 +149,13 @@ def calc_decision_room(text, baseline=()):
         rows.append({
             "seq": seq,
             "status": status,
-            "void": VOID_KW in status,
-            "resolved": RESOLVED_KW in status,
+            "void": is_void(status),
+            "resolved": is_resolved(status),
+            "pending": is_pending(status),
             "mechanism": (mm.group(1) == "mechanism") if mm else None,
         })
     valid = [r for r in rows if not r["void"]]
+    pending = [r for r in valid if r["pending"]]  # v1.6.8 集合口径（⛔用 valid-resolved 倒推）
     resolved = [r for r in valid if r["resolved"]]
     mech = [r for r in resolved if r["mechanism"] is True]
     manual = [r for r in resolved if r["mechanism"] is False]
@@ -165,7 +169,10 @@ def calc_decision_room(text, baseline=()):
         "有效登记(M3分子)": len(valid),
         "作废": len(rows) - len(valid),
         "已回访": len(resolved),
-        "待回访": len(valid) - len(resolved),
+        "待回访": len(pending),
+        # 一字段一语义：旧「待回访 = 有效 − 已回访」把「已闭环/其他态」也算进待回访，
+        # 与筛查腿的集合读数必然分叉；现改为集合计数，差额显形成「其他状态」。
+        "其他状态": len(valid) - len(resolved) - len(pending),
         "A值分子mechanism": len(mech),
         "A值分母已回访": len(resolved),
         "A值（全含·最保守）": round(a_value, 3) if a_value is not None else None,
@@ -269,7 +276,7 @@ def main():
     print(f"  A值（剔存量基线）   = {d['A值（剔存量基线）']}  ({d['A值剔基线分子/分母']})  剔除={d['剔除的基线条目']}")
     print(f"  manual 条目: {', '.join(d['manual条目']) or '无'}")
     print(f"  M3 有效登记 = {d['有效登记(M3分子)']}（作废 {d['作废']}·FU总数 {d['FU总数']}）")
-    print(f"  回访状态: 已回访 {d['已回访']} / 待回访 {d['待回访']}")
+    print(f"  回访状态: 已回访 {d['已回访']} / 待回访 {d['待回访']} / 其他状态 {d['其他状态']}")
     print(f"  ⛔ 达标判据采用哪个口径须由文档定死·脚本不自选（默认报最保守）")
     l = metrics["ledger"]
     print(f"\n【③ 行为级分母·双账】源=阶段A采样台账（台账最大编号 {l['台账最大编号']}·判定账起算 >{l['判定账起算(>此编号)']}）")

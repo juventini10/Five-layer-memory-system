@@ -13,6 +13,10 @@ TRUTH_OF: 杂物判据清单唯一真源=本文件常量（⛔不在别处复制
     为什么不交给 .gitignore 管：`!` 只是意图留痕，一旦这些件被 untrack，ignore 会让它们永久静默不再入库，
     且没有任何判据为此变红——换机即断封口哈希链、守卫 S4 台账对账失去数据源。
     非 git 环境（发布包/装机态）如实 SKIP，⛔不假绿也不假红。
+  第三查【编译缓存守卫·v1.5】入口件（含 `if __name__ == "__main__"`）在 import 同目录兄弟件之前必须置
+    `sys.dont_write_bytecode`——原因是直跑该件会现生 scripts/__pycache__/*.pyc；第一查只能事后逮到已生成的缓存，
+    本查把「再写一个没守卫的入口」变成落盘即红（2026-12-25 三入口同批复发后的治一类层）。
+    判据只覆盖入口件：非入口兄弟件的 pyc 由「import 它的那个入口」有没有守卫决定，抓入口即抓根。
 用法：python3 scripts/clutter_check.py [--skill-root DIR] [--selftest]
 退出码：0=干净 / 1=检出杂物 / 2=参数或路径错误
 """
@@ -26,7 +30,7 @@ import shutil
 import sys
 import tempfile
 
-NAME = "clutter_check.py v1.4"
+NAME = "clutter_check.py v1.5"
 JUNK_NAMES = {".DS_Store", "Thumbs.db", ".directory"}
 JUNK_DIRS = {"__pycache__", ".pytest_cache"}
 ZERO_EXT = (".md", ".py")
@@ -61,7 +65,7 @@ def scan(root):
 
 
 def check(root):
-    """主查＝杂物 + 审计链跟踪态，两项合一退出码（run.sh 单点调用不变，扩查不改接线）。"""
+    """主查＝杂物 + 审计链跟踪态 + 编译缓存守卫，三项合一退出码（run.sh 单点调用不变，扩查不改接线）。"""
     if not os.path.isdir(root):
         print("CLUTTER:ERROR 包根不可达 %s" % root)
         return 2
@@ -77,7 +81,10 @@ def check(root):
     t_rc, t_lines = check_tracking(root)
     for line in t_lines:
         print(line)
-    return 1 if (rc or t_rc) else 0
+    g_rc, g_lines = check_pyc_guard(root)
+    for line in g_lines:
+        print(line)
+    return 1 if (rc or t_rc or g_rc) else 0
 
 
 # ── 第二查：审计链跟踪态（杂物清完不等于账本活着）──
@@ -143,6 +150,64 @@ def check_tracking(root):
         return (1, ["FAIL 审计链件脱离跟踪态（封口链与 S4 对账将脱离容灾面·需 git add 回来）：%s"
                     % "、".join(miss[:6])])
     return (0, ["TRACK:OK 审计链件在跟踪态（台账+键文件共 %d 件）" % len(files)])
+
+
+def _first_sibling_import(src, mod, loc):
+    """最早一处同目录兄弟件 import 的行号，无则 None。
+    ⛔ 用 a.name 判 ImportFrom——那是被 import 的符号名（FU_HEAD_RX），不是模块名（fu_status）；
+    2026-12-15 首版尺就是这么静默零命中的（写读同根律的反例：尺自己错了没人查）。"""
+    import ast
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError):
+        return None
+    hits = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom):
+            b = (n.module or "").split(".")[0]
+            if b in loc and b != mod:
+                hits.append(n.lineno)
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                b = (a.name or "").split(".")[0]
+                if b in loc and b != mod:
+                    hits.append(n.lineno)
+    return min(hits) if hits else None
+
+
+def check_pyc_guard(root):
+    """第三查：入口件 import 兄弟件前未置 dont_write_bytecode → 判红（只读，⛔不改任何件）。"""
+    sd = os.path.join(root, "scripts")
+    if not os.path.isdir(sd):
+        return (0, ["⚪ 编译缓存守卫 SKIP：包内无 scripts/"])
+    try:
+        names = sorted(f for f in os.listdir(sd) if f.endswith(".py"))
+    except OSError as e:
+        return (1, ["FAIL 编译缓存守卫不可执行：%s（⛔不得当作通过）" % e])
+    loc = {f[:-3] for f in names}
+    bad = []
+    for fn in names:
+        p = os.path.join(sd, fn)
+        if os.path.islink(p):
+            p = os.path.realpath(p)
+        try:
+            src = open(p, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        if '__name__' not in src or '__main__' not in src:
+            continue  # 非入口件：它自己的 pyc 由 import 它的入口决定，抓入口即抓根
+        at = _first_sibling_import(src, fn[:-3], loc)
+        if at is None:
+            continue
+        lines = src.splitlines()
+        g = next((i + 1 for i, l in enumerate(lines) if "dont_write_bytecode" in l), 0)
+        if not g or g > at:
+            bad.append("scripts/%s:%d import 兄弟件前未置 sys.dont_write_bytecode%s"
+                       % (fn, at, "（守卫在 %d 行=太晚）" % g if g else ""))
+    if bad:
+        return (1, ["FAIL 编译缓存守卫：直跑会现生 scripts/__pycache__/*.pyc（第一查只能事后红，本条治再写一个没守卫的入口）："]
+                + ["   %s" % b for b in bad])
+    return (0, ["PYC-GUARD:OK 入口件兄弟 import 前均已置编译缓存守卫"])
 
 
 def selftest():
@@ -219,6 +284,31 @@ def selftest():
             ok_c = False
             print("[FAIL] 第二查负例 C 夹具不可跑：%s" % str(e)[:70])
         ok &= ok_c
+        # 第三查负例（v1.5·双向＋反误报）：入口件 import 兄弟件无守卫必红，补守卫必绿，非入口件不判红
+        pkg3 = os.path.join(td, "pyc-pkg")
+        os.makedirs(os.path.join(pkg3, "scripts"))
+        open(os.path.join(pkg3, "SKILL.md"), "w").write("# t\n")
+        open(os.path.join(pkg3, "scripts", "fu_status_x.py"), "w").write("X = 1\n")
+        entry = os.path.join(pkg3, "scripts", "entry_x.py")
+        body = "import sys\nfrom fu_status_x import X\nif __name__ == '__main__':\n    print(X)\n"
+        open(entry, "w").write(body)
+        r3, l3 = check_pyc_guard(pkg3)
+        ok3a = r3 == 1 and "entry_x.py" in "".join(l3)
+        print("[%s] 入口件无守卫必红: rc=%d 期望=1" % ("PASS" if ok3a else "FAIL", r3))
+        ok &= ok3a
+        open(entry, "w").write(body.replace("import sys\n", "import sys\nsys.dont_write_bytecode = True\n", 1))
+        r3b, l3b = check_pyc_guard(pkg3)
+        ok3b = r3b == 0 and "PYC-GUARD:OK" in "".join(l3b)
+        print("[%s] 补守卫必绿: rc=%d 期望=0" % ("PASS" if ok3b else "FAIL", r3b))
+        ok &= ok3b
+        os.remove(entry)
+        # 非入口兄弟件（无 __main__ 分支）同款 import，不判红——它的 pyc 由 import 它的入口决定
+        open(os.path.join(pkg3, "scripts", "lib_y.py"),
+             "w").write("import sys\nfrom fu_status_x import X\nprint(X)\n")
+        r3c, _ = check_pyc_guard(pkg3)
+        ok3c = r3c == 0
+        print("[%s] 非入口件不判红（反误报）: rc=%d 期望=0" % ("PASS" if ok3c else "FAIL", r3c))
+        ok &= ok3c
         rc = check(os.path.join(td, "nope"))
         print("[%s] 包根不可达必显形: exit=%d 期望=2" % ("PASS" if rc == 2 else "FAIL", rc))
         ok &= rc == 2

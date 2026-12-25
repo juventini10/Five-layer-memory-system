@@ -89,9 +89,12 @@ FU_BLOCK_RX = re.compile(
 )
 BIAS_RX = re.compile(r"偏差类型：\s*(B\d+|—|（待回访）)")
 ATTRIB_RX = re.compile(r"归因：\s*(.+)")
-STATUS_RX = re.compile(r"^## FU-(\d+)\s*·\s*状态:([^·\n]+)", re.MULTILINE)
-VOID_KW = "作废"
-PENDING_KW = "待回访"
+# v1.6.8（2026-12-25·消费面读数一致性刀）：卡头状态解析与在队/作废判据指唯一真源 fu_status，
+# ⛔本地再写 `状态:` 正则——旧尺 `([^·\n]+)` 在中点处截断，FU-126「已落地·待回访验证」被读成「已落地」，
+# 实测比筛查腿少 1 张（本件 14 / seal 15）。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True  # 直跑本件 import 兄弟件会现生 scripts/__pycache__/*.pyc（杂物闸判「随包分发的编译缓存」＝仪器自污染）；run.sh 的 export 只覆盖经 run.sh 的那条路
+from fu_status import FU_HEAD_RX, is_pending, is_void  # noqa: E402
 
 # —— 采样台账行解析（编号行·卡点环节）——
 LEDGER_ROW_RX = re.compile(r"^\|\s*(\d+)\s*\|", re.MULTILINE)
@@ -110,7 +113,7 @@ def load_decision_room(path=DECISION_ROOM):
     out = []
     for m in FU_BLOCK_RX.finditer(text):
         seq = int(m.group(1))
-        head_match = STATUS_RX.search(m.group(0))
+        head_match = FU_HEAD_RX.search(m.group(0))
         status = head_match.group(2).strip() if head_match else ""
         block = m.group(2)
         bm = BIAS_RX.search(block)
@@ -120,8 +123,8 @@ def load_decision_room(path=DECISION_ROOM):
             "status": status,
             "bias": bm.group(1).strip() if bm else "",
             "attribution": am.group(1).strip() if am else "",
-            "void": VOID_KW in status,
-            "pending": PENDING_KW in status,
+            "void": is_void(status),
+            "pending": is_pending(status),
         })
     return out
 

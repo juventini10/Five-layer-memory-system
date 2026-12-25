@@ -48,6 +48,8 @@ try:
 except Exception: pass
 import sys, re, json, os, tempfile, builtins
 
+sys.dont_write_bytecode = True  # 本件 import triwich_seal 会现生 scripts/__pycache__/*.pyc（杂物闸判「随包分发的编译缓存」＝自污染）
+
 # 封口可达性锁判据源（v1.8·2026-11-17 Qoder Desktop）：签名行能不能被封口，裁判只有封口器一个。
 # 判据从消费者自身导入，⛔本文件另抄一份正则——抄一份=两本账，封口器改口径时渲染器必漂。
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

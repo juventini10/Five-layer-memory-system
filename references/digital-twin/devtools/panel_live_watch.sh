@@ -61,17 +61,17 @@ MERGE_PY="$MC_ROOT/系统看板/scripts/merge_collision_viz.py"
 MERGE2_PY="$MC_ROOT/系统看板/scripts/merge_suspend_axis.py"
 MERGE3_PY="$MC_ROOT/系统看板/scripts/merge_twin_axis.py"
 
-# 2026-12-10 原子发布（根治"数字分身板块时有时无"）：
-#   病根＝重渲染链分 4 步各写一次活面板（snapshot 重写整页→collision→suspend→twin 才把板块补回），
-#   中间 0.3~1.2s 活面板里 twin 板块整个不存在；任何此刻打开/刷新的人看到的就是"数据不显示"。
-#   修法＝全链写 build 副本，四步全绿才 mv（同目录 rename 原子）覆盖活面板，读者永远只看到完整态。
+# 2026-12-24 切正 v6.0 原子发布：
+#   1) panel_snapshot.py 写临时 HTML，仅用于刷新 panel_data.js（供 dashboard_v5_build.py 读取），不碰活面板
+#   2) dashboard_v5_build.py 构建 v6.0 单文件到 PANEL_BUILD，完成后 mv（同目录 rename 原子）覆盖活面板
+DASH_V5_PY="$MC_ROOT/系统看板/scripts/dashboard_v5_build.py"
 PANEL_HTML="$MC_ROOT/系统看板/panel_live.html"
 PANEL_BUILD="$PANEL_HTML.build"
+LEGACY_TMP="$MC_ROOT/系统看板/.panel_legacy_refresh.tmp.html"
 render_panel() {
-  PANEL_TARGET="$PANEL_BUILD" run_py "$PANEL_PY" && \
-  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE_PY" && \
-  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE2_PY" && \
-  PANEL_TARGET="$PANEL_BUILD" run_py "$MERGE3_PY" && \
+  PANEL_TARGET="$LEGACY_TMP" run_py "$PANEL_PY" && \
+  rm -f "$LEGACY_TMP" && \
+  PANEL_TARGET="$PANEL_BUILD" run_py "$DASH_V5_PY" && \
   mv -f "$PANEL_BUILD" "$PANEL_HTML"
 }
 

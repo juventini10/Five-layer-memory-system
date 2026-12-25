@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# version: v0.7.0
+# version: v0.7.1
 """session_title_namer.py — WorkBuddy 专属适配器：UserPromptSubmit 钩子新会话首轮自动命名对话标题。
 
 规则（你立 2026-09-09，SSOT=~/.workbuddy/MEMORY.md「对话标题命名规则」）:
@@ -53,6 +53,15 @@ v0.7（2026-11-17·「有时候准有时候不准」根治·结构问题非补�
     格式写（epoch ms + id UUID，非 Qoder 的 ISO+uuid）。
     幂等：转录已有 custom-title → 尊重不覆盖（手动命名/他端命名优先）。
 
+v0.7.1（2026-12-24·Windows 装机端静默失效根治）:
+    根因：Windows 注册走 `python -c … runpy.run_path(...)` wrapper，
+    sys.path[0]=cwd 而非 hooks 目录 → 模块级 `from session_title_utils
+    import make_title` 直接 ModuleNotFoundError，进程死于 STATE_DIR.mkdir
+    之前 → 零日志零留痕（反馈件 20261224 实锤：cache/title-namer 从未创建）。
+    修复=import 前自守 sys.path（与兄弟钩子 doenglingz_inject_prompt.py:95
+    同款）；install_scripts.py Windows wrapper 同轮补防（治一类·WB-B）。
+    直跑分支（macOS/Linux `python script.py`）不受影响。
+
 用法:
     echo '{"session_id":"<id>","prompt":"..."}' | python3 session_title_namer.py UserPromptSubmit   # 钩子模式
     python3 session_title_namer.py --dry-run --prompt "修复搜索超时问题" [--created-at-ms 1788952825816]  # 只看生成的标题不写库
@@ -75,6 +84,11 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
+
+# v0.7.1（2026-12-24）：Windows wrapper（python -c + runpy.run_path）下
+# sys.path[0]=cwd 非 hooks 目录，同目录件 import 必炸且静默（死于建日志前）。
+# 自守 sys.path＝兄弟钩子（doenglingz_inject_prompt.py:95 等）同款；直跑不受影响。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from session_title_utils import make_title
 

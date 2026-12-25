@@ -1,5 +1,5 @@
 #!/bin/bash
-# amber-fswatch-wrapper.sh — 记忆琥珀监听（macOS · 加固版，Intel + Apple Silicon 通用）
+# amber_fswatch_wrapper.sh — 记忆琥珀监听真源（macOS · 加固版，Intel + Apple Silicon 通用）
 # ─────────────────────────────────────────────────────────────
 # 修复真机问题：
 #   ① fswatch 路径硬编码 /usr/local/bin/fswatch → Apple Silicon 在 /opt/homebrew/bin 失效
@@ -33,7 +33,16 @@ if [ -f "$MC/.install/step3-done.md" ]; then
 fi
 ENGINE="$MC/记忆琥珀/engine"
 BACKUP_SCRIPT="$ENGINE/amber_backup.sh"
+# 命名迁移探针（2026-12-24 归口轮）：发布链是下划线族（amber_backup.sh，其 [记忆共享中心]
+#   占位符由安装器替换，⛔本端不手改）；尚未走安装链升级的机器只有连字符 legacy 件，
+#   故此处回退到它——**只回退文件选择，⛔不复制两份逻辑**。下划线件到位后探针自动失效。
+if [ ! -f "$BACKUP_SCRIPT" ] && [ -f "$ENGINE/amber-backup.sh" ]; then
+  BACKUP_SCRIPT="$ENGINE/amber-backup.sh"
+fi
 LOG_DIR="$ENGINE/logs"
+# 日志目录先建（2026-12-24 根治·从 legacy 版移植）：目录不存在时 bash 的 redirect 失败
+#   信息会绕过行内 2>/dev/null 落进 stderr，而告警本体丢失＝信号没有消费者。
+[ -d "$LOG_DIR" ] || mkdir -p "$LOG_DIR"
 WATCH_LOG="$LOG_DIR/amber-watch.log"
 HEARTBEAT="$LOG_DIR/amber-watch.heartbeat"
 LOCK_FILE="/tmp/amber-fswatch-debounce_$(printf '%s' "$MC" | shasum -a 256 | cut -c1-8).lock"
@@ -74,6 +83,13 @@ if [ -f "$WHITELIST" ]; then
     # [端配置根] 端映射（同 amber_backup.sh P13#1 语义·谁调用谁定根）
     case "$_wl_real" in *"[端配置根]"*) _wl_real="${_wl_real/\[端配置根\]/${_CFGROOT:-$HOMEDIR/.workbuddy}}" ;; esac
     case "$_wl_real" in "$MC/记忆琥珀"/*) continue ;; esac  # ⛔递归监听备份落点
+    # 白名单失效路径必须显形（2026-12-24 从 legacy 版移植：此前该告警只存在于 legacy，
+    #   发布面没有 ⇒ 新装机用户的死条目永远静默。自检端点是设计性不存在，豁免。
+    if [ ! -e "$_wl_real" ]; then
+      case "$_wl_real" in *自检端点*) : ;; *)
+        echo "$(date +%Y-%m-%dT%H:%M:%S) ⚠️ 白名单失效路径: $_wl_real" >>"$LOG_DIR/amber-whitelist-drift.log" 2>/dev/null || true ;;
+      esac
+    fi
     WHITELIST_FILES+=("$_wl_real")
   done < "$WHITELIST"
 fi

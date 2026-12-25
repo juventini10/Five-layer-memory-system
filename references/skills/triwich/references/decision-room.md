@@ -20,10 +20,11 @@ related: ../../自定义层/待完成工作/三明智4.0-决策卡schema定稿.m
 | 动作 | 命令 | 时机 |
 |---|---|---|
 | 登记（待回访） | `python3 scripts/triwich_seal.py record --followup "任务简述" --predict "预测" --falsify "判假方式" --deadline "YYYY-MM-DD" --default "no-op：…" --window "回访窗口" --depth L1` | 每轮三明智收尾封口时（本轮有可预测结论则必填·对齐阶段A收尾协议"必填非记得才填"） |
-| 前置筛查 | `python3 scripts/triwich_seal.py followup` | Step0 键铸造后（列出全部待回访条目·命中即先回访再分析） |
+| 前置筛查 | `python3 scripts/triwich_seal.py followup [--full]` | Step0 键铸造后（未到期/黑洞卡逐条列·超期项 >4 条改出「批量裁决桶」=按到期月分桶+序号折叠+按端归一，`--full` 回到逐条；命中即先回访再分析。v1.6.5 起因：183 条逐条＝32.8KB/轮，显形到没人能读＝等价没显形） |
 | 回访销账 | `python3 scripts/triwich_seal.py resolve {seq} --actual "实际结果" --bias B1-B9 --cause "归因(差在哪一环)" --fix "修正动作" --mechanism mechanism` | 回访完成后（状态翻转+结果回填·mechanism=mechanism机制发起/manual人工发起/AI想起） |
 | 存量对账（只读） | `python3 scripts/triwich_seal.py audit-ledger [--tolerance 秒=3600]` | 怀疑"台账有卡·链上无对应封口行"时（triwich_seal v1.6.3·⛔不改盘；rc=1=有可疑卡待逐张归属，⛔批量删卡） |
 | 对账→自动显形 | `python3 scripts/triwich_seal.py audit-watch [--tolerance 秒=3600]` | 每日运行链 `growth-box/scripts/growth_chain.sh` 末棒「台账对账」（v1.6.4·判据住 `audit_ledger`，本件只当消费方）。口径=**相对机器卡在册基线新增**的可疑 → 重写 `自定义层/待完成工作/工程债-台账封印链新孤儿-机器卡.md`（`type: handoff`＋「到期」列）→ `open_items_scan.py` 每 6 小时派进动态快照「⚠️ 工程债」块，⛔靠人记得跑；rc=1=有新增可疑**或**显形落盘失败（有闸无监控当场显形）；⛔手改该卡、⛔把存量 4 张混进报警口径 |
+| 跨端到期腿自证（只读） | `python3 scripts/followup_consumer_probe.py [--home DIR]` | 需要确认「本机有没有定时器/钩子真在消费超期卡」时（triwich_seal v1.6.5 配套·六端各自在自己窗口跑真源路径，回报末行 `PROBE:consumer_leg=… outlet_activity=… host=…` 机器读数即可，⛔靠人转述）。⛔写盘、⛔联网、⛔从 `$HOME` 全扫、⛔让别的端代答；FOUND 只认「确有 `followup`/`resolve` 调用形态」，仅提到台账判 SUSPECT（提及≠出示） |
 
 - **G2 统计口径**：A = 已回访条目中 `发起方式:mechanism` 占比 → 目标 1.0（"Skill 回访我"）。
 - **G3 月度回流（接口mapping插座⑧）**：system-logger 月度蒸馏时✅DO读本文件条目区，产出「偏差类型分布（B1-B9 频率）+ 卡点环节聚类 + 决策倾向模式」入月报——不依赖你记得（愿景④更懂你）。
