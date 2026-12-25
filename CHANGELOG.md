@@ -33,9 +33,11 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.44 (GitHub release v2.2.44 · 2026-12-24 · tag v2.2.44 · asset Buluotuo-AllPlatform-V2.2.44.zip（12,444,816 B · sha256 7f09885c958f1df4c013b0cf6fcfb0e8ad8bad4be3c18b56a3011307301b1cd7）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.45 (GitHub release v2.2.45 · 2026-12-25 · tag v2.2.45 · asset Buluotuo-AllPlatform-V2.2.45.zip（12,553,699 B · sha256 5e9b678bbbf520457fea8aa9cc95c1d92d12db47383a93130ffab254badea3f6）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.2.45] — 2026-12-24
+
+- **已发布（2026-12-25 11:52 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.44 上移为 **2.2.45**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.45` 与 `main` 同步推进至 `07635de`（切包链第五腿 RECONCILED：件 1618／内容一致 1567／补行 5／新增 7／整件替换 39）；打 annotated tag **v2.2.45**；Release 资产 `Buluotuo-AllPlatform-V2.2.45.zip`（1618 件 · 12,553,699 B · sha256 `5e9b678bbbf520457fea8aa9cc95c1d92d12db47383a93130ffab254badea3f6`）与 `.sha256` 同批；四向对账 PASS（GitHub 实取≡本地候选≡manifest≡.sha256）；发布前十六域自检 16/16 绿；Windows 真机 CI `ci-matrix` run 51718013584（sha 07635de）全作业 success。
 
 ### 修复：WB Windows 装机端标题钩子静默失效（v0.7.1）
 
