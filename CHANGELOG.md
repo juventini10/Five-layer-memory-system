@@ -54,6 +54,13 @@
 - **v1.6（治堆积）**：扫描时顺手删「解析成功且 pid 确认已死」的残骸；只删实锤，不确定不动手，best-effort 失败静默。
 - **自证**：AGY 自测 13/13（含第 12 例平台假设修正：posix 原样断言按真实 `os.name` 分支）；CI win-full 真机复验腿（AGY 自测 13 例＋WB wrapper 探针）入 ci-matrix。
 
+**同批带入（随包但不在用户屏列示；细节以各技能 CHANGELOG 为准）**
+
+- **三明智 triwich 4.12.46–4.12.47**：①消费面读数一致性刀——同一「在队」语义收归单一真源 `fu_status.py`（`triwich_seal`/`triwich_m3_count`/`triwich_metrics`/`triwich_improve_gen` 四面共用＋`fu_consumer_consistency.py` 进 `run.sh` 常驻闸）；②超期滞留追账升规则层（`FOLLOWUP-STALL`：同一张卡连续 3 个筛查日零处置升红）；③状态行注记吞卡修复（`pending` 改为含「待回访」且非作废/已回访前缀）；④滞留红行出口读取腿（`triwich_seal` v1.6.9 封口前置闸：当前红级滞留卡须在本轮键文件写「滞留处置：」）。
+- **每日伙伴 daily-buddy**：日记封口新增「概念日闭合门禁」——`finalize_diary.py` 读 `.batch_state.json` 的 `last_batch_date`，未闭合到昨天就 exit 3（先走 5.5 的补齐式窗口把欠账天补掉再封口；`--skip-ingest` 不绕本闸）。
+- **素裁 sucair 4.20.6**：文章/论文/推文串蒸馏落点迁 `05-知识池/精选文章/`（旧 `文章卡片/` 保持屏蔽不动）；`flow-read.md` 同步 v1.0.3。
+- **收尾守卫两件**：`tsl_closeout_guard.py` v1.7（D3 腿读侧同源对齐 `_ledger_roots()`，修端根无 stamps.log 时误报伪造）；`record_card_trigger.py` 改独立会话后台拉起 promote（原 8s 超时致 Stop 钩子反复 `TimeoutExpired`）。
+
 ## [2.2.44] — 2026-12-24
 
 - **已发布（2026-12-24 10:10 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.43 上移为 **2.2.44**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.44` 与 `main` 同步推进至 `d2a1514`（切包链第五腿 RECONCILED：件 1611／内容一致 1581／补行 2／整件替换 28）；打 annotated tag **v2.2.44**；Release 资产 `Buluotuo-AllPlatform-V2.2.44.zip`（1611 件 · 12,444,816 B · sha256 `7f09885c958f1df4`）与对应 `.sha256` 同批上传；GitHub 资产 digest ≡ 本地 zip ≡ `release-manifest-V2.2.44.json` ≡ `.sha256` 四账一致（⑭ 真下载回抽，回执 `_release/final-2.2.44/post-release-verify-v2.2.44.json`）；公开入口腿 PASS；ci-matrix run **51486819668**（main · sha `d2a1514`）全作业 success（含 `win-full` 真机腿与各端适配 dryrun）；preflight 16/16 绿 RC=0（`--head-sha d2a151426be6`）。
