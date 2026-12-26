@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# version: v1.0.0
+# version: v1.0.1
+# v1.0.1（2026-12-26·ZCode）：报告计数补上——check() 此前从不给 total 加一，每轮恒印「Skill 0」，
+#   实际 77 件在扫（仪器显示错误·判据本身不变）。自测加 T6 钉住计数。前值 v1.0.0。
 """ZCode 端 Skill 生态健康度守卫（端薄适配器·判据 import 公共原语 skill_health_common）。
 ## 存在理由（T0 方案 B3·G0 裁决「接」·吸收 WB v1.0.0 先例协议）
 族内四端各有 skill_health_guard·ZCode 缺席而 40+ Skill 生态=当日操作面（S813 断链=操作面死）。
@@ -25,7 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.realpath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261206
 from skill_health_common import classify, fm_name, new_report, add, finalize  # noqa: E402
 
-VERSION = "v1.0.0"
+VERSION = "v1.0.1"
 HOME = os.path.expanduser("~")
 ZSKILLS_DEFAULT = os.path.join(HOME, ".zcode", "skills")
 ASKILLS_DEFAULT = os.path.join(HOME, ".agents", "skills")
@@ -52,6 +54,7 @@ def check():
     znames = {}
     for name, path in _iter_skills(_zskills()):
         znames[name] = path
+        rep["total"] += 1  # v1.0.1：此前从不计数，报告恒印「Skill 0」（2026-12-26 实测 77 件在扫、显示 0）
         if os.path.islink(path) and not os.path.exists(path):
             add(rep, "RED", "broken_link", f"{name} → {os.readlink(path)}（目标不存在）")
             continue
@@ -101,6 +104,8 @@ def _self_test():
         ok += 1; print("✅ T4 缺 name")
         assert "shadowed_by_zcode" in kinds, "T5"
         ok += 1; print("✅ T5 重名遮蔽")
+        assert rep["total"] == 4, f"T6 total={rep['total']}"  # good/nolink/noskill/noname 四件都要计入
+        ok += 1; print("✅ T6 报告计数=实扫件数（v1.0.1 前恒 0）")
         # T1 干净夹具→零 findings（放最后·污染 env 前重置）
         z2 = td / "z2"; (z2 / "clean").mkdir(parents=True)
         (z2 / "clean" / "SKILL.md").write_text("---\nname: clean\n---\nx", encoding="utf-8")
@@ -111,8 +116,8 @@ def _self_test():
         ok += 1; print("✅ T1 干净生态零告警")
     for k in ("SKILL_HEALTH_ZCODE", "SKILL_HEALTH_AGENTS"):
         os.environ.pop(k, None)
-    print(f"自测结果: {ok}/5 通过")
-    return 0 if ok == 5 else 1
+    print(f"自测结果: {ok}/6 通过")
+    return 0 if ok == 6 else 1
 
 
 def main():

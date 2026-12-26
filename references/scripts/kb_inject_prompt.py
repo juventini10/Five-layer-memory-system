@@ -8,6 +8,13 @@ kb_inject_prompt.py — UserPromptSubmit 钩子：知识库确定性激活（知
 - 确定性触发（原则3）：机制在 pre-step 固定跑本脚本（由宿主钩子 spawn），不依赖 AI 记得调 search_kb。
 - 单一真源：import search_kb（ROUTE_TABLE + search() 共用，路由表改一处，注入/审计跟着走）。
 - 输出契约：stdout 注入文本（Top-3 锚点层 title+path+summary+理由）；空=未命中/失败 → 钩子链继续。
+- 门命中路径不付精排代价（2026-12-26·ZCode·实测后定）：`_serve_search(task, rerank=False)`。依据＝对常驻引擎做开关对照，
+  51 条真实查询（7 个分桶）前三与首条 51/51 全同，而精排开着时中位 8.4 秒、35 条里 22 条超过钩子 8 秒截止，
+  关掉后中位 0.42 秒、最慢 1.17 秒。注入只要前三个锚点，精排改变不了它们，却在吃掉三分之一的注入。
+  要恢复设环境变量 KB_INJECT_RERANK=1。命令行检索（search_kb）不受影响，仍按它自己的默认。
+- 语义兜底不认裸续跑词（同日）：提示去掉首尾空白和标点后，整句等于「继续、继续吧、好的、go、next」这类词
+  （词表 KB_GATE_FALLBACK_SKIP）就不做语义兜底。依据＝「继续」两个字也注入了一张内容创作心态卡：查询没有语义内容，
+  检索结果纯噪声。证据链用例 T8b 守这条负例。
 - 失败默认放行（exit 0），绝不阻断对话（守卫编写规范原则1/2）。
 - 与 route_inject_prompt 的分工：Skill 唯一命中=强指令优先（该用什么 Skill）；本脚本=知识补位
   （该用什么知识）——宿主先跑 Skill 注入，未命中才跑本脚本，两者不打架。
@@ -341,7 +348,14 @@ def _inject(task):
         hits = is_kb_scene(task)
         if not hits:
             # 2026-10-29（任务卡§五十/FU-234）：门未命中留痕（只记哈希，不存原文）+ 可选保底
-            if os.environ.get("KB_GATE_FALLBACK", "1") == "1":
+            # 2026-12-26（ZCode）：裸续跑词不做语义兜底。「继续」两个字去检索，查询本身没有语义内容，
+            #   检索结果纯噪声（实测注入了一张无关的内容创作卡）。按词表精确匹配，⛔不用字数门（会误伤短真问题）。
+            #   词表可用 KB_GATE_FALLBACK_SKIP 覆盖（逗号分隔）；设 KB_GATE_FALLBACK=0 关掉整条兜底。
+            _skip = {w.strip().casefold() for w in os.environ.get(
+                "KB_GATE_FALLBACK_SKIP",
+                "继续,继续吧,接着,接着来,接着干,好的,好,嗯,可以,行,go,next,ok,okay").split(",") if w.strip()}
+            if (os.environ.get("KB_GATE_FALLBACK", "1") == "1"
+                    and task.strip(" 　。.!！?？~～").casefold() not in _skip):
                 _sv = _serve_search(task, rerank=False)   # 门未命中的 fallback：语义兜底，⛔不付 CE 慢代价（§九十七）
                 if _sv is not None and _sv[0]:
                     _top = _sv[0][0]
@@ -358,7 +372,7 @@ def _inject(task):
             _log_gate_miss(task)
             return
         # ② 快通道：常驻引擎检索（毫秒级）；not None 即采纳
-        served = _serve_search(task)
+        served = _serve_search(task, rerank=(os.environ.get("KB_INJECT_RERANK", "0") == "1"))  # 2026-12-26：门命中不付精排代价，见头注
         _tick("after_serve")   # 闹钟若已在 recv 内触发，这里补刀，⛔不让回退冷跑裸奔
         if served is not None:
             scores, _bucket_names, _nat_served = served[0], served[1], served[2]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-mount_liveness_guard.py — 挂载活性闸（三明治裁决B·闸2·v1.3）
+mount_liveness_guard.py — 挂载活性闸（三明治裁决B·闸2·v1.4）
 
 职责（08 §八·八"注册≠活"假绿型一的机械拦截）：
   对"注册面声明的守卫"做活性体检，输出三分类（对齐 position3 v1.9 _rc_semantics）：
@@ -26,6 +26,11 @@ v1.2（2026-12-20·ZCode·UPS 单出口聚合）：config 里挂了 `ups_aggrega
   面B 的「存在性+语法」体检会漏掉它们 ⇒ 从聚合器 <X>_PROVIDERS 名册反推脚本路径一并体检（只读源文件·⛔不 import）。
 v1.3（2026-12-20·ZCode）：装载器判词的时间基准改用带时区的 fromtimestamp(ts, timezone.utc)——
       utcfromtimestamp 自 Python 3.12 弃用、本机 3.14 实跑告警；本件是钩子全死时的带外那道网，不能带一条「未来版本移除」的调用。
+v1.4（2026-12-26·ZCode·Stop 单入口聚合）：config 里挂了 `stop_hook_aggregator.py --profile zcode` 时，十九件收尾成员同样
+      不在 config 里显形 ⇒ 同一条名册反推腿一并体检（正则从 ups_aggregator 放宽到 ups|stop_hook 两种聚合器）。
+      名册路径是 ~/ 开头的字面量，expanduser 后体检；挂的是别端 profile 或聚合器断链 → 空（不假绿）。
+      同轮工具前段（PreToolUse）也收成 `pretool_aggregator.py` 一条（四道守卫在同一解释器里依次跑），同一条腿一并体检；
+      它没有 --profile 参数，按 zcode 名册认。
 """
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -116,12 +121,15 @@ def check_precommit():
 
 
 def _aggregator_providers(command):
-    """v1.2：命令若挂了 `ups_aggregator.py --profile X`，返回 X 名册里的 provider 脚本路径（只读源文件·⛔不 import）。"""
-    m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", command or "")
+    """v1.2：命令若挂了 `ups_aggregator.py --profile X`，返回 X 名册里的 provider 脚本路径（只读源文件·⛔不 import）。
+    v1.4：也认 `stop_hook_aggregator.py --profile zcode`（名册同样是 <X>_PROVIDERS 块·路径为 ~/ 字面量）。"""
+    m = re.search(r"([^\s'\";|&]*(?:ups|stop_hook|pretool)_aggregator\.py)", command or "")
     pm = re.search(r"--profile[= ](\w+)", command or "")
-    if not (m and pm):
+    # 工具前段聚合器（pretool_aggregator.py）只有 zcode 一个档位、不带 --profile 参数
+    profile = pm.group(1) if pm else ("zcode" if (m and "pretool_aggregator.py" in m.group(1)) else None)
+    if not (m and profile):
         return []
-    block = "PROVIDERS" if pm.group(1) == "workbuddy" else pm.group(1).upper() + "_PROVIDERS"
+    block = "PROVIDERS" if profile == "workbuddy" else profile.upper() + "_PROVIDERS"
     try:
         text = open(os.path.expanduser(m.group(1)), encoding="utf-8", errors="replace").read()
         b = re.search(r"%s\s*=\s*\[(.*?)\n\]" % re.escape(block), text, re.S)
@@ -133,7 +141,7 @@ def _aggregator_providers(command):
 
 
 def _commands(o):
-    """遍历 config，收集含 ups_aggregator.py 的命令串。"""
+    """遍历 config，收集含聚合器（ups_aggregator.py / stop_hook_aggregator.py）的命令串。"""
     out = []
     if isinstance(o, dict):
         for v in o.values():
@@ -141,7 +149,7 @@ def _commands(o):
     elif isinstance(o, list):
         for v in o:
             out.extend(_commands(v))
-    elif isinstance(o, str) and "ups_aggregator.py" in o:
+    elif isinstance(o, str) and ("ups_aggregator.py" in o or "stop_hook_aggregator.py" in o or "pretool_aggregator.py" in o):
         out.append(o)
     return out
 
@@ -312,7 +320,21 @@ def run_self_test():
         t1 = _aggregator_providers("python3 %s UserPromptSubmit --profile zcode --hook-protocol=json" % agg) == [str(good)]
         t2 = _aggregator_providers("python3 %s UserPromptSubmit --profile qodercn" % agg) == []
         t3 = _aggregator_providers("python3 /nonexistent/ups_aggregator.py UserPromptSubmit --profile zcode") == []
-        for name, passed in (("名册·zcode 反推一件", t1), ("名册·无此 profile 块为空", t2), ("名册·聚合器断链为空", t3)):
+        # v1.4 夹具：收尾聚合器名册反推（正例·断链负例·config 遍历能收到它）
+        sagg = Path(td) / "stop_hook_aggregator.py"
+        sagg.write_text('ZCODE_PROVIDERS = [\n    ("%s", ("--src", "zcode"), "g", {}),\n]\n' % good, encoding="utf-8")
+        scmd = "python3 %s --profile zcode" % sagg
+        t8 = _aggregator_providers(scmd) == [str(good)]
+        t9 = _aggregator_providers("python3 /nonexistent/stop_hook_aggregator.py --profile zcode") == []
+        t10 = _commands({"events": {"Stop": [{"hooks": [{"command": scmd}]}]}}) == [scmd]
+        # v1.4 夹具：工具前段聚合器（无 --profile·默认 zcode 名册）
+        pagg = Path(td) / "pretool_aggregator.py"
+        pagg.write_text('ZCODE_PROVIDERS = [\n    ("%s", ("--hook",), "Edit", {}),\n]\n' % good, encoding="utf-8")
+        t11 = _aggregator_providers("python3 %s" % pagg) == [str(good)]
+        t12 = _commands({"events": {"PreToolUse": [{"hooks": [{"command": "python3 %s" % pagg}]}]}}) == ["python3 %s" % pagg]
+        for name, passed in (("名册·zcode 反推一件", t1), ("名册·无此 profile 块为空", t2), ("名册·聚合器断链为空", t3),
+                             ("收尾名册·反推一件", t8), ("收尾名册·断链为空", t9), ("收尾聚合器·config 遍历收到", t10),
+                             ("工具前名册·无 profile 也认 zcode 块", t11), ("工具前聚合器·config 遍历收到", t12)):
             print(f"{'✅' if passed else '❌'} [mount-liveness·自检] {name}")
             ok = ok and passed
         print(f"{'✅' if ok else '❌'} [mount-liveness·自检] good={c1} bad={c2}（期待 ✅/🔴）")

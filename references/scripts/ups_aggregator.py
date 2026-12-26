@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.7
+# version: v1.8
+# v1.8（2026-12-26·ZCode）：自测与跑在哪个端无关——S40 只看本次自测前三分钟新写的行（旧写法把整本历史台账算进来，
+#   历史上一条真冲突就永远红）；S36 到 S40 那段先把 ZCODE_ 环境摘掉（在 ZCode 会话里跑时，S37 的 text 负例会被
+#   宿主指纹判成 zcode，自己写出一行真冲突）。真源自测 48/48。前值 v1.7（2026-12-20·ZCode）。
 # v1.7（2026-12-20·ZCode）：新增 zcode profile——ZCode 把同一事件的钩子串行内联执行（实测稳态 3.5s≈各条之和），
 #   十件提问钩子收拢为单出口后并行跑（同九件实测墙钟 1.2s）；输出只留一个 JSON 信封（ZCode 严格 schema）；
 #   台账落 ~/.zcode/ups_aggregator_ledger.jsonl。前值 v1.6（2026-12-18·Qoder Desktop·标题只送一次）。
@@ -89,7 +92,7 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.7"  # v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
+VERSION = "v1.8"  # v1.8（2026-12-26·ZCode）：自测与端无关（S40 只看新行＋摘 ZCODE_ 环境），真源 48/48。前值 v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
 
 # 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
 CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
@@ -270,6 +273,8 @@ ZCODE_PROVIDERS = [
     ("ttl_expiry",       "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 80, 10),
     ("session_tail",     "[记忆共享中心]/脚本中心/session_tail_inject.py", 90, 10),
     ("zcode_title_namer", "[记忆共享中心]/脚本中心/zcode_title_namer.py", 100, 10),
+    # 2026-12-26：端内件。上一轮结束后守卫要报的事（收尾聚合器、后台全量回归）在这一轮提示时送达，排最后不抢档位位
+    ("alerts_feeder",     "~/.zcode/hooks/pending_alert_feeder.py", 110, 5),
 ]
 
 PROVIDER_PROFILES = {
@@ -792,8 +797,8 @@ def _self_test():
     # ZCode profile（v1.7·2026-12-20）：名册形态与端根（环境无关判据·缺件属环境问题不计红）
     _zp = PROVIDER_PROFILES["zcode"]
     _zprio = [p for _, _, p, _ in _zp]
-    chk("S45 zcode 名册十件·优先级严格递增·档位排第一",
-        len(_zp) == 10 and _zprio == sorted(set(_zprio)) and _zp[0][0] == "doenglingz")
+    chk("S45 zcode 名册十一件·优先级严格递增·档位排第一（2026-12-26 加端内件 alerts_feeder）",
+        len(_zp) == 11 and _zprio == sorted(set(_zprio)) and _zp[0][0] == "doenglingz")
     _e1, _e2 = os.environ.pop("DOENGLINGZ_CONFIG_DIR", None), os.environ.pop("WORKBUDDY_CONFIG_DIR", None)
     _root_ok = _config_root("zcode") == os.path.expanduser("~/.zcode")
     for _k, _v in (("DOENGLINGZ_CONFIG_DIR", _e1), ("WORKBUDDY_CONFIG_DIR", _e2)):
@@ -884,6 +889,9 @@ def _self_test():
         chk("S35 非标题 profile 零腿（workbuddy 不受影响）",
             _title_from_namer_state("sid-ok") == "")
         PROFILE = "qoderdesktop"
+        # 2026-12-26：S36 到 S40 这段按 qoderdesktop 口径出负例，先把 ZCode 环境摘掉，自测才与跑在哪个端无关
+        # （在 ZCode 会话里跑时，S37 的 text 负例会被宿主指纹判成 zcode，自己写出一行真冲突，S40 跟着红）。
+        _zc = {k: os.environ.pop(k, None) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}
 
         argv_bak = list(sys.argv)
         buf = _io.StringIO()
@@ -924,8 +932,17 @@ def _self_test():
         chk("S39 text 行台账显形 extra_dropped（弃用非静默）",
             any(r.get("mode") == "text" and r.get("extra_dropped") == ["sessionTitle"]
                 for r in hp_rows))
-        chk("S40 登记的有意 argv 覆盖不打冲突假告警",
-            not any(r.get("conflict") for r in hp_rows))
+        # 2026-12-26：只看本次自测前三分钟内新写的行。旧写法把整本历史台账算进来，
+        # 历史上任何一条真冲突都会让它永远红（改前 23 条 zcode 冲突行即如此）。
+        _since = (__import__("datetime").datetime.now() - __import__("datetime").timedelta(seconds=180)).strftime("%Y-%m-%dT%H:%M:%S")
+        _recent = [r for r in hp_rows if str(r.get("ts", "")) >= _since]
+        chk("S40 登记的有意 argv 覆盖不打冲突假告警（只看本次自测新写的行）",
+            bool(_recent) and not any(r.get("conflict") for r in _recent))
+        for _k, _v in _zc.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
         chk("S41 dry 跑不消费标题（state 仍是 named，可再送）",
             _title_from_namer_state("sid-ok") == "261218 | 研究 | 标题通道")
         _mark_title_delivered("sid-ok")

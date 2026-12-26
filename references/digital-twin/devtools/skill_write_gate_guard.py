@@ -4,7 +4,13 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-# version: v0.17（机器记忆新增文本校验，豁免与留痕不绕过数据层检查）
+# version: v0.18（2026-12-26·ZCode·只读命令误拦根治＋核心域前置流程点名）
+#   ① 判读写按命令语义不按字面：主命令是只读命令（grep/rg/ls/find…）时，-i 按忽略大小写/inode 号处理、
+#      find 的 -exec/-execdir 后接只读命令时不当写动作；不是只读命令的一律照旧（sed -i、find -exec rm、sh -c 仍拦）。
+#      病历：2026-12-26 ZCode 端一轮连拦三次只读命令（grep -i ×2、find -exec cat）。自测加 P10–P13、N16–N21。
+#   ② 核心域（脚本中心/记忆蓝图/记忆规则）拦截语点名『核心脚本变更前置流程』四步——该域没有专属 Skill，
+#      原提示的留痕条件无法满足（2026-12-26 实证：问你无答、本轮核心目录零写入）。自测加 H1。
+#   前值 v0.17（机器记忆新增文本校验，豁免与留痕不绕过数据层检查）
 # skill_write_gate_guard.py — Skill管辖目录写入门卫（铁律-017物理拦截层）
 # Disease: PAT-014家族新实例（2026-09-20实证）——AI知道要记成长箱，却直接Bash手写
 #   成长箱/drafts/（绕过growth-box Skill）——"用绕过手段记录绕过错误"套娃。
@@ -92,6 +98,7 @@ except Exception: pass
 #     长期未随源更新（部署件停 v0.4.0 缺两补丁）→ Qoder CN 会话纯读命令被硬拦 exit2。
 #     根治=源→包(sync_script_center --only)→hooks(cp)三链重部署+运行态复验；
 #     残余风险=已交付件内容哈希无常态对账器（登记待建·见本会话交付报告）
+__version__ = "v0.18"  # 机器可读版本位（2026-12-26·ZCode·只读命令误拦根治·核心域前置流程点名）·与头注 version 同源
 import sys, json, os, re, time
 
 GUARD_NAME = "skill_write_gate_guard.py"
@@ -289,14 +296,46 @@ def _strip_double_quoted(cmd):
 WRITE_CMDS = {"cp", "mv", "rm", "rmdir", "touch", "mkdir", "tee", "dd", "truncate",
               "install", "rsync", "ln", "chmod", "chown", "patch", "mkfifo"}
 
+# v0.18（2026-12-26·ZCode）：只读命令误拦根治。10-20 只给 pip 一类安装命令补过 patch，grep/ls 这一类漏了：
+#   `grep -i` 的 -i 是忽略大小写、`ls -i` 是 inode 号，被 `\s-i\b` 当成 sed 那种原地写；
+#   `find … -exec cat {} +` 的 -exec 后面是只读命令，也被当成写动作。2026-12-26 本端一轮连拦三次只读命令。
+#   修法：按命令段看主命令——主命令在 READ_CMDS 里，才按语义摘它的旗标；不是只读命令的一律不摘（保守）。
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_FIND_EXEC_RE = re.compile(r"(-exec(?:dir)?)\s+([^\s;|&]+)")
+
+
+def _seg_cmd(seg):
+    """一段命令的主命令名：跳过前面的环境赋值（`LC_ALL=C grep …`），取路径末段。"""
+    for tok in seg.split():
+        if _ENV_ASSIGN_RE.match(tok):
+            continue
+        return os.path.basename(tok)
+    return ""
+
+
+def _neutralize_readonly(seg):
+    """只读命令的旗标按语义摘掉：-i（忽略大小写 / inode 号）不是原地写；
+    find 的 -exec/-execdir 后面接只读命令时，-exec 不是写动作（接别的命令原样保留）。"""
+    seg = re.sub(r"\s-i\b", " ", seg)
+
+    def _rep(m):
+        return " " + m.group(2) if os.path.basename(m.group(2)) in READ_CMDS else m.group(0)
+
+    return _FIND_EXEC_RE.sub(_rep, seg)
+
 
 def _bash_action(cmd):
     """判定 Bash 命令的动作语义：'read' | 'write' | 'unknown'（2026-09-19 v0.4·力度分级）。
     分级目的：明确写动作→硬拦；未知命令（判不出）→仅提示不打断（⛔不误伤）。
     v0.4.1 修：先剔无害重定向（`2>/dev/null`/`>/dev/null`/`2>&1`）再判——原版把 `>` 一网打尽，
-    致 `ls ... 2>/dev/null` 这类只读命令被误判为"写"（WB 端实测被自锁）。"""
+    致 `ls ... 2>/dev/null` 这类只读命令被误判为"写"（WB 端实测被自锁）。
+    v0.18：判写特征之前，先把只读命令段的旗标按语义摘掉（见 _neutralize_readonly）。"""
     cmd = re.sub(r"[0-9]?>&[0-9]|[0-9]?>\s*/dev/null", "", cmd)
-    if WRITE_FEATURES.search(_strip_double_quoted(cmd)):
+    _parts = re.split(r"([;&|]{1,2})", _strip_double_quoted(cmd))
+    for _i, _seg in enumerate(_parts):
+        if _i % 2 == 0 and _seg.strip() and _seg_cmd(_seg) in READ_CMDS:
+            _parts[_i] = _neutralize_readonly(_seg)
+    if WRITE_FEATURES.search("".join(_parts)):
         return "write"
     segs = [s.strip() for s in re.split(r"[;&|]{1,2}", cmd) if s.strip()]
     if not segs:
@@ -580,6 +619,13 @@ def main():
             f"若 Skill 流程确已在本会话走完，执行 "
             f"`mkdir -p ~/.cache/skill_gate && touch ~/.cache/skill_gate/{marker_list}` "
             f"留痕后重试。")
+    if "core" in blocked:
+        # v0.18（2026-12-26·ZCode）：核心域没有专属 Skill，泛泛的「启动对应 Skill」在这域无法满足。
+        #   点名该走的前置流程（2026-12-26 皮叔令「按愿景最优解根治」·铁律-039 自决并留痕）：
+        #   四步都是既有纪律的合集（启动协议的自检、检索引用防谎报、改系统级内容前通读、Skill 路由的声明），不是新立的规矩。
+        hint += ("核心域没有专属 Skill，走『核心脚本变更前置流程』再留痕：①唤醒记忆系统自检 ②实跑 kbask 检索立场卡 "
+                 "③改前通读要动的哲学条款 ④声明『核心脚本变更流程已启动』，然后 touch core.active；"
+                 "事后在系统日志留一行（做了什么、依据哪条、怎么收回）。")
     if severity == "hard":
         print(f"⛔ Skill写入门卫：本次写入命中 Skill 管辖目录（{domains}）。"
               f"对应 Skill 本会话未启动（无有效启动标记）。{hint}", file=sys.stderr)
@@ -761,6 +807,31 @@ def self_test():
         case("P9 路径级豁免：写 记忆蓝图 体检记录矩阵→放（守卫再生产物·coverage_audit_matrix_gen.py）",
              run(wp(os.path.join(core_dirs["记忆蓝图"], "04_系统文件设计", "布洛陀脚本架构设计哲学",
                                  "03-体检记录", "件端覆盖矩阵.md")))[0] == 0)
+        # ── v0.18（2026-12-26·ZCode）：只读命令误拦根治——判读写按命令语义，不按字面 ──
+        _core_py = os.path.join(core_dirs["脚本中心"], "x.py")
+        case("P10 [v0.18] grep -i 读核心目录→放（-i 是忽略大小写，不是原地写）",
+             run(bp("grep -n -i pattern %s" % _core_py))[0] == 0)
+        case("P11 [v0.18] find -exec cat 读核心目录→放（-exec 后面是只读命令）",
+             run(bp("find %s -name '*.py' -exec cat {} +" % core_dirs["脚本中心"]))[0] == 0)
+        case("P12 [v0.18] find -execdir grep -i 读核心目录→放",
+             run(bp("find %s -type f -execdir grep -i -n foo {} +" % core_dirs["记忆规则"]))[0] == 0)
+        case("P13 [v0.18] 带环境前缀的 grep -i、ls -i 读核心目录→放",
+             run(bp("LC_ALL=C grep -i foo %s" % _core_py))[0] == 0 and run(bp("ls -i %s" % _core_py))[0] == 0)
+        case("N16 [v0.18] grep -i 带重定向写→仍拦（只摘 -i，重定向留着）",
+             run(bp("grep -i foo %s > /tmp/out.txt" % _core_py))[0] == 2)
+        case("N17 [v0.18] find -exec rm 删核心目录→仍拦（-exec 后面不是只读命令）",
+             run(bp("find %s -name '*.py' -exec rm {} +" % core_dirs["脚本中心"]))[0] == 2)
+        case("N18 [v0.18] find -exec sh -c 读核心目录→仍拦（保守：不是只读命令就不摘）",
+             run(bp("find %s -type f -exec sh -c 'cat \"$1\"' _ {} +" % core_dirs["脚本中心"]))[0] == 2)
+        case("N19 [v0.18] sed -i 原地改核心目录→仍拦",
+             run(bp("sed -i '' s/a/b/ %s" % _core_py))[0] == 2)
+        case("N20 [v0.18] grep -i 配 tee 写核心目录→仍拦",
+             run(bp("grep -i foo /tmp/x | tee %s" % _core_py))[0] == 2)
+        case("N21 [v0.18] grep -i 管道接 cp 写核心目录→仍拦（只摘那一段的 -i）",
+             run(bp("grep -i foo /etc/hosts | cp /etc/hosts %s" % _core_py))[0] == 2)
+        _h1 = run(wp(os.path.join(core_dirs["记忆蓝图"], "h.md")))[1]
+        case("H1 [v0.18] 核心域拦截语点名『核心脚本变更前置流程』四步（该域没有专属 Skill）",
+             "核心脚本变更前置流程" in _h1 and "kbask" in _h1 and "core.active" in _h1)
         open(os.path.join(marker_dir, "core.active"), "w").close()
         case("P6 core.active 留痕后写 脚本中心→放（A2 留痕通道）",
              run(wp(os.path.join(core_dirs["脚本中心"], "ok.py")))[0] == 0)

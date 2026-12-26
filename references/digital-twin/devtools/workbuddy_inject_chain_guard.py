@@ -60,7 +60,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hook_cmd_path import script_path_of  # noqa: E402  路径提取唯一共享实现
 
-VERSION = "v1.0.1"
+VERSION = "v1.2.0"
 HOME = os.path.expanduser("~")
 SETTINGS = os.path.join(HOME, ".workbuddy", "settings.json")
 INJECT_EVENTS = ("UserPromptSubmit",)
@@ -97,7 +97,67 @@ def _extract_deps(src: str):
     return sorted(set(deps)), unknown, runtime
 
 
-def check(settings_path: str = SETTINGS) -> dict:
+# rules 注入面（~/.workbuddy/rules）：平台按 frontmatter alwaysApply 决定常驻。
+# 正文写「按需」但字段缺失 = 声明与执行脱钩；断链 = 静默漏注入。
+RULES_DIR = os.path.join(HOME, ".workbuddy", "rules")
+RULES_CHAR_WARN = int(os.environ.get("WB_RULES_CHAR_WARN", "20000"))
+# 常驻白名单：只有每次决策都需要、体量小的件才准常驻；新增须改此代码级闸。
+RULES_RESIDENT_ALLOW = frozenset({"00_动态状态快照.mdc", "cross-end-guard.md"})
+_ONDEMAND_RE = re.compile(r"按需加载|不自动注入|按需读取|按需深读")
+
+
+def _fm_value(text: str, key: str) -> str | None:
+    """只解析开头 frontmatter，不读正文声明。"""
+    if not text.startswith("---"):
+        return None
+    end = text.find("\n---", 3)
+    if end < 0:
+        return None
+    m = re.search(r"^%s\s*:\s*(\S+)" % re.escape(key), text[3:end], re.M)
+    return m.group(1).strip().strip('"\'') if m else None
+
+
+def check_rules_surface(rules_dir: str = RULES_DIR,
+                        char_warn: int = RULES_CHAR_WARN) -> tuple[list, int]:
+    """检 rules 注入面：断链 / 按需声明与字段不一致 / 常驻字符总量。返回 (findings, resident_chars)。"""
+    findings, resident = [], 0
+    if not os.path.isdir(rules_dir):
+        return findings, resident
+    for name in sorted(os.listdir(rules_dir)):
+        if name.startswith(".") or name.endswith((".bak", ".disabled")):
+            continue
+        p = os.path.join(rules_dir, name)
+        if os.path.islink(p) and not os.path.exists(p):
+            findings.append({"level": "RED", "kind": "rules_broken_link",
+                             "detail": f"rules 软链断链：{name} -> {os.readlink(p)}"})
+            continue
+        if not os.path.isfile(p):
+            continue
+        try:
+            text = open(p, encoding="utf-8", errors="replace").read()
+        except OSError as e:
+            findings.append({"level": "WARN", "kind": "rules_unreadable",
+                             "detail": f"rules 文件不可读：{name} · {e}"})
+            continue
+        aa = _fm_value(text, "alwaysApply")
+        if aa == "false":
+            continue
+        if name not in RULES_RESIDENT_ALLOW:
+            findings.append({"level": "WARN", "kind": "rules_resident_unapproved",
+                             "detail": f"未准入常驻 rules（不在白名单且无 alwaysApply: false）：{name} · {len(text)} 字符"})
+        # 只认「自身定位」声明（description 或开头 300 字），避免正文提到别的文件按需而假阳性
+        desc = _fm_value(text, "description") or ""
+        if _ONDEMAND_RE.search(desc) or _ONDEMAND_RE.search(text[:300]):
+            findings.append({"level": "WARN", "kind": "rules_ondemand_unflagged",
+                             "detail": f"声明按需但缺 alwaysApply: false：{name}"})
+        resident += len(text)
+    if resident > char_warn:
+        findings.append({"level": "WARN", "kind": "rules_resident_size",
+                         "detail": f"常驻规则合计 {resident} 字符 > 告警线 {char_warn}"})
+    return findings, resident
+
+
+def check(settings_path: str = SETTINGS, rules_dir: str = RULES_DIR) -> dict:
     rep = {"version": VERSION,
            "ts": datetime.now().isoformat(timespec="seconds"),
            "settings": settings_path, "scripts": [], "findings": [],
@@ -159,6 +219,10 @@ def check(settings_path: str = SETTINGS) -> dict:
                 add("RED", "dep_missing",
                     f"{name} 依赖缺失：{d}")
 
+    rf, resident = check_rules_surface(rules_dir)
+    rep["rules_resident_chars"] = resident
+    rep["findings"].extend(rf)
+
     rep["red"] = sum(1 for f in rep["findings"] if f["level"] == "RED")
     rep["warn"] = sum(1 for f in rep["findings"] if f["level"] == "WARN")
     return rep
@@ -187,11 +251,30 @@ def _self_test() -> int:
                         "command": "python3 ~/__ghost__/nope.py"}]},
         ]}}, open(cfgp, "w"))
 
-        rep = check(cfgp)
+        rd = os.path.join(td, "rules")
+        os.makedirs(rd)
+        open(os.path.join(rd, "good.md"), "w").write(
+            '---\nalwaysApply: false\ndescription: "按需加载"\n---\n# 按需加载\n')
+        rep = check(cfgp, rules_dir=rd)
         kinds = {f["kind"] for f in rep["findings"]}
         print(f"  self-test 检出：{sorted(kinds)}")
         for k in ("dep_missing", "script_missing"):
             hit = k in kinds
+            print(f"    {'✓' if hit else '✗'} {k}")
+            ok &= hit
+        # rules 注入面坏夹具：断链 + 按需未标 + 常驻超线
+        bad_rd = os.path.join(td, "rules_bad")
+        os.makedirs(bad_rd)
+        os.symlink(os.path.join(td, "__missing__"), os.path.join(bad_rd, "dead.mdc"))
+        open(os.path.join(bad_rd, "unflagged.md"), "w").write(
+            "# 按需加载，不自动注入\n")
+        open(os.path.join(bad_rd, "unapproved.mdc"), "w").write(
+            "# 未准入常驻件\n")
+        open(os.path.join(bad_rd, "big.md"), "w").write("x" * (RULES_CHAR_WARN + 1))
+        rk = {f["kind"] for f in check(cfgp, rules_dir=bad_rd)["findings"]}
+        for k in ("rules_broken_link", "rules_ondemand_unflagged",
+                  "rules_resident_unapproved", "rules_resident_size"):
+            hit = k in rk
             print(f"    {'✓' if hit else '✗'} {k}")
             ok &= hit
         # 变异：只挂好脚本 ⇒ 除 unknown 外不得有告警。
@@ -201,7 +284,7 @@ def _self_test() -> int:
             {"hooks": [{"type": "command", "command": f"python3 {good}"},
                        {"type": "command", "command": f'python3 "{good}"'}]}]}},
             open(cfgp, "w"))
-        r2 = check(cfgp)
+        r2 = check(cfgp, rules_dir=rd)
         extra = [f for f in r2["findings"]]
         print(f"  好脚本变异（含 Windows 引号形态）：额外告警={[f['kind'] for f in extra] or 'NONE ✓'}")
         ok &= not extra
@@ -228,6 +311,7 @@ def main() -> int:
         print(f"  注入脚本 {len(rep['scripts'])} 个 · "
               f"依赖无法静态判定 {rep['unknown']} 处（⛔不猜）")
         print(f"  运行时产物（不判缺失）：{rep.get('runtime',0)} 处")
+        print(f"  常驻 rules 字符：{rep.get('rules_resident_chars',0)}（告警线 {RULES_CHAR_WARN}）")
         for f in rep["findings"]:
             print(f"  [{f['level']}] {f['kind']}: {f['detail']}")
         print(f"  → RED {rep['red']} / WARN {rep['warn']}")

@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.4（2026-12-18·Qoder Desktop）：emit 新增 `extra` 通道（信封附加字段·**按事件分档白名单**），
+# version: v0.5（2026-12-26·ZCode）：新增反向登记名册 ARGV_INTENTIONAL_TEXT——宿主指纹判 json、配置故意让该脚本走 text 的
+#   （script, event）。ZCode 的聚合器入口自己出 JSON 信封，成员一律 --hook-protocol=text，成员进程又继承宿主的 ZCODE_ 环境
+#   ⇒ 指纹判 json/zcode，与 argv 的 text 不一致 ⇒ 每轮 5 条 conflict（2026-12-20 当日台账 23 行）＝假告警淹没真冲突。
+#   登记后 conflict 归 False、reason 尾缀 `:intentional`；名册真源＝ups_aggregator.py 的 ZCODE_PROVIDERS，自测 T34 对账。
+# 前版：v0.4（2026-12-18·Qoder Desktop）：emit 新增 `extra` 通道（信封附加字段·**按事件分档白名单**），
 #   承接 `hookSpecificOutput.sessionTitle`——本端运行时已实测实现该正门（详 接入记录-Qoder Desktop §二.2）。
 #   text 形态下 extra 只能丢弃，故**丢弃事实进台账**（extra_dropped·非静默）；
 #   台账只记键名⛔记值（标题源自用户首轮话头＝隐私面）；配置显式 argv 覆盖指纹且已登记的
@@ -129,6 +133,22 @@ ENVELOPE_EXTRA_MAXLEN = 120
 # 病防：指纹表记的是"这端历史上实测吃 text"，不是"这端只能吃 text"；把有意的形态升级
 # 每轮标成 conflict ⇒ 假告警淹没真冲突。新增此类覆盖必须在此登记一行，⛔靠容忍绕过。
 ARGV_INTENTIONAL_JSON = {("ups_aggregator.py", USER_PROMPT_SUBMIT)}
+# 反方向登记（v0.5·2026-12-26·ZCode）：宿主载荷或 env 指纹判成 json，而配置故意让该脚本走 text。
+# 病：聚合器成员一律裸文本（信封只由聚合器出一个），成员进程继承宿主 ZCODE_ 环境 ⇒ 每轮都标 conflict。
+# 名册真源＝内容创作/ups_aggregator.py 的 ZCODE_PROVIDERS；往那里加 zcode 成员必须同步登记这里（自测 T34 对账）。
+ARGV_INTENTIONAL_TEXT = {
+    ("doenglingz_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("rule_fragment_inject.py", USER_PROMPT_SUBMIT),
+    ("kb_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("route_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("route_miss_feeder.py", USER_PROMPT_SUBMIT),
+    ("position3_notify.py", USER_PROMPT_SUBMIT),
+    ("secret_key_guard.py", USER_PROMPT_SUBMIT),
+    ("ttl_expiry_guard.py", USER_PROMPT_SUBMIT),
+    ("session_tail_inject.py", USER_PROMPT_SUBMIT),
+    ("zcode_title_namer.py", USER_PROMPT_SUBMIT),
+    ("pending_alert_feeder.py", USER_PROMPT_SUBMIT),  # 2026-12-26 端内件：收尾待报喂数（ZCode 名册第 11 件）
+}
 
 # ── 派发心跳（2026-09-21 端用户连坐案例）──────────────────────────────────
 # 路径单一真源：guard_heartbeat_check.py 动态对账本常量（--selfcheck 漂移绊线）。
@@ -344,6 +364,9 @@ def emit(ctx, payload=None, argv=None, event=USER_PROMPT_SUBMIT, script="", extr
     dropped = sorted(k for k in extra if k not in envelope_extra) if isinstance(extra, dict) else []
     if conflict and mode == "json" and (script, event) in ARGV_INTENTIONAL_JSON:
         # 配置故意覆盖指纹（登记在册）⇒ 不标冲突，改在 reason 显形，⛔留成每轮假告警
+        conflict, reason = False, reason + ":intentional"
+    if conflict and mode == "text" and host == "zcode" and (script, event) in ARGV_INTENTIONAL_TEXT:
+        # 反方向（v0.5）：登记在册的 zcode 成员走 text ⇒ 同样不标冲突，只在 reason 显形
         conflict, reason = False, reason + ":intentional"
     _ledger(mode, host, reason, conflict, ctx, payload, event, script,
             extra_keys=sorted(envelope_extra), extra_dropped=dropped)
@@ -621,6 +644,7 @@ def self_test():
     WB = {"hook_event_name": USER_PROMPT_SUBMIT, "session_id": "b",
           "transcript_path": "/Users/y/.workbuddy/traces/t.jsonl", "prompt": "p"}
 
+    _zc_base = {k: os.environ.pop(k, None) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}  # v0.5：先摘掉，finally 还原
     chk("T1 本端载荷→json", detect(CN, argv=[])[0] == "json")
     chk("T2 本端载荷 host=qodercn", detect(CN, argv=[])[1] == "qodercn")
     chk("T3 WB 载荷→text（零回归负例）", detect(WB, argv=[])[0] == "text")
@@ -775,8 +799,45 @@ def self_test():
         with open(LEDGER, encoding="utf-8") as f:
             last10 = json.loads([l for l in f if l.strip()][-1])
         chk("T31 未登记脚本的覆盖仍标 conflict（名单不被稀释）", last10.get("conflict") is True)
+        # v0.5：反向登记（指纹 json/zcode、argv text）
+        _zc = {k: os.environ.get(k) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}
+        os.environ["ZCODE_SESSION_ID"] = "selftest-zcode"
+        try:
+            _P = {"prompt": "自测", "session_id": "s"}
+            with contextlib.redirect_stdout(_io.StringIO()):
+                emit("CTX", payload=_P, argv=["--hook-protocol=text"], script="ttl_expiry_guard.py")
+            with open(LEDGER, encoding="utf-8") as f:
+                last32 = json.loads([l for l in f if l.strip()][-1])
+            chk("T32 已登记的 zcode 成员走 text 不打冲突假告警",
+                last32.get("mode") == "text" and last32.get("host") == "zcode"
+                and last32.get("conflict") is False and last32.get("reason", "").endswith(":intentional"))
+            with contextlib.redirect_stdout(_io.StringIO()):
+                emit("CTX", payload=_P, argv=["--hook-protocol=text"], script="hook_protocol_selftest")
+            with open(LEDGER, encoding="utf-8") as f:
+                last33 = json.loads([l for l in f if l.strip()][-1])
+            chk("T33 未登记的 zcode 脚本走 text 仍标 conflict", last33.get("conflict") is True)
+            _ua = os.path.join(os.path.dirname(os.path.abspath(__file__)), "内容创作", "ups_aggregator.py")
+            if os.path.isfile(_ua):
+                import re as _re  # 本件顶层不引 re；T34 只在这里用
+                _m = _re.search(r"ZCODE_PROVIDERS\s*=\s*\[(.*?)\n\]", open(_ua, encoding="utf-8").read(), _re.S)
+                _names = {os.path.basename(p) for p in _re.findall(r"""["']([^"']+\.py)["']""", _m.group(1))} if _m else set()
+                _reg = {_s for _s, _e in ARGV_INTENTIONAL_TEXT if _e == USER_PROMPT_SUBMIT}
+                chk("T34 聚合器 zcode 名册成员都在反向登记册（加成员忘登记即红）", bool(_names) and _names <= _reg)
+            else:
+                sys.stdout.write("  ⏭ T34 跳过（同目录下找不到 内容创作/ups_aggregator.py）\n")
+        finally:
+            for _k, _v in _zc.items():
+                if _v is None:
+                    os.environ.pop(_k, None)
+                else:
+                    os.environ[_k] = _v
     finally:
         os.environ.pop("HOOK_PROTOCOL_TEST", None)
+        for _k, _v in _zc_base.items():  # v0.5：自测与跑在哪个端无关（ZCode 会话内 ZCODE_ 环境会让 T7 假红）
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
     with open(LEDGER, encoding="utf-8") as f:
         rows = [l for l in f if l.strip()]
     kept = [l for l in rows if '"hook_protocol_selftest"' not in l]

@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""guard_selftest_check.py v0.3.10c — 守卫家族自测聚合元守卫（检测退化·报告制+差集检测+[D]包面副本）
+"""guard_selftest_check.py v0.3.12 — 守卫家族自测聚合元守卫（检测退化·报告制+差集检测+[D]包面副本）
+
+v0.3.12（2026-12-26·ZCode·证据账改道）：子自测进程统一带 `TRANSCRIPT_EVENT_LOG=<本轮临时文件>`——
+  共享读取层 `transcript_reader` 把「拿不到会话记录」记进 `脚本中心/logs/runtime/transcript_parse_events.jsonl`
+  （体检 L6 量守卫空转水位用的那本账）；自测拿合成载荷跑真守卫时也会记一条＝测试噪声冒充真实空转
+  （2026-12-26 实录：当天账上多出 10 条 transcript_path_missing，时间全落在本端自测窗口内）。
+v0.3.11（2026-12-26·ZCode·postedit 先问后跑）：新增 `--only-classify <名>`——只做发现与三分支归类、不跑任何回归，
+  打印一行 `CLASSIFY mode=empty|primitive|single hits=N name=…`。用途＝ZCode 的 PostToolUse 即时闸（zcode_config_guard
+  postedit）先问后跑：公共原语退全量要十几分钟，超出宿主给这条钩子的 150 秒预算，2026-12-26 实录 `hook.run.failed
+  outcome=timed_out durationMs=150000`，改一次原语白等 150 秒且反馈一条送不到。既有 `--only` 行为零改动。
 
 v0.3.10（2026-12-03·Qoder Desktop·面执行污染闸）：本批全量 [D] 跑完在包内凭空留下 6 件运行时
   件（`references/*/[记忆共享中心]/脚本中心/logs/` 下 persona_base_missing.log ×3＋prompts_hook.jsonl ×3），
@@ -246,7 +255,7 @@ TIMEOUT_DEFAULT = 300   # 2026-11-13 由 60 上调：发现面补宽 `脚本中�
                         # path_landing_truth_guard --self-test 24/24 全过却耗 203s → 被 60s
                         # 上限判 ❌超时。上限只兜"挂死拖垮调用方"，不该把"慢而全绿"制造成
                         # 假红（假红仪器的代价是所有人从此不信红灯）。
-SELF_VERSION = "v0.3.10c"  # 打印位唯一真源（与 docstring 首行同源·⛔不在 print 里另写死）
+SELF_VERSION = "v0.3.12"  # 打印位唯一真源（与 docstring 首行同源·⛔不在 print 里另写死）
 
 # v0.3.6（2026-11-03·注册表§12.4 三分支落地补做）：--only <名> 单件收窄——
 #   registry v1.2.216 声称「聚合器 v0.3.0(--only)+zcode v0.3 三分支」已落地，实查主文件/.bak/发布库镜像
@@ -454,6 +463,24 @@ def _discover_c(items, c_roots, has_pytest, seen):
                         items.append(("C", _fp, None))
                     else:
                         MISMATCH_REGISTRY.append(_fp)
+
+
+_CHILD_EVENT_LOG = None
+
+
+def _child_env():
+    """v0.3.12：子自测进程的环境——证据账改道到本轮临时文件（自测的账与生产的账分开）。
+
+    共享读取层 transcript_reader 的 EVENT_LOG 认环境变量 TRANSCRIPT_EVENT_LOG（缺省才是生产账）。
+    自测用合成载荷跑真守卫，守卫如实记一条 transcript_path_missing，读账的人分不出这是测试。
+    ⛔ 不去改生产账里已有的行：账是 append-only，谁来手改都是第二本账。
+    """
+    global _CHILD_EVENT_LOG
+    if _CHILD_EVENT_LOG is None:
+        _CHILD_EVENT_LOG = os.path.join(tempfile.mkdtemp(prefix="gst_events_"), "transcript_parse_events.jsonl")
+    env = dict(os.environ)
+    env["TRANSCRIPT_EVENT_LOG"] = _CHILD_EVENT_LOG
+    return env
 
 
 def discover():
@@ -1056,12 +1083,20 @@ def main():
     ap.add_argument("--diff-only", action="store_true", help="只做差集检测（不执行自测）")
     ap.add_argument("--self-test", dest="self_test", action="store_true", help="自检夹具（例数由实跑计数在判定行打印·⛔此处不写死＝分母双写死同族）")
     ap.add_argument("--only", default="", help="单件收窄（§12.4 三分支：命中1=单件·同名多副本=退全量·0=⚪放行·供宿主即时闸用）")
+    ap.add_argument("--only-classify", default="", help="只判 --only 的三分支归类不跑回归（打印 CLASSIFY mode=… hits=…·ZCode postedit 先问后跑用·v0.3.11）")
     args = ap.parse_args()
 
     if args.self_test:
         return self_test()
 
     items = discover()
+
+    if args.only_classify:
+        # v0.3.11（2026-12-26·ZCode）：即时闸先问分类再决定跑不跑。公共原语退全量要十几分钟，
+        # 超过宿主给 PostToolUse 的预算，先问清楚才不会被宿主掐掉、反馈一条也送不到。
+        _cm, _cs = _only_select(items, args.only_classify)
+        print(f"CLASSIFY mode={_cm} hits={len(_cs)} name={args.only_classify}")
+        return 0
 
     # v0.3.6：--only 三分支（即时闸秒级反馈·ZCode postedit 承载）
     only_mode = False
@@ -1154,7 +1189,7 @@ def main():
             # 病根：macOS awk 多字节告警往 stderr 吐裸字节，text=True 严格解码抛
             # UnicodeDecodeError → 被下面 except 吞成 "❌ 异常" = 把聚合层自己的解码故障
             # 记在夹具头上（夹具实跑 20/20 绿）。假红比没门禁更糟。
-            r = subprocess.run(cmd, capture_output=True, timeout=args.timeout, cwd=os.path.dirname(p))
+            r = subprocess.run(cmd, capture_output=True, timeout=args.timeout, cwd=os.path.dirname(p), env=_child_env())
             out = (r.stdout or b"").decode("utf-8", "replace")
             errb = (r.stderr or b"").decode("utf-8", "replace")
             rc, tail = r.returncode, out.strip().splitlines()[-1:]

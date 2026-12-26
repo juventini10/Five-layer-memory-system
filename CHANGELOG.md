@@ -35,6 +35,15 @@
 
 <!-- LAST-PUBLISHED: 2.2.45 (GitHub release v2.2.45 · 2026-12-25 · tag v2.2.45 · asset Buluotuo-AllPlatform-V2.2.45.zip（12,553,699 B · sha256 5e9b678bbbf520457fea8aa9cc95c1d92d12db47383a93130ffab254badea3f6）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
+## [2.2.46] — 2026-12-26
+
+> 工作包已抬版，尚未走对外发布闭环。
+
+### 修复：WorkBuddy rules 注入面按需加载与准入闸
+
+- 包内三份规则模板统一 alwaysApply: false。
+- workbuddy_inject_chain_guard v1.2.0 增白名单准入与四类检测。
+
 ## [2.2.45] — 2026-12-24
 
 - **已发布（2026-12-25 11:52 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.44 上移为 **2.2.45**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.45` 与 `main` 同步推进至 `07635de`（切包链第五腿 RECONCILED：件 1618／内容一致 1567／补行 5／新增 7／整件替换 39）；打 annotated tag **v2.2.45**；Release 资产 `Buluotuo-AllPlatform-V2.2.45.zip`（1618 件 · 12,553,699 B · sha256 `5e9b678bbbf520457fea8aa9cc95c1d92d12db47383a93130ffab254badea3f6`）与 `.sha256` 同批；四向对账 PASS（GitHub 实取≡本地候选≡manifest≡.sha256）；发布前十六域自检 16/16 绿；Windows 真机 CI `ci-matrix` run 51718013584（sha 07635de）全作业 success。

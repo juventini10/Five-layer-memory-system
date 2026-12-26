@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.3
-# v1.3（2026-12-20·ZCode·UPS 单出口聚合）：UPS 段只挂 `ups_aggregator.py --profile zcode` 时，
+# version: v1.4
+# v1.4（2026-12-26·ZCode·postedit 先问后跑）：被编件先经聚合器 `--only-classify` 判三类——单件才在线跑
+#   （60 秒上限·独立进程组·到点整组杀）；公共原语（同名多副本）全量回归要十几分钟，超宿主给这条钩子的
+#   150 秒预算，改转后台跑、结果写 .rc 等下一轮回报；分类拿不到退回旧法但带上限。红报告同时写 stderr
+#   （本端只把 stderr 回给模型）。另：BASELINE 的 SessionStart 补 ups_receipt_check；Stop 段支持聚合器承载。
+#   病历：2026-12-26 实录 `hook.run.failed outcome=timed_out durationMs=150000`，改一次 hook_protocol.py 白等 150 秒。
+#   前值 v1.3（2026-12-20·ZCode·UPS 单出口聚合）：UPS 段只挂 `ups_aggregator.py --profile zcode` 时，
 #   BASELINE 的十件由聚合器 ZCODE_PROVIDERS 名册承载（只读聚合器文件反推·⛔不 import·⛔不硬编码）；
 #   挂的是别端 profile 或聚合器断链 ⇒ 仍判缺（不假绿）。前值 v1.2。
 """
@@ -54,9 +59,11 @@ v1.2（2026-11-03 根治轮·皮叔令「彻底根治」）：五处同轮——
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+__version__ = "v1.4"  # 机器可读版本位（2026-12-26·ZCode·postedit 先问后跑·三段承载判法）·与头注 version 同源
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -84,7 +91,152 @@ def newest_ledger(roots=LEDGER_ROOTS, name="route_audit.jsonl"):
     cand = [(r / name, (r / name).stat().st_mtime) for r in roots if (r / name).is_file()]
     return max(cand, key=lambda kv: kv[1])[0] if cand else None
 UPS_AGGREGATOR = ARCHIVE / "脚本中心" / "内容创作" / "ups_aggregator.py"  # v1.3：UPS 单出口聚合器（zcode profile）
+STOP_AGGREGATOR = ARCHIVE / "脚本中心" / "守卫" / "stop_hook_aggregator.py"  # v1.4：Stop 单入口聚合器（zcode profile）
 AGGREGATOR = ARCHIVE / "脚本中心" / "守卫" / "guard_selftest_check.py"  # v1.2 位修正：迁移漏改第5形态（script_family_check 已注第4形态同判据：旧位件不存在=聚合器死闸）
+# v1.4 postedit 先问后跑（2026-12-26）：分类（发现面）与单件在线回归各带上限，都短于宿主给这条钩子的 150 秒，
+#   这样「异常→放行」这句承诺才轮得到本件自己兑现，而不是每次都被宿主掐掉。
+# 两个上限用时现读 env（自测可调）：ZCODE_POSTEDIT_CLASSIFY_TIMEOUT（默认 30）、ZCODE_POSTEDIT_INLINE_TIMEOUT（默认 60）。
+
+
+def _bg_dir():
+    return Path(os.environ.get("ZCODE_POSTEDIT_BG", str(Path.home() / ".cache" / "zcode_postedit")))
+
+
+def _run_killable(argv, cwd, timeout):
+    """起子进程（独立进程组），到点整组杀掉。subprocess.run 的超时只杀直接子进程，
+    聚合器再起的自测孙进程会留着继续烧 CPU。返回 (rc 或 None, 合并输出, 是否超时)。"""
+    proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                            start_new_session=True)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, out or "", False
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except Exception:
+            proc.kill()
+        try:
+            out, _ = proc.communicate(timeout=5)
+        except Exception:
+            out = ""
+        return None, out or "", True
+
+
+def _spawn_bg(name):
+    """公共原语的全量回归转后台：单飞（已有一次在跑就不重叠起）。返回一句可读的去向。"""
+    d = _bg_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    lock = d / "running.lock"
+    if lock.exists():
+        try:
+            pid = int(lock.read_text(encoding="utf-8").strip() or 0)
+        except Exception:
+            pid = 0
+        if pid and pid != os.getpid():
+            try:
+                os.kill(pid, 0)
+                return "已有一次全量回归在跑（pid %d），这次不重叠起" % pid
+            except OSError:
+                pass  # 死进程留下的锁，接着往下起
+    log = d / ("%s_%s.log" % (time.strftime("%Y%m%d-%H%M%S"), name))
+    try:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "bgrun", name, str(log)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, close_fds=True)
+    except Exception as e:
+        return "后台起不来（%s）→ 这次全量回归没跑，改完请手动跑" % type(e).__name__
+    return "已转后台全量回归，跑完下一轮提示时回报；日志 %s" % log
+
+
+def _queue_result(name, log_path, rc):
+    """后台全量回归的结果进待报告队列（~/.zcode/hooks/pending_alert_feeder.py 在下一轮提示时送达）。
+    只对当轮改动负责：红项与 known_reds.json 基线做差，只报新增红；存量红记为基线不重复报，消失了的报一句。
+    （2026-12-26 全量 291 项有 14 项存量红：备份件、包面副本、他端的件——不差分的话每改一次原语都报一遍别人的旧债。）
+    写失败静默，不留半截。"""
+    try:
+        q = os.environ.get("ZCODE_PENDING_ALERTS") or str(Path.home() / ".zcode" / "pending_alerts.jsonl")
+        reds = []
+        try:
+            for line in open(log_path, encoding="utf-8", errors="replace"):
+                s = line.strip()
+                if s.startswith("❌") and "::" in s:
+                    reds.append(s.split("::")[0].strip())
+        except Exception:
+            pass
+        base_path = str(_bg_dir() / "known_reds.json")  # 基线固定放后台目录（生产日志也都在这里）
+        try:
+            known = json.loads(open(base_path, encoding="utf-8").read()) if os.path.isfile(base_path) else None
+        except Exception:
+            known = None
+        first = known is None
+        known = set(known or [])
+        new = [r for r in reds if r not in known]
+        gone = sorted(known - set(reds))
+        try:
+            os.makedirs(os.path.dirname(base_path), exist_ok=True)
+            with open(base_path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(sorted(set(reds)), f, ensure_ascii=False, indent=1)
+            os.replace(base_path + ".tmp", base_path)
+        except Exception:
+            pass
+        if first and reds:
+            kind, text = "green", "全量回归首次建立基线：存量红 %d 项已记录，之后只报新增。" % len(reds)
+        elif new:
+            kind, text = "critical", "全量回归新增红 %d 项：%s" % (len(new), " ｜ ".join(x[:170] for x in new[:5]))
+        else:
+            kind, text = "green", "全量回归无新增红。" + (("存量红 %d 项未变（基线）。" % len(reds)) if reds else "")
+        if gone:
+            text += " 存量红消失 %d 项。" % len(gone)
+        if rc != 0 and not reds:
+            kind, text = "critical", "全量回归 rc=%s 但没解析出红项行，见日志 %s" % (rc, log_path)
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        with open(q, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "source": "postedit_regression",
+                                "name": name, "kind": kind, "rc": rc, "text": text},
+                               ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def cmd_bgrun(name, log_path):
+    """后台全量回归的执行体（postedit 遇公共原语时另起·不占宿主预算）。
+    结果写 <log>.rc，并进待报告队列；下一轮提示时由喂数件送达。"""
+    d = os.path.dirname(log_path)
+    os.makedirs(d, exist_ok=True)
+    lock = os.path.join(d, "running.lock")
+
+    def _finish(rc):
+        _queue_result(name, log_path, rc)
+        try:
+            with open(log_path + ".rc", "w", encoding="utf-8") as f:
+                f.write(str(rc))
+        except Exception:
+            pass
+        try:
+            if os.path.isfile(lock) and open(lock, encoding="utf-8").read().strip() == str(os.getpid()):
+                os.remove(lock)
+        except Exception:
+            pass
+
+    try:
+        with open(lock, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+        agg = os.environ.get("ZCODE_AGGREGATOR") or str(AGGREGATOR)  # 自测用桩覆盖
+        with open(log_path, "w", encoding="utf-8") as fh:
+            fh.write("[zcode_config_guard bgrun] %s 全量回归开始 name=%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), name))
+            fh.flush()
+            r = subprocess.run([sys.executable, agg, "--only", name, "--strict"],
+                               cwd=os.path.dirname(agg), stdout=fh, stderr=subprocess.STDOUT, timeout=3600)
+            _finish(r.returncode)
+    except Exception as e:
+        try:
+            with open(log_path, "a", encoding="utf-8") as fh:
+                fh.write("[zcode_config_guard bgrun] 异常 %s: %s\n" % (type(e).__name__, e))
+        except Exception:
+            pass
+        _finish(1)
+    return 0
 
 
 def _route_audit():
@@ -173,6 +325,7 @@ BASELINE = {
     "SessionStart": [
         "crossend_guard.py",
         "zcode_philosophy_parity_guard.py",
+        "ups_receipt_check.py",  # 2026-12-26 补录（端内件·UPS 宿主收讫对账）
     ],
     "PostToolUse": [
         "zcode_config_guard.py",
@@ -222,16 +375,49 @@ def _ups_carried(cmds):
     return set()
 
 
+def _stop_carried(cmds, agg_bn="stop_hook_aggregator"):
+    """Stop 段若只挂 `stop_hook_aggregator.py --profile zcode`，从它的 ZCODE_PROVIDERS 名册反推被承载的命令串
+    （脚本 basename＋关键参数）。与 _ups_carried 同一纪律：只读聚合器源文件，⛔不 import·⛔不硬编码名单；
+    聚合器断链或挂的是别端 profile → 空集（判缺，不假绿）。
+    v1.4 同一条腿也给工具前段用：agg_bn 换成 pretool_aggregator（它没有 --profile 参数，按文件名认）。"""
+    need_profile = agg_bn == "stop_hook_aggregator"
+    for c in cmds:
+        m = re.search(r"([^\s'\";|&]*%s\.py)" % re.escape(agg_bn), c or "")
+        if not (m and (("--profile zcode" in c) if need_profile else True)):
+            continue
+        try:
+            text = Path(os.path.expanduser(m.group(1))).read_text(encoding="utf-8", errors="replace")
+            block = re.search(r"ZCODE_PROVIDERS\s*=\s*\[(.*?)\n\]", text, re.S)
+            if block:
+                out = set()
+                for line in block.group(1).splitlines():
+                    mm = re.search(r"""["']([^"']+\.py)["']\s*,\s*\(([^)]*)\)""", line)
+                    if not mm:
+                        continue
+                    args = re.findall(r"""["']([^"']*)["']""", mm.group(2))
+                    out.add(os.path.basename(mm.group(1)) + ((" " + " ".join(args)) if args else ""))
+                return out
+        except Exception:
+            pass
+    return set()
+
+
 def cmd_check():
     events = load_hooks(_config_path())
     cmds = {evt: [h.get("command", "") for e in events.get(evt, []) for h in e.get("hooks", [])]
             for evt in BASELINE}
     missing = []
     carried = _ups_carried(cmds.get("UserPromptSubmit", []))
+    carried_stop = _stop_carried(cmds.get("Stop", []))
+    carried_pre = _stop_carried(cmds.get("PreToolUse", []), "pretool_aggregator")
     for evt, needed in BASELINE.items():
         for sig in needed:
             if evt == "UserPromptSubmit" and sig in carried:
                 continue   # v1.3：由 UPS 单出口聚合器承载（名册反推）
+            if evt == "Stop" and any(sig in c for c in carried_stop):
+                continue   # v1.4：由 Stop 单入口聚合器承载（名册反推·连关键参数一起比）
+            if evt == "PreToolUse" and any(sig in c for c in carried_pre):
+                continue   # v1.4：由工具前段单入口聚合器承载
             if not any(sig in c for c in cmds.get(evt, [])):
                 missing.append(f"{evt}: {sig}")
     if missing:
@@ -245,7 +431,11 @@ def cmd_check():
     pre = len(BASELINE.get("PreToolUse", []))
     stop = len(BASELINE["Stop"])
     via = f"（其中 UPS {len(carried)} 件由 ups_aggregator --profile zcode 承载）" if carried else ""
-    print(f"[ZCode配置守卫] ✅ {total} 条 hooks 完整（Pre {pre} + UPS {ups} + Stop {stop}）{via}")
+    n_stop = sum(1 for sig in BASELINE["Stop"] if any(sig in c for c in carried_stop))
+    via_stop = f"（Stop {n_stop} 件由 stop_hook_aggregator --profile zcode 承载）" if carried_stop else ""
+    n_pre = sum(1 for sig in BASELINE.get("PreToolUse", []) if any(sig in c for c in carried_pre))
+    via_pre = f"（Pre {n_pre} 件由 pretool_aggregator 承载）" if carried_pre else ""
+    print(f"[ZCode配置守卫] ✅ {total} 条 hooks 完整（Pre {pre} + UPS {ups} + Stop {stop}）{via}{via_stop}{via_pre}")
     return 0
 
 
@@ -330,7 +520,9 @@ def cmd_postedit():
     """PostToolUse 即时闸：守卫文件被编辑→自动聚合器回归→红=当场反馈。
     v1.2：兑现本文件自宣言「postedit 异常→exit 0·绝不阻塞对话」——旧实现 subprocess 裸奔，
     AGGREGATOR 死路径直接 Popen FileNotFoundError traceback rc=1（异常=阻塞且静默崩，承诺不成立）；
-    现断链/异常显式报警后 return 0（⛔不静默放行——报警进 stdout）。"""
+    现断链/异常显式报警后 return 0（⛔不静默放行——报警进 stdout）。
+    v1.4（2026-12-26）：先问后跑——分类 empty 直接放行有痕；single 在线跑（带上限）；primitive 转后台；
+    红报告同时写 stderr（本端只把 stderr 回给模型，只印 stdout 等于没告诉模型为什么）。"""
     try:
         if hasattr(sys.stdin, "reconfigure"): sys.stdin.reconfigure(encoding="utf-8", errors="replace")
         payload = json.loads(sys.stdin.read() or "{}")
@@ -343,27 +535,45 @@ def cmd_postedit():
     if not AGGREGATOR.is_file():
         print(f"[ZCode守卫闸] 🚨 聚合器路径不可达：{AGGREGATOR}——闸自身断链（非守卫之罪），请核对真位后修复")
         return 0
-    try:
-        r = subprocess.run(
-            [sys.executable, str(AGGREGATOR), "--only", os.path.basename(str(fpath)), "--strict"],
-            capture_output=True, text=True, timeout=300,
-            cwd=str(AGGREGATOR.parent),
-        )
-    except Exception as e:
-        print(f"[ZCode守卫闸] ⚠️ 聚合器调用异常（{type(e).__name__}: {str(e)[:120]}）——异常→放行不阻塞·断言未跑≠断言通过")
+    name = os.path.basename(str(fpath))
+    argv = [sys.executable, str(AGGREGATOR)]
+    cwd = str(AGGREGATOR.parent)
+    rc_c, out_c, timed_c = _run_killable(argv + ["--only-classify", name], cwd,
+                                         float(os.environ.get("ZCODE_POSTEDIT_CLASSIFY_TIMEOUT", "30")))
+    m = re.search(r"^CLASSIFY mode=(empty|primitive|single)\b", out_c or "", re.M)
+    mode = m.group(1) if m else None
+    if mode == "empty":
+        print(f"[ZCode守卫闸] ⚪ {name} 无在册自测夹具→放行有痕（§12.4 分支③·无自测≠测过了）")
         return 0
-    if r.returncode != 0:
-        print(f"[ZCode守卫闸] 🚨 你刚编辑了守卫文件 {fpath}，聚合器回归红了（--only {os.path.basename(str(fpath))}）：")
-        for line in (r.stdout or "").splitlines():
+    if mode == "primitive":
+        print(f"[ZCode守卫闸] 🧩 {name} 是公共原语（同名多副本），全量回归超宿主预算、不在线跑：{_spawn_bg(name)}")
+        return 0
+    if mode is None:
+        why = "分类超时" if timed_c else "分类不可得"
+        print(f"[ZCode守卫闸] ⚠️ {name} {why}（聚合器版本旧或异常：{(out_c or '')[-120:].strip()}）→ 退回按单件在线跑")
+    inline = float(os.environ.get("ZCODE_POSTEDIT_INLINE_TIMEOUT", "60"))
+    rc, out, timed_out = _run_killable(argv + ["--only", name, "--strict"], cwd, inline)
+    if timed_out:
+        print(f"[ZCode守卫闸] ⚠️ {name} 单件回归超 {inline:.0f} 秒，已整组终止→放行不阻塞·断言未跑完≠断言通过")
+        return 0
+    if rc is None:
+        print(f"[ZCode守卫闸] ⚠️ 聚合器调用异常→放行不阻塞·断言未跑≠断言通过：{(out or '').strip()[-160:]}")
+        return 0
+    _out = out or ""
+    if rc != 0:
+        lines = [f"[ZCode守卫闸] 🚨 你刚编辑了守卫文件 {name}，聚合器回归红了（--only 单件）："]
+        for line in _out.splitlines():
             if line.startswith("❌") or "红" in line:
-                print("  " + line)
-        print("请修复到全绿再收工（守卫编写规范 §3.0·5 纪律②·此闸为其机械化）")
+                lines.append("  " + line)
+        lines.append("请修复到全绿再收工（守卫编写规范 §3.0·5 纪律②·此闸为其机械化）")
+        for line in lines:  # stdout 照旧；stderr 是模型真正看得到的那一路
+            print(line)
+            print(line, file=sys.stderr)
         return 2
-    _out = r.stdout or ""
     if "⚪ 单件未命中" in _out:
-        print(f"[ZCode守卫闸] ⚪ {os.path.basename(str(fpath))} 无在册自测夹具→放行有痕（§12.4 分支③·无自测≠测过了）")
+        print(f"[ZCode守卫闸] ⚪ {name} 无在册自测夹具→放行有痕（§12.4 分支③·无自测≠测过了）")
     else:
-        print(f"[ZCode守卫闸] ✅ {os.path.basename(str(fpath))} 编辑后聚合器回归通过（--only 单件·秒级）")
+        print(f"[ZCode守卫闸] ✅ {name} 编辑后聚合器回归通过（--only 单件·秒级）")
     return 0
 
 
@@ -417,6 +627,35 @@ def self_test():
         cfg.write_text(json.dumps(broken), encoding="utf-8")
         assert cmd_check() == 1, "T15"
         ok += 1; print("✅ T15 聚合器断链不假绿")
+        # T21 v1.4 Stop 段只挂聚合器（--profile zcode）→ 十六条签名由名册承载，不报缺
+        assert STOP_AGGREGATOR.is_file(), f"T21 聚合器不可达: {STOP_AGGREGATOR}"
+        stp = json.loads(json.dumps(good))
+        stp["hooks"]["events"]["Stop"] = [{"hooks": [{"type": "command", "command":
+            "python3 %s --profile zcode" % STOP_AGGREGATOR}]}]
+        cfg.write_text(json.dumps(stp), encoding="utf-8")
+        assert cmd_check() == 0, "T21"
+        ok += 1; print("✅ T21 Stop 单入口聚合承载不报缺")
+        # T22 负例：Stop 聚合器断链 → Stop 判缺（不假绿）
+        broken_stp = json.loads(json.dumps(stp))
+        broken_stp["hooks"]["events"]["Stop"][0]["hooks"][0]["command"] = \
+            "python3 /nonexistent/stop_hook_aggregator.py --profile zcode"
+        cfg.write_text(json.dumps(broken_stp), encoding="utf-8")
+        assert cmd_check() == 1, "T22"
+        ok += 1; print("✅ T22 Stop 聚合器断链不假绿")
+        # T23/T24 v1.4 工具前段只挂聚合器 → 三条签名由名册承载；断链则判缺
+        PRE_AGG = ARCHIVE / "脚本中心" / "守卫" / "pretool_aggregator.py"
+        assert PRE_AGG.is_file(), f"T23 聚合器不可达: {PRE_AGG}"
+        prej = json.loads(json.dumps(stp))
+        prej["hooks"]["events"]["PreToolUse"] = [{"matcher": "Write|Edit|Bash|MultiEdit", "hooks": [{"type": "command", "command":
+            "python3 %s" % PRE_AGG, "timeoutMs": 15000}]}]
+        cfg.write_text(json.dumps(prej), encoding="utf-8")
+        assert cmd_check() == 0, "T23"
+        ok += 1; print("✅ T23 工具前段单入口聚合承载不报缺")
+        preb = json.loads(json.dumps(prej))
+        preb["hooks"]["events"]["PreToolUse"][0]["hooks"][0]["command"] = "python3 /nonexistent/pretool_aggregator.py"
+        cfg.write_text(json.dumps(preb), encoding="utf-8")
+        assert cmd_check() == 1, "T24"
+        ok += 1; print("✅ T24 工具前段聚合器断链不假绿")
         # T5 postedit 非守卫文件→放行不跑聚合器
         import io as _io
         sin = json.dumps({"tool_input": {"file_path": "/tmp/普通文件.md"}})
@@ -479,10 +718,81 @@ def self_test():
                              capture_output=True, text=True, timeout=120)
         assert r12.returncode == 0 and "⚪ 单件未命中" in (r12.stdout or ""), f"T12 rc={r12.returncode}"
         ok += 1; print("✅ T12 --only 0 命中→⚪ 放行有痕（不判红不假绿）")
+        # T16–T20 v1.4 先问后跑（桩聚合器按被编件名前缀回报分类，不跑真回归）
+        stub = Path(td) / "stub_agg.py"
+        stub.write_text(
+            "import sys, time\n"
+            "a = sys.argv[1:]\n"
+            "flag = '--only-classify' if '--only-classify' in a else '--only'\n"
+            "name = a[a.index(flag) + 1]\n"
+            "if flag == '--only-classify':\n"
+            "    mode = 'primitive' if name.startswith('prim') else ('empty' if name.startswith('none') else 'single')\n"
+            "    print('CLASSIFY mode=%s hits=1 name=%s' % (mode, name))\n"
+            "    sys.exit(0)\n"
+            "if name.startswith('slow'):\n"
+            "    time.sleep(30)\n"
+            "if name.startswith('red'):\n"
+            "    print('❌ 桩：断言红')\n"
+            "    sys.exit(1)\n"
+            "print('🔍 单件模式 --only ' + name)\n", encoding="utf-8")
+        _old_ag2 = globals()["AGGREGATOR"]
+        globals()["AGGREGATOR"] = stub
+        os.environ["ZCODE_AGGREGATOR"] = str(stub)
+        os.environ["ZCODE_POSTEDIT_BG"] = str(Path(td) / "bg")
+        os.environ["ZCODE_POSTEDIT_INLINE_TIMEOUT"] = "2"
+        zq = Path(td) / "zq.jsonl"
+        os.environ["ZCODE_PENDING_ALERTS"] = str(zq)
+
+        def _pe(fname):
+            """按宿主形态喂一次 postedit：回 (rc, stdout, stderr)。"""
+            old = sys.stdin
+            sys.stdin = _io.StringIO(json.dumps({"tool_input": {
+                "file_path": "/Users/x/[记忆共享中心]/脚本中心/" + fname}}))
+            bo, be = _io.StringIO(), _io.StringIO()
+            try:
+                with contextlib.redirect_stdout(bo), contextlib.redirect_stderr(be):
+                    r = cmd_postedit()
+            finally:
+                sys.stdin = old
+            return r, bo.getvalue(), be.getvalue()
+
+        try:
+            r, o, _e = _pe("none_x.py")
+            assert r == 0 and "无在册自测夹具" in o, f"T16 rc={r} out={o[:80]}"
+            ok += 1; print("✅ T16 分类 empty→放行有痕·不跑回归")
+            r, o, _e = _pe("single_x.py")
+            assert r == 0 and "回归通过" in o, f"T17 rc={r} out={o[:80]}"
+            ok += 1; print("✅ T17 分类 single→在线单件回归通过")
+            r, o, e = _pe("red_x.py")
+            assert r == 2 and "回归红了" in e, f"T18 rc={r} stderr={e[:80]}"
+            ok += 1; print("✅ T18 单件回归红→exit 2 且理由进 stderr")
+            t0 = time.time()
+            r, o, _e = _pe("slow_x.py")
+            dt = time.time() - t0
+            assert r == 0 and "整组终止" in o and dt < 12, f"T19 rc={r} dt={dt:.1f} out={o[:80]}"
+            ok += 1; print("✅ T19 单件超时→整组终止→放行不阻塞（实测 %.1f 秒）" % dt)
+            r, o, _e = _pe("prim_x.py")
+            rcfile = None
+            for _ in range(40):
+                cands = list((Path(td) / "bg").glob("*.rc")) if (Path(td) / "bg").is_dir() else []
+                if cands and zq.is_file():
+                    rcfile = cands[0]
+                    break
+                time.sleep(0.25)
+            _rcv = rcfile.read_text(encoding="utf-8").strip() if rcfile else None
+            _qr = [json.loads(l) for l in zq.read_text(encoding="utf-8").splitlines() if l.strip()] if zq.is_file() else []
+            assert (r == 0 and "公共原语" in o and _rcv == "0" and len(_qr) == 1
+                    and _qr[0].get("source") == "postedit_regression" and _qr[0].get("kind") == "green"), \
+                f"T20 rc={r} out={o[:80]} rcfile={_rcv} queue={_qr}"
+            ok += 1; print("✅ T20 分类 primitive→转后台·跑完落 .rc 并把结果送进待报告队列（不占宿主预算）")
+        finally:
+            globals()["AGGREGATOR"] = _old_ag2
+            for k in ("ZCODE_AGGREGATOR", "ZCODE_POSTEDIT_BG", "ZCODE_POSTEDIT_INLINE_TIMEOUT", "ZCODE_PENDING_ALERTS"):
+                os.environ.pop(k, None)
     for k in ("ZCODE_SENTINEL_DIRS", "ZCODE_GUARD_STATE", "ZCODE_ROUTE_AUDIT"):
         os.environ.pop(k, None)
-    print(f"自测结果: {ok}/15 通过")
-    return 0 if ok == 15 else 1
+    print(f"自测结果: {ok}/24 通过")
+    return 0 if ok == 24 else 1
 
 
 def main():
@@ -495,6 +805,8 @@ def main():
         sys.exit(cmd_hook())
     if sub == "postedit":
         sys.exit(cmd_postedit())
+    if sub == "bgrun":
+        sys.exit(cmd_bgrun(sys.argv[2], sys.argv[3]))
     if sub == "--self-test":
         sys.exit(self_test())
     print(__doc__)

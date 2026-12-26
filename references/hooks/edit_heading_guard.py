@@ -29,6 +29,7 @@
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
+__version__ = "v0.4"  # 机器可读版本位（2026-12-20·ZCode·拦截理由同时写 stderr）·与头注 version 同源
 import sys
 import json
 import re

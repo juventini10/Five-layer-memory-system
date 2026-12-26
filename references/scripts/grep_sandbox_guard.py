@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # grep_sandbox_guard.py — PreToolUse 守卫·拦本沙箱不可用的 grep 正则语法
-# version: v1.0（2026-09-20·WorkBuddy·内部记录 落地）
+# version: v1.1（2026-12-26·ZCode）：拦截理由同时写 stderr——ZCode 只把 exit 2 的 stderr 回给模型，stdout 不回传
+#   （实证：2026-12-26 一条只读的 grep -i 被拦，模型只收到「hook error: No stderr output」，不知是谁、为什么）。
+#   stdout 照旧（--check JSON 契约与他端口径不变）。
+# 前版：v1.0（2026-09-20·WorkBuddy·内部记录 落地）
 #
 # Disease（内部记录·单日 4 次实例）：
 #   本沙箱 / 环境（toybox / BSD grep）**不支持** `\|` `\w` `\+` `\{n\}`——
@@ -25,6 +28,7 @@
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
+__version__ = "v1.1"  # 机器可读版本位（2026-12-26·ZCode·拦截理由同时写 stderr）·与头注 version 同源
 import sys, json, os, re
 from datetime import datetime
 
@@ -77,13 +81,15 @@ def check():
              "tool": tool, "hit": hit, "cmd_head": cmd[:120]})
 
     if hit:
-        print(json.dumps({
+        _msg = json.dumps({
             "alarm": True,
             "reason": "grep 命令含本环境不支持的转义（\\| / \\w / \\+ / \\{n}）——"
                       "命令不会报错但会**静默零命中**，零命中≠不存在（内部记录 实证误判）",
             "fix": "改用 Grep 工具（ripgrep·支持完整正则），或 python3 -c 正则；"
                    "仅需多关键词或（alternation）时也可用 grep -E 'a|b'"
-        }, ensure_ascii=False))
+        }, ensure_ascii=False)
+        print(_msg)
+        print(_msg, file=sys.stderr)  # v1.1：ZCode 只把 stderr 回给模型
         return 2
     return 0
 
