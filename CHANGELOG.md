@@ -44,6 +44,11 @@
 - 包内三份规则模板统一 alwaysApply: false。
 - workbuddy_inject_chain_guard v1.2.0 增白名单准入与四类检测。
 
+### 修复：TTL 注册表口径双账对齐（v1.11）
+
+- 注册表铁律版/详解存档版两行 TTL 原记「6个月」，与两文件头部自声明「> TTL: 90d · 复审节拍90d · 过期日自上次复审起算」矛盾（端侧会话实测拿旧账判「已过期」误报）；本刀随包模板对齐为 90d·自复审 2026-11-24 起算（过期 2027-02-22）。
+- 注册表头部标题 v1.4→v1.11（头与尾版本区 11-28 已至 v1.10 的漂移归位；实查无脚本消费头部版本串）。
+
 ## [2.2.45] — 2026-12-24
 
 - **已发布（2026-12-25 11:52 CST）·发布闭环**：LAST-PUBLISHED 由 2.2.44 上移为 **2.2.45**；GitHub 载体仓 `Five-layer-memory-system` 分支 `release/2.2.45` 与 `main` 同步推进至 `07635de`（切包链第五腿 RECONCILED：件 1618／内容一致 1567／补行 5／新增 7／整件替换 39）；打 annotated tag **v2.2.45**；Release 资产 `Buluotuo-AllPlatform-V2.2.45.zip`（1618 件 · 12,553,699 B · sha256 `5e9b678bbbf520457fea8aa9cc95c1d92d12db47383a93130ffab254badea3f6`）与 `.sha256` 同批；四向对账 PASS（GitHub 实取≡本地候选≡manifest≡.sha256）；发布前十六域自检 16/16 绿；Windows 真机 CI `ci-matrix` run 51718013584（sha 07635de）全作业 success。
