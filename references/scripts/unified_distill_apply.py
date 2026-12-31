@@ -15,7 +15,7 @@ v1.2.0 (2026-12-31·Qoder Desktop·皮叔令「把蒸馏增长闭环和铁律边
   并逐笔点名记录ID与位置（铁律-021②⑧）。供月度蒸馏收口与 distillation_scheduler --seal-check 调用。
 - 方向隔离与二阶折射：童灵→童灵 / AI观察 记录晋升 L3 必须显式 approved=true 且正文自带「AI观察」标注，否则拒绝写入。
 
-Version: 1.2.1 (2026-12-31·晋升归属改认规格书 mode: items 显式声明，去掉小节编号硬编码) ｜ 历史 v1.2.0 / v1.1.0
+Version: 1.3.0 (2026-12-31·新增 --tidy-l3 存量 L3 按需整理正门：零删减守恒＋备份＋失败回滚) ｜ 历史 v1.2.1 / v1.2.0 / v1.1.0
 """
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
@@ -634,10 +634,11 @@ def run_self_test():
     r2 = "| 2026-12-01 | `系统日志 [童灵思考]` | L3 | AI反思规则 | 童灵→童灵 | AI观察 | `bbbb2222` |\n"
     _atomic_write(log_p, header + r1 + r2)
 
-    env_backup = {k: os.environ.get(k) for k in ("DOENGLINGZ_DISTILL_LOG", "DOENGLINGZ_SPEC", "DOENGLINGZ_SLICES_DIR", "DOENGLINGZ_K2_GEN")}
+    env_backup = {k: os.environ.get(k) for k in ("DOENGLINGZ_DISTILL_LOG", "DOENGLINGZ_SPEC", "DOENGLINGZ_SLICES_DIR", "DOENGLINGZ_K2_GEN", "DOENGLINGZ_MC_ROOT")}
     os.environ["DOENGLINGZ_DISTILL_LOG"] = str(log_p)
     os.environ["DOENGLINGZ_SPEC"] = str(spec_p)
     os.environ["DOENGLINGZ_SLICES_DIR"] = str(sl_dir)
+    os.environ["DOENGLINGZ_MC_ROOT"] = str(d)
     os.environ.pop("DOENGLINGZ_K2_GEN", None)
 
     results = []
@@ -778,6 +779,93 @@ def run_self_test():
         ck("C13 promote 进 mode: items 小节 → 正文入 l3_items 且编号进索引、通用核无全文，--check-l3 全闭环 rc=0",
            rc13 == 0 and in_manifest and bool(it13_id) and it_text not in l3_core13 and it13_id in l3_core13 and rc13b == 0)
 
+        # ── --tidy-l3 存量整理隔离自测（C14-C18） ──
+        spec_before_tidy = spec_p.read_text(encoding="utf-8")
+        slice_snap_before_tidy = _snapshot_slices(sl_dir)
+        big_main = "\n".join(f"- **细则M{i}号**：规则正文第{i}条完整保留标记MARKM{i}XYZ，内容充足供测试使用。" for i in range(1, 13))
+        big_second = "\n".join(f"- 保留观察细节第{i}条：记录原话措辞MARKS{i}XYZ，禁止任何形式的删改。" for i in range(1, 12))
+        big_keep = "\n".join(f"- **保留项K{i}号**：指定保留通用核的标记MARKK{i}XYZ正文。" for i in range(1, 13))
+        big_already = "\n".join(f"- **已标项J{i}号**：已标按需条目内容MARKJ{i}XYZ。" for i in range(1, 5))
+        tidy_fixture = (
+            "# 童灵·人格规格书 v0.1.6\n\n"
+            "> 最后蒸馏日期: 2026-12-31\n\n"
+            "## L3 · 行为规则（测试）\n\n前言说明保留在通用核。\n\n"
+            "### 3.1 已有小通用节\n- **简洁**：直接（来源: 自测）\n\n"
+            "### 3.20 用户细则偏多节\n" + big_main + "\n\n"
+            "### 3.21 第二细则节\n" + big_second + "\n\n"
+            "### 3.22 应保留节\n" + big_keep + "\n\n"
+            "### 3.23 已标按需节\nmode: items\n" + big_already + "\n\n"
+            "## L4 · 表达DNA\n- **简洁**：直接\n"
+        )
+        _atomic_write(spec_p, tidy_fixture)
+        slices_before_dry = _snapshot_slices(sl_dir)
+        rc_t0, out_t0 = run_cap(lambda: tidy_l3(dry_run=True))
+        ck("C14 --tidy-l3 --dry-run 列出候选目标且已标 items 不列入、规格书与切片零写入",
+           rc_t0 == 0 and "小节 3.20" in out_t0 and "小节 3.21" in out_t0 and "小节 3.22" in out_t0
+           and "小节 3.23" not in out_t0
+           and spec_p.read_text(encoding="utf-8") == tidy_fixture and _snapshot_slices(sl_dir) == slices_before_dry)
+
+        sec323_before = tidy_fixture.split("### 3.23 已标按需节")[1].split("## L4")[0]
+        rc_t1, out_t1 = run_cap(lambda: tidy_l3(keep_sections={"3.22"}))
+        spec_after_t1 = spec_p.read_text(encoding="utf-8")
+        man_t1 = json.loads((sl_dir / "manifest.json").read_text(encoding="utf-8"))
+        l3_core_t1 = (sl_dir / "L3_行为规则.md").read_text(encoding="utf-8")
+        item_b = next((x for x in (man_t1.get("l3_items") or []) if x.get("id") == "3.20"), None)
+        item_s = next((x for x in (man_t1.get("l3_items") or []) if x.get("id") == "3.21"), None)
+        exp_body_b = "\n".join(big_main.splitlines())
+        bk_dirs = list((d / "记忆琥珀").glob("l3-tidy-*")) if (d / "记忆琥珀").is_dir() else []
+        bk_ok = any((bd / spec_p.name).is_file() and (bd / spec_p.name).read_text(encoding="utf-8") == tidy_fixture for bd in bk_dirs)
+        sec323_after = spec_after_t1.split("### 3.23 已标按需节")[1].split("## L4")[0]
+        sec322_has_mode = "mode: items" in spec_after_t1.split("### 3.22 应保留节")[1].split("### 3.23")[0]
+        ck("C15 --tidy-l3 正式跑：目标节入 l3_items 逐字守恒、通用核只剩索引、keep 与已标 items 原样保留、备份含原稿",
+           rc_t1 == 0 and item_b is not None and item_b.get("text") == exp_body_b and bool(item_b.get("triggers"))
+           and item_s is not None and item_s.get("text") == "\n".join(big_second.splitlines())
+           and "MARKM1XYZ" not in l3_core_t1 and "| 3.20" in l3_core_t1 and "| 3.21" in l3_core_t1
+           and "MARKK1XYZ" in l3_core_t1 and not sec322_has_mode and sec323_after == sec323_before and bk_ok)
+
+        spec_t1_bytes = spec_p.read_bytes()
+        rc_t2, out_t2 = run_cap(lambda: tidy_l3(keep_sections={"3.22"}))
+        ck("C16 --tidy-l3 幂等：带相同参数再跑一次 0 改动且规格书字节不变",
+           rc_t2 == 0 and spec_p.read_bytes() == spec_t1_bytes and "无需整理" in out_t2)
+
+        fake_gen_fail = d / "fake_gen_fail.py"
+        _atomic_write(fake_gen_fail, "import sys; sys.stderr.write('simulated gen crash'); sys.exit(1)\n")
+        spec_for_fail = (
+            "# 童灵·人格规格书 v0.1.6\n\n## L3 · 行为规则（测试）\n\n"
+            "### 3.24 待回滚大节\n" + big_main.replace("MARKM", "MARKR") +
+            "\n\n## L4 · 表达DNA\n- **简洁**：直接\n"
+        )
+        _atomic_write(spec_p, spec_for_fail)
+        snap_before_fail = _snapshot_slices(sl_dir)
+        os.environ["DOENGLINGZ_K2_GEN"] = str(fake_gen_fail)
+        rc_t3, out_t3 = run_cap(lambda: tidy_l3())
+        os.environ.pop("DOENGLINGZ_K2_GEN", None)
+        ck("C17a 生成器崩溃负例：tidy 返回非零且规格书与切片 100% 回滚字节原样",
+           rc_t3 == 1 and spec_p.read_text(encoding="utf-8") == spec_for_fail and _snapshot_slices(sl_dir) == snap_before_fail)
+
+        fake_gen_drop = d / "fake_gen_drop.py"
+        _atomic_write(fake_gen_drop, (
+            "import json,sys\n"
+            "args=sys.argv[1:]\n"
+            "out=args[args.index('--out')+1]\n"
+            "open(out+'/manifest.json','w',encoding='utf-8').write(json.dumps({'src_hash':'deadbeef','l3_items':[],'l3_item_groups':{}},ensure_ascii=False))\n"
+            "open(out+'/L3_行为规则.md','w',encoding='utf-8').write('empty')\n"
+            "sys.exit(0)\n"
+        ))
+        os.environ["DOENGLINGZ_K2_GEN"] = str(fake_gen_drop)
+        rc_t4, out_t4 = run_cap(lambda: tidy_l3())
+        os.environ.pop("DOENGLINGZ_K2_GEN", None)
+        ck("C17b 假绿生成器负例（rc=0 但条目丢失）：守恒闸检出并回滚规格书与切片",
+           rc_t4 == 1 and spec_p.read_text(encoding="utf-8") == spec_for_fail and _snapshot_slices(sl_dir) == snap_before_fail)
+
+        spec_bad_mode = spec_for_fail.replace("### 3.24 待回滚大节", "### 3.24 待回滚大节\nmode: bogus", 1)
+        _atomic_write(spec_p, spec_bad_mode)
+        rc_t5, out_t5 = run_cap(lambda: tidy_l3())
+        ck("C18 非法 mode 小节直接拒绝且规格书字节不变（rc=2）",
+           rc_t5 == 2 and spec_p.read_text(encoding="utf-8") == spec_bad_mode)
+
+        _atomic_write(spec_p, spec_before_tidy)
+        _restore_all(spec_p, spec_before_tidy, sl_dir, slice_snap_before_tidy)
         all_txt = log_p.read_text(encoding="utf-8")
         ck("C12 全程零 U+FFFD 且表格恒 9 列", all_txt.count(chr(0xFFFD)) == 0)
         _assert_table_shape(all_txt)
@@ -803,6 +891,302 @@ def _record_direction_check(args) -> None:
         print("ℹ️ 方向隔离例外：stance 源 → L3 候选（入规格书仍须经 --apply-plan 与待你质证/终审口径，见工作流 §步骤3）")
 
 
+
+TIDY_CMD_TEXT = "帮我把行为规则 L3 改成按需加载，原有规则一条都不许删"
+L3_TIDY_WARN_BYTES = 8192
+L3_TIDY_WARN_NO_TRIG_ITEMS = 20
+L3_TIDY_SECTION_MIN_BYTES = 2048
+L3_TIDY_ITEM_MIN_COUNT = 10
+_MODE_LINE_RE = re.compile(r"^\s*mode\s*[:：]\s*([A-Za-z_]+)\s*$")
+_TRIG_LINE_RE = re.compile(r"^\s*triggers\s*[:：]")
+_TRIG_WIDE_STOP = {
+    "是不是", "能不能", "规则", "规则类", "行为规则", "通用规则", "我的规则", "判断", "选择",
+    "决策", "问题", "工作", "日常", "正常", "一般", "应该", "可以", "注意", "事项", "注意事项",
+    "原则", "偏好", "细则", "清单", "规则汇总", "行为规则汇总",
+}
+
+
+def _strip_trig_lines(text: str) -> str:
+    return "\n".join(ln for ln in text.splitlines() if not _TRIG_LINE_RE.match(ln)).strip()
+
+
+def _l3_bounds(spec: str):
+    m = re.search(r"(?m)^## L3 · .*?(?=^## L?[1-6] · |^## 🔁|^## 📍|^## 🎯|\Z)", spec, re.M | re.S)
+    if not m:
+        return None
+    hm = re.search(r"(?m)^## L3[^\n]*$", m.group(0))
+    if not hm:
+        return None
+    b0 = m.start() + hm.end()
+    return m.start(), b0, m.end()
+
+
+def _count_no_trig_bullets(body_lines):
+    blocks, cur = [], None
+    for ln in body_lines:
+        if ln.startswith("- "):
+            if cur is not None:
+                blocks.append(cur)
+            cur = [ln]
+        elif cur is not None and ln.startswith((" ", "\t")):
+            cur.append(ln)
+        else:
+            if cur is not None:
+                blocks.append(cur)
+            cur = None
+    if cur is not None:
+        blocks.append(cur)
+    no_trig = sum(1 for b in blocks if not any(re.match(r"^\s+triggers\s*[:：]", x) for x in b[1:]))
+    return len(blocks), no_trig
+
+
+def audit_l3_core(spec: str) -> dict:
+    bounds = _l3_bounds(spec)
+    if not bounds:
+        return {"ok": False, "core_bytes": 0, "core_no_trig_items": 0, "candidates": [], "sections": [], "invalid_modes": []}
+    _, b0, b1 = bounds
+    chunks = re.split(r"(?m)(?=^### )", spec[b0:b1])
+    core_bytes, core_no_trig = 0, 0
+    candidates, sections, invalid_modes = [], [], []
+    for ch in chunks[1:]:
+        ch_clean = re.sub(r"\n---\s*$", "", ch.strip()).strip()
+        if not ch_clean:
+            continue
+        sm = re.match(r"^###\s+(\d+(?:\.\d+)*|[^\s]+)\s+([^\n]+)", ch_clean)
+        num = sm.group(1) if sm else ch_clean.splitlines()[0].lstrip("# ").strip()
+        title = sm.group(2).strip() if sm else num
+        mm = re.search(r"(?m)^\s*mode\s*[:：]\s*([A-Za-z_]+)\s*$", ch_clean)
+        mode_val = mm.group(1).lower() if mm else "core"
+        if mode_val not in ("core", "items"):
+            invalid_modes.append((num, mm.group(1)))
+            continue
+        clean_ch = "\n".join(ln for ln in ch_clean.splitlines() if not _MODE_LINE_RE.match(ln)).strip()
+        body_lines = clean_ch.splitlines()[1:]
+        b_bytes = len("\n".join(body_lines).encode("utf-8"))
+        item_cnt, no_trig = _count_no_trig_bullets(body_lines)
+        is_items = (mode_val == "items")
+        sections.append({"num": num, "title": title, "mode": mode_val, "body_bytes": b_bytes,
+                         "items": item_cnt, "no_trig": no_trig})
+        if not is_items:
+            core_bytes += b_bytes
+            core_no_trig += no_trig
+            if b_bytes >= L3_TIDY_SECTION_MIN_BYTES or item_cnt >= L3_TIDY_ITEM_MIN_COUNT:
+                candidates.append(num)
+    return {"ok": True, "core_bytes": core_bytes, "core_no_trig_items": core_no_trig,
+            "candidates": candidates, "sections": sections, "invalid_modes": invalid_modes}
+
+
+def _derive_triggers(num: str, title: str, body_part: str):
+    sec_short = re.split(r"[（(]", title, maxsplit=1)[0].strip() or title
+    if "：" in sec_short and len(sec_short) > 18:
+        sec_short = sec_short.split("：", 1)[0].strip()
+    raw_cands = []
+    sc = sec_short.strip()
+    if sc.startswith("我的") and len(sc) >= 5:
+        raw_cands.append(sc[2:].strip())
+    raw_cands.append(sc)
+    for ln in body_part.splitlines():
+        if not ln.startswith("- "):
+            continue
+        bm = re.search(r"\*\*(.+?)\*\*", ln)
+        t = bm.group(1) if bm else re.split(r"[：:。]", re.sub(r"^-\s*", "", ln), maxsplit=1)[0]
+        t = re.split(r"[（(]", t, maxsplit=1)[0].strip(" 。，、：:；;·-—")
+        raw_cands.append(t)
+    out = []
+    for w in raw_cands:
+        w = w.strip().strip("`").strip("「」").strip()
+        if not (3 <= len(w) <= 14):
+            continue
+        if re.search(r"[\s/／:：（）()【】<>#|*]", w):
+            continue
+        if w in _TRIG_WIDE_STOP or w in out:
+            continue
+        out.append(w)
+        if len(out) >= 5:
+            break
+    if not out:
+        fb = re.sub(r"\s+", "", sec_short)[:10] or ("小节" + num)
+        out = [fb if fb not in _TRIG_WIDE_STOP else ("小节" + num)]
+    return out[:5]
+
+
+def tidy_l3(dry_run: bool = False, keep_sections=None, force_sections=None) -> int:
+    keep_set = set(keep_sections or [])
+    force_set = set(force_sections or [])
+    _log_path, spec_path, slices_dir, gen_path = _paths()
+    if not spec_path.is_file():
+        print(f"❌ L3-TIDY SPEC-MISSING 规格书不存在: {spec_path}")
+        return 1
+    spec_orig = spec_path.read_text(encoding="utf-8")
+    bounds = _l3_bounds(spec_orig)
+    if not bounds:
+        print("❌ L3-TIDY L3-SECTION-MISSING 未找到 ## L3 标题段，规格书未改动")
+        return 1
+    s0, b0, b1 = bounds
+    block_body = spec_orig[b0:b1]
+    chunks = re.split(r"(?m)(?=^### )", block_body)
+    preamble = chunks[0]
+    new_chunks = [preamble]
+    targets = []
+    for ch in chunks[1:]:
+        ch_clean = re.sub(r"\n---\s*$", "", ch.strip()).strip()
+        if not ch_clean:
+            new_chunks.append(ch)
+            continue
+        sm = re.match(r"^###\s+(\d+(?:\.\d+)*|[^\s]+)\s+([^\n]+)", ch_clean)
+        num = sm.group(1) if sm else ch_clean.splitlines()[0].lstrip("# ").strip()
+        title = sm.group(2).strip() if sm else num
+        mm = re.search(r"(?m)^\s*mode\s*[:：]\s*([A-Za-z_]+)\s*$", ch_clean)
+        mode_val = mm.group(1).lower() if mm else "core"
+        if mode_val not in ("core", "items"):
+            print(f"❌ L3-TIDY MODE-INVALID 小节「{num}」mode 值非法: {mm.group(1)!r}（仅支持 core/items；规格书未改动）")
+            return 2
+        clean_ch = "\n".join(ln for ln in ch_clean.splitlines() if not _MODE_LINE_RE.match(ln)).strip()
+        body_part = "\n".join(clean_ch.splitlines()[1:])
+        if mode_val == "items" or num in keep_set:
+            new_chunks.append(ch)
+            continue
+        b_bytes = len(body_part.encode("utf-8"))
+        item_cnt, _no_trig = _count_no_trig_bullets(body_part.splitlines())
+        if not (num in force_set or b_bytes >= L3_TIDY_SECTION_MIN_BYTES or item_cnt >= L3_TIDY_ITEM_MIN_COUNT):
+            new_chunks.append(ch)
+            continue
+
+        has_indented_trig = any(re.match(r"^\s+triggers\s*[:：]", ln) for ln in body_part.splitlines())
+        sec_trig_words = []
+        for ln in body_part.splitlines():
+            if not ln.startswith((" ", "\t")) and re.match(r"^triggers\s*[:：]", ln):
+                for tok in re.split(r"[／/]", re.split(r"[:：]", ln, maxsplit=1)[1]):
+                    w = tok.strip().strip("`")
+                    if w and w not in sec_trig_words:
+                        sec_trig_words.append(w)
+        raw_lines = ch.splitlines()
+        new_lines = [raw_lines[0], "mode: items"] + raw_lines[1:]
+        derived = []
+        if not has_indented_trig and not sec_trig_words:
+            derived = _derive_triggers(num, title, body_part)
+            insert_at = len(new_lines)
+            while insert_at > 1 and new_lines[insert_at - 1].strip() in ("", "---"):
+                insert_at -= 1
+            new_lines.insert(insert_at, "triggers: " + " / ".join(derived))
+        new_ch = "\n".join(new_lines) + ("\n" if ch.endswith("\n") else "")
+        new_chunks.append(new_ch)
+        expected_body = _strip_trig_lines(body_part)
+        non_empty_lines = [x for x in expected_body.splitlines() if x.strip()]
+        probe = max(non_empty_lines, key=len) if non_empty_lines else num
+        targets.append({"num": num, "title": title, "before_bytes": b_bytes,
+                        "mode_b": not has_indented_trig, "expected_body": expected_body,
+                        "sec_trigs": sec_trig_words, "probe": probe,
+                        "trigs_preview": sec_trig_words or derived})
+
+    if not targets:
+        print("✅ L3-TIDY 无需整理：当前未声明 mode: items 的 L3 小节均低于阈值（或已按需/被保留），规格书与切片未改动")
+        return 0
+
+    slice_before = 0
+    l3_slice_p = slices_dir / "L3_行为规则.md"
+    if l3_slice_p.is_file():
+        slice_before = l3_slice_p.stat().st_size
+
+    print("🧹 L3 按需装载整理计划（共 %d 个通用核小节）" % len(targets))
+    for info in targets:
+        kind = "整节共享块" if info["mode_b"] else "逐条 items（沿用原条目触发词）"
+        print("   · 小节 %s「%s」正文 %.1f KB → %s｜触发词预览：%s" % (
+            info["num"], info["title"][:24], info["before_bytes"] / 1024.0, kind,
+            " / ".join(info["trigs_preview"][:5]) or "（沿用条目原触发词）"))
+    if dry_run:
+        print("[dry-run] 未写入规格书与切片；去掉 --dry-run 正式执行会先备份并做零丢失核验")
+        return 0
+
+    if not gen_path.is_file():
+        print(f"❌ L3-TIDY GEN-MISSING 未找到切片生成器: {gen_path}（规格书与切片未改动；可设 DOENGLINGZ_K2_GEN 指定）")
+        return 1
+
+    new_spec = spec_orig[:b0] + "".join(new_chunks) + spec_orig[b1:]
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    if os.environ.get("DOENGLINGZ_MC_ROOT"):
+        amber = Path(os.environ["DOENGLINGZ_MC_ROOT"]) / "记忆琥珀"
+    elif spec_path.parent.name == "数字分身":
+        amber = spec_path.parent.parent / "记忆琥珀"
+    else:
+        amber = spec_path.parent / "记忆琥珀"
+    bdir = amber / ("l3-tidy-%s" % ts)
+    suffix = 1
+    while bdir.exists():
+        bdir = amber / ("l3-tidy-%s-%d" % (ts, suffix))
+        suffix += 1
+    slice_snap = _snapshot_slices(slices_dir)
+    try:
+        bdir.mkdir(parents=True, exist_ok=False)
+        shutil.copy2(spec_path, bdir / spec_path.name)
+        _atomic_write(spec_path, new_spec)
+        r = subprocess.run([sys.executable, str(gen_path), "--out", str(slices_dir), str(spec_path)],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            _restore_all(spec_path, spec_orig, slices_dir, slice_snap)
+            print(f"❌ L3-TIDY GEN-RUN-FAILED rc={r.returncode} 已回滚规格书与切片原样：{(r.stderr or '')[-300:]}")
+            return 1
+        expected_hash = hashlib.sha256(new_spec.encode("utf-8")).hexdigest()[:12]
+        man_p = slices_dir / "manifest.json"
+        man = json.loads(man_p.read_text(encoding="utf-8")) if man_p.is_file() else {}
+        if man.get("src_hash") != expected_hash:
+            r2 = subprocess.run([sys.executable, str(gen_path), "--out", str(slices_dir), str(spec_path)],
+                                capture_output=True, text=True, timeout=120)
+            man = json.loads(man_p.read_text(encoding="utf-8")) if man_p.is_file() else {}
+            if r2.returncode != 0 or man.get("src_hash") != expected_hash:
+                _restore_all(spec_path, spec_orig, slices_dir, slice_snap)
+                print("❌ L3-TIDY SRC-HASH-MISMATCH 生成器 src_hash 与规格书不一致，已回滚原样")
+                return 1
+        items = man.get("l3_items") or []
+        groups = man.get("l3_item_groups") or {}
+        l3_md = l3_slice_p.read_text(encoding="utf-8") if l3_slice_p.is_file() else ""
+        errors = []
+        for info in targets:
+            num = info["num"]
+            sec_items = [it for it in items if str(it.get("group")) == str(num) or str(it.get("section")) == str(num)]
+            if not sec_items:
+                errors.append(f"{num}:manifest无条目")
+                continue
+            if info["mode_b"]:
+                blk = next((it for it in sec_items if str(it.get("id")) == str(num)), sec_items[0])
+                if blk.get("text") != info["expected_body"]:
+                    errors.append(f"{num}:块正文逐字不等")
+                if not blk.get("triggers"):
+                    errors.append(f"{num}:生成条目无触发词")
+                if info["sec_trigs"] and not set(info["sec_trigs"]).issubset(set(blk.get("triggers") or [])):
+                    errors.append(f"{num}:原节触发词丢失")
+                if info["probe"] in l3_md or info["expected_body"][:80] in l3_md:
+                    errors.append(f"{num}:正文仍残留于通用核切片")
+            else:
+                gm = groups.get(num) or groups.get(str(num)) or {}
+                pool = "\n".join([it.get("text", "") for it in sec_items] + [gm.get("group_head", ""), gm.get("group_tail", "")])
+                miss = [ln for ln in info["expected_body"].splitlines() if ln.strip() and ln not in pool]
+                if miss:
+                    errors.append(f"{num}:{len(miss)}行未入条目组")
+                if not any((it.get("text", "")[:40] and it.get("text", "")[:40] not in l3_md) for it in sec_items):
+                    errors.append(f"{num}:条目正文仍残留于通用核切片")
+            if f"| {num}" not in l3_md:
+                errors.append(f"{num}:索引表未见该小节编号")
+        if errors:
+            _restore_all(spec_path, spec_orig, slices_dir, slice_snap)
+            print("❌ L3-TIDY CONSERVE-FAIL 零丢失核验未过，已回滚规格书与切片原样：" + "；".join(errors[:6]))
+            return 1
+    except Exception as e:
+        _restore_all(spec_path, spec_orig, slices_dir, slice_snap)
+        print(f"❌ L3-TIDY EXCEPTION 已回滚原状: {e!r}")
+        return 1
+
+    slice_after = l3_slice_p.stat().st_size if l3_slice_p.is_file() else 0
+    nums_str = "、".join(info["num"] for info in targets)
+    print(f"✅ L3-TIDY OK 已将 {len(targets)} 个 L3 小节改为按需加载（mode: items），原有规则零删减")
+    print(f"   · L3 切片大小：{slice_before:,} B → {slice_after:,} B（正文移入条目库，命中触发词才注入）")
+    print(f"   · 整理小节：{nums_str}")
+    print(f"   · 守恒核验：全部原规则正文在规格书与 manifest.l3_items 双重验存活")
+    print(f"   · 原件备份：{bdir / spec_path.name}")
+    print(f"   · 回滚方式：cp \"{bdir / spec_path.name}\" \"{spec_path}\" 后重跑切片生成器")
+    print(f"   · 说明：脚本已重跑生成器无需再手动刷切片；若想恢复某节整片常驻，删除该节标题下 mode: items 行即可")
+    return 0
+
 def main():
     parser = argparse.ArgumentParser(description="统一蒸馏管道候选落账与 L3 分流/晋升正门")
     parser.add_argument("--source", help="源文件相对路径（如 greatest/自画像/2026-08.md）")
@@ -815,10 +1199,15 @@ def main():
     parser.add_argument("--check-l3", action="store_true", help="只读机检 L3 闭环：未分流或晋升正文丢失即 rc=1 并逐笔点名")
     parser.add_argument("--self-test", action="store_true", help="运行隔离夹具自测（含负例与回滚变异，不碰真实文件）")
     parser.add_argument("--dry-run", action="store_true", help="只校验与预览不写入")
+    parser.add_argument("--tidy-l3", action="store_true", help="把超标 L3 通用核小节改为 mode: items 按需装载（自动备份＋零丢失守恒核验＋失败回滚）")
+    parser.add_argument("--keep-section", action="append", default=[], help="配合 --tidy-l3：跳过保留指定小节号（可重复）")
+    parser.add_argument("--tidy-section", action="append", default=[], help="配合 --tidy-l3：强制整理指定小节号（不受阈值限制，可重复）")
     args = parser.parse_args()
 
     if args.self_test:
         return run_self_test()
+    if args.tidy_l3:
+        return tidy_l3(dry_run=args.dry_run, keep_sections=args.keep_section, force_sections=args.tidy_section)
     if args.check_l3:
         return check_l3()
     if args.apply_plan:

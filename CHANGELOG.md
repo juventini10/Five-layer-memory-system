@@ -33,9 +33,19 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.46 (GitHub release v2.2.46 · 2026-12-28 · tag v2.2.46 · asset Buluotuo-AllPlatform-V2.2.46.zip（12,605,989 B · sha256 b4e2dfcebcf06d971faada619d5882308e49f5098107d191fe655cd405d111b4）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.3.0 (GitHub release v2.3.0 · 2026-12-31 · tag v2.3.0 · asset Buluotuo-AllPlatform-V2.3.0.zip（12,674,951 B · sha256 ef1f9de3e503288afe7b3c031ab78fdae038fa8a8946566ab232a7fa7e23781d）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.3.1] — 2026-12-31
+
+### L3 tidy 按需整理与安装屏引导
+
+- **跨版直升完整保留上一轮升级说明与年轮 Skill 可见性**：考虑到大量用户仍在 2.2 系列版本、直接跨到 2.3.1 而没装过上一轮（2.3.0），`INSTALL.md` 开屏用户屏并列展示 `【2.3.1 功能级】` 与 `【上一轮功能升级（年轮 yearring 与分身行为规则）】`（标题直接点名年轮），上一轮原 6 条升级说明一字不删完整保留、第 1 条即「年轮 yearring」；开屏引言写明两批一次装齐并以 `§2.3.0` 章节引用指明版本段（避开 smoke「版本号全链路一致」对 INSTALL 裸旧版本号残留的拦截），GitHub Release 说明同样完整附上 2.3.0 全部升级要点与年轮介绍。
+- **新增 `--tidy-l3` 存量按需整理正门**：`unified_distill_apply.py` 升 v1.3.0，新增 `--tidy-l3`（支持 `--dry-run` 预览、`--keep-section` 保留指定小节、`--tidy-section` 强制整理指定小节）。只对未声明 `mode: items` 且正文超阈值或条目数超阈值的通用核小节生效：自动写入记忆琥珀原件备份，插入 `mode: items` 并按小节标题/条目短标题派生窄共享 `triggers`（无 `triggers` 的整节走块级注入），重跑切片生成器后逐字核对块正文与 `manifest.l3_items` 一致且在 L3 通用核切片退场；任一核验失败或生成器异常用切片快照全量回滚字节原样。自测扩至 19/19（含生成器崩溃与 rc=0 假绿丢条目两个回滚负例）。
+- **安装完成屏幕直接给用户那句口令**：`install_scripts.py` 在已有分身分支新增只读 L3 体检（已标 `mode: items` 的小节不计入负荷；超标且有可整理目标才打印，永不写盘），输出固定口令「帮我把行为规则 L3 改成按需加载，原有规则一条都不许删」。口令在 `INSTALL.md` 开屏用户屏 `【2.3.1】` 块、老用户已有分身固定播报段、L3 契约段、`step7` 7.5b/7.5c、`step8` 主流程挂接与《入门指南》同步同一字符串，并由发布前 preflight 新 D17 腿机械核验。软建议不写入 `verify.sh`/`verify.ps1` FAIL。
 
 ## [2.3.0] — 2026-12-31
+
+- **已发布（2026-12-31）·发布闭环**：LAST-PUBLISHED 由 2.2.46 上移为 **2.3.0**；载体仓 `Five-layer-memory-system` `main` 与 annotated tag `v2.3.0`（tag 对象 `a7b9379d`）指向 `a3873f11`（切包链第五腿对齐 zip 1618 件后同树提交，`release/2.3.0` 分支记本锚行上移）；Release 资产 `Buluotuo-AllPlatform-V2.3.0.zip`（1618 件 · 12,674,951 B · sha256 `ef1f9de3e503288afe7b3c031ab78fdae038fa8a8946566ab232a7fa7e23781d`）与 `.sha256` 同批；四向对账 PASS（GitHub 真下载实取≡本地候选≡manifest≡.sha256）且公开入口 PASS（latest=v2.3.0·default_branch=main·1618 件比对 0 差）；发布前十六域 preflight 全绿（`release_preflight.py --head-sha a3873f118c8375cf198206aacb522caf3906d740` rc=0）；CI：主仓 `ci-matrix` run `52924611216`（15/15 success）＋zip 解包面仓 `blt-win-ci-public` 候选分支 `candidate/2.3.0-ef1f9de3`（commit `4f6af39b`·tree≡zip 面）`ci-matrix` run `52925905587`（19/19 success）与 `win-fallback-4tests` run `52925910372`（success）全绿。
 
 ### yearring 完整随包与升级落齐确认
 

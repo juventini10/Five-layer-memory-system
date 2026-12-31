@@ -610,6 +610,75 @@ def install_end_rules(dry=False):
     return "created %s" % dst
 
 
+TIDY_L3_COMMAND_TEXT = "帮我把行为规则 L3 改成按需加载，原有规则一条都不许删"
+L3_CORE_WARN_BYTES = 8192
+L3_CORE_WARN_NO_TRIG_ITEMS = 20
+
+
+def _audit_l3_core_for_installer(mc):
+    """只读体检 L3 通用核负荷（供收尾提示）：永不写盘、永不抛异常打断安装。
+
+    与 unified_distill_apply --tidy-l3 同一口径：已标 mode: items 的小节不计入通用核负荷，
+    有可整理目标小节且（正文 >8KB 或无触发词条目 >=20）才返回 show=True。
+    """
+    try:
+        spec = os.path.join(mc, "数字分身", "童灵·人格规格书.md")
+        if not os.path.isfile(spec):
+            return {"show": False}
+        text = open(spec, encoding="utf-8", errors="replace").read()
+        m = re.search(r"(?m)^## L3 · .*?(?=^## L?[1-6] · |^## 🔁|^## 📍|^## 🎯|\Z)", text, re.M | re.S)
+        if not m:
+            return {"show": False}
+        hm = re.search(r"(?m)^## L3[^\n]*$", m.group(0))
+        if not hm:
+            return {"show": False}
+        body = m.group(0)[hm.end():]
+        core_bytes, core_no_trig = 0, 0
+        candidates = []
+        mode_re = re.compile(r"^\s*mode\s*[:：]\s*([A-Za-z_]+)\s*$")
+        trig_re = re.compile(r"^\s+triggers\s*[:：]")
+        for ch in re.split(r"(?m)(?=^### )", body)[1:]:
+            ch_clean = re.sub(r"\n---\s*$", "", ch.strip()).strip()
+            if not ch_clean:
+                continue
+            sm = re.match(r"^###\s+([^\s]+)\s+([^\n]+)", ch_clean)
+            num = sm.group(1) if sm else ch_clean.splitlines()[0].lstrip("# ").strip()
+            mm = re.search(r"(?m)^\s*mode\s*[:：]\s*([A-Za-z_]+)\s*$", ch_clean)
+            mode_val = mm.group(1).lower() if mm else "core"
+            if mode_val not in ("core", "items"):
+                return {"show": False}
+            if mode_val == "items":
+                continue
+            clean_ch = "\n".join(ln for ln in ch_clean.splitlines() if not mode_re.match(ln)).strip()
+            bl = clean_ch.splitlines()[1:]
+            b_bytes = len("\n".join(bl).encode("utf-8"))
+            item_cnt = sum(1 for x in bl if x.startswith("- "))
+            blocks, cur = [], None
+            for x in bl:
+                if x.startswith("- "):
+                    if cur is not None:
+                        blocks.append(cur)
+                    cur = [x]
+                elif cur is not None and x.startswith((" ", "\t")):
+                    cur.append(x)
+                else:
+                    if cur is not None:
+                        blocks.append(cur)
+                    cur = None
+            if cur is not None:
+                blocks.append(cur)
+            no_trig = sum(1 for b in blocks if not any(trig_re.match(y) for y in b[1:]))
+            core_bytes += b_bytes
+            core_no_trig += no_trig
+            if b_bytes >= 2048 or item_cnt >= 10:
+                candidates.append(num)
+        show = bool(candidates) and (core_bytes > L3_CORE_WARN_BYTES or core_no_trig >= L3_CORE_WARN_NO_TRIG_ITEMS)
+        return {"show": show, "core_bytes": core_bytes, "core_no_trig": core_no_trig,
+                "candidates": candidates}
+    except Exception:
+        return {"show": False}
+
+
 def _detect_existing_twin(mc):
     """检测用户是否已在其他端造过芯（跨端共享·不重复造芯）。
 
@@ -5778,6 +5847,16 @@ def main():
         print("  · K2切片：%s" % os.path.join(dt_root, "K2切片蒸馏", "slices"))
         print("  · 入门指南（随时可查）：%s" % os.path.join(ob, "入门指南-通用版.md"))
         print("（各端「怎么接入」由本端适配器承载；分身本体跨端共享，无需重复造芯。）")
+        _la = _audit_l3_core_for_installer(MC_PATH)
+        if _la.get("show"):
+            print()
+            print("━━━━━━━━ 🧭 行为规则（L3）按需装载提示（可选建议·不改文件） ━━━━━━━━")
+            print("  · 你的行为规则（L3）中尚未按需加载的小节正文约 %.1f KB，其中无专属触发词的条目约 %d 条。" % (
+                _la["core_bytes"] / 1024.0, _la["core_no_trig"]))
+            print("  · 本次安装未改动你的规格书。如果你想平时只加载精简目录、聊到相关话题再加载对应细则，直接对我说：")
+            print("    「%s」" % TIDY_L3_COMMAND_TEXT)
+            print("  · 执行前会自动备份规格书并逐字核验规则零丢失，核验不过自动回滚；不想动的小节可点名保留。")
+            print("  · 这是可选优化建议不是安装故障，自检（verify）不会把它判为失败。")
     else:
         print()
         print("━━━━━━━━ 下一步：造出你自己的数字分身 ━━━━━━━━")
