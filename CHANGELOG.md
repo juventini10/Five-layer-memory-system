@@ -33,9 +33,11 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.46 (GitHub release v2.2.46 · 2026-12-28 · tag v2.2.46 · asset Buluotuo-AllPlatform-V2.2.46.zip（12,605,989 B · sha256 b4e2dfcebcf06d971faada619d5882308e49f5098107d191fe655cd405d111b4）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.3.0 (GitHub release v2.3.0 · 2026-12-31 · tag v2.3.0 · asset Buluotuo-AllPlatform-V2.3.0.zip（12,674,951 B · sha256 ef1f9de3e503288afe7b3c031ab78fdae038fa8a8946566ab232a7fa7e23781d）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.3.0] — 2026-12-31
+
+- **已发布（2026-12-31）·发布闭环**：LAST-PUBLISHED 由 2.2.46 上移为 **2.3.0**；载体仓 `Five-layer-memory-system` `main` 与 annotated tag `v2.3.0`（tag 对象 `a7b9379d`）指向 `a3873f11`（切包链第五腿对齐 zip 1618 件后同树提交，`release/2.3.0` 分支记本锚行上移）；Release 资产 `Buluotuo-AllPlatform-V2.3.0.zip`（1618 件 · 12,674,951 B · sha256 `ef1f9de3e503288afe7b3c031ab78fdae038fa8a8946566ab232a7fa7e23781d`）与 `.sha256` 同批；四向对账 PASS（GitHub 真下载实取≡本地候选≡manifest≡.sha256）且公开入口 PASS（latest=v2.3.0·default_branch=main·1618 件比对 0 差）；发布前十六域 preflight 全绿（`release_preflight.py --head-sha a3873f118c8375cf198206aacb522caf3906d740` rc=0）；CI：主仓 `ci-matrix` run `52924611216`（15/15 success）＋zip 解包面仓 `blt-win-ci-public` 候选分支 `candidate/2.3.0-ef1f9de3`（commit `4f6af39b`·tree≡zip 面）`ci-matrix` run `52925905587`（19/19 success）与 `win-fallback-4tests` run `52925910372`（success）全绿。
 
 ### yearring 完整随包与升级落齐确认
 
