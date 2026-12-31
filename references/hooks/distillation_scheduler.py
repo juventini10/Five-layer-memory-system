@@ -701,6 +701,35 @@ def seal_check(content: str, today=None):
     return _load_core().seal_check(content, DISTILLATION_TYPES, today)
 
 
+def l3_seal_gate() -> int:
+    """月拍收口的 L3 闭环物理腿：调用 unified_distill_apply.py --check-l3，rc≠0 或异常 → 返回 3。
+
+    不并入 seal_audit 纯函数（其判据只读蒸馏中心表、供注入器每轮查表）；本腿只在收口 CLI `--seal-check` 执行。
+    """
+    here = Path(__file__).resolve().parent
+    cands = [
+        here / "unified_distill_apply.py",
+        here / "记忆蒸馏/unified_distill_apply.py",
+        Path("[记忆共享中心]") / "脚本中心/unified_distill_apply.py",
+        Path.home() / "[记忆共享中心]/脚本中心/unified_distill_apply.py",
+    ]
+    script = next((c for c in cands if c.is_file()), cands[0])
+    if not script.is_file():
+        print("SEAL:L3-CHECK RED unified_distill_apply.py 不在位（⛔不静默放行）")
+        return 3
+    try:
+        r = subprocess.run([sys.executable, str(script), "--check-l3"], capture_output=True, text=True, timeout=60)
+        if (r.stdout or "").strip():
+            print(r.stdout.strip())
+        if r.returncode != 0:
+            print("SEAL:L3-CHECK RED L3 蒸馏候选未闭环或已晋升正文缺失（整体收口 rc=3，⛔不得宣布蒸馏完成）")
+            return 3
+        return 0
+    except Exception as e:
+        print(f"SEAL:L3-CHECK RED L3 闭环闸执行异常按红处理：{e!r}")
+        return 3
+
+
 def run_self_test():
     """去重判据的出厂自证：函数级五例 ＋ **端到端两跑**（真 main() 走假 sink，验"第二次不再刷日志"）。
 
@@ -832,6 +861,25 @@ def run_self_test():
         globals()["_concept_log_last_run"] = _keep_log
     cases.append(("C10 变异（摘掉第二证据面）→ C8 退回 due 且『账实不符』消失（可杀性自证）",
                   _k10 == "due" and "账实不符" not in _det10))
+    # C11~C12 L3 闭环闸接入门自证（临时日志经 DOENGLINGZ_DISTILL_LOG 传给真子进程，⛔不碰真 distillation_log）
+    _tmp_l3log = os.path.join(d, "fixture_distill_log.md")
+    _hdr9 = "| 日期 | 源文件 | 目标层 | 摘要 | 方向 | 来源类型 | 记录ID | 状态 | 处置凭据 |\n|---|---|---|---|---|---|---|---|---|\n"
+    open(_tmp_l3log, "w", encoding="utf-8").write(
+        "# fixture\n\n" + _hdr9 + "| 2026-12-31 | `s` | L3 | 候选 | 你→童灵 | 你自述 | `1234abcd` | 未分流 | — |\n")
+    _prev_l3env = os.environ.get("DOENGLINGZ_DISTILL_LOG")
+    try:
+        os.environ["DOENGLINGZ_DISTILL_LOG"] = _tmp_l3log
+        _l3rc_bad = l3_seal_gate()
+        open(_tmp_l3log, "w", encoding="utf-8").write(
+            "# fixture\n\n" + _hdr9 + "| 2026-12-31 | `s` | L3 | 候选 | 你→童灵 | 你自述 | `1234abcd` | 已核销 | 已覆盖去重：自测 |\n")
+        _l3rc_ok = l3_seal_gate()
+    finally:
+        if _prev_l3env is None:
+            os.environ.pop("DOENGLINGZ_DISTILL_LOG", None)
+        else:
+            os.environ["DOENGLINGZ_DISTILL_LOG"] = _prev_l3env
+    cases.append(("C11 L3 有「未分流」候选 → l3_seal_gate 返回 3（月拍收口被物理拦下）", _l3rc_bad == 3))
+    cases.append(("C12 L3 候选已核销清零 → l3_seal_gate 返回 0", _l3rc_ok == 0))
     for name, ok in cases:
         print(f"  夹具 {name}：{'✅' if ok else '❌'}")
         rc = rc or (0 if ok else 1)
@@ -1040,7 +1088,9 @@ if __name__ == "__main__":
             if not DISTILLATION_CENTER.exists():
                 print(f"❌ 蒸馏中心不存在: {DISTILLATION_CENTER}（本件 fail-closed，⛔静默放行）")
                 exit(1)
-            exit(seal_check(DISTILLATION_CENTER.read_text(encoding="utf-8")))
+            rc_s = seal_check(DISTILLATION_CENTER.read_text(encoding="utf-8"))
+            rc_l = l3_seal_gate()
+            exit(rc_s if rc_s else rc_l)
         except Exception as e:
             print(f"❌ 月拍对账执行失败，按红处理（rc=3）: {e!r}")
             exit(_load_core().EXIT_SEAL_RED)

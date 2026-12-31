@@ -108,7 +108,13 @@ _PAYLOAD = {}   # 本回合 stdin 载荷（供协议判定/留痕/端归属）
 _SRC_LABEL = ""  # --src argv 端标注（AutoClaw 等插件转发端·台账 src 字段用）
 # 版本机械载体：06 §1.6 与 CHANGELOG 长期以"v1.7"等手写号引用本件，但盘上无版本字段可对账
 # （=守卫编写规范 §3.5「版本悬空引用」同型）。自 v1.8 起版本以本常量为真源，文档引用须与之一致。
-__version__ = "v1.53"  # v1.53（2026-12-17·Qoder Desktop·**月拍派发段去噪**·皮叔令「去噪」）：病=每轮注入都刷「ℹ️ 月拍射程尺=…」+「本周期无到期未落账项」+「收口必跑 --seal-check 并 relay SEAL:」三件，而派发清单本身来自同一个 `seal_audit()`——尺与清单同源，每轮再跑一次是同一把尺量两次，只产噪音不产独立性（皮叔 12-17 质证「几个对话里回复都带这个东西」实为 AI 照契约逐轮 relay）。修法＝呈现分层，⛔削牙：①无到期项且非月初 → 只留一行「账面无欠账」交代，义务段与尺子行不派发；②有到期项 → 义务段/尺子行/逐项清单原样全量（2026-12-02「做完即宣布完成」病根的拦截面零弱化）；③每月1号（清单多在当日生成）即便账面空也仍派发「月初复核」＋义务段。回归：`_smoke_denoise()` 四腿入 `--selfcheck`，含**变异自证**（摘掉两处提前 return＝旧常发形态，断言必抓住）。共脚本影响六端（同源注入面·各端同享去噪）。  # v1.52（2026-11-30·Qwen Work 端接入）：_SRC_ROOTS / _END_EMBLEMS / _tsl_sources 三表补 qwenwork 端（端根 ~/.qwenworkcn·署名 Qwen Work 🐙）——此前本端 src 不在表内落占位符致 AI 自猜（签名串端红线同族），且 TSL 单生产者判不出本端；既有端逐字零影响。  # v1.51（2026-11-29·全端 TSL 单生产者）：D3 契约对所有端统一改用 tsl_emit，无 UPS 端落 local round；Stop 只验不产。前值 v1.50。  # v1.49(2026-11-29·D3启动块精简)：仅删除可见「火力全开…」与「树见末段。」两件，保留三件(档位身份/任务域判定/已加载切片)；10/10计数改落台账 w1_duties_onduty/total，TSL末段义务与后台守卫不删。前值 v1.48(2026-11-29·档位块单次呈现根治·端感知)：_inject 输出拼接处对 src=hermes 剥「照抄下方【童灵·Dx】/【仪式块】」指令句，档位块本体保留=注入侧呈现一次、回复从【意图分类】起；移到共脚本(每次subprocess现跑)根治插件常驻不重载(405实例09:52起)致改了不生效；端感知门控他端零影响(workbuddy验证照抄指令仍在)。前值 v1.47(2026-11-29·端署名映射补齐)：_END_EMBLEMS 加 hermes=(Hermes,🪶)——此前本端 src=hermes 不在表内落占位符致 AI 自猜署名(签名串端红线同族)；补后 _sig=「—— 你的 Hermes 🪶」机械注入。前值 v1.46(2026-11-29·回复尾部顺序根治)：审计区移到产出签名之前，产出签名与最终署名之间只允许一个空行；合同模板显式画出审计区位置。前值 v1.45.1(2026-11-29·修 v1.45 占位符回退假绿)：_MC_AUTHOR 回退判据加 isabs——裸 isdir 被 cwd 幽灵目录 [记忆共享中心]/脚本中心 命中，D1/D2 实注入字面死路径；改后只认绝对路径+目标子目录双条件。旧 v1.45(2026-11-29·检索入口全链根治)：注入面的两条检索指令改走 _KB_ENTRY——POSIX 端统一 `bash 脚本中心/kbask`（固定入口·自动探测引擎真身·留调用物证），Windows 端保留 python 直调（仪器跟随端形态）；D3 精确模板补 §2.1a 四段一句话律，模板头旧五要素（方案/验证）订正为（从零开始/Skill触发）。旧 v1.44(2026-11-28·单开口与使用点显形)：D3 契约补同一任务只开一次模板、铁律/知识卡在使用点就地展示。旧 v1.43(2026-11-28·同任务告警续轮根治)：hook_protocol.is_hook_alert 识别钩子告警，续轮不重复 D3 仪式块与五段模板。旧 v1.42(2026-11-28·Qoder CN·D3 精确模板补 `【📇 本轮真改判断的卡】` 与合法空出口，SSOT 指针更新到回复格式通用契约 v1.5)。旧 v1.41(2026-11-28·Qoder CN·状态回复轻量化例外接入注入指令)：D1/D2 指令补「正式任务模板头紧随其后，普通状态回复按 core-soul 轻量化例外不强制模板头」，D3 正式上岗仍强制模板头；仪式块构造不变。旧 v1.40(2026-11-01·ZCode·**D1/D2 呈现义务送达根治**·皮叔质证「第一层跟第二层也都没有」)：病根=2026-10-26 去冗收敛删 D1 照抄指令行，义务退回 06 文档层从未送达注入面（ZCode 全会话 0 照抄实证·蓝图卡「联动焊进执行位」：文档层是最弱形态）。修法三件：①D1/D2 确认块构造权收进新纯函数 d1_ritual_lines()/d2_ritual_lines()（与 d3_ritual_lines 对称·守卫自测可 import 同构断言）；②两块补照抄指令行（D3 同款·⛔不进回复·模板头紧随）；③实产物落台账 ritual_block（v1.36 仅 D3 落→三档都落）——v1.16 等值判定机器（守卫 _verbatim_check）零改动自动覆盖三档。配套：declare_guard v1.17 自测扩 D1/D2 差分。上版 v1.39(2026-11-01·ZCode·**安静态词表收窄**·你裁「现在就只有安静模式。安静模式的意思是：只有真真正正的指令，才能够启动数字分身的第三层」)：QUIET_ENTER_WORDS「闭眼执行」退出（撤销 10-28 并入批准面·持久 flag 机制与差分面机制保留·词无关），_QUIET_SHORT 同步收窄，反向词/命令词表由词表派生自动收窄；回归同步：w1_tier_regress q2/q4/q5 正转负（qn9-qn11）＋d_tier_exclusivity t6 期望翻转（闭眼执行不再打断粘滞·期望保持 D3）＋m2 代码面反转为收窄断言。回归实跑：w1_tier_regress 全绿、dryrun 全绿（见当日系统日志）。上版 v1.38(2026-10-30·Qoder CN·**D2 第四行＝人话件**·你「认可」)：D2 补一句「这单按命中的切片规矩办；要换域说一声，正式开工说「启动童灵」。」——判据＝这句话必须干前三行没干的事（给出口），⛔复述切片名（上行刚写）、⛔加感叹；与 D1 同句型（我在做什么＋你可以怎么改）。文案由你定稿（候选①），本件只落不改写。上版 v1.37(2026-10-30·Qoder CN·**D2 三行化**·皮叔拍板「切片一多就很容易一坨显示」)：D2 由甲式单行【…（命中域切片：A、B、C · 非上岗）】改为三行一件一段：【童灵·D2 切片模式· 非上岗】／任务域判定：LN·注释（多片顿号连）／已加载切片：LN_xxx（>2 片行末标 🟡执行缺口型），与 D3 同构——治两件事：①切片多了单行挤成一坨 ②判定与加载挤同一行，看不见"判了没加载"的缺口。配套：`doenglingz_guard.sh` 的 ts_l3_slice_report 观测正则改 `切片模式|命中域切片`（双名兼容·观测层非硬闸）；06 v1.179 三态呈现表与启动确认块 D2 段落同步。dryrun 24/24 未破（分段定性按段首行·三行各自成段不误判）。上版 v1.36(2026-10-30·Qoder CN·**照抄可核验**·皮叔质证「知道 D3 的准确格式为什么还一意孤行」)：仪式块实产物落台账新字段 `ritual_block`（D3 行才有·空=非 D3），使 Stop 守卫能做**逐字等值判定**——此前"照抄"只是散文义务，守卫只查六件在不在，查不出"结构齐但自己改一版"（我 12:13 那轮正是拿"我理解的 SSOT"手搓），⛔把形态的最终解释权留在 AI 手里。配套 declare_guard v1.16 `_verbatim_check`＋台账 `verbatim_alarm` 通道。上版 v1.35(2026-10-30·Qoder CN·上岗块落面分行根治·皮叔质证「还是没有独立分行，是模板问题还是什么问题」)：诊断=**呈现载体**不是模板内容——transcript 字节面实锤件间只有裸 \n 且无行尾两空格，Markdown 把单换行按 soft break 折成同一段（两轮界面糊成一段＝同一机制的两次复现，块后模板头因带空行反而分开＝判据自洽）。修法＝分隔符收进脚本单一真源 `RITUAL_SEP="\n\n"`（段落级分离是结构性保证，⛔行尾两空格依赖渲染器宽容度），D3 块与 D1 两行块同时改；指令行改口径为"原样保留空行·⛔压回单换行"；declare_guard 自测的 SSOT 同构断言同步引用 `_inj.RITUAL_SEP`（两侧同构含分隔符，⛔测的是一种排版、生产的是另一种）。配套 06 v1.177 §1.6 SSOT 行加「呈现载体注记」·CHANGELOG v2.79。上版 v1.34(2026-10-30·Qoder CN·上岗形态归真·皮叔质证「你的分身上岗信息为什么总是错的」)：D3 仪式块恢复 **六件齐**（档位标签＋身份句全文／W1 契约在位计数 N-N／任务域判定／已加载切片／树见末段·一行一件），构造权收进新纯函数 `d3_ritual_lines()`——06 §1.6「仪式块形态的 SSOT」行（2026-10-07 你定版·形态只此一条）自 v1.30 起从未回流，v1.33 反而另造了一个三行简版＝第二形态，且同一误判同时写进了 declare_guard v1.13 格B（把 SSOT 的自证行判成"机械件外溢"必红）——生产侧与反查侧一起把错的锁死。归真口径：机械件=W1 契约条款正文，⛔不含在位计数自证行与已加载切片显形行（后者=§1.6 设计判据②「判定≠加载即露馅」的载体，删了用户就看不见标签与实盘不一致）。配套：declare_guard v1.14 首段判据反转（缺件即红·外溢判据撤销）＋**同构断言**（守卫自测 import 本件 `d3_ritual_lines` 实产物喂 `_first_seg_check` 必绿＝"注入器让照抄的东西守卫不许判红"从此机械可审，⛔靠人眼）。上版 v1.33(2026-10-30·呈现分层·已被本版归真·病根与教训保留在此行防第三次犯)：D3 确认块在脚本内分【仪式块】/〔机械层〕两层——【仪式块】（档位标签＋身份句＋任务域判定＋树见末段·AI 照抄进回复）与〔机械层·⛔不进回复〕（火力全开 N/N 条在位·已加载切片），指令行同时点名「模板头须紧随仪式块之后，⛔不得省略」。病根实盘：原式把两层拼成一整块再要求"原样照抄·零改写"，照抄义务把机械件一起拖进回复，而 06 §2.2.6 条文5 早已规定有钩子端机械件由注入保证、复述＝冗余——该冲突 10-28 CHANGELOG 自曝"涉 5 端共脚本·另立项"未修，本次收口。配套：declare_guard v1.13 首段构成两格（缺模板头／机械件外溢·仅 D3 判·含 MUT5）＋`_declare_alarms` 回灌扩读 `first_seg_alarm`。v1.32(2026-10-30·Qoder CN·K007 重落·皮叔令「符合愿景最优解根治」)：①粘滞源由「仅事件腿 mode=skill_event」泛化为「事件腿 OR 词面腿 w1=True」（函数随语义改名 `_event_leg_d3_sticky`→`_d3_sticky_legs`·单调用点同步）——治 10-11 只搬半边的遗留面（词面「启动童灵」逐轮清零·本端台账 446 次词面 D3 中 181 次下轮回落实证）；②安静态进入词表声明化 `QUIET_ENTER_WORDS=("安静模式","闭眼执行")`＋反向词 `QUIET_REVERSE_WORDS`＋命令词 `QUIET_CMD_WORDS`（闭眼执行并入持久 quiet_mode.flag 降级出口＝10-28 批准面，原批从未入库）；③⛔三张词表不再内联在 _inject（内联＝加词必漏改的下一形态）。⚠️施工自曝：改名当轮调用点未同步⇒注入器 NameError 崩一轮、全端共脚本注入全线失效，由「注入器降级告警」Fail-Loud 显形（崩溃留痕 runtime/hook_crash.log）——改名类改动必须 grep 全部引用点，见本端 dryrun v1.4 与 01规范 §二·三十。配套回归：`d_tier_exclusivity_dryrun.py` v1.4 词面腿粘滞常驻组 8 例（t1-t6 行为面＋m1/m2 代码面）。v1.31(2026-10-28·D2格式统一甲式单行·你定稿)：D2段由逐层“域切片命中”行收敛为单行【童灵·D2 切片模式（命中域切片：多切片顿号·非上岗）】·多切片顿号连·>2片标🟡执行缺口型(L4-2)；对齐06三态表+契约措辞·WB/CN共注入器一处改两端生效。v1.30(2026-10-28·上岗块域判定标签对齐·5端共脚本)：启动确认仪式块「切片判定」→「任务域判定」，对齐 declare_guard L123 DECL_LAYER 正则＋本体 §2.2.6 仪式本体件②——治「块写切片判定、守卫认任务域判定」不同源（同 L22 病根自述；全挂点查无"切片判定"下游消费者·跨端一致收益）。v1.29(2026-10-26·D2收敛)：W3 切片命中由「整本切片正文灌入」收敛为「仅层标题声明」（与 D1 标签同构·声明→③→⑤）；v1.28(2026-10-26·待办B)：新增 _smoke_sticky_overwrite 回归冒烟——盯"同 session 事件腿 D3 被后续 mode=json 后写覆盖"形态（10-11 事故同型·dryrun 域外），四断言=同session仍D3/d3_sticky显式记录/标签随档/跨session+超窗负例。上版 v1.27： v1.27(2026-10-24·皮叔令「按符合愿景的最优解修正」贴错根治批)：启动确认块首因位修正——原落注入尾部（D2/D3 排在切片正文/契约长文后=注意力低谷），20:47 实案注入D2·AI首段誊成上回合D1旧块（锚定）；挪到注入最顶（Skill架构规范 v6.2 编排律L1·位置决定遵守率）。配套 declare_guard v1.10 首段贴错对账。
+# v1.54（2026-12-31·Qoder Desktop·皮叔令「按建议顺序修到底」）：①灭假已加载——域切片正文真拼入 parts 才计入
+#   _injected/已加载切片/slices_injected，且投递上限=L4-2 ≤2 片（原 10-26 后只报文件名不注正文却写已加载）；
+#   ②L3 窄集剔除「是不是/能不能」等宽词，L3 瘦回通用核＋§3.5 条目 triggers 自动单条展开（≤2 条）＋§3.7 预测场景专注；
+#   ③月拍派发块挂 L3 未分流候选点名（零欠账零噪声），收口经 --seal-check 内含 L3 闭环检查；自检增 _smoke_slice_delivery 与 L3 strategy 对账。
+# v1.55（2026-12-31·全受众通用两态对齐）：取消 l3_prediction 专用分支与 3.5/3.7 小节编号语义；统一消费 manifest.l3_items
+#   与 l3_item_groups（支持逐条 items 与共享 triggers 的整块 item，组头/组尾说明同组补注一次）；兼容旧 manifest l3_prediction 过渡读取。
+__version__ = "v1.55"  # v1.53（2026-12-17·Qoder Desktop·**月拍派发段去噪**·皮叔令「去噪」）：病=每轮注入都刷「ℹ️ 月拍射程尺=…」+「本周期无到期未落账项」+「收口必跑 --seal-check 并 relay SEAL:」三件，而派发清单本身来自同一个 `seal_audit()`——尺与清单同源，每轮再跑一次是同一把尺量两次，只产噪音不产独立性（皮叔 12-17 质证「几个对话里回复都带这个东西」实为 AI 照契约逐轮 relay）。修法＝呈现分层，⛔削牙：①无到期项且非月初 → 只留一行「账面无欠账」交代，义务段与尺子行不派发；②有到期项 → 义务段/尺子行/逐项清单原样全量（2026-12-02「做完即宣布完成」病根的拦截面零弱化）；③每月1号（清单多在当日生成）即便账面空也仍派发「月初复核」＋义务段。回归：`_smoke_denoise()` 四腿入 `--selfcheck`，含**变异自证**（摘掉两处提前 return＝旧常发形态，断言必抓住）。共脚本影响六端（同源注入面·各端同享去噪）。  # v1.52（2026-11-30·Qwen Work 端接入）：_SRC_ROOTS / _END_EMBLEMS / _tsl_sources 三表补 qwenwork 端（端根 ~/.qwenworkcn·署名 Qwen Work 🐙）——此前本端 src 不在表内落占位符致 AI 自猜（签名串端红线同族），且 TSL 单生产者判不出本端；既有端逐字零影响。  # v1.51（2026-11-29·全端 TSL 单生产者）：D3 契约对所有端统一改用 tsl_emit，无 UPS 端落 local round；Stop 只验不产。前值 v1.50。  # v1.49(2026-11-29·D3启动块精简)：仅删除可见「火力全开…」与「树见末段。」两件，保留三件(档位身份/任务域判定/已加载切片)；10/10计数改落台账 w1_duties_onduty/total，TSL末段义务与后台守卫不删。前值 v1.48(2026-11-29·档位块单次呈现根治·端感知)：_inject 输出拼接处对 src=hermes 剥「照抄下方【童灵·Dx】/【仪式块】」指令句，档位块本体保留=注入侧呈现一次、回复从【意图分类】起；移到共脚本(每次subprocess现跑)根治插件常驻不重载(405实例09:52起)致改了不生效；端感知门控他端零影响(workbuddy验证照抄指令仍在)。前值 v1.47(2026-11-29·端署名映射补齐)：_END_EMBLEMS 加 hermes=(Hermes,🪶)——此前本端 src=hermes 不在表内落占位符致 AI 自猜署名(签名串端红线同族)；补后 _sig=「—— 你的 Hermes 🪶」机械注入。前值 v1.46(2026-11-29·回复尾部顺序根治)：审计区移到产出签名之前，产出签名与最终署名之间只允许一个空行；合同模板显式画出审计区位置。前值 v1.45.1(2026-11-29·修 v1.45 占位符回退假绿)：_MC_AUTHOR 回退判据加 isabs——裸 isdir 被 cwd 幽灵目录 [记忆共享中心]/脚本中心 命中，D1/D2 实注入字面死路径；改后只认绝对路径+目标子目录双条件。旧 v1.45(2026-11-29·检索入口全链根治)：注入面的两条检索指令改走 _KB_ENTRY——POSIX 端统一 `bash 脚本中心/kbask`（固定入口·自动探测引擎真身·留调用物证），Windows 端保留 python 直调（仪器跟随端形态）；D3 精确模板补 §2.1a 四段一句话律，模板头旧五要素（方案/验证）订正为（从零开始/Skill触发）。旧 v1.44(2026-11-28·单开口与使用点显形)：D3 契约补同一任务只开一次模板、铁律/知识卡在使用点就地展示。旧 v1.43(2026-11-28·同任务告警续轮根治)：hook_protocol.is_hook_alert 识别钩子告警，续轮不重复 D3 仪式块与五段模板。旧 v1.42(2026-11-28·Qoder CN·D3 精确模板补 `【📇 本轮真改判断的卡】` 与合法空出口，SSOT 指针更新到回复格式通用契约 v1.5)。旧 v1.41(2026-11-28·Qoder CN·状态回复轻量化例外接入注入指令)：D1/D2 指令补「正式任务模板头紧随其后，普通状态回复按 core-soul 轻量化例外不强制模板头」，D3 正式上岗仍强制模板头；仪式块构造不变。旧 v1.40(2026-11-01·ZCode·**D1/D2 呈现义务送达根治**·皮叔质证「第一层跟第二层也都没有」)：病根=2026-10-26 去冗收敛删 D1 照抄指令行，义务退回 06 文档层从未送达注入面（ZCode 全会话 0 照抄实证·蓝图卡「联动焊进执行位」：文档层是最弱形态）。修法三件：①D1/D2 确认块构造权收进新纯函数 d1_ritual_lines()/d2_ritual_lines()（与 d3_ritual_lines 对称·守卫自测可 import 同构断言）；②两块补照抄指令行（D3 同款·⛔不进回复·模板头紧随）；③实产物落台账 ritual_block（v1.36 仅 D3 落→三档都落）——v1.16 等值判定机器（守卫 _verbatim_check）零改动自动覆盖三档。配套：declare_guard v1.17 自测扩 D1/D2 差分。上版 v1.39(2026-11-01·ZCode·**安静态词表收窄**·你裁「现在就只有安静模式。安静模式的意思是：只有真真正正的指令，才能够启动数字分身的第三层」)：QUIET_ENTER_WORDS「闭眼执行」退出（撤销 10-28 并入批准面·持久 flag 机制与差分面机制保留·词无关），_QUIET_SHORT 同步收窄，反向词/命令词表由词表派生自动收窄；回归同步：w1_tier_regress q2/q4/q5 正转负（qn9-qn11）＋d_tier_exclusivity t6 期望翻转（闭眼执行不再打断粘滞·期望保持 D3）＋m2 代码面反转为收窄断言。回归实跑：w1_tier_regress 全绿、dryrun 全绿（见当日系统日志）。上版 v1.38(2026-10-30·Qoder CN·**D2 第四行＝人话件**·你「认可」)：D2 补一句「这单按命中的切片规矩办；要换域说一声，正式开工说「启动童灵」。」——判据＝这句话必须干前三行没干的事（给出口），⛔复述切片名（上行刚写）、⛔加感叹；与 D1 同句型（我在做什么＋你可以怎么改）。文案由你定稿（候选①），本件只落不改写。上版 v1.37(2026-10-30·Qoder CN·**D2 三行化**·皮叔拍板「切片一多就很容易一坨显示」)：D2 由甲式单行【…（命中域切片：A、B、C · 非上岗）】改为三行一件一段：【童灵·D2 切片模式· 非上岗】／任务域判定：LN·注释（多片顿号连）／已加载切片：LN_xxx（>2 片行末标 🟡执行缺口型），与 D3 同构——治两件事：①切片多了单行挤成一坨 ②判定与加载挤同一行，看不见"判了没加载"的缺口。配套：`doenglingz_guard.sh` 的 ts_l3_slice_report 观测正则改 `切片模式|命中域切片`（双名兼容·观测层非硬闸）；06 v1.179 三态呈现表与启动确认块 D2 段落同步。dryrun 24/24 未破（分段定性按段首行·三行各自成段不误判）。上版 v1.36(2026-10-30·Qoder CN·**照抄可核验**·皮叔质证「知道 D3 的准确格式为什么还一意孤行」)：仪式块实产物落台账新字段 `ritual_block`（D3 行才有·空=非 D3），使 Stop 守卫能做**逐字等值判定**——此前"照抄"只是散文义务，守卫只查六件在不在，查不出"结构齐但自己改一版"（我 12:13 那轮正是拿"我理解的 SSOT"手搓），⛔把形态的最终解释权留在 AI 手里。配套 declare_guard v1.16 `_verbatim_check`＋台账 `verbatim_alarm` 通道。上版 v1.35(2026-10-30·Qoder CN·上岗块落面分行根治·皮叔质证「还是没有独立分行，是模板问题还是什么问题」)：诊断=**呈现载体**不是模板内容——transcript 字节面实锤件间只有裸 \n 且无行尾两空格，Markdown 把单换行按 soft break 折成同一段（两轮界面糊成一段＝同一机制的两次复现，块后模板头因带空行反而分开＝判据自洽）。修法＝分隔符收进脚本单一真源 `RITUAL_SEP="\n\n"`（段落级分离是结构性保证，⛔行尾两空格依赖渲染器宽容度），D3 块与 D1 两行块同时改；指令行改口径为"原样保留空行·⛔压回单换行"；declare_guard 自测的 SSOT 同构断言同步引用 `_inj.RITUAL_SEP`（两侧同构含分隔符，⛔测的是一种排版、生产的是另一种）。配套 06 v1.177 §1.6 SSOT 行加「呈现载体注记」·CHANGELOG v2.79。上版 v1.34(2026-10-30·Qoder CN·上岗形态归真·皮叔质证「你的分身上岗信息为什么总是错的」)：D3 仪式块恢复 **六件齐**（档位标签＋身份句全文／W1 契约在位计数 N-N／任务域判定／已加载切片／树见末段·一行一件），构造权收进新纯函数 `d3_ritual_lines()`——06 §1.6「仪式块形态的 SSOT」行（2026-10-07 你定版·形态只此一条）自 v1.30 起从未回流，v1.33 反而另造了一个三行简版＝第二形态，且同一误判同时写进了 declare_guard v1.13 格B（把 SSOT 的自证行判成"机械件外溢"必红）——生产侧与反查侧一起把错的锁死。归真口径：机械件=W1 契约条款正文，⛔不含在位计数自证行与已加载切片显形行（后者=§1.6 设计判据②「判定≠加载即露馅」的载体，删了用户就看不见标签与实盘不一致）。配套：declare_guard v1.14 首段判据反转（缺件即红·外溢判据撤销）＋**同构断言**（守卫自测 import 本件 `d3_ritual_lines` 实产物喂 `_first_seg_check` 必绿＝"注入器让照抄的东西守卫不许判红"从此机械可审，⛔靠人眼）。上版 v1.33(2026-10-30·呈现分层·已被本版归真·病根与教训保留在此行防第三次犯)：D3 确认块在脚本内分【仪式块】/〔机械层〕两层——【仪式块】（档位标签＋身份句＋任务域判定＋树见末段·AI 照抄进回复）与〔机械层·⛔不进回复〕（火力全开 N/N 条在位·已加载切片），指令行同时点名「模板头须紧随仪式块之后，⛔不得省略」。病根实盘：原式把两层拼成一整块再要求"原样照抄·零改写"，照抄义务把机械件一起拖进回复，而 06 §2.2.6 条文5 早已规定有钩子端机械件由注入保证、复述＝冗余——该冲突 10-28 CHANGELOG 自曝"涉 5 端共脚本·另立项"未修，本次收口。配套：declare_guard v1.13 首段构成两格（缺模板头／机械件外溢·仅 D3 判·含 MUT5）＋`_declare_alarms` 回灌扩读 `first_seg_alarm`。v1.32(2026-10-30·Qoder CN·K007 重落·皮叔令「符合愿景最优解根治」)：①粘滞源由「仅事件腿 mode=skill_event」泛化为「事件腿 OR 词面腿 w1=True」（函数随语义改名 `_event_leg_d3_sticky`→`_d3_sticky_legs`·单调用点同步）——治 10-11 只搬半边的遗留面（词面「启动童灵」逐轮清零·本端台账 446 次词面 D3 中 181 次下轮回落实证）；②安静态进入词表声明化 `QUIET_ENTER_WORDS=("安静模式","闭眼执行")`＋反向词 `QUIET_REVERSE_WORDS`＋命令词 `QUIET_CMD_WORDS`（闭眼执行并入持久 quiet_mode.flag 降级出口＝10-28 批准面，原批从未入库）；③⛔三张词表不再内联在 _inject（内联＝加词必漏改的下一形态）。⚠️施工自曝：改名当轮调用点未同步⇒注入器 NameError 崩一轮、全端共脚本注入全线失效，由「注入器降级告警」Fail-Loud 显形（崩溃留痕 runtime/hook_crash.log）——改名类改动必须 grep 全部引用点，见本端 dryrun v1.4 与 01规范 §二·三十。配套回归：`d_tier_exclusivity_dryrun.py` v1.4 词面腿粘滞常驻组 8 例（t1-t6 行为面＋m1/m2 代码面）。v1.31(2026-10-28·D2格式统一甲式单行·你定稿)：D2段由逐层“域切片命中”行收敛为单行【童灵·D2 切片模式（命中域切片：多切片顿号·非上岗）】·多切片顿号连·>2片标🟡执行缺口型(L4-2)；对齐06三态表+契约措辞·WB/CN共注入器一处改两端生效。v1.30(2026-10-28·上岗块域判定标签对齐·5端共脚本)：启动确认仪式块「切片判定」→「任务域判定」，对齐 declare_guard L123 DECL_LAYER 正则＋本体 §2.2.6 仪式本体件②——治「块写切片判定、守卫认任务域判定」不同源（同 L22 病根自述；全挂点查无"切片判定"下游消费者·跨端一致收益）。v1.29(2026-10-26·D2收敛)：W3 切片命中由「整本切片正文灌入」收敛为「仅层标题声明」（与 D1 标签同构·声明→③→⑤）；v1.28(2026-10-26·待办B)：新增 _smoke_sticky_overwrite 回归冒烟——盯"同 session 事件腿 D3 被后续 mode=json 后写覆盖"形态（10-11 事故同型·dryrun 域外），四断言=同session仍D3/d3_sticky显式记录/标签随档/跨session+超窗负例。上版 v1.27： v1.27(2026-10-24·皮叔令「按符合愿景的最优解修正」贴错根治批)：启动确认块首因位修正——原落注入尾部（D2/D3 排在切片正文/契约长文后=注意力低谷），20:47 实案注入D2·AI首段誊成上回合D1旧块（锚定）；挪到注入最顶（Skill架构规范 v6.2 编排律L1·位置决定遵守率）。配套 declare_guard v1.10 首段贴错对账。
 # v1.26(2026-10-19·V2.2.4增量Loop对抗审查根治)：安静模式进入检测四修——①反向话术豁免(关闭/退出类不得翻转成开启·审查4.1)②疑问形态豁免(≤30字问句不当命令·审查4.2)③C类机器块过滤拉平(审查4.4)④全出现位判定(审查4.5)。新增安静用例组入w1_tier_regress。
 # v1.25(2026-10-19·安静模式实装·你定稿「D3只认启动童灵+事件腿不关」)：①新增quiet_mode.flag持久状态②w1_fired加安静模式门③_inject加进入检测。负例待跑：含安静模式消息不进D3/启动童灵穿透退出/成长箱事件腿不受影响。  # v1.23(2026-10-08·Hermes·皮叔质证「我没明确说启动童灵，你还是启动了」假触发根治轮)：四处判据精化——①W1_TRIGGERS 补「童灵上岗」(p7漏召实证) ②否定语境扩跨词(原只认紧贴trigger的否定⇒「不打算用童灵」漏网·加窗口内含否定字+句读隔断防跨句误豁免) ③宽松匹配⑤剔除单字动词「用/去」+只认「童灵」之后窗口(方向性：动词在前=童灵是宾语「帮我看下童灵的设计」) ④句尾直呼收紧(要求「童灵」前一字为句读/句首·宾语位「我想了解一下童灵」不再当呼唤)。预注册 6 新用例(n6-n10+p7)·回归器 11→16 全绿·原 dryrun 19/19 未破·扩展压测 38/38。
 # v1.18(2026-10-07·Qoder CN·你令按三明治推荐开工)：P4「全域」fallback 改名人话化=「未命中域（仅基底）」；P3①补载义务入契约①（宣告域≠词面域须真Read切片+显形「已补载：LN」·对账=level_declare_guard v1.8）
@@ -652,15 +658,12 @@ def _all_strong_calls_negated(t):
 #     收裸词是它的机制决定的，本端不照抄。
 RUNTIME_TRIGGERS = {
     "L2_认知风格": ["分析", "为什么", "本质", "底层", "第一性", "主要矛盾"],
+    # 2026-12-31 去噪根治（与 k2_slice_generator.DOMAIN_TRIGGERS["L3"] 单一同步，自检对账）：
+    #   剔除「是不是/能不能/边界/方案/验证」等宽词——近30天旧词表 L3 命中 23.1%，约八成由「是不是/能不能」带出。
+    #   L3 只承载「通用协作裁决核（§3.1-3.4）+ §3.5 索引」；具体 §3.5 条目由规格书 triggers: 逐条命中自动展开；
+    #   铁律条文由 rule_fragment_inject 单条硬注，不借 L3 通道。
     "L3_行为规则": [
-        "阻塞", "裁决", "卡住", "该不该", "权衡", "优先级", "排序", "排期", "预置", "盘子", "让步", "边界",
-        # 2026-09-03 增补·对齐豆包端 W3 铁律指针口径（L3 §3.6）·dry-run 验证低频：
-        # 铁律冲突0/规则冲突3/底线判断2/授权边界2 次（近7天40万字符语料），噪声可忽略。
-        "铁律冲突", "规则冲突", "底线判断", "授权边界",
-        # 2026-10-11 你实证补词（『我让你启动童灵，你的切片还是没有命中的…能不能统一…就不要写死嘛』
-        #   ——W3 台账 layers=[] 为证：裁决语义在、词面表缺中文疑问实形）。'能不能/是不是'=裁决确认问句高频形，
-        #   纯操作祈使偶发误注入 L3≈14KB 语境噪声，代价由你"该命中没命中"的明示不满覆盖，90天抽检可回收。
-        "能不能", "是不是",
+        "阻塞", "裁决", "该不该", "权衡", "优先级", "排期", "让步", "底线判断", "规则冲突", "铁律冲突", "授权边界",
     ],
     "L4_表达DNA": ["文案", "口播", "表达", "故事", "命名", "变现", "写作", "稿"],
     "L5_盲区与边界": ["盲区", "终审", "裁决归属", "不知道", "不确定"],
@@ -807,6 +810,44 @@ def _match_layers(prompt: str):
                 hit.append(layer)
                 break
     return hit
+
+
+L3_MAX_DOMAIN_SLICES = 2   # L4-2「一次一域≤2切片」在代码层的投递上限（超出不注正文、显式列待读路径）
+L3_MAX_ITEMS_PER_TURN = 2  # §3.5 条目级展开单轮上限（防多词共现灌入一堆细则）
+
+
+def _load_l3_routing():
+    """从 live slices/manifest.json 读统一 l3_items 与 l3_item_groups（派生索引·非手写词表）。
+
+    升级过渡兼容：若旧 manifest 尚未重产仍带 l3_prediction，自动并入 l3_items 统一走条目触发路径。
+    读不到 → 返回空路由（核心 L3 窄集词仍工作），绝不因 manifest 异常崩钩子。
+    """
+    p = os.path.join(SLICES_DIR, "manifest.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        items = list(d.get("l3_items")) if isinstance(d.get("l3_items"), list) else []
+        groups = d.get("l3_item_groups") if isinstance(d.get("l3_item_groups"), dict) else {}
+        legacy_pred = d.get("l3_prediction") if isinstance(d.get("l3_prediction"), dict) else None
+        if legacy_pred and legacy_pred.get("text"):
+            lid = str(legacy_pred.get("id") or "legacy_pred")
+            if not any(str(it.get("id")) == lid for it in items):
+                items.append({"id": lid, "group": str(legacy_pred.get("id") or lid), "triggers": legacy_pred.get("triggers") or [],
+                              "text": legacy_pred["text"]})
+        return items, groups
+    except Exception:
+        return [], {}
+
+
+def _match_l3_items(prompt: str, items):
+    """按条目 triggers 匹配，按命中词最长者（最具体）优先排序，截前 L3_MAX_ITEMS_PER_TURN 条。"""
+    ranked = []
+    for it in items or []:
+        tws = [w for w in (it.get("triggers") or []) if w and w in prompt]
+        if tws and it.get("text"):
+            ranked.append((max(len(w) for w in tws), str(it.get("id") or ""), it))
+    ranked.sort(key=lambda x: (-x[0], x[1]))
+    return [it for _score, _id, it in ranked[:L3_MAX_ITEMS_PER_TURN]]
 
 
 def _layer_label(layer: str) -> str:
@@ -985,6 +1026,38 @@ def _load_seal_audit():
 _DISTILL_RULER = {"note": ""}   # 尺子归属声明的暂存位（v1.53 去噪·由派发块按有无到期项决定是否显形）
 
 
+def _l3_pending_rows(log_path=None):
+    """读 distillation_log.md 中目标层=L3 且状态列=未分流（或无状态列旧行）的候选记录。
+
+    返回 [{"id","date","source"}]；文件不存在返回 []，读取异常大声经 _emit 提示并返回 []（不崩钩子）。
+    """
+    p = log_path or os.environ.get("DOENGLINGZ_DISTILL_LOG") or os.path.join(
+        _MC_AUTHOR, "数字分身/distillation_log.md")
+    if not os.path.isfile(p):
+        return []
+    out = []
+    try:
+        with open(p, encoding="utf-8") as f:
+            for ln in f:
+                s = ln.strip()
+                if not s.startswith("|"):
+                    continue
+                cells = [c.strip() for c in s.strip("|").split("|")]
+                if len(cells) < 7 or cells[0] in ("日期", ":---") or cells[0].startswith("---"):
+                    continue
+                target = cells[2].strip("`").strip()
+                if target != "L3":
+                    continue
+                status = cells[7].strip() if len(cells) >= 9 else "未分流"
+                if status != "未分流":
+                    continue
+                rid = cells[6].strip("`").strip()
+                out.append({"id": rid, "date": cells[0], "source": cells[1].strip("`")[:40]})
+    except Exception as e:
+        _emit("⚠️ distillation_log 读取异常（%r）→ L3 候选欠账本轮不可判（⛔不冒充零欠账）" % (e,))
+    return out
+
+
 def _distill_todo_rows():
     """月拍射程 → [(类型, 预期日期, 到期描述, 触发词, 状态)]。
 
@@ -1110,6 +1183,18 @@ def _distill_dispatch_block():
         lines.append("📋 月拍射程：本周期账面无欠账（⛔把这句当「蒸馏都做完了」——它只说明账面没到期套）。"
                      "本回合不派发月拍义务，也不要求收口跑 `--seal-check`——"
                      "该尺与派发同源，每轮再跑一次是同一把尺量两次，只产噪音不产独立性。")
+    _l3_pend = _l3_pending_rows()
+    if _l3_pend:
+        _ids = "、".join(x["id"] for x in _l3_pend[:8]) + (" 等" if len(_l3_pend) > 8 else "")
+        _uda_cmd = "%s/脚本中心/unified_distill_apply.py" % _MC_AUTHOR
+        _sched_cmd = "%s/脚本中心/distillation_scheduler.py" % _MC_AUTHOR
+        lines.append(
+            f"🧬 **L3 蒸馏候选未闭环（{len(_l3_pend)} 笔：{_ids}）**：只写进 `distillation_log.md` ≠ 已进规格书/L3 切片。"
+            f"收口义务：用 `python3 {_uda_cmd} --apply-plan <plan.json>` "
+            "逐笔选「晋升入规格书（带 triggers＋维度锚）／去重或分流核销」三态出口清零，再跑 "
+            f"`python3 {_sched_cmd} --seal-check`（内含 `--check-l3` 物理闸）。"
+            "有未分流项时 rc≠0，⛔不得宣布 L3 蒸馏同步完成。"
+        )
     if degraded:
         lines.append("⚠️ 调度器类型册不可读·本清单降级为硬编码 3 类（⛔不影响对话·下次调用自动恢复）")
         return "\n".join(lines)
@@ -1137,6 +1222,11 @@ def _inject(prompt: str) -> None:
         return
     parts = []
     layers = _match_layers(prompt)
+    _l3_items_all, _l3_item_groups = _load_l3_routing()
+    _l3_items_hit = _match_l3_items(prompt, _l3_items_all)
+    if _l3_items_hit and "L3_行为规则" not in layers:
+        _want = set(layers) | {"L3_行为规则"}
+        layers = [ly for ly in RUNTIME_TRIGGERS if ly in _want]
     # ── 观测字段（2026-10-12·K007 结论②落地·主线卡 T7）──────────────────────
     #   治什么病：台账只记 layers=[片名]，事后无法回答"这轮到底进来了什么、多大、凭哪个词选的"
     #   ——即《工程控制论》上册-卡片6 说的能观测性缺口（能否从输出反推内部状态）。
@@ -1169,6 +1259,7 @@ def _inject(prompt: str) -> None:
                     #   "真回合在跑" 与 "自测/探针灌的笔数" 分开——本日 L4 曾被我自己的
                     #   dryrun 从 20 笔灌到 180 笔＝指标被测试污染成虚高绿。
                     "session_id": str((_PAYLOAD or {}).get("session_id", "")),
+                    "l3_item_ids": [it.get("id") for it in _l3_items_hit],
                     **_obs},
                               ensure_ascii=False) + "\n")
     except Exception:
@@ -1287,7 +1378,8 @@ def _inject(prompt: str) -> None:
             "童灵上岗回合回复须显式输出 TSL 验证清单——默认树状展开版（跨端固定视觉标准·见 08 §七 档位二）：L0-L7 每层独立 ├─ 节点+✅状态+可验证产出物指针，缺任一层=该层未执行=TSL截断；"
             "**位置纪律（2026-09-30 修正·皮叔质证「TSL 有时在顶部有时在底部·一开始就显示很多工作没做·有什么审计效果」并要求机制级根治）：TSL 树＝后验对账产物（作者侧由 Stop 钩子回合末扫账本产出·**端用户态由 AI 同回合自跑 `tsl_verify.py --since <本回合起点> --full` 产出·两者皆置末段·⛔不进首段·见义务⑨同回合产出纪律**），恒定放回复**末段**（即呈现分层③审计区）；首段只放前瞻——本回合计划＋上岗仪式块（完整形态=上方【仪式块】三行·真源=06 §1.6「仪式块形态的 SSOT」行与 `d3_ritual_lines()`·⛔「三要素」是分层归类的名字，不是「只贴三行」的许可），无需另写末段导航提示，⛔不把树搬进首段**（后验产物进前瞻位＝拿上一回合的账审本回合的活＝零审计效力）。真源=08 §七 执行时机 + 06 §1.6 呈现时机注记；**作者侧**另有 Stop 守卫 level_declare_guard v1.5 树位置判据机械校验（树块起始偏移<50%%→台账留痕+alarm）——⚠️ 该守卫属**作者侧机制**，端用户装机态无此件（⛔不承诺端用户侧存在·端用户态按本纪律人工执行即可）。"
             "⛔DO NOT 不列清单就声称'童灵已上岗/L7全支持'。格式三档（单行摘要版/展开版/完整版·见 08 §七），树状展开版为跨端固定默认视觉——各端统一渲染├─│└─树+正典L0-L7层名+✅状态，⛔各端自造树形/改层级名；异常或审计升完整版。"
-            "L4-2 自律（对齐 08 §三）：域切片加载遵循'一次一域≤2切片'——若本轮 W3 命中切片 >2，TSL 输出须显式标 🟡执行缺口型（注意力稀释风险）并升级完整版，不静默批量全载；"
+            "L4-2 自律（对齐 08 §三·2026-12-31 实注归真）：域切片加载遵循'一次一域≤2切片'——钩子对命中切片最多实注 2 片正文（见下方【已注入域切片正文】块，且上方『已加载切片』行只列正文真已注入的片名）；"
+            "若出现【切片正文未全注入·待读路径显形】块，未注入域不算已加载，任务确需该域时 ✅DO 按块内路径 Read 并在 TSL 标 🟡执行缺口型（超 ≤2 上限），⛔不得凭任务域判定词面宣称已读；"
             "L3-3 域判定须复用 W3 路由的 _match_layers 结果（域切片加载与 L3-3 域判定同源，不另起一套判断，避免 L3-3 与 L4-1 切片列表自相矛盾）。"
             "本清单是上岗仪式一部分，非可选；Stop 守卫 tsl_hits 观察层机械记录各层命中，未输出清单的回合在台账留痕。"
             )
@@ -1313,15 +1405,18 @@ def _inject(prompt: str) -> None:
     #     「分析…本质…为什么」→ D1标签 + D1义务 + D2义务 + 裁决段 四段并存
     #     「启动童灵，分析…本质」→ D3段 + D2义务 并存（无裁决段管这一对）
     #   本件改为**先定档再贴标**：档位由脚本算出唯一值 _d_tier，标签随档位单选，
-    #   2026-10-26 收敛（皮叔令·去冗·全档位删人格基座④+切片正文·仅留命中声明）：D1/D2 均不再注入
-    #   HEXACO 基座段；D2 现定义为「命中切片声明（仅层标题·⛔灌正文）」，与 D1 声明风格同构；
-    #   守卫 d_tier_exclusivity_dryrun.py 第153/221行已同步改为 D2 仅需「切片命中声明」。
+    #   2026-12-31 灭假已加载归真：D2 = 命中声明（任务域判定 + 已加载切片两行分立）+ **真注切片正文（≤2 片）**；
+    #   未命中正文但读不到文件 → 不计 _injected → 降 D1＋降级留痕；超 ≤2 上限部分列待读路径，不计已加载。
+    #   仪式块三行/四行形态保持 SSOT 原样，只让「已加载切片」与实注正文恒等。
     _d3 = bool(_w1_word) or _sticky
-    # 切片正文先读一遍（2026-09-26 三修）：D2 的定义是"基座 + **已注入的**命中切片"，
-    # ⛔不是"词表命中"——命中却读不到正文（文件缺失/为空/编码异常）时若仍贴 D2，
-    # 就是标签声称在场而内容不在场（实证见本文件下方"档位不变量"注释与 06 §1.6 二修段）。
-    _slice_bodies, _slice_fail = [], []
+    # 切片正文装载（2026-12-31 灭假已加载）：
+    #   _slice_bodies 只收「本轮真会拼进 parts 正文」的切片（≤L3_MAX_DOMAIN_SLICES）；
+    #   超上限进 _slice_overflow、读不到进 _slice_fail——两者都⛔进 _injected/已加载切片行/slices_injected。
+    _slice_bodies, _slice_fail, _slice_overflow = [], [], []
     for _ly in layers:
+        if len(_slice_bodies) >= L3_MAX_DOMAIN_SLICES:
+            _slice_overflow.append(_ly)
+            continue
         _p = os.path.join(SLICES_DIR, _ly + ".md")
         try:
             with open(_p, encoding="utf-8") as _f:
@@ -1354,7 +1449,8 @@ def _inject(prompt: str) -> None:
                        ("⑨TSL清单", "⑨TSL 会话执行验证清单"), ("⑩守护三查", "⑩守护三查法定痕")]
         _onduty = [lbl for lbl, mark in _duty_marks if mark in _d3_contract]
         _judge_line = "、".join(_layer_label(l) for l in layers) if layers else "未命中域（仅基底）"
-        _slices_line = "、".join(_injected) if _injected else "无（本回合未命中域·仅人格基底在场）"
+        _slices_line = ("、".join(_injected) if _injected else
+                        ("无（本回合未命中域·仅人格基底在场）" if not layers else "无（命中词面但未注入正文·见下方缺口清单）"))
         _ritual_block = RITUAL_SEP.join(d3_ritual_lines(
             read_identity_sentence(), _judge_line, _slices_line,
             [lbl for lbl, _ in _duty_marks], len(_onduty), len(_duty_marks)))
@@ -1417,9 +1513,7 @@ def _inject(prompt: str) -> None:
         #   ⇒ 形态问题按形态解，⛔用新机制去追；且 守卫规范 §3.4·扩 呈现格式禁拦律 +
         #   reply_format_guard(08-13退役)/l3_conclusion_guard(09-05永久关闭) 两具前例封死「扫回复文本」路线。
         # 落点选 D1/D2 共用此处（单一来源）：⛔在两个分支各贴一份＝同句双本账，改一处必漏另一处。
-        # ── W3 域切片命中声明（2026-10-26 收敛·皮叔令·与 D1 声明风格统一·⛔不灌正文）──
-        # 原实现把整本切片手册（L2 38行/L3 147行…）原样灌入，与 D2「轻量命中提醒」定位矛盾
-        # 且多已在 SOUL/USER 常驻重复；改为仅声明命中层标题，真需细读按 SLICES_DIR 取真源。
+        # ── W3 域切片命中声明＋正文实注（2026-12-31 灭假已加载：已加载行只列正文已拼入 parts 的切片）──
         # 顺序：声明(切片/D1标签)→③→⑤，D1/D2 同构（D2 切片声明置顶＝与 D1 标签同地位）。
         # v1.31（2026-10-28·你定稿甲式单行）：D2 由逐层“域切片命中”行收敛为单行合成式
         #   【童灵·D2 切片模式（命中域切片：L2·认知风格、L3·行为规则 · 非上岗）】；
@@ -1429,10 +1523,8 @@ def _inject(prompt: str) -> None:
             #   病根：切片一多，单行`（命中域切片：L2·…、L3·…、L4·…）`就挤成一坨；
             #   且「判定」与「加载」挤在同一行，看不见"判了没加载"的缺口（D3 早靠两行分立解决）。
             #   你原话给的形态：【童灵·D2 切片模式· 非上岗】／任务域判定：…／已加载切片：…
-            _d2_labels = "、".join(_layer_label(_ly) for _ly in _injected)
+            _d2_labels = "、".join(_layer_label(l) for l in layers)
             _d2_slices = "、".join(_injected)
-            if len(_injected) > 2:
-                _d2_slices += "（🟡执行缺口型·切片>2·L4-2 注意力稀释）"
             # v1.40（2026-11-01·同 D1 送达根治）：D2 四行此前同样裸奔（parts.append 无指令）——
             #   补照抄指令行（D3 同款·⛔不进回复）＋实产物落台账 ritual_block；
             #   构造权收进 d2_ritual_lines() 纯函数（与 D3 对称·守卫自测可 import 同构断言）。
@@ -1472,14 +1564,56 @@ def _inject(prompt: str) -> None:
         except Exception:
             pass
 
-    # 命中而未注入＝必须显形（Fail-Loud·2026-09-26 三修）
-    if _slice_fail and not _d3:
+    # ── 域切片正文与 L3 条目实注块（2026-12-31）：凡写进上方「已加载切片」/slices_injected 者，正文必在本块 ──
+    #   一致性保险：只有对应仪式块（D3 或带人格基座的 D2）本轮真会渲染时才附切片正文并记 slices_injected；
+    #   人格基座缺失降级态下不附正文、不记已加载，显式给未注入路径，杜绝「正文块说已登记但上方无块」。
+    _can_show_loaded = bool(_d3 or (_d2 and p_txt))
+    if _slice_bodies and _can_show_loaded:
+        for _ly, _c in _slice_bodies:
+            parts.append("【已注入域切片正文·%s（已在上方已加载切片登记）】\n%s" % (_ly, _c))
+    if _l3_items_hit and _can_show_loaded:
+        _by_grp = {}
+        for _it in _l3_items_hit:
+            _gk = str(_it.get("group") or _it.get("section") or "")
+            _by_grp.setdefault(_gk, []).append(_it)
+        _gchunks = []
+        for _gk, _its in _by_grp.items():
+            _gm = _l3_item_groups.get(_gk) or {}
+            _sub = []
+            if _gm.get("group_head"):
+                _sub.append(_gm["group_head"])
+            for _it in _its:
+                _sub.append("<!-- item:%s -->\n%s" % (_it["id"], _it["text"]))
+            if _gm.get("group_tail"):
+                _sub.append(_gm["group_tail"])
+            _gchunks.append("\n\n".join(_sub))
+        _l3_items_block = "\n\n".join(_gchunks)
+        parts.append("【L3 条目级展开·命中触发词的细则全文（仅列命中条目/块，对应 L3 条目索引）】\n" + _l3_items_block)
+
+    if (_slice_bodies or _l3_items_hit) and not _can_show_loaded:
+        _miss_ly = sorted(set([ly for ly, _c in _slice_bodies]))
+        parts.append(
+            "【人格基座未就位·域切片未随仪式投递】本轮词面虽命中域切片，但人格基座纯净切片不可读、档位仪式块未渲染，"
+            "故不将下列切片记为已加载、也不注入其正文：%s。请先补齐/生成 `人格基座切片-童灵-端上纯净.md`，或按需显式 Read：\n%s"
+            % ("、".join(_miss_ly) or "L3 条目", "\n".join("- %s" % os.path.join(SLICES_DIR, ly + ".md") for ly in _miss_ly))
+        )
+    # 命中而未注入＝必须显形（Fail-Loud·2026-09-26 三修；2026-12-31 区分全未注降 D1 与部分注缺口）
+    if _slice_fail and not _d3 and not _d2:
         parts.append(
             "【童灵降级留痕】本回合词表命中 %s，但以下切片正文未能注入：%s。"
             "故档位**不称 D2**、按 D1 呈现；域内容本轮不在场，回复中⛔不得声称"
             "「已加载/参考了这些切片」。修复：确认 SLICES_DIR 下文件存在且非空"
             "（切片由 k2_slice_generator/生成器单向产出，⛔禁手抄）。"
             % ("、".join(_layer_label(l) for l in layers), "、".join(_slice_fail))
+        )
+    if (_slice_fail or _slice_overflow) and (_d2 or _d3):
+        _miss_names = list(dict.fromkeys(list(_slice_fail) + list(_slice_overflow)))
+        parts.append(
+            "【切片正文未全注入·待读路径显形】上方「已加载切片」仅含正文真已注入的 %d 片（%s）；"
+            "以下命中域本轮**未注入正文**（超 L4-2 一次一域≤2 上限或文件读取失败）：%s。"
+            "确需细读请显式 Read 对应文件，⛔不得声称它们已在上下文：\n%s"
+            % (len(_injected), "、".join(_injected) or "无", "、".join(_miss_names),
+               "\n".join("- %s → %s" % (_ly, os.path.join(SLICES_DIR, _ly + ".md")) for _ly in _miss_names))
         )
 
     # D 轴互斥不变量（2026-09-26 根治·替旧"排序裁决段"）：旧裁决段（09-20 better-harness 复盘补）
@@ -1542,7 +1676,9 @@ def _inject(prompt: str) -> None:
                     "w1_duties_onduty": len(_onduty) if _d3 else None,   # v1.49：内部契约计数保留，不再铺到可见启动块
                     "w1_duties_total": len(_duty_marks) if _d3 else None,
                     "ritual_block": _ritual_block,   # v1.40：三档仪式块实产物（Stop 守卫逐字比对用·空=无块·老台账兼容）
-                    "slices_injected": _injected,   # 2026-09-26 三修：标签实盘绑定的证据字段
+                    "slices_injected": _injected if _can_show_loaded else [],   # 真注正文且仪式块在场才登记
+                    "slices_skipped": (list(_slice_overflow) + [x.split("(")[0] for x in _slice_fail]),
+                    "l3_items_injected": ([it["id"] for it in _l3_items_hit] if _can_show_loaded else []),
                     "slices_failed": _slice_fail,  # 2026-09-26：档位由脚本算出的唯一值·Stop 守卫可比对"回复声明的档==台账档"
                     "w3_layers": layers,
                     "src": _SRC_LABEL or host or "unknown",
@@ -1618,7 +1754,8 @@ def _smoke_denoise():
     ⛔不真调 seal_audit——rows 用注入替身，测的是呈现分支不是尺子本身。
     """
     import datetime as _dt
-    keep = (globals()["_distill_todo_rows"], globals()["datetime"], dict(_DISTILL_RULER))
+    keep = (globals()["_distill_todo_rows"], globals()["datetime"], dict(_DISTILL_RULER), globals()["_l3_pending_rows"])
+    globals()["_l3_pending_rows"] = lambda: []
     reg = [("月度系统蒸馏", "启动月度蒸馏", "s"), ("经验反哺", "执行反哺工作", "s")]
     globals()["_distill_type_registry"] = lambda: (reg, "test")
     try:
@@ -1665,8 +1802,17 @@ def _smoke_denoise():
         bad = _ns["_distill_dispatch_block"]()
         assert "全部做完义务" in bad, \
             "去噪腿4：变异体（旧常发形态）竟也不发义务段＝腿1断言无辨别力"
+        # ── 腿5：L3 候选未闭环 → 即使月拍欠账为零也点名派发；清零后恢复零噪声 ──
+        globals()["_distill_todo_rows"] = lambda: []
+        globals()["_l3_pending_rows"] = lambda: [{"id": "deadbeef", "date": "2026-12-31", "source": "fixture"}]
+        _blk5 = _distill_dispatch_block()
+        assert "deadbeef" in _blk5 and "L3 蒸馏候选未闭环" in _blk5 and "--apply-plan" in _blk5, \
+            "腿5 正例：L3 未分流候选未在 D3 派发块点名"
+        globals()["_l3_pending_rows"] = lambda: []
+        assert "L3 蒸馏候选未闭环" not in _distill_dispatch_block(), "腿5 负例：清零后仍刷 L3 噪声"
     finally:
         globals()["_distill_todo_rows"], globals()["datetime"] = keep[0], keep[1]
+        globals()["_l3_pending_rows"] = keep[3]
         _DISTILL_RULER.clear()
         _DISTILL_RULER.update(keep[2])
 
@@ -1793,6 +1939,75 @@ def _smoke_sticky_overwrite():
         (_PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, _emit) = keep
 
 
+def _smoke_slice_delivery():
+    """灭假已加载与条目级路由冒烟（内存捕获 _emit + 临时切片目录与临时台账，不碰真账）。"""
+    global _PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, SLICES_DIR, _emit
+    import io, tempfile
+    tmp = tempfile.mkdtemp(prefix="l3deliver_smoke_")
+    sdir = os.path.join(tmp, "slices")
+    os.makedirs(sdir, exist_ok=True)
+    for nm, body in (("L2_认知风格", "L2BODY_MARK 认知正文"),
+                     ("L3_行为规则", "L3CORE_MARK 通用核正文"),
+                     ("L4_表达DNA", "L4BODY_MARK 表达正文")):
+        with open(os.path.join(sdir, nm + ".md"), "w", encoding="utf-8") as f:
+            f.write(body)
+    item_a = {"id": "3.5-01", "group": "3.5", "triggers": ["负例测试"], "text": "- **ITEM_A_FULL** 只有负例条目全文"}
+    item_b = {"id": "3.5-02", "group": "3.5", "triggers": ["规划谬误"], "text": "- **ITEM_B_FULL** 规划谬误条目全文"}
+    pred = {"id": "3.7", "group": "3.7", "triggers": ["预测你"], "text": "PRED_FULL_MARK 共享块全文"}
+    with open(os.path.join(sdir, "manifest.json"), "w", encoding="utf-8") as f:
+        json.dump({"l3_items": [item_a, item_b, pred],
+                   "l3_item_groups": {"3.5": {"group_head": "GHEAD_MARK", "group_tail": "GTAIL_MARK"}, "3.7": {}},
+                   "slices": [{"name": "L3_行为规则", "strategy": "|".join(RUNTIME_TRIGGERS["L3_行为规则"])}]},
+                  f, ensure_ascii=False)
+    keep = (_PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, SLICES_DIR, _emit)
+    cap = []
+    sfile = os.path.join(tmp, "state.jsonl")
+
+    def run_case(prompt):
+        cap.clear()
+        if os.path.exists(sfile):
+            os.remove(sfile)
+        _inject(prompt)
+        return "\n".join(cap), json.loads(open(sfile, encoding="utf-8").read().splitlines()[-1])
+
+    try:
+        SLICES_DIR = sdir
+        _PAYLOAD = {"prompt": "x", "session_id": "smoke_l3_deliver"}
+        _SRC_LABEL = "selfcheck_l3deliver"
+        STATE_FILE = sfile
+        W3_LEDGER = os.path.join(tmp, "w3.jsonl")
+        W4_SAMPLE_FILE = os.path.join(tmp, "w4.jsonl")
+        _emit = lambda ctx: cap.append(ctx)
+
+        # ① L3 命中 → 正文真在输出 且 slices_injected 登记
+        out, st = run_case("这个方案需要权衡优先级，请裁决")
+        assert "L3CORE_MARK" in out and st["slices_injected"] == ["L3_行为规则"], "L3 正文未实注或标签不实: %s" % st["slices_injected"]
+        assert "PRED_FULL_MARK" not in out, "非预测题误注 §3.7 全文"
+        # ② 宽词去噪：是不是/能不能 不触发 L3
+        for q in ("这个能不能直接改", "是不是要改这个文件"):
+            _out2, st2 = run_case(q)
+            assert "L3_行为规则" not in st2["w3_layers"] and "L3CORE_MARK" not in _out2, "宽词仍误中 L3: %s" % q
+        # ③ 条目单条展开：命中 ITEM_A 不灌 ITEM_B，且只注通用核＋A 条全文
+        out3, st3 = run_case("这个改动要不要先造个负例测试验一下")
+        assert "ITEM_A_FULL" in out3 and "ITEM_B_FULL" not in out3, "条目展开未按命中裁剪"
+        assert out3.count("GHEAD_MARK") == 1 and out3.count("GTAIL_MARK") == 1, "组头/组尾说明未随命中条目同组补注一次"
+        assert st3["l3_items_injected"] == ["3.5-01"], "条目台账记录不符: %s" % st3["l3_items_injected"]
+        # ④ 共享块条目同样经 l3_items 触发才注（统一通道，无独立预测分支）
+        out4, st4 = run_case("帮我预测你明天的安排（预测你行为）")
+        assert "PRED_FULL_MARK" in out4 and st4["l3_items_injected"] == ["3.7"], "共享块触发未走统一 l3_items 通道"
+        # ⑤ 多域超 2：命中 L2+L3+L4 三片 → slices_injected 与仪式块只列前 2 片，第 3 片进待读路径显形
+        out5, st5 = run_case("分析本质：L4 文案怎么写？优先级怎么权衡裁决")
+        assert len(st5["slices_injected"]) == 2 and "L4_表达DNA" in st5["slices_skipped"], "超限切片未裁剪/未登记 skipped: %s" % st5
+        assert "L4BODY_MARK" not in out5 and "L4_表达DNA.md" in out5 and "待读路径显形" in out5, \
+            "超上限切片仍泄正文或未列待读路径"
+        # ⑥ 全读不到正文：词面命中但切片缺失 → 降 D1，slices_injected 必空
+        os.remove(os.path.join(sdir, "L3_行为规则.md"))
+        out6, st6 = run_case("这个方案需要权衡优先级，请裁决")
+        assert st6["d_tier"] == "D1" and st6["slices_injected"] == [] and "L3CORE_MARK" not in out6, "读不到正文仍冒充已加载"
+    finally:
+        (_PAYLOAD, _SRC_LABEL, STATE_FILE, W3_LEDGER, W4_SAMPLE_FILE, SLICES_DIR, _emit) = keep
+
+
 def _selfcheck() -> None:
     _selfcheck_fail = False
     print("=== doenglingz_inject_prompt.py 挂载自检 ===（版本真源=本件 __version__=%s）" % __version__)
@@ -1872,6 +2087,26 @@ def _selfcheck() -> None:
     print("  [SSOT] %s" % compute_ssot_hash())
     print("  [W1 触发词] %s" % " / ".join(W1_TRIGGERS))
     print("  [W3 域层] %s" % " / ".join(RUNTIME_TRIGGERS.keys()))
+    # L3 窄集词表与 manifest strategy 单一同步对账（防两表各写各的漂移）
+    try:
+        _m = json.load(open(os.path.join(SLICES_DIR, "manifest.json"), encoding="utf-8"))
+        _l3_strat = next((x.get("strategy") for x in _m.get("slices", []) if x.get("name") == "L3_行为规则"), None)
+        _expect_strat = "|".join(RUNTIME_TRIGGERS["L3_行为规则"])
+        if _l3_strat != _expect_strat:
+            print("  [L3 词表对账] ❌ manifest strategy=%r ≠ RUNTIME_TRIGGERS=%r" % (_l3_strat, _expect_strat))
+            _selfcheck_fail = True
+        else:
+            print("  [L3 词表对账] ✅ manifest strategy ≡ RUNTIME_TRIGGERS（11 词窄集）")
+    except Exception as _e_l3m:
+        print("  [L3 词表对账] ❌ manifest 读取失败 %r" % (_e_l3m,))
+        _selfcheck_fail = True
+    print("  [切片实注 冒烟] ", end="")
+    try:
+        _smoke_slice_delivery()
+        print("✅ 真注正文才报已加载 + 宽词不中 + 条目单条展开 + ≤2 上限与缺口显形 通过")
+    except Exception as _e_sd:
+        print("❌ %s: %s" % (type(_e_sd).__name__, _e_sd))
+        _selfcheck_fail = True
     # ── D3 路径冒烟（2026-09-30 新增·判据完备性出厂动作）──
     #   此前自检只验「挂载/SSOT/词表」，**D3 段构造从未被验**（面缺）→ 裸 `%` 潜伏至你质证。
     print("  [D3 冒烟] ", end="")

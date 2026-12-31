@@ -195,6 +195,89 @@ def run_target(script, prompt, env=None, extra=None):
     return out
 
 
+def _loaded_label_truth_bad(out_raw):
+    """通用不变量：凡仪式块「已加载切片」点名的切片文件，其正文注入块必须同屏出现；反之非 D1 假登记。"""
+    bad = []
+    import re as _r
+    for m in _r.finditer(r"已加载切片[：:]([^\n]+)", out_raw):
+        line = m.group(1).strip()
+        if not line or line.startswith("无"):
+            continue
+        for nm in line.split("、"):
+            nm = nm.strip()
+            if not nm or nm.startswith("（"):
+                continue
+            nm = nm.split("（")[0].strip()
+            if ("【已注入域切片正文·%s（" % nm) not in out_raw:
+                bad.append("已加载切片含未实注正文的片名「%s」（正文未随钩子实注＝假已加载）" % nm)
+    return bad
+
+
+def slice_truth_checks(script):
+    """L3 瘦身后路由与实注专项判据（隔离 config root；返回 [(名称, ok, 说明)]）。"""
+    import json as _j, tempfile as _tf
+    sdir = os.path.join(os.path.expanduser("[记忆共享中心]/数字分身/K2切片蒸馏/slices"))
+    man = _j.load(open(os.path.join(sdir, "manifest.json"), encoding="utf-8"))
+    items = man.get("l3_items") or []
+    item_a = next((it for it in items if it.get("triggers")), None)
+    other_items = [it for it in items if it is not item_a and len((it.get("text") or "")) > 20]
+
+    def run_iso(prompt):
+        cfg = _tf.mkdtemp(prefix="l3truth_cfg_")
+        return run_target(script, prompt,
+                          env={"DOENGLINGZ_CONFIG_DIR": cfg, "WORKBUDDY_CONFIG_DIR": cfg},
+                          extra=["--hook-protocol", "text"])
+
+    out = []
+    def ck(name, cond, note=""):
+        out.append((name, "OK" if cond else "FAIL", "" if cond else note))
+
+    # ① 窄集命中 L3 → D2 且正文实注
+    o1 = run_iso("这个方案的优先级需要权衡和裁决")
+    ck("L3窄词命中→实注通用核正文", "【已注入域切片正文·L3_行为规则" in o1 and "已加载切片：L3_行为规则" in o1
+       and "【童灵·D2 切片模式" in o1, o1[:300])
+    # ② 宽词不再误中 L3
+    o2 = run_iso("这个需求能不能直接跑，是不是没问题")
+    ck("是不是/能不能宽词→不命中L3", "L3·行为规则" not in o2 and "【已注入域切片正文·L3_行为规则" not in o2, o2[:300])
+    # ③ 条目单条展开：命中一条时其它未命中条目正文不出现
+    if item_a:
+        w0 = next((w for w in item_a["triggers"] if len(w) >= 2), None)
+        o3 = run_iso("请评估这里的%s问题" % (w0 or item_a["title"][:4]))
+        other_leak = next((it for it in other_items if it["text"] in o3), None)
+        ck("L3条目级单条展开→只注命中条目全文",
+           item_a["text"] in o3 and other_leak is None and "L3 条目级展开" in o3,
+           "item=%s other_leak=%s" % (item_a.get("id"), other_leak and other_leak.get("id")))
+    # ④ 共享触发块条目（如 mode: items 整节共享 triggers 的块）只在命中触发词时整块注入
+    blk = next((it for it in items if len(it.get("text") or "") > len(item_a.get("text") or "") * 2), None) if item_a else None
+    if blk is None:
+        blk = next((it for it in items if it.get("id") == "3.7"), None)
+    pword = next((w for w in ((blk or {}).get("triggers") or []) if len(w) >= 3), None)
+    o4 = run_iso("请处理%s这个主题" % pword) if pword else ""
+    o4b = run_iso("这个方案的优先级需要权衡和裁决")
+    if pword and blk.get("text"):
+        ck("共享块条目→命中触发注整块、普通裁决不注",
+           blk["text"] in o4 and blk["text"] not in o4b, "blk=%s pword=%s" % (blk.get("id"), pword))
+    # ⑤ 多域 >2 → ≤2 片正文注入且第三片显形待读路径
+    o5 = run_iso("分析本质：文案表达怎么改？优先级权衡裁决")
+    body_blocks = o5.count("【已注入域切片正文·")
+    ck("多域>2→只实注≤2片且列待读路径", body_blocks == 2 and "切片正文未全注入·待读路径显形" in o5 and not _loaded_label_truth_bad(o5),
+       "body_blocks=%d" % body_blocks)
+    return out
+
+
+def make_body_drop_mutant():
+    """专项负例：保留 _injected 登记但删掉正文 append（精确复刻 10-26 假已加载 bug）→ 必须被抓红。"""
+    src = open(TARGET, encoding="utf-8").read()
+    anchor = 'parts.append("【已注入域切片正文·%s（已在上方已加载切片登记）】\\n%s" % (_ly, _c))'
+    assert src.count(anchor) == 1, "正文 append 锚行计数异常=%d" % src.count(anchor)
+    mut = src.replace(anchor, 'pass  # MUT: drop slice body append')
+    d = tempfile.mkdtemp(prefix="l3_body_mut_")
+    p = os.path.join(d, "doenglingz_inject_prompt.py")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(mut)
+    return p
+
+
 def sweep(script):
     fails = []
     rows = []
@@ -221,9 +304,10 @@ def sweep(script):
             bad.append("应为 %s，实为 %s" % (sorted(want_tiers), sorted(tiers)))
         if "旧裁决段" in g:
             bad.append("旧排序裁决段复活（该段与 §1.6 互斥律方向相反）")
-        # 档位包含关系：D2 须带命中切片声明（仅层标题·正文已不灌·2026-10-26 皮叔令）；D3 不重复贴基座
+        # 档位包含关系：D2 须带命中切片声明且已加载切片正文真注入（2026-12-31 灭假已加载）
         if tiers == {"D2"} and not ({"D2义务"} <= g):
-            bad.append("D2 缺命中切片声明（§1.6 收敛：D2＝命中切片声明·仅层标题·正文已删）")
+            bad.append("D2 缺命中切片声明")
+        bad += _loaded_label_truth_bad(out_raw)
         bad += bad_extra
         rows.append((name, sorted(tiers), bad))
         if bad:
@@ -401,6 +485,24 @@ def main():
     fails += ["drift:" + n for n, st_, _ in dr if st_ != "OK"]
     st = sticky_wordleg_checks()
     fails += ["sticky:" + n for n, st_, _ in st if st_ != "OK"]
+    l3t = slice_truth_checks(target)
+    for n, s, note in l3t:
+        print("  %s L3实注专项 %-34s %s" % ("✅" if s == "OK" else "❌", n, note[:80]))
+        if s != "OK":
+            fails.append("l3:" + n)
+    n_l3_fail = sum(1 for _n, s, _ in l3t if s != "OK")
+    l3_ok = len(l3t) - n_l3_fail
+    # 出厂自带可杀性自证：只在非变异主跑时跑「删正文 append」专项变异体，确认通用不变量精准咬住「假已加载」
+    mut_kill_ok, mut_note = True, "（变异主跑跳过自变异）"
+    if not mutant:
+        mp = make_body_drop_mutant()
+        mrows, _mf = sweep(mp)
+        m_bad = [x for _n, _t, bad in mrows for x in bad if "假已加载" in x]
+        mut_kill_ok = bool(m_bad)
+        mut_note = "抓到假已加载 %d 处" % len(m_bad) if m_bad else "❌ 删掉正文 append 竟未触发假已加载判据"
+        if not mut_kill_ok:
+            fails.append("mut_body_not_killed")
+        print("  %s 负例可杀性：删正文append变异体 → %s" % ("✅" if mut_kill_ok else "❌", mut_note))
     print("=== D 轴档位互斥回归（真源=06 §1.6 互斥律）%s ===" % ("·变异体" if mutant else ""))
     for name, tiers, bad in rows:
         print("  %s %-24s 档位段=%s%s" % ("✅" if not bad else "❌", name, tiers,
@@ -408,14 +510,15 @@ def main():
     print("=== 词面腿粘滞常驻组（K007·粘滞源=事件腿 OR 词面腿 w1=True）===")
     for name, st_, note in st:
         print("  %s %-24s %s" % ("✅" if st_ == "OK" else "❌", name, note))
-    n_sweep_fail = len([f for f in fails if not f.startswith(("drift:", "sticky:"))])
+    n_sweep_fail = len([f for f in fails if not f.startswith(("drift:", "sticky:", "l3:")) and f != "mut_body_not_killed"])
     n_drift_fail = len([f for f in fails if f.startswith("drift:")])
     n_sticky_fail = len([f for f in fails if f.startswith("sticky:")])
-    total = len(CASES_ALL) + len(dr) + len(st)
-    passed = (len(CASES_ALL) - n_sweep_fail) + (len(dr) - n_drift_fail) + (len(st) - n_sticky_fail)
-    print("合计 %d/%d 过（互斥 %d/%d·漂移对账 %d/%d·粘滞组 %d/%d·分母全部实算，⛔手写数）"
+    n_mut_pen = 0 if mut_kill_ok else 1
+    total = len(CASES_ALL) + len(dr) + len(st) + len(l3t) + (1 if not mutant else 0)
+    passed = (len(CASES_ALL) - n_sweep_fail) + (len(dr) - n_drift_fail) + (len(st) - n_sticky_fail) + l3_ok + ((1 if mut_kill_ok else 0) if not mutant else 0)
+    print("合计 %d/%d 过（互斥 %d/%d·漂移对账 %d/%d·粘滞组 %d/%d·L3实注 %d/%d·分母全部实算，⛔手写数）"
           % (passed, total, len(CASES_ALL) - n_sweep_fail, len(CASES_ALL),
-             len(dr) - n_drift_fail, len(dr), len(st) - n_sticky_fail, len(st)))
+             len(dr) - n_drift_fail, len(dr), len(st) - n_sticky_fail, len(st), l3_ok, len(l3t)))
     if mutant:
         ok = bool(fails)
         print("变异判定：%s（抓到 %d 例＝本探针可证伪；未抓到＝恒真探针，作废）"
