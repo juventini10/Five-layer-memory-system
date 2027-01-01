@@ -283,8 +283,8 @@ def scan(pkg_root: Path) -> dict:
                 hits["username"].append(rel)
             _ap_vault = bool(_PAT_VAULT_PATH.search(t))
             _ap_juv = bool(_PAT_JUVENTINI_I.search(_GH_URL_JUV.sub("", t)))
-            if _ap_vault or _ap_juv:
-                hits["author_path"].append(rel)
+            if (_ap_vault or _ap_juv) and Path(rel).parts[0] != "tests":
+                hits["author_path"].append(rel)  # tests/ 为 CI 专属夹具目录（不随 zip 出厂·内含测试种子路径串）
             if TILDE_PAT in t:                # 十一轮：畸形前缀（双拼病门禁）
                 hits["tilde_prefixed"].append(rel)
     cf_bad = check_conffiles(pkg_root)
