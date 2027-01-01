@@ -33,9 +33,11 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.3.1 (GitHub release v2.3.1 · 2026-12-31 · tag v2.3.1 · asset Buluotuo-AllPlatform-V2.3.1.zip（12,698,499 B · sha256 f8a8003502cbaa2e080eaadd4ec0bb29049c79409e843fb8d8b6b70ae560a6bf）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.3.2 (GitHub release v2.3.2 · 2027-01-01 · tag v2.3.2 · asset Buluotuo-AllPlatform-V2.3.2.zip（12,752,035 B · sha256 0bb66ab606989041587fa23f62cd424a0a467b09b40e0aefc905d54d316663fa）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
 ## [2.3.2] — 2027-01-01
+
+- **已发布（2027-01-01）·发布闭环**：`LAST-PUBLISHED` 由 2.3.1 上移为 **2.3.2**；公开仓 `main` 指向 `6f809cd3b5f0cca7492cd508be127629a8383a24`（与 annotated tag `v2.3.2` 目标提交一致），锚行上移提交落在 `release/2.3.2` 分支；资产 `Buluotuo-AllPlatform-V2.3.2.zip`（12,752,035 B · sha256 `0bb66ab606989041587fa23f62cd424a0a467b09b40e0aefc905d54d316663fa`）与 `.sha256` 同批；四向回抽对账 PASS（GitHub 真下载≡本地候选≡manifest≡.sha256）且公开入口 PASS（latest=v2.3.2·1621 件比对一致）；发布前精确 SHA 双仓 CI 全绿（主仓 `ci-matrix` run `53144722722`（15/15·含 `win-full`）、zip 面 `ci-matrix` run `53144758386`（19/19·含 `win-full`）与 `win-fallback-4tests` run `53144763245`（1/1）均 success）。
 
 ### verify 自检假红与适配器/门齐口径修复（issue #11 到 #15）
 
