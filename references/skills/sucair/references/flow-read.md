@@ -1,7 +1,7 @@
 ---
 name: flow-read
 description: 读书助手执行本体＋蓝图卡分支（SKILL.md 执行流程/自检清单的逐字迁移件·装载纪律见 SKILL.md 熔断器）
-version: v1.0.3
+version: v1.0.4
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
 
@@ -41,7 +41,8 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 - [ ] 去重合并门已过（Step 2.0：ADD/MERGE/SKIP 已计数，⛔无静默SKIP）？
 - [ ] 新卡 kb_no 已入台账（--sync 后 map↔卡双向对账零缺口·Z族四位数）？
 - [ ] note_validator 机检零违规（`python3 scripts/note_validator.py <05-知识池>`——含 frontmatter + 卡片正文≤600 字）？
-- [ ] references/eval-set.md 全量回归通过（G2回归条款·v4.11.0 自动载体：`cd scripts && python3 -m unittest test_sucair` exit 0=14例全绿；⛔人工核不再作为G2达标形态）？
+- [ ] `card_quality_gate.py` exit 0（A1—A7 内容质量闸：引文回源/引号纪律/标点/标签复用/关联密度/INDEX）？
+- [ ] references/eval-set.md 全量回归通过（G2回归条款·v4.11.0 自动载体：`cd scripts && python3 -m unittest test_sucair` exit 0=15例全绿；⛔人工核不再作为G2达标形态）？
 - [ ] G 系列编号声明（2026-08-11 复审补）：G2=回归条款/G4=实体归一 已启用；G1/G3 未启用（编号保留——⛔不得无声明引用 G1/G3）？
 - [ ] INDEX.md已更新？
 - [ ] reading_status标为L1（AI已提炼）？
@@ -211,7 +212,7 @@ reading_status: L1        # L1=AI已提炼/L2=你已阅读/L3=已应用/L4=已�
 template_type: A
 category: [领域分类·路由表键·如 营销/系统思维/心理学/效率/写作]  # 知识路由表键
 tags: [关键词1, 关键词2, ...]   # 从标题/topic/核心术语派生·BM25检索用
-related: [[相关概念]]     # 选填·双链（填指引：碰撞/引用过的概念才填，不硬凑）
+related: [[相关概念]]     # 必填·双链（与下方「卡片完整性锁」同口径；全书关联密度≥60%、断链0、frontmatter与正文一致，A6 机检执法）
                           # ⛔DO NOT 手写本行裸双链——`related: [[A]] [[B]]` 是非法 YAML
                           # （YAML 把 [[ 当非法内联列表），会导致检索端解析整卡崩、丢索引。
                           # 正确做法：related 以 list 传给 build_card_frontmatter(related=[...])，
@@ -352,6 +353,8 @@ question_count: N
 
 🔌 门禁：三问任一不通过 → 回到对应步修正（漏拆回 C1 / 注水回 Step 2.0 / 不实则回填原文）后再进 Step 3。⛔DO NOT 带着未决疑点进 Step 3。
 
+🔌 **内容质量物理拦截（v4.21.0 补·读书主线对齐蓝图卡 B5）**：进 Step 3 前必须跑 `python3 scripts/card_quality_gate.py --dir <书夹> --corpus <源文本文件或目录>`，exit 0 才算 C3 通过；rc≠0 时按输出逐条点名修卡后重跑，⛔DO NOT 以文本自评或「相对其他书不错」替代。触发条件与拒机规则唯一真源见 `references/a-gate-rules.md`；受控词表见 `references/multi-window-protocol.md#§三`。
+
 ---
 
 ### Step 3：写入知识池
@@ -393,11 +396,11 @@ question_count: N
 ✅DO 确认前核对 INDEX（2026-08-12 反哺·皮叔确认）：`ls {书目录} | grep 卡片 | wc -l` 与 INDEX.md 书目录索引行数一致 + master 行卡片数一致——不一致 → 回 Step 3 补 INDEX 更新后再确认。原因是穷查理宝典补卡后 INDEX 滞后 4 天+ 实证（SKILL-20260812-001）：索引滞后=新卡静默失 recall，与去重门同逻辑——召不回=没写。
 
 🔌 熔断器
-├─ 成功条件：三件套产出物落盘+INDEX 更新+确认摘要输出
-├─ 失败处理：重试（回 Step 3 补缺件后重试）
-├─ 可修正参数：缺件清单 → 回补
+├─ 成功条件：三件套产出物落盘+INDEX 更新+`card_quality_gate.py` exit 0+确认摘要输出
+├─ 失败处理：重试（按闸门点名回 Step 2/3 补缺件后重跑，⛔不降级放行）
+├─ 可修正参数：闸门点名清单 → 回补
 ├─ 重试次数：1
-└─ 降级方案：标注"知识包不完整·降级交付"并列出缺件（⛔不得静默缺件）
+└─ 降级方案：标注"知识包不完整·阻断交付"并列出闸门点名清单（⛔不得静默缺件）
 
 ⏭️ 下一步：你可以在日记里开始记录读这本书的进度——写"读了《X》第1章"，Shall We Talk 会自动启动。
 

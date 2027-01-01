@@ -33,9 +33,30 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.3.0 (GitHub release v2.3.0 · 2026-12-31 · tag v2.3.0 · asset Buluotuo-AllPlatform-V2.3.0.zip（12,674,951 B · sha256 ef1f9de3e503288afe7b3c031ab78fdae038fa8a8946566ab232a7fa7e23781d）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.3.1 (GitHub release v2.3.1 · 2026-12-31 · tag v2.3.1 · asset Buluotuo-AllPlatform-V2.3.1.zip（12,698,499 B · sha256 f8a8003502cbaa2e080eaadd4ec0bb29049c79409e843fb8d8b6b70ae560a6bf）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.3.2] — 2027-01-01
+
+### verify 自检假红与适配器/门齐口径修复（issue #11 到 #15）
+
+- **#11 WorkBuddy verify 假红**：`adapters/workbuddy/capability.yaml` 将非钩子巡检 CLI `guard_doc_consistency.py` 从 `delivered` 移入 `gaps`（手动巡检工具·非 Stop 交付），`verify.sh` §1.6 原代码块实测不再报「注册面未引用」FAIL。
+- **#12 Windows `.ps1` 孪生注册核验**：`install_scripts.py` `registered()` 候选名纳入 ROSTER `deps` 与 `.ps1` 孪生名且不绑 `os.name`，生产 `_verify_deployed_forms` 在模拟 Windows `.ps1` 命令串下由旧红转绿、真未注册负例仍红。
+- **#13 用户名子串误伤**：`pkg_cleanliness_check.py` 用户名匹配改整词边界正则，消除用户名恰为贡献者代号前缀时（如 zhang 撞 zhangyan）11 件假污染；路径分隔符与独立词真泄漏仍命中，并清除检查器注释自指字面。
+
+### Antigravity 接入率假 0/13 与 CHANGELOG 回读噪音修复
+
+- **#14 Antigravity 对账**：`platform_adaptation_check.py` 适配器路径优先从 `hooks.json` 命令串解析并多候选兜底，子脚本寻址对齐适配器 `_resolve_script()` 候选面，`mc_root` 与 `script_center` 同源配对；对账基准 `04-跨端接入指南.md` 不在本机时输出实盘接入率并跳过文档比对（作者机实测由 0/13 WARN 恢复为 13/13 无漂移），自测新增 AGY 5 例含真缺件 DRIFT 负例。
+- **#15 `changelog_append.py` 回读提示**：装机态（有 `.install/version` 等标记）缺作者侧 `post_commit_selfcheck.py` 时输出 `⚪ N/A` 说明而非误导性 🔴；非装机态真缺件仍保 🔴，自测 C15 双向夹具全量 30/30。
+
+### 隐私脱敏硬判据与子目录自测基线（含 daily-buddy / sucair / 童灵 Skill 同步）
+
+- **包卫生新增 `author_path` 判据**：`pkg_cleanliness_check.py` 对家目录形态的个人 Obsidian 库路径与剥离公开链接后的作者账号前缀任意大小写变体判红点名；7 个 SOP 文档库路径改真占位符 `{{OBSIDIAN_VAULT}}`（装机真注入已实测）、删除 CHANGELOG 中的本机主机名、规范示例改 `MyVault`，zcode 直持自测夹具改通用名。
+- **子目录自测基线修复**：`changelog_append.py` 自测在缺作者侧回读件时用同 logger 契约替身验调用链，`platform_adaptation_check.py` 的 `retired-hooks.json` 支持向上查找包根随包台账；包内 4 份 PAC + 3 份 CA 原地自测全部 rc=0。
+- **Skill 版本随版更新**：`daily-buddy` 3.59.0、`sucair` 4.22.0、豆包端童灵导航 Skill 1.7.7（补齐 CHANGELOG 版本单源）、`ups_aggregator` 同步归位；隐私相关 Skill（`clock-loop` 4.23.10、`good-good-study` 1.2.20、`awaken-memory-system` 8.5.12）同步升位。
 
 ## [2.3.1] — 2026-12-31
+
+- **已发布（2026-12-31）·发布闭环**：LAST-PUBLISHED 由 2.3.0 上移为 **2.3.1**；载体仓 `Five-layer-memory-system` `main` 与 annotated tag `v2.3.1`（tag 对象 `cc1a60fa`）指向 `c8b8bed1`（第五腿载体≡zip 后同树提交，`release/2.3.1` 分支记本锚行上移）；Release 资产 `Buluotuo-AllPlatform-V2.3.1.zip`（1618 件 · 12,698,499 B · sha256 `f8a8003502cbaa2e080eaadd4ec0bb29049c79409e843fb8d8b6b70ae560a6bf`）与 `.sha256` 同批；四向对账 PASS（GitHub 真下载实取≡本地候选≡manifest≡.sha256）且公开入口 PASS（latest=v2.3.1·main tree c8b8bed1·1618 件 0 差）；发布前 preflight 十七域全绿（rc=0，含 D12 精确 SHA 与 D17 L3 口令一致）；CI：主仓 `ci-matrix` run `52936613604`（15/15 success）＋zip 解包面 `blt-win-ci-public` 候选分支 `candidate/2.3.1-f8a80035` `ci-matrix` run `52936663074`（19/19 success）与 `win-fallback-4tests` run `52936668036`（success）全绿。
 
 ### L3 tidy 按需整理与安装屏引导
 

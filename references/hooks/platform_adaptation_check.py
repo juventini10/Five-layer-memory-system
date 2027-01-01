@@ -516,7 +516,7 @@ def check_qwenwork(fix=False):
     return 0
 
 
-def documented_rate(col=3):
+def documented_rate(col=3, ssot_path=None):
     """从 SSOT §二·七 接入率行提取指定平台列（col=1 起·与表头列序一致）。
 
     col 1=Qoder Desktop, 2=Qoder CN, 3=WorkBuddy, 4=AutoClaw, 5=DSH,
@@ -527,7 +527,7 @@ def documented_rate(col=3):
     单元格分割（以表格列序为真相源·不依赖星号格式·永不漂移）。
     """
     try:
-        txt = open(SSOT, encoding="utf-8").read()
+        txt = open(ssot_path or SSOT, encoding="utf-8").read()
     except Exception:
         return None
     lines = txt.splitlines()
@@ -1351,10 +1351,131 @@ def check_minimaxcode(fix=False):
     return 0
 
 
-def antigravity_actual_mounted():
-    """读 Antigravity 实盘：~/.gemini/config/hooks.json + 适配器及目标脚本磁盘存在性。"""
+_AGY_AUTHOR_PARTS = {
+    "crossend_guard.py": ("守卫",),
+    "route_inject_prompt.py": ("Skill路由引擎", "scripts"),
+    "route_miss_feeder.py": ("路由",),
+    "kb_inject_prompt.py": (),
+    "rule_fragment_inject.py": ("记忆蒸馏",),
+    "antigravity_title_namer.py": ("adapters",),
+    "route_unknown_unknown.py": ("Skill路由引擎", "scripts"),
+    "audit_search_kb.py": (),
+    "route_audit.py": ("Skill路由引擎", "scripts"),
+    "route_guard_audit.py": ("路由",),
+    "feedback_detect.py": ("记忆蒸馏",),
+    "rule_three_layer_guard.py": ("守卫",),
+    "card_id_guard.py": ("守卫",),
+}
+
+
+def _antigravity_cfg_root():
+    raw = (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+           or os.environ.get("ANTIGRAVITY_CONFIG_DIR")
+           or os.environ.get("ANTIGRAVITY_HOME"))
+    return os.path.abspath(os.path.expanduser(raw)) if raw else os.path.expanduser("~/.gemini")
+
+
+def _antigravity_mc_info(agy_cfg_dir=None, mc_root=None):
+    """返回 (mc_root, script_center)。mc 与 script_center 必须同源配对，⛔跨来源拼接串台（issue#14 T3 实证）。"""
+    _cfg_root = _antigravity_cfg_root()
+    _agy_cfg = agy_cfg_dir or os.path.join(_cfg_root, "config")
+    _explicit_mc = (mc_root or os.environ.get("BULUOTUO_MEMORY_CENTER", "").strip())
+    if _explicit_mc:
+        _mc = os.path.abspath(os.path.expanduser(_explicit_mc))
+        return _mc, os.path.join(_mc, "脚本中心")
+    _rp_cands = []
+    if os.environ.get("BULUOTUO_RUNTIME_PATHS"):
+        _rp_cands.append(os.path.expanduser(os.environ["BULUOTUO_RUNTIME_PATHS"]))
+    _rp_cands += [
+        os.path.join(_cfg_root, "doenglingz", "runtime_paths.json"),
+        os.path.join(_agy_cfg, "doenglingz", "runtime_paths.json"),
+        os.path.expanduser("~/.gemini/doenglingz/runtime_paths.json"),
+        os.path.expanduser("~/.gemini/config/doenglingz/runtime_paths.json"),
+    ]
+    for _p in _rp_cands:
+        try:
+            with open(_p, encoding="utf-8") as _fh:
+                _d = json.load(_fh)
+            if not isinstance(_d, dict):
+                continue
+            _ar = _d.get("archive_root", "")
+            if isinstance(_ar, str) and _ar.strip():
+                _mc = os.path.abspath(os.path.expanduser(_ar.strip()))
+                _sc_raw = _d.get("script_center", "")
+                _sc = (os.path.abspath(os.path.expanduser(_sc_raw.strip()))
+                       if isinstance(_sc_raw, str) and _sc_raw.strip()
+                       else os.path.join(_mc, "脚本中心"))
+                return _mc, _sc
+        except Exception:
+            continue
+    return "", ""
+
+def _antigravity_find_adapter(evt_cmds, agy_cfg_dir, adapter_path=None, mc_root="", sc_root=""):
+    """优先取 hooks.json 命令串里实挂的适配器路径，再回落各部署位候选。"""
+    if adapter_path and os.path.isfile(adapter_path):
+        return os.path.abspath(adapter_path)
+    _cands = []
+    for _cs in evt_cmds.values():
+        for _c in _cs:
+            for _m in re.finditer(
+                    r'"([^"]*antigravity_hook_adapter\.py)"|\'([^\']*antigravity_hook_adapter\.py)\'|([^\s"\']*antigravity_hook_adapter\.py)',
+                    _c):
+                _p = next((g for g in _m.groups() if g), "")
+                if _p:
+                    _cands.append(os.path.abspath(os.path.expanduser(_p)))
+    _cands.extend([
+        os.path.join(agy_cfg_dir, "hooks", "antigravity_hook_adapter.py"),
+        os.path.join(sc_root, "adapters", "antigravity_hook_adapter.py") if sc_root else "",
+        os.path.join(mc_root, "脚本中心", "adapters", "antigravity_hook_adapter.py") if mc_root else "",
+        os.path.join(mc_root, "脚本中心", "antigravity_hook_adapter.py") if mc_root else "",
+        os.path.expanduser(ANTIGRAVITY_ADAPTER),
+    ])
+    _seen = set()
+    for _c in _cands:
+        if _c and "[" not in _c and _c not in _seen:
+            _seen.add(_c)
+            if os.path.isfile(_c):
+                return _c
+    return ""
+
+
+def _antigravity_script_exists(filename, adapter_file, agy_cfg_dir, mc_root, sc_root):
+    """与 antigravity_hook_adapter.py 的 _resolve_script() 同款候选面（兼容作者嵌套与装机平铺）。"""
+    _self_dir = os.path.dirname(adapter_file)
+    _parts = _AGY_AUTHOR_PARTS.get(filename, ())
+    _sc_roots = []
+    for _s in (sc_root, os.path.join(mc_root, "脚本中心") if mc_root else "",
+               os.path.dirname(_self_dir) if os.path.basename(_self_dir) == "adapters" else ""):
+        if _s and _s not in _sc_roots:
+            _sc_roots.append(_s)
+    _cands = []
+    for _sr in _sc_roots:
+        if _parts:
+            _cands.append(os.path.join(_sr, *_parts, filename))
+    if mc_root:
+        if _parts:
+            _cands.append(os.path.join(mc_root, "脚本中心", *_parts, filename))
+        _cands.extend([
+            os.path.join(mc_root, "脚本中心", filename),
+            os.path.join(mc_root, "数字分身", "devtools", filename),
+        ])
+    for _sr in _sc_roots:
+        _cands.append(os.path.join(_sr, filename))
+    _cands.extend([
+        os.path.join(_self_dir, filename),
+        os.path.join(agy_cfg_dir, "hooks", filename),
+        os.path.join(os.path.dirname(_self_dir), filename),
+    ])
+    return any(p and "[" not in p and os.path.isfile(p) for p in _cands)
+
+
+def antigravity_actual_mounted(hooks_json=None, adapter_path=None, mc_root=None, agy_cfg_dir=None):
+    """读 Antigravity 实盘：hooks.json 实挂入口 + 适配器实际派发项 + 目标脚本真实可达性（issue#14 修假 0/13）。"""
+    _agy_cfg = agy_cfg_dir or os.path.join(_antigravity_cfg_root(), "config")
+    hj = hooks_json or os.path.join(_agy_cfg, "hooks.json")
     try:
-        cfg = json.load(open(ANTIGRAVITY_HOOKS_JSON, encoding="utf-8"))
+        with open(hj, encoding="utf-8") as _fh:
+            cfg = json.load(_fh)
     except Exception:
         return None
     evt_cmds = {"SessionStart": [], "PreInvocation": [], "Stop": []}
@@ -1365,7 +1486,6 @@ def antigravity_actual_mounted():
             for h in grp.get(evt, []) or []:
                 if isinstance(h, dict) and h.get("type") == "command":
                     evt_cmds[evt].append(h.get("command", ""))
-    # 兼顾 hooks.<Event> 形态
     if isinstance(cfg.get("hooks"), dict):
         for evt in evt_cmds:
             for g in cfg["hooks"].get(evt, []) or []:
@@ -1377,60 +1497,58 @@ def antigravity_actual_mounted():
     all_blob = "\n".join(c for cs in evt_cmds.values() for c in cs)
     mounted = {n for n in ANTIGRAVITY_ITEMS if n in all_blob}
 
-    if os.path.isfile(ANTIGRAVITY_ADAPTER):
+    _mc, _sc = _antigravity_mc_info(_agy_cfg, mc_root)
+    ad_file = _antigravity_find_adapter(evt_cmds, _agy_cfg, adapter_path, _mc, _sc)
+    if ad_file:
         try:
-            adapter_src = open(ANTIGRAVITY_ADAPTER, encoding="utf-8").read()
+            with open(ad_file, encoding="utf-8") as _fh:
+                adapter_src = _fh.read()
         except Exception:
             adapter_src = ""
-        _sc_root = os.path.expanduser("[记忆共享中心]/脚本中心")
-        _rel_targets = {
-            "route_inject_prompt.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_inject_prompt.py"),
-            "route_miss_feeder.py": os.path.join(_sc_root, "路由", "route_miss_feeder.py"),
-            "kb_inject_prompt.py": os.path.join(_sc_root, "kb_inject_prompt.py"),
-            "rule_fragment_inject.py": os.path.join(_sc_root, "记忆蒸馏", "rule_fragment_inject.py"),
-            "antigravity_title_namer.py": os.path.join(_sc_root, "adapters", "antigravity_title_namer.py"),
-            "route_unknown_unknown.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_unknown_unknown.py"),
-            "audit_search_kb.py": os.path.join(_sc_root, "audit_search_kb.py"),
-            "route_audit.py": os.path.join(_sc_root, "Skill路由引擎", "scripts", "route_audit.py"),
-            "route_guard_audit.py": os.path.join(_sc_root, "路由", "route_guard_audit.py"),
-            "feedback_detect.py": os.path.join(_sc_root, "记忆蒸馏", "feedback_detect.py"),
-            "rule_three_layer_guard.py": os.path.join(_sc_root, "守卫", "rule_three_layer_guard.py"),
-            "card_id_guard.py": os.path.join(_sc_root, "守卫", "card_id_guard.py"),
-        }
         ss_blob = "\n".join(evt_cmds["SessionStart"])
         pre_blob = "\n".join(evt_cmds["PreInvocation"])
         stop_blob = "\n".join(evt_cmds["Stop"])
         if "antigravity_hook_adapter.py" in ss_blob and "--session-start" in ss_blob:
-            _ce = os.path.expanduser("~/.gemini/config/hooks/crossend_guard.py")
-            if "crossend_guard.py" in adapter_src and os.path.isfile(_ce):
+            if "crossend_guard.py" in adapter_src and _antigravity_script_exists(
+                    "crossend_guard.py", ad_file, _agy_cfg, _mc, _sc):
                 mounted.add("crossend_guard.py")
         if "antigravity_hook_adapter.py" in pre_blob and "--pre-invocation" in pre_blob:
             for item in ("route_inject_prompt.py", "route_miss_feeder.py", "kb_inject_prompt.py",
                          "rule_fragment_inject.py", "antigravity_title_namer.py"):
-                if item in adapter_src and os.path.isfile(_rel_targets[item]):
+                if item in adapter_src and _antigravity_script_exists(item, ad_file, _agy_cfg, _mc, _sc):
                     mounted.add(item)
         if "antigravity_hook_adapter.py" in stop_blob and "--stop" in stop_blob:
             for item in ("route_unknown_unknown.py", "audit_search_kb.py", "route_audit.py",
                          "route_guard_audit.py", "feedback_detect.py", "rule_three_layer_guard.py",
                          "card_id_guard.py"):
-                if item in adapter_src and os.path.isfile(_rel_targets[item]):
+                if item in adapter_src and _antigravity_script_exists(item, ad_file, _agy_cfg, _mc, _sc):
                     mounted.add(item)
     return mounted
 
 
-def check_antigravity(fix=False):
-    """Antigravity 端 drift 校验（2026-11-26·~/.gemini/config/hooks.json + antigravity_hook_adapter.py）。"""
-    mounted = antigravity_actual_mounted()
+def check_antigravity(fix=False, hooks_json=None, adapter_path=None, mc_root=None, agy_cfg_dir=None, ssot_path=None):
+    """Antigravity 端 drift 校验（~/.gemini/config/hooks.json + antigravity_hook_adapter.py）。"""
+    _agy_cfg = agy_cfg_dir or os.path.join(_antigravity_cfg_root(), "config")
+    hj = hooks_json or os.path.join(_agy_cfg, "hooks.json")
+    mounted = antigravity_actual_mounted(
+        hooks_json=hooks_json, adapter_path=adapter_path, mc_root=mc_root, agy_cfg_dir=agy_cfg_dir)
     if mounted is None:
-        return report_source_missing(
-            "antigravity", "~/.gemini/config/hooks.json", ANTIGRAVITY_HOOKS_JSON)
+        return report_source_missing("antigravity", hj, hj)
     items = ANTIGRAVITY_ITEMS
     denominator = len(items)
     yes = sum(1 for n in items if n in mounted)
     rate = f"{yes}/{denominator}"
     col = 17  # Antigravity 列 = 第 17 个平台列（表尾·2026-11-26 加列）
-    doc = documented_rate(col)
-    _df = documented_fraction(col)
+    if ssot_path:
+        _ssot = ssot_path
+    elif "[" not in SSOT:
+        _ssot = SSOT
+    else:
+        _mc_r, _ = _antigravity_mc_info(agy_cfg_dir, mc_root)
+        _ssot = os.path.join(_mc_r, "记忆蓝图", "04_系统文件设计", "布洛陀脚本架构设计哲学",
+                             "04-跨端接入指南.md") if _mc_r else SSOT
+    doc = documented_rate(col, ssot_path=_ssot)
+    _df = documented_fraction(col, ssot_path=_ssot)
     if _df is not None and _df.split("/")[0] == str(yes) and _df.split("/")[1] != str(denominator):
         _dm = (f"[DRIFT-DEN] antigravity 纯分母变更：文档 {_df} vs 计算 {yes}/{denominator}"
                "（分子一致·分子门禁盲区）")
@@ -1439,7 +1557,11 @@ def check_antigravity(fix=False):
             fix_ssot_rate("antigravity", yes, denominator, col)
     detail = " | ".join(f"{n}:{'✅' if n in mounted else '❌'}" for n in items)
     if doc is None:
-        msg = f"[WARN] antigravity 文档列(col{col})解析为空·无法对账——按实盘记录 {rate}（{detail}）"
+        if not os.path.isfile(_ssot):
+            msg = (f"[OK] antigravity 实盘接入率 {rate}（对账基准 04-跨端接入指南.md 未随包分发/不在本机，"
+                   f"跳过文档列比对·{detail}）")
+        else:
+            msg = f"[WARN] antigravity 文档列(col{col})解析为空·无法对账——按实盘记录 {rate}（{detail}）"
         print(msg); log_line(msg)
         return 0
     if doc != str(yes):
@@ -1457,6 +1579,7 @@ def check_antigravity(fix=False):
         _ok = f"[OK] antigravity 接入率 {rate} 无漂移（{detail}）"
         print(_ok); log_line(_ok)
     return 0
+
 
 
 ZWORK_RECEIPT = os.path.expanduser(
@@ -1625,13 +1748,13 @@ def check_zwork(fix=False):
     return 0
 
 
-def documented_fraction(col):
+def documented_fraction(col, ssot_path=None):
     """纯分母变更腿（2026-10-09·皮叔令「立项·按K007做完」·K007 v1.1 声明值对账固定项反哺缺口）。
     返回接入率行第 col 列的 "N/M" 全分数；解析失败 → None（显形不静默·守卫规范 §3.5）。
     缺口根因：documented_rate 只取分子 → 分母单变（如 title_namer 转正 +1）时分子门禁全盲、
     --fix 不触发、文档分母滞留旧值（登记表与实盘脱钩=C-206 同族病）。"""
     try:
-        txt = open(SSOT, encoding="utf-8").read()
+        txt = open(ssot_path or SSOT, encoding="utf-8").read()
     except Exception:
         return None
     for line in txt.splitlines():
@@ -1928,7 +2051,128 @@ def _absorb_selftest():
 # 病根：禁止面（退役/永久关闭的守卫与钩子）此前只活在两处散文里——04 表行 +
 # HOOKS 列表注释——散文不是判据：checker 不消费它，禁设复活无人机械可见（§二·廿一
 # 「禁止类知识必须落盘成台账，源码只读台账」立的法由本函数自证）。
-RETIRED_LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "retired-hooks.json")
+def _resolve_retired_ledger():
+    """同级优先，向上最多 3 层查包根随包台账（修子目录副本自测缺伴生件假崩·行为对作者源同级优先不变）。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    cand = os.path.join(here, "retired-hooks.json")
+    if os.path.isfile(cand):
+        return cand
+    d = here
+    for _ in range(3):
+        d = os.path.dirname(d)
+        cand = os.path.join(d, "retired-hooks.json")
+        if os.path.isfile(cand):
+            return cand
+    return os.path.join(here, "retired-hooks.json")
+
+
+RETIRED_LEDGER = _resolve_retired_ledger()
+
+
+def _antigravity_selftest():
+    """issue#14 出厂夹具：装机平铺全识别 / 缺 SSOT 不 WARN / 真缺件仍 DRIFT 点名 / 作者嵌套兼容。"""
+    import tempfile, shutil, io, contextlib
+    os.environ["GUARD_INVOCATION_DIR"] = os.path.join(tempfile.gettempdir(), "guard_invocations_selftest")
+    tmp = tempfile.mkdtemp(prefix="agy_selftest.")
+    _keep_rp = os.environ.get("BULUOTUO_RUNTIME_PATHS")
+    os.environ["BULUOTUO_RUNTIME_PATHS"] = os.path.join(tmp, "no-runtime-paths.json")
+    global LOG
+    _keep_log = LOG
+    LOG = os.path.join(tmp, "selftest.log")
+    results = []
+
+    def chk(name, cond, detail=""):
+        results.append((name, bool(cond), detail))
+
+    def _mk_hooks(agy_cfg, adapter_file):
+        os.makedirs(os.path.join(agy_cfg, "hooks"), exist_ok=True)
+        with open(adapter_file, "w", encoding="utf-8") as f:
+            f.write("# stub adapter\n" + " ".join(ANTIGRAVITY_ITEMS) + "\n")
+        hj = os.path.join(agy_cfg, "hooks.json")
+        cfg = {
+            "agy-session-start": {"SessionStart": [{"type": "command", "command": 'python3 "%s" --session-start' % adapter_file}]},
+            "agy-pre-invocation": {"PreInvocation": [{"type": "command", "command": 'python3 "%s" --pre-invocation' % adapter_file}]},
+            "agy-stop": {"Stop": [{"type": "command", "command": 'python3 "%s" --stop' % adapter_file}]},
+        }
+        with open(hj, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False)
+        return hj
+
+    try:
+        # 场景 A：装机态平铺（含带空格路径与引号命令串）
+        base_a = os.path.join(tmp, "dir with space")
+        mc_a = os.path.join(base_a, "mc")
+        agy_a = os.path.join(base_a, "gemini", "config")
+        sc_a = os.path.join(mc_a, "脚本中心")
+        os.makedirs(sc_a)
+        hj_a = _mk_hooks(agy_a, os.path.join(agy_a, "hooks", "antigravity_hook_adapter.py"))
+        _flat_targets = [n for n in ANTIGRAVITY_ITEMS if n not in ("crossend_guard.py", "antigravity_title_namer.py")]
+        for _n in _flat_targets:
+            open(os.path.join(sc_a, _n), "w").write("# x")
+        for _n in ("crossend_guard.py", "antigravity_title_namer.py"):
+            open(os.path.join(agy_a, "hooks", _n), "w").write("# x")
+
+        m1 = antigravity_actual_mounted(hooks_json=hj_a, mc_root=mc_a, agy_cfg_dir=agy_a)
+        chk("AGY-T1 装机平铺全识别 13/13", m1 is not None and sum(1 for n in ANTIGRAVITY_ITEMS if n in m1) == 13,
+            "missing=%s" % [n for n in ANTIGRAVITY_ITEMS if m1 and n not in m1])
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc2 = check_antigravity(hooks_json=hj_a, mc_root=mc_a, agy_cfg_dir=agy_a,
+                                    ssot_path=os.path.join(mc_a, "no-ssot.md"))
+        o2 = buf.getvalue()
+        chk("AGY-T2 缺随包外 SSOT⇒rc=0 报实盘 13/13 且无 [WARN]/[DRIFT]",
+            rc2 == 0 and "13/13" in o2 and "未随包分发" in o2 and "[WARN]" not in o2 and "[DRIFT]" not in o2,
+            "rc=%s out=%s" % (rc2, o2))
+
+        # 负例：真缺 2 件 ⇒ 检测器必须识别缺失并在有 SSOT 时报 [DRIFT] 点名（防把判据改瞎）
+        for _n in ("feedback_detect.py", "card_id_guard.py"):
+            os.remove(os.path.join(sc_a, _n))
+        m3 = antigravity_actual_mounted(hooks_json=hj_a, mc_root=mc_a, agy_cfg_dir=agy_a)
+        hdr = "| Hook 脚本 | " + " | ".join("P%d" % i for i in range(1, 18)) + " |"
+        sep = "|---|" + "---|" * 17
+        row = "| 接入率 | " + " | ".join(["0/13"] * 16 + ["13/13"]) + " |"
+        ssot_a = os.path.join(mc_a, "ssot.md")
+        open(ssot_a, "w", encoding="utf-8").write(hdr + "\n" + sep + "\n" + row + "\n")
+        buf3 = io.StringIO()
+        with contextlib.redirect_stdout(buf3):
+            rc3 = check_antigravity(hooks_json=hj_a, mc_root=mc_a, agy_cfg_dir=agy_a, ssot_path=ssot_a)
+        o3 = buf3.getvalue()
+        chk("AGY-T3 真缺 2 件负例⇒实测 11/13 且 [DRIFT] 点名缺件（⛔改瞎）",
+            m3 is not None and "feedback_detect.py" not in m3 and "card_id_guard.py" not in m3
+            and "[DRIFT]" in o3 and "11/13" in o3 and "feedback_detect.py:❌" in o3 and "card_id_guard.py:❌" in o3,
+            "out=%s" % o3)
+
+        # 场景 B：作者嵌套布局（脚本中心/<子目录>/ + adapters/）
+        mc_b = os.path.join(tmp, "mc_author")
+        agy_b = os.path.join(tmp, "gemini_author", "config")
+        sc_b = os.path.join(mc_b, "脚本中心")
+        os.makedirs(os.path.join(sc_b, "adapters"), exist_ok=True)
+        hj_b = _mk_hooks(agy_b, os.path.join(sc_b, "adapters", "antigravity_hook_adapter.py"))
+        for _n, _parts in _AGY_AUTHOR_PARTS.items():
+            _d = os.path.join(sc_b, *_parts) if _parts else sc_b
+            os.makedirs(_d, exist_ok=True)
+            open(os.path.join(_d, _n), "w").write("# x")
+        m4 = antigravity_actual_mounted(hooks_json=hj_b, mc_root=mc_b, agy_cfg_dir=agy_b)
+        chk("AGY-T4 作者嵌套布局全识别 13/13", m4 is not None and sum(1 for n in ANTIGRAVITY_ITEMS if n in m4) == 13,
+            "missing=%s" % [n for n in ANTIGRAVITY_ITEMS if m4 and n not in m4])
+
+        m5 = antigravity_actual_mounted(hooks_json=os.path.join(tmp, "absent-hooks.json"))
+        chk("AGY-T5 hooks.json 不存在⇒返回 None（走 report_source_missing 显形）", m5 is None, repr(m5))
+    finally:
+        LOG = _keep_log
+        if _keep_rp is None:
+            os.environ.pop("BULUOTUO_RUNTIME_PATHS", None)
+        else:
+            os.environ["BULUOTUO_RUNTIME_PATHS"] = _keep_rp
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    bad = [x for x in results if not x[1]]
+    for nm, ok, detail in results:
+        print("{} {}{}".format("✅" if ok else "❌", nm, "" if ok else " ｜" + detail[:200]))
+    print("_antigravity_selftest: {} passed / {} failed".format(len(results) - len(bad), len(bad)))
+    return 1 if bad else 0
+
 
 
 def _load_retired_ledger(ledger_path=None, home=None):
@@ -2144,7 +2388,9 @@ def main():
     ap.add_argument("--retired-selftest", action="store_true",
                     help="check_retired 出厂夹具+变异自证（R1-R5·含『缺账必红』承重）")
     ap.add_argument("--self-test", action="store_true", dest="self_test_all",
-                    help="统一自测口：一次跑完 absorb＋retired 两组出厂夹具（接 guard_selftest_check 发现面）")
+                    help="统一自测口：一次跑完 absorb＋retired＋antigravity 三组出厂夹具（接 guard_selftest_check 发现面）")
+    ap.add_argument("--antigravity-selftest", action="store_true", dest="antigravity_selftest",
+                    help="Antigravity 实盘核验出厂夹具（issue#14）")
     args = ap.parse_args()
     args.src = SRC_ALIASES.get(args.src, args.src)
 
@@ -2154,13 +2400,15 @@ def main():
         return absorb_scan(args.absorb)
     if args.retired_selftest:
         return 0 if _retired_selftest() else 1
+    if args.antigravity_selftest:
+        return _antigravity_selftest()
     if args.self_test_all:
-        # 统一自测口（2026-12-06 B-2 同族接线）：聚合器 discover 每文件只执行**一个**旗，
-        #   而本件原有两旗（--absorb-selftest / --retired-selftest）——只挑其一＝另一组永远
-        #   不被消费＝半个假绿。故本旗把两组都跑，rc 任一组红即非 0。原两旗保留（生产/文档零变化）。
+        # 统一自测口（2026-12-06 B-2 同族接线）：聚合器 discover 每文件只执行一个旗，
+        #   故本旗跑全部出厂夹具，rc 任一组红即非 0。原单组旗保留（生产/文档零变化）。
         r1 = _absorb_selftest()
         r2 = 0 if _retired_selftest() else 1
-        return 0 if (r1 == 0 and r2 == 0) else 1
+        r3 = _antigravity_selftest()
+        return 0 if (r1 == 0 and r2 == 0 and r3 == 0) else 1
     if args.retired:
         return 1 if check_retired() else 0
     _rp = check_retired()
@@ -2413,7 +2661,7 @@ if __name__ == "__main__":
     # 自测口与钩子口分离（2026-12-06·照 card_id_guard 先例）：下方「检红 rc 归 0」是 Stop 钩子
     #   的 fail-open 平台契约，⛔动一字；但 --self-test/--absorb-selftest/--retired-selftest 是
     #   人工/聚合器口，红必须回真 rc——否则本件自测再怎么红，聚合器按 rc 判都读成绿（假绿）。
-    _SELFTEST_RUN = any(a in sys.argv for a in ("--self-test", "--absorb-selftest", "--retired-selftest"))
+    _SELFTEST_RUN = any(a in sys.argv for a in ("--self-test", "--absorb-selftest", "--retired-selftest", "--antigravity-selftest"))
     if _SELFTEST_RUN:  # 2026-12-06 补漏（Stop 家族体检·B-2 同族接线）：埋点重定向原先只在自测函数
         #   内部设，实测「自测口 + main 早崩」仍向真台账灌 1 行 hook_auto（跑前/跑后计数差=1，
         #   跑通版差=0）——把顶置提到 __main__ 的自测判定处，覆盖整条自测路径含早崩；

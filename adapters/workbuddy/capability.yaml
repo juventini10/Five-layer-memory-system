@@ -93,7 +93,6 @@ hooks_surface:
     - {script: change_closedloop_guard.py, event: Stop,      src: references/scripts}
     - {script: design_family_guard.py, event: Stop,         src: references/scripts}
     - {script: feedback_detect.py,     event: Stop,         src: references/scripts}
-    - {script: guard_doc_consistency.py, event: Stop,        src: references/scripts}
     - {script: guard_heartbeat_check.py, event: Stop,        src: references/scripts}
     - {script: record_card_trigger.py, event: Stop,         src: references/scripts}
     - {script: route_audit.py,         event: Stop,         src: references/scripts}
@@ -109,6 +108,7 @@ hooks_surface:
     - {script: post_change_guard.py,         event: Stop,             src: references/scripts}
     - {script: delivery_boundary_guard.py,   event: Stop,             src: references/scripts}
   gaps:                          # 实盘在挂·包无承载（⚠️如实可见·不判 FAIL·逐条写明为什么不进包）
+    - {script: guard_doc_consistency.py,      note: 手动巡检 CLI（依赖作者侧守卫家族实例.md等未随包分发文档·不消费 hook stdin）⇒ 非 Stop 钩子交付·见 issue#11}
     - {script: guard_registry_check.py,      note: 比对「守卫编写规范 §四注册表」（**作者侧文档**·端用户机没有）⇒ 前提不成立}
     - {script: panel_snapshot.py,            note: 读多端 settings.json 写作者侧 logs/runtime（**面板快照**·作者侧运营件）}
     - {script: platform_adaptation_check.py,  note: 发版门禁（**发包时用**·端用户机不打包）}

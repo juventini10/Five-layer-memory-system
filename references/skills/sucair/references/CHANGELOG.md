@@ -1,3 +1,24 @@
+### v4.22.0 — 2027-01-01 10:5x（规则文档↔脚本 hash 对账·双本账物理拦截·WorkBuddy）
+
+- **动因**：你采纳 AI 独立观察「给规则文件和脚本加 hash 对账」。v1.1.0 脚本头仍写「二者不一致以本件为准」＝容忍双本账；只改文档或只改脚本常量时，现有版本闸抓不到。
+- **改**：`card_quality_gate.py` v1.2.0 新增 `rule_hash()`（规范化 JSON `sha256[:12]`）与 `check_rule_doc()`，运行时解析 `references/a-gate-rules.md` 的 `RULES-FINGERPRINT` 机读块（⛔脚本内手抄文档阈值，#C0048），与自身常量现算 hash 对账（#C0028）；任一 CLI 分支入口前置，不等即 `RULE_SYNC=RED` rc=1 并点名差异字段，`--show-rules` 输出附 `rule_hash`；`--self-test` 补 `RULE_SYNC` 正负双关。`a-gate-rules.md` 升 v1.2.0 增 §六与机读块；`eval-set.md` R21 同步。
+- **自证**：真文档 `rule_hash=31605964d3bf`，`--show-rules`/`--self-test` 绿；真实文档变异 `MIN_TAG_REUSE 0.20→0.10` 后两命令均 rc=1 且输出 `❌ RULE_SYNC=RED ... 差异=constants.MIN_TAG_REUSE(doc=0.1,script=0.2)`，恢复回绿；15/15 单测、编排闸正负、anchor_reach、版本闸、#12 78 卡全绿。
+- **边界**：改规则唯一正门＝同轮改机读块＋脚本常量＋自验＋抬版；⛔不增运行时覆盖参数或跳过开关。
+
+### v4.21.1 — 2027-01-01 10:0x（A1—A7 写死为不可调参硬条款·WorkBuddy）
+
+- **动因**：皮叔令「启动童灵，把 A1-A7 写死成可执行条款」。实查 `card_quality_gate.py` v1.0.0 仍暴露 `--min-tag-reuse`、`--min-related` CLI 调参口子，且 `gate()` 签名带阈值形参，`--self-test` 只覆盖 A2/A3/A4/A6，文档说「写死」而执行体仍可绕。
+- **改**：`scripts/card_quality_gate.py` v1.1.0：五条阈值固化为模块常量（`MIN_TAG_REUSE=0.20`、`MIN_RELATED=0.60`、`MIN_GRAM_COV=0.70`、`QUOTE_MIN_LEN=2`、`QUOTE_MAX_LEN=80`），`gate()` 签名移除阈值形参、CLI 移除调参参数、无 `--skip`/`--force`；新增 `--show-rules` 机读规则清单与 `--json`；`--self-test` 升为 A0—A7 逐项负例＋正例＋不可调参/无跳过开关自证。`references/a-gate-rules.md` 升 v1.1.0 同步不可覆盖条款；`eval-set.md` R21 同步自验口径。
+- **自证**：`py_compile` OK；`--self-test` = `SELFTEST:OK A0..A7 逐项负例均红且点名｜正例绿｜常量不可调参无跳过开关`；`test_sucair` 15/15 OK；`orchestration_check.sh` 与 `--negative` 10/10 RED OK；`anchor_reach_check.py` OK；#12 78 卡实跑 `A_GRADE=GREEN`；传 `--min-tag-reuse 0.01` 实测 rc=2 拒收。
+- **边界**：判据仍外生，改阈值只能改常量＋规则真源＋自验＋抬版同步生效，⛔不提供运行时覆盖。
+
+### v4.21.0 — 2027-01-01 09:2x（读书主线内容质量物理闸 + 多窗口子代理附则·WorkBuddy）
+
+- **动因**：#12《建国以来毛泽东文稿》4 册×3 窗口试抽 78 卡，机检零违规却出现 29 卡 35 处原文外引号、23 张应用场景缺句号、标签复用 6.8%（全池 38.1%、前四本 20.9%—32.2%）、关联密度 42% 且 related「必填/选填」口径打架。根因不在执行者：读书主线 C3 三问与 Step4 全靠 AI 文本自评，引文回源与去重凭证只存在于蓝图卡分支（B2/B5），且执行本体未规定多窗口/子代理权限分界。
+- **改**：① 新增 `scripts/card_quality_gate.py`（A1—A7 内容质量出厂闸，rc≠0 逐条点名卡号/字段，`--self-test` 正负双关）；② 新增 `references/multi-window-protocol.md`（子代理只出草案 JSON、主代理统一落库、A 线七项、受控高频词表 32 词、去重凭证 `.dedup_evidence.json`、统一领号顺序）；③ `references/flow-read.md` v1.0.4 在 C3→Step3 与 Step4 挂物理拦截、统一 related 为必填并纳入 A6、自检清单补一行；④ `SKILL.md` Poka-Yoke 定值式防错与 references 索引同步；⑤ `eval-set.md` / `test_sucair.py` 补 A 线闸负例用例。
+- **自证**：`card_quality_gate.py --self-test` 正例绿/负例红且 A2/A3/A4/A6 逐条点名；#12 78 卡实跑 `A_GRADE=GREEN`；`test_sucair`、`orchestration_check.sh`（含 `--negative`）、`anchor_reach_check.py` 全绿。
+- **边界**：不纳入 card_type 占比、summary 措辞、usage 与核心启发取值（防改类凑数）；存量书与 INDEX 存量红不回改。
+
 ### v4.20.6 — 2026-12-25 10:46（文章蒸馏落点改迁 `精选文章/` 打通联邦引擎·Antigravity）
 
 - **动因**：实盘核查发现 `search_kb.py` 按 2026-11-02 旧令对 `05-知识池/文章卡片/` 实施整夹屏蔽（`_POOL_EXCLUDE_DIRS = {"文章卡片"}`），而 `sucair` 仍默认把新蒸馏文章写进该目录，导致新蒸馏外部精品文章无法进入联邦知识引擎检索。
@@ -495,7 +516,7 @@ clock-loop 完整Loop（串行队列 B-3·脱节跨度最大项 4.10.3→4.14.0�
   - 断链 `references/指令编写规范.md`：L41改指文件内「质量与证据声明」段 + L431索引行删除
   - 版本号统一：description `v3.2.2`→`v3.2.5`、footer `v3.2.1`→`v3.2.5`、YAML `3.2.4`→`3.2.5`
   - license `Proprietary`→`MIT`（与footer/项目协议一致，诚实声明）
-  - 模板硬编码 `~/Local_Obsidian_Vault`→`{{OBSIDIAN_VAULT}}`（L231/L258，对齐C2改造占位符）
+  - 模板硬编码 `<原库路径>`→`{{OBSIDIAN_VAULT}}`（L231/L258，对齐C2改造占位符）
   - 补 动作步序法 poka_yoke 声明（接触法+定值法+动作步序法 三法齐备）
 
 ### v3.2.4 — 2026-07-12

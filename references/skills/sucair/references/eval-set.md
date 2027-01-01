@@ -4,7 +4,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 # 读书助手 — 评估集 (eval-set)
 
-> 创建：2026-07-03 | v3.2.0 → v4.9.0 → **v4.10.0（2026-09-06 Loop审查刷新：头标升 v4.10.0 对齐 SKILL.md ·新增 R20 显式覆盖 build_note_frontmatter / build_quizbank_frontmatter 往返恒等 + validate_note / validate_quizbank 通过 ·R5 已覆盖 verify_index 泛化 ·R14 仍仅覆盖 reading-card 路径·R20 补全 note/quizbank 路径）** → **v4.16.0（2026-10-23 架构迁移：执行本体迁 `references/flow-read.md`；用例编号/行为口径不变，G2 载体仍为 `test_sucair` 11 例）** → **v4.17.0（2026-10-25 Loop 修复批收口：G4 归一口径锚点+author 中立默认值 3 用例入载体，G2 例数刷拍 `test_sucair` 14 例）**
+> 创建：2026-07-03 | v3.2.0 → v4.9.0 → **v4.10.0（2026-09-06 Loop审查刷新：头标升 v4.10.0 对齐 SKILL.md ·新增 R20 显式覆盖 build_note_frontmatter / build_quizbank_frontmatter 往返恒等 + validate_note / validate_quizbank 通过 ·R5 已覆盖 verify_index 泛化 ·R14 仍仅覆盖 reading-card 路径·R20 补全 note/quizbank 路径）** → **v4.16.0（2026-10-23 架构迁移：执行本体迁 `references/flow-read.md`；用例编号/行为口径不变，G2 载体仍为 `test_sucair` 11 例）** → **v4.17.0（2026-10-25 Loop 修复批收口：G4 归一口径锚点+author 中立默认值 3 用例入载体，G2 例数刷拍 `test_sucair` 15 例）**
 
 ## 应触发场景（11条）
 
@@ -32,7 +32,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | N4 | "《三体》怎么样？" （无路径） | 不触发，无书籍文件 |
 | N5 | "上次读的那本书进度如何" | 不触发，为查询非拆解 |
 
-## 运行时行为测试（20条）
+## 运行时行为测试（21条）
 
 | # | 场景 | 期望行为 |
 |---|------|---------|
@@ -56,3 +56,4 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | R18 | R2 费曼检测（v4.8.0） | 精华生成后进 2.2 前过费曼复述（⚔️矛盾+🎯3观点 大白话讲清）；卡壳回 2.1 补全（带着讲不清的精华进 Step3=失败） |
 | R19 | R3 三倍思考信号门控（v4.9.0） | 复盘遇「加深/再加工」信号 → AI 提供三步引导（经验对照/反例边界/应用再加工）；首次生成不填、AI 不预填内容、⛔主动弹出"要不要三倍思考"=失败（不抢消费端控制权） |
 | R20 | note/quizbank builder 路径（v4.10.0 ·清零批#10） | 精华 frontmatter 必走 `build_note_frontmatter(...)` + `dump_frontmatter(...)` ·⛔手写；题库 frontmatter 必走 `build_quizbank_frontmatter(...)` + `dump_frontmatter(...)` ·⛔手写；build→dump→parse 往返恒等 fm==fm2 ·validate_note / validate_quizbank 通过（v4.10.0 前 R14 仅覆盖 reading-card 路径·本条显式补全 note/quizbank 路径） |
+| R21 | A 线内容质量物理闸（v4.21.0） | C3→Step3 与 Step4 必跑 `card_quality_gate.py --dir <书夹> --corpus <源文本>`，A1—A7 全绿 exit 0 才放行；rc≠0 须逐条点名卡号/字段；`--self-test` 正例绿/负例红且 A0—A7 逐项负例点名卡片并自证常量不可调参/无跳过开关（单侧不算闭环·见 `a-gate-rules.md#§五`）；任一 CLI 分支前置 `RULE_SYNC` 规则文档↔脚本现算 hash 对账，不等即 rc=1 并点名差异字段（`a-gate-rules.md#§六`） |

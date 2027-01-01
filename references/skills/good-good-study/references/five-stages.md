@@ -99,14 +99,14 @@ P1 领域分诊 → P2 地基速扫 → P3 断层线扫描 → P4 立场锻造 �
 ### A线产出
 1. 按 `references/card-schema.md` 格式产出立场卡/技能卡
 2. 通过写入前强制自检（5项·card-schema权威·v0.13.2修正残留）
-3. Write 到 `~/Local_Obsidian_Vault/2-知识库/09-AI学习库/` + 更新 INDEX.md
+3. Write 到 `{{OBSIDIAN_VAULT}}/2-知识库/09-AI学习库/` + 更新 INDEX.md
 4. 如来自残差 → 回写 `未知未知/显形台账.md`
 5. 如来自碰撞候选 → 卡片必带「碰撞来源: [C-XXX × C-YYY]」字段（D-F4）
    + 回写候选队列该项 status→consumed（防重复消费·见topic-selection.md§二.4）
 
 ### B线产出
 1. 按 `references/learning-map-schema.md` 格式产出路径图
-2. Write 到 `~/Local_Obsidian_Vault/2-知识库/07-主动学习/`（学习路径图/学习成果/验收记录三子文件夹·按LXXX编号挂靠）
+2. Write 到 `{{OBSIDIAN_VAULT}}/2-知识库/07-主动学习/`（学习路径图/学习成果/验收记录三子文件夹·按LXXX编号挂靠）
 3. 学习成果记入你的日记（通过每日伙伴）
 
 ---

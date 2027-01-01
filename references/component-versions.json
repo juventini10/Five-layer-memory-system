@@ -1,17 +1,17 @@
 {
- "package_version": "2.3.1",
- "as_of": "2026-12-31",
+ "package_version": "2.3.2",
+ "as_of": "2027-01-01",
  "components": {
   "system_rules": "v8.65",
   "skills": {
-   "awaken-memory-system": "8.5.11",
-   "clock-loop": "4.23.9",
-   "daily-buddy": "3.58.1",
-   "good-good-study": "1.2.19",
+   "awaken-memory-system": "8.5.12",
+   "clock-loop": "4.23.10",
+   "daily-buddy": "3.59.0",
+   "good-good-study": "1.2.20",
    "growth-box": "4.23.2",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
-   "sucair": "4.20.6",
+   "sucair": "4.22.0",
    "system-logger": "3.20.5",
    "triwich": "4.12.47",
    "yearring": "1.2.16"

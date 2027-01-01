@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.8
+# version: v1.9
+# v1.9（2027-01-01·WorkBuddy·月度 gap 判读轮）：①PROVIDER_ENV 补 ("workbuddy","kb_inject") KB_HOST=workbuddy——
+#   kb_query_trail._host() 唯一读 KB_HOST env（由本件 PROVIDER_ENV 注入），本端此前 trail host=None
+#   （近窗 12 行·11.3% 归因丢失），端到端实测新行 host=workbuddy；②S48 发布态形态修正——原断言只认
+#   "/" 绝对路径，包内脱敏副本（~/ 与 [记忆共享中心]/ 形态·运行时经 _p() 展开·profile 名册与 PROVIDERS
+#   同管线 L996）恒红＝假红；改认三种可解析形态（绝对 / · ~/ · 占位符/）·仍禁裸相对路径；
+#   ③自测新增 S19 端归因断言。真源与包内脱敏副本自测均 49/49。
 # v1.8（2026-12-26·ZCode）：自测与跑在哪个端无关——S40 只看本次自测前三分钟新写的行（旧写法把整本历史台账算进来，
 #   历史上一条真冲突就永远红）；S36 到 S40 那段先把 ZCODE_ 环境摘掉（在 ZCode 会话里跑时，S37 的 text 负例会被
 #   宿主指纹判成 zcode，自己写出一行真冲突）。真源自测 48/48。前值 v1.7（2026-12-20·ZCode）。
@@ -92,7 +98,7 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.8"  # v1.8（2026-12-26·ZCode）：自测与端无关（S40 只看新行＋摘 ZCODE_ 环境），真源 48/48。前值 v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
+VERSION = "v1.9"  # v1.9（2027-01-01·WorkBuddy）：KB_HOST workbuddy 补链（trail host=None 根治·S19 断言）＋S48 发布态形态假红根治（包内脱敏副本 ~/·占位符形态运行时 _p() 展开·原断言只认绝对路径恒红）。前值 v1.8（2026-12-26·ZCode）：自测与端无关（S40 只看新行＋摘 ZCODE_ 环境），真源 48/48。前值 v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
 
 # 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
 CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
@@ -293,6 +299,12 @@ PROVIDER_ARGS = {
 }
 
 PROVIDER_ENV = {
+    # ── WorkBuddy 端归因补链（2027-01-01·你令 host=None 缺口补上）──
+    # 病根：kb_query_trail._host() 唯一真源=KB_HOST 环境变量（⛔不猜 cwd/父进程），
+    # 本端此前未设 ⇒ WB 注入行落 host=?（全量 6067 行不可归因，探针 S3 只能靠 audit 佐证）。
+    ("workbuddy", "kb_inject"): {
+        "KB_HOST": "workbuddy",
+    },
     ("qoderdesktop", "doenglingz"): {
         "DOENGLINGZ_CONFIG_DIR": "<CFG>",
         "WORKBUDDY_CONFIG_DIR": "<CFG>",
@@ -807,7 +819,9 @@ def _self_test():
     chk("S46 zcode 端根默认 ~/.zcode（⛔不回落 ~/.workbuddy·台账不串端）", _root_ok)
     chk("S47 zcode 写台账的 provider 带端根环境",
         all(("zcode", n) in PROVIDER_ENV for n in ("doenglingz", "ttl_expiry", "session_tail")))
-    chk("S48 zcode 名册路径全是绝对路径（⛔无 ~ 或占位符）", all(p.startswith("/") for _, p, _, _ in _zp))
+    chk("S48 zcode 名册路径形态可解析（绝对/ 或发布态 ~/·占位符/ 形态·⛔裸相对·v1.9 包内假红根治）",
+        all(p.startswith("/") or p.startswith("~/") or p.startswith(MC_PLACEHOLDER + "/")
+            for _, p, _, _ in _zp))
     # ⑦ 占位符展开（2026-10-08 新增·本轮回溯的根治判据）
     chk("S13 MC 根已探测到（占位符可展开）", bool(_MC_ROOT))
     # 2026-12-22 根治：自测哨兵不得用生产路径字面量形态，
@@ -822,7 +836,9 @@ def _self_test():
         _p("~/x.py") == os.path.expanduser("~/x.py"))
     chk("S18 provider 路径不含双重前缀 `~/~/`（14:09 污染形态已清）",
         not any("~/~/" in p for _, p, _, _ in PROVIDERS))
-    chk("S19 qoderdesktop profile 恰好 7 个 provider",
+    chk("S19 workbuddy kb_inject 端归因键（2027-01-01 host=None 补链）",
+        PROVIDER_ENV.get(("workbuddy", "kb_inject"), {}).get("KB_HOST") == "workbuddy")
+    chk("S19b qoderdesktop profile 恰好 7 个 provider",
         len(QODERDESKTOP_PROVIDERS) == 7)
     chk("S20 doenglingz 保留 qoderdesktop 源参数",
         PROVIDER_ARGS.get(("qoderdesktop", "doenglingz")) == ["--src", "qoderdesktop"])

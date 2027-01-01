@@ -3640,13 +3640,20 @@ def _verify_deployed_forms(mc=None, hooks_root=None, settings_path=None):
         except (OSError, ValueError):
             miss_reg.append("%s 缺失或不可解析" % _stop_regfile)
 
-    def registered(ev, base, carrier=None):
-        needle = carrier or base
+    def registered(ev, base, carrier=None, extra=()):
+        # 候选=主名/载体名 + ROSTER deps + .ps1 孪生名（issue#12：Windows 注册写 .ps1 而核验搜 .sh 原名恒红；
+        # 不判 os.name，兼容 Git Bash 下 MSYS Python os.name=="posix" 的场景）。
+        needles = []
+        for _n in [carrier or base] + [os.path.basename(str(_x)) for _x in (extra or ())]:
+            if _n and _n not in needles:
+                needles.append(_n)
+        if base.lower().endswith(".sh") and (base[:-3] + ".ps1") not in needles:
+            needles.append(base[:-3] + ".ps1")
         for grp in hooks.get(ev, []) or []:
             if not isinstance(grp, dict):
                 continue
             for h in grp.get("hooks", []):
-                if isinstance(h, dict) and needle in h.get("command", ""):
+                if isinstance(h, dict) and any(_n in h.get("command", "") for _n in needles):
                     return True
         return False
 
@@ -3747,7 +3754,7 @@ def _verify_deployed_forms(mc=None, hooks_root=None, settings_path=None):
             n_files += 1
             if not any(b and os.path.isfile(os.path.join(b, fname)) for b in [dst_dir] + _bs):
                 miss_file.append("%s/%s" % (loc, fname) if loc != "." else fname)
-        if not registered(ev, main_f):
+        if not registered(ev, main_f, extra=[os.path.basename(_d) for _d in (deps or []) if isinstance(_d, str)]):
             miss_reg.append(main_f)
 
     if mc:

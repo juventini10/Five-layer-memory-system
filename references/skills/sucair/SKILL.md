@@ -30,7 +30,7 @@ author: 皮叔
 source: self-built
 upstream: [记忆共享中心]/技能配置/sucair/
 modifiable: true
-version: "4.20.6"
+version: "4.22.0"
 license: MIT
 complies_with: 文件格式规范(⛔不写版本号·以源 frontmatter 为唯一真相源=#142)
 normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
@@ -67,6 +67,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | 查学术来源映射 | `## 来源与参考` |
 | 查附件清单与加载时机 | `## references/ 目录索引` |
 | 输出前最后核对呈现模板 | `## 📦 蒸馏输出模板` |
+| 查发布自包含依赖声明 | `## 📦 发布自包含依赖清单（2026-12-03 立·Skill 自包含体检配套）` |
 
 ---
 ## ⚠️ 铁律声明
@@ -115,9 +116,9 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 
 ### 定值式防错（Fixed-Value Method）
 
-- **锚点**：分档结构参考（references/config.yaml 分档表·⛔不硬编码数字上限；卡片数/精华字数/题库均由三明智涌现）+ 卡片正文≤600 字（config 永久卡片上限·**机检真源=note_validator.CARD_BODY_MAX 常量**，config.yaml 分档表为人类可读投影——改数两处同步·2026-09-01 清零批#8 真源反转；机检兜底：note_validator `check_body_length` 生成自检+lint 双生效）
-- **执行位**：Step 3-4（精华字数/卡片数/每卡上限）
-- **可验证性**：完整性锁三查（数字源两处对账：600 上限数字真源=note_validator.CARD_BODY_MAX 常量·机检执法位；references/config.yaml 分档表=人类可读结构投影——2026-09-01 清零批#8 真源反转口径，⛔不硬编码第三处）
+- **锚点**：分档结构参考（references/config.yaml 分档表·⛔不硬编码数字上限；卡片数/精华字数/题库均由三明智涌现）+ 卡片正文≤600 字（config 永久卡片上限·**机检真源=note_validator.CARD_BODY_MAX 常量**，config.yaml 分档表为人类可读投影——改数两处同步·2026-09-01 清零批#8 真源反转；机检兜底：note_validator `check_body_length` 生成自检+lint 双生效）+ 内容质量 A1—A7（`scripts/card_quality_gate.py` exit 0 执法·见 `references/multi-window-protocol.md#§二`）
+- **执行位**：Step 3-4（精华字数/卡片数/每卡上限）+ C3→Step3 与 Step4 物理拦截（内容质量七项）
+- **可验证性**：完整性锁三查（数字源两处对账：600 上限数字真源=note_validator.CARD_BODY_MAX 常量·机检执法位；references/config.yaml 分档表=人类可读结构投影——2026-09-01 清零批#8 真源反转口径，⛔不硬编码第三处）+ `card_quality_gate.py --self-test` 正负双关
 
 ### 步序式防错（Motion-Step Method）
 
@@ -275,8 +276,11 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | `note-template.md` | ⚠️ 已废弃·旧长笔记模板（v3.0 重构后废除·仅历史存档·⛔不得用于生成） | 查询历史时（不用于生成） |
 | `t5-defense-assessment.md` | T5攻击面5维度评估记录 + 11条声明全文 | T5审计时 |
 | `flow-read.md` | 执行本体（Step1-4+自检清单·SKILL.md 逐字迁移件） | 每次执行前（熔断器放行后） |
+| `multi-window-protocol.md` | 大书多窗口/子代理执行附则 + 受控标签词表 + 去重凭证 | 源文本>10万字或派子代理时 |
+| `a-gate-rules.md` | A1—A7 闸触发条件与拒机规则唯一真源（A0 前置/六条总拒机/逐项口径/FAIL契约/自验） | 跑 card_quality_gate.py 前 |
 | `academic-sources.md` | 学术来源与参考映射表（7条） | 设计溯源时 |
 | scripts/note_validator.py | 合规「规则单源」：笔记/卡片 frontmatter 校验 + 卡片正文≤600字（check_body_length）+ 题库校验（validate_quizbank）+ 产物机检（lint）+ 条件必填（source_type 驱动）+ INDEX 一致性校验（--index-check） | 写入前自检/写后机检 |
+| scripts/card_quality_gate.py | 读书卡内容质量 A1—A7 出厂闸：引文回源/引号纪律/标点/标签复用/关联密度/INDEX；rc≠0 逐条点名；--self-test 正负双关 | C3→Step3 与 Step4 物理拦截 |
 | scripts/bp_quote_verify.py | 蓝图卡真值机检：引文逐条回源 + source_files 节锚逐条可达（2026-10-27 批次1 建·flow-read B5 门禁消费·空集判红防假绿） |
 | scripts/bp_factory.py | 蓝图卡出厂流水线：一条命令跑完 lint+真值机检+覆盖度台账（口径唯一声明处）+（--ship）向量/serve/真尺+越位同现监控；--reserve 申请连续 BC 号防多窗撞号 |
 | scripts/bp_c1_scan.py | 蓝图卡 C1 候选预筛：从大文件机械抽候选判断锚并按字节预算分片，AI 定点读不整读；--gap 报「有候选无卡覆盖」的节 |
@@ -289,7 +293,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 | scripts/ocr_scan.py | 扫描件 A 路：RapidOCR 双跑+结构闸；`--probe` 能力探测选路（A/A2/B·见 flow-read 0.1） | Step1 扫描件时 |
 | scripts/ocr_vision.swift | 扫描件 A2 路：macOS 原生 Vision OCR 源码（swiftc 编译二进制调用·零第三方依赖） | A2 路执行时 |
 | references/ocr-corrections.json | OCR 专名纠错表（只收已回原图确认条目） | 扫描件 OCR 时 |
-| scripts/test_sucair.py | G2 自动回归载体：`cd scripts && python3 -m unittest test_sucair`（14 例） | scripts/references 任一改动后 |
+| scripts/test_sucair.py | G2 自动回归载体：`cd scripts && python3 -m unittest test_sucair`（15 例） | scripts/references 任一改动后 |
 | tests/ | 触发词正负例用例（trigger-positive.md / trigger-negative.md） | 触发判定验证时 |
 
 > 类型专属 schema（`笔记schema.md` / `读书卡片schema.md`）位于 `[记忆共享中心]/记忆蓝图/03_开发规范/schemas/`，是笔记/卡片 frontmatter 的合规权威源（层3）。`scripts/note_validator.py` 的 `NOTE_FIELDS` / `CARD_FIELDS` 是机器真源，字段集与这两份 schema 一一对应；reading_status 值域 L1-L4 由 schema 约束（全 Skill 通用互操作），业务语义以本文件「reading_status 四级」表为准（2026-08-12 用户拍板统一：schema=What，Skill=What-it-means——schema 侧旧语义"未读/在读/精读"已清除）。读书卡片schema 当前版本为 v1.3.4（含立场扩展层·单态渐进模型 + 源泛化：source_type 分档 book/paper/article-long/article-short/thread）。**题库 schema 权威源已落地**：`记忆蓝图/03_开发规范/schemas/题库schema.md` v1.0.0。

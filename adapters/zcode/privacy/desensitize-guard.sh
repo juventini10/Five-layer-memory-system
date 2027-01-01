@@ -74,7 +74,7 @@ if [ "$SELF_TEST" = true ]; then
   }
   _case "F1 真实家目录字面量→报红" 1 'P="/Users/anactualuser/个人AI档案/x"'
   _case "F2 花括号占位→放行" 0 'P="/Users/{用户名}/个人AI档案/x"'
-  _case "F3 尖括号示例→放行" 0 'P="/Users/<用户名>/Local_Obsidian_Vault/"'
+  _case "F3 尖括号示例→放行" 0 'P="/Users/<用户名>/ExampleVault/"'
   _case "F4 xxx 示例→放行" 0 'P="如 /Users/xxx/个人AI档案 或 C:\\Users\\xxx\\x"'
   _case "F5 检测器自指+行内标记→放行" 0 "abs=re.findall(r'/Users/[A-Za-z0-9_.-]+',c)  # 脱敏-ignore"
   _case "F6 当前用户名真值→报红" 1 "REAL_HOME=\"/Users/${USER_NAME}/\""

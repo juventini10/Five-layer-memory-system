@@ -569,9 +569,13 @@ def selftest():
         #    （验收窗自己就被这点咬过：探针 sha 落进了真台账）。真台账格式与本断言无关。
         import shutil as _shutil
         ndir = tempfile.mkdtemp(prefix="cla_notify.")
-        for _n in ("changelog_append.py", "post_commit_selfcheck.py"):
-            _shutil.copy(os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), _n)),
-                         os.path.join(ndir, _n))
+        _shutil.copy(os.path.realpath(__file__), os.path.join(ndir, "changelog_append.py"))
+        _real_sc = os.path.join(os.path.dirname(os.path.realpath(__file__)), "post_commit_selfcheck.py")
+        if os.path.isfile(_real_sc):
+            _shutil.copy(_real_sc, os.path.join(ndir, "post_commit_selfcheck.py"))
+        else:
+            with open(os.path.join(ndir, "post_commit_selfcheck.py"), "w", encoding="utf-8") as _fsc:
+                _fsc.write(_PKG_SELFCHECK_STUB)
         with open(os.path.join(ndir, "guard_invocation_logger.py"), "w", encoding="utf-8") as f:
             f.write("import sys, io\n"
                     "io.open(__file__ + '.log', 'a', encoding='utf-8').write(' '.join(sys.argv[1:]) + '\\n')\n")
@@ -608,6 +612,40 @@ def selftest():
         chk("C9b 刹车对偶：NO_SELFCHECK=1 显形 SKIPPED 且台账零新增行（记录来自该腿本身）",
             "SELFCHECK SKIPPED" in p9b.stdout and n_after == n_before,
             "out={} lines {}->{}".format(p9b.stdout.replace("\n", " | ")[-120:], n_before, n_after))
+
+        # ── C15（issue#15）：装机态缺作者侧回读件降级 ⚪；非装机态缺件仍 🔴（防恒绿负例）──
+        import importlib.util as _ilu, io as _io, contextlib as _ctx
+        for _tag, _has_inst, _want_na in (
+            ("C15a 装机态（.install/version 在）无回读件⇒⚪ N/A 且无 🔴", True, True),
+            ("C15b 非装机态（无 .install 标记）无回读件⇒仍 🔴 显形", False, False),
+        ):
+            _root = tempfile.mkdtemp(prefix="cla_c15_" + ("na." if _has_inst else "author."))
+            _mcdir = os.path.join(_root, "mc")
+            _scdir = os.path.join(_mcdir, "脚本中心")
+            os.makedirs(_scdir)
+            _ca_copy = os.path.join(_scdir, "changelog_append.py")
+            _shutil.copy(os.path.realpath(__file__), _ca_copy)
+            if _has_inst:
+                os.makedirs(os.path.join(_mcdir, ".install"))
+                with open(os.path.join(_mcdir, ".install", "version"), "w", encoding="utf-8") as _f:
+                    _f.write("2.3.1\n")
+            _spec = _ilu.spec_from_file_location("ca_c15_" + ("a" if _has_inst else "b"), _ca_copy)
+            _mod = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(_mod)
+            _env_bak = os.environ.pop("BLUOTUO_CHANGELOG_NO_SELFCHECK", None)
+            _buf = _io.StringIO()
+            try:
+                with _ctx.redirect_stdout(_buf):
+                    _mod._notify_selfcheck(_mcdir, "abcdef0123456789")
+            finally:
+                if _env_bak is not None:
+                    os.environ["BLUOTUO_CHANGELOG_NO_SELFCHECK"] = _env_bak
+            _o = _buf.getvalue()
+            if _want_na:
+                _cond = ("⚪" in _o and "未随包分发" in _o and "🔴" not in _o)
+            else:
+                _cond = ("🔴 回读件缺失" in _o and "⚪" not in _o)
+            chk(_tag, _cond, "out=%s" % _o.replace("\n", " | "))
     finally:
         globals()["MEMBER_SPLIT_RE"] = old_re
     bad = [x for x in results if not x[1]]
@@ -804,6 +842,18 @@ def _align_index(repo, rel, prev_head):
         _wait_lock_release(lock, cap - spent)
 
 
+# 包内/装机态自测替身（作者侧 post_commit_selfcheck 未随包分发时使用）：与真件同 logger 调用契约
+_PKG_SELFCHECK_STUB = (
+    "import os, sys, subprocess\n"
+    "a = sys.argv[1:]\n"
+    "rev = a[a.index('--rev') + 1] if '--rev' in a else ''\n"
+    "via = a[a.index('--via') + 1] if '--via' in a else 'hook'\n"
+    "lg = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard_invocation_logger.py')\n"
+    "subprocess.run([sys.executable, lg, '--guard', 'post_commit_selfcheck', '--source', 'manual' if via != 'hook' else 'hook_auto', '--exit', '0', '--detail', 'sha=%s via=%s (fixture_selfcheck)' % (rev, via)], capture_output=True, timeout=10)\n"
+    "print('SELFCHECK stub ok')\n"
+)
+
+
 def _notify_selfcheck(repo, sha):
     """v1.9.1 回读补盖腿（2026-12-03 验收窗 D3 必修）。
 
@@ -822,8 +872,23 @@ def _notify_selfcheck(repo, sha):
     me = os.path.realpath(__file__)
     sc = os.path.join(os.path.dirname(me), "post_commit_selfcheck.py")
     if not os.path.isfile(sc):
-        print("[changelog_append]SELFCHECK 🔴 回读件缺失: %s ⇒ 本笔账本提交未被回读"
-              "（这不等于「回读通过」）。手动补跑：python3 %s --rev %s" % (sc, sc, sha[:9]))
+        # 装机态判据与 install_scripts.py _ever_installed 同源（外部 issue#15）：
+        # post_commit_selfcheck.py 属作者侧件未随包分发，装机态报 🔴 会误导端用户与 AI。
+        _mc_cands = []
+        if os.path.basename(os.path.dirname(me)) == "脚本中心":
+            _mc_cands.append(os.path.dirname(os.path.dirname(me)))
+        if repo:
+            _mc_cands.append(os.path.abspath(repo))
+        _installed = any(
+            os.path.isfile(os.path.join(_m, ".install", _mk))
+            for _m in _mc_cands
+            for _mk in ("version", "step7-done.md", "versions.json")
+        )
+        if _installed:
+            print("[changelog_append]SELFCHECK ⚪ N/A（post_commit_selfcheck.py 属作者侧件·未随包分发，跳过回读）")
+        else:
+            print("[changelog_append]SELFCHECK 🔴 回读件缺失: %s ⇒ 本笔账本提交未被回读"
+                  "（这不等于「回读通过」）。手动补跑：python3 %s --rev %s" % (sc, sc, sha[:9]))
         return
     try:
         p = subprocess.run([sys.executable, sc, "--rev", sha, "--via", "changelog_plumbing"],

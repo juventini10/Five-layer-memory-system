@@ -39,8 +39,12 @@ vg() { [ "$(vt "$1")" \> "$(vt "$2")" ]; }   # $1 > $2
 # v1.0.1(2026-08-06·Stop钩子超时修复): 一次性grep管道取最大,废弃逐行read+spawn grep——根因:44 Skill×数百行=数万次子进程spawn,43s超时
 #   (同 changelog-guard v1.5.1 教训:逐文件spawn 27ms/文件×3181=86s);修复后 43s→~1.5s。
 maxver_in() {
+  # 2026-12-31 修正：只取版本标题行行首的版本号（原写法对标题行整行跑 grep -oE，
+  # 会把标题括号内引用的别家版本号也当本 Skill 版本，例 clock-loop v4.20.3 标题提到
+  # skill-arch-standard v6.2.4 → 误判 CHANGELOG 最新 6.2.4、meta-aletheia v3.9.0 标题
+  # 提到规范 v5.49 → 误判 5.49）。行首锚定后 88 个 Skill 中仅这两处结果变化，其余不变。
   grep -E '^#{1,3}[[:space:]]+v[0-9]+(\.[0-9]+){1,2}' 2>/dev/null \
-    | grep -oE 'v[0-9]+(\.[0-9]+){1,2}' \
+    | sed -E 's/^#{1,3}[[:space:]]+(v[0-9]+(\.[0-9]+){1,2}).*/\1/' \
     | sed 's/^v//' \
     | awk -F. '{k=$1*10000+$2*100+$3; if(k>max){max=k; v=$0}} END{print v}'
 }

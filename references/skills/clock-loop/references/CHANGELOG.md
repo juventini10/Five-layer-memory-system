@@ -1,3 +1,8 @@
+### v4.23.10 — 2027-01-01（隐私路径去个人化：示例与判据说明中的个人库路径占位化）
+
+- **改动**：`pkg-checkup.md`、`instruction-standard.md` 与 CHANGELOG 叙述中的作者 Obsidian 库绝对路径改为通用占位或 `MyVault` 示例名。
+- **边界**：检查判据强度不变，仅去除个人目录拓扑字面。
+
 ### v4.23.9 — 2026-12-16 14:xx（Loop 规则标准增三条·端用户反馈根治批反哺·Qoder Desktop）
 
 - **动因**：2.2.38 端用户反馈续批实证——规则层升级误判 CONFLICT（C7 拿新模板当旧基线）／.pkg-new sidecar×35 假绿（写侧保护读侧不知）／{{OBSIDIAN_VAULT}} 占位符无填充器残留 29 处。共同点是「比较参照系错位」「写侧偏离不进气」「占位符登记缺一面」。
@@ -41,7 +46,7 @@
 
 - **驱动**：2.2.23 端装机复测。`references/知识联邦引擎-min` 21 个脚本齐、偏偏缺检索主脚本 `search_kb.py`，
   而 `kbask` 的探测判据正是该文件 ⇒ 端机恒 exit 3，报「引擎不可达」掩盖了「必备件没随包」。
-- **自证假绿**：v4.23.2 的第三闸只换 `BULUOTU_MC` 不换 `HOME`，`search_kb` 布局回退读作者机 `~/Local_Obsidian_Vault` 真库，
+- **自证假绿**：v4.23.2 的第三闸只换 `BULUOTU_MC` 不换 `HOME`，`search_kb` 布局回退读作者机 `[日记仓库]` 真库，
   检索返回 10 条真实卡 ⇒ 仪器绿、端上零命中。本轮据此加「隔离 HOME + 正召回腿」两条硬规矩。
 - **入尺**：`references/pkg-checkup.md` Step B1.5t 内补第四闸（必备件清单冻结）与隔离 HOME 反例段，版本 4.23.2 → 4.23.3。
 - **自包含声明补全（2026-11-29）**：`SKILL.md` 发布自包含依赖节补登记 `install_scripts.py`、`references/skills`、`path_integrity_check.py`、`skill_pack_completeness.py` 与 rules-curation 两份规则源，消除自包含体检漏登；仍属 v4.23.3 同批未发版改动，主版本不抬。

@@ -89,6 +89,16 @@ PAT_PRIVATE_NAME = "\u54e5"
 #   动态派生=作者侧零字面量·判据可移植，本机语义不变）
 import os as _os, getpass as _gp
 PAT_USERNAME = _os.environ.get("USER") or _gp.getuser()
+# 整词边界（2027-01-01 外部 issue#13）：纯子串让「恰为贡献者代号前缀」的本机用户名误命中代号致 verify 假红。
+# 路径分隔符 / 与 \ 天然是边界，真实路径泄漏与独立用户名仍照抓（判据强度不降）。
+PAT_USERNAME_RE = re.compile(
+    r"(?<![A-Za-z0-9_])" + re.escape(PAT_USERNAME) + r"(?![A-Za-z0-9_])"
+) if PAT_USERNAME else None
+# 个人库路径与作者标识大小写变体（2027-01-01 隐私专项：Juventini10-MacBook 曾绕小写 grep；拼接防自指）
+_VAULT_NAME = "Local_Obsidian" + "_Vault"
+_PAT_VAULT_PATH = re.compile(r"(?:~|/Users/[^\s/\\]+)/" + re.escape(_VAULT_NAME))
+_PAT_JUVENTINI_I = re.compile("(?i)" + "juvent" + "ini")
+_GH_URL_JUV = re.compile(r"https?://[^\s)\"'`]*github[^\s)\"'`]*/juvent" + r"ini10[^\s)\"'`]*", re.I)
 
 LABEL_PRIVATE_NAME = "私人称呼（作者口语称谓）"
 # ── 判据推理留痕（2026-09-30 装机态验证·防后人重提「署名词+人称动词」形态判据）──
@@ -195,7 +205,7 @@ def check_conffiles(pkg_root: Path):
 
 
 def scan(pkg_root: Path) -> dict:
-    hits = {"private_name": [], "username": [], "bak": [], "tmp": [], "oneshot": [], "runtime": [], "log": [], "pycache": [], "conffiles": [], "author_side": [], "tilde_prefixed": []}
+    hits = {"private_name": [], "username": [], "bak": [], "tmp": [], "oneshot": [], "runtime": [], "log": [], "pycache": [], "conffiles": [], "author_side": [], "tilde_prefixed": [], "author_path": []}
     for dp, dn, fn in os.walk(pkg_root):
         parts = Path(dp).parts
         if ".git" in parts:
@@ -269,8 +279,12 @@ def scan(pkg_root: Path) -> dict:
                 continue
             if PAT_PRIVATE_NAME in t:
                 hits["private_name"].append(rel)
-            if PAT_USERNAME in t:
+            if PAT_USERNAME_RE and PAT_USERNAME_RE.search(t):
                 hits["username"].append(rel)
+            _ap_vault = bool(_PAT_VAULT_PATH.search(t))
+            _ap_juv = bool(_PAT_JUVENTINI_I.search(_GH_URL_JUV.sub("", t)))
+            if _ap_vault or _ap_juv:
+                hits["author_path"].append(rel)
             if TILDE_PAT in t:                # 十一轮：畸形前缀（双拼病门禁）
                 hits["tilde_prefixed"].append(rel)
     cf_bad = check_conffiles(pkg_root)
@@ -342,6 +356,7 @@ def main():
         hits["runtime"] = []
         hits["pycache"] = []
     labels = {
+        "author_path": "个人库路径/作者标识变体（大写 Juventini 非公开链接、个人 Obsidian 库路径）",
         "private_name": LABEL_PRIVATE_NAME,
         "username": LABEL_USERNAME,
         "bak": "备份残留 .bak*",

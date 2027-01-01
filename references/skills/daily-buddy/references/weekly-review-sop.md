@@ -15,7 +15,7 @@ bash $SKILL_ROOT/scripts/dbbin.sh check_source_integrity.py --type weekly --week
    - 输出 JSON 的 `scanned_days` 即扫描基数（门禁报绿须同报扫描域基数）
 1. **数据采集**：读取最近 7 天日记（周一到周日），提取睡眠数据、工作事项、番茄数据。**（📚阅读足迹·v1.2新增）** 同步 grep 7天日记中"读了《X》"明确记载 → 收集本周阅读书单（⛔排除仅AI蒸馏未在日记记录的书）；与知识池核对每本 `reading_status` 是否已升 L2+。无任何阅读记载 → 跳过，不采集。详见 spec §4.5。
 2. **情景层读取**：读取 `[记忆共享中心]/情境层/动态状态快照.md`，提取90天北极星目标、当前卡点、上周紧急任务等信息。
-3. **月报目标读取（v2.0新增）**：读取当月月报的「下月3件事」模块（路径：`~/Local_Obsidian_Vault/1-每日计划/03-月报/YYYY-MM-月总结.md` → 8️⃣ 下月3件事），提取本月量化目标和周分解建议。月报不存在 → 标注"月报缺失，本周计划为自列任务"，跳过月目标对齐模块。
+3. **月报目标读取（v2.0新增）**：读取当月月报的「下月3件事」模块（路径：`{{OBSIDIAN_VAULT}}/1-每日计划/03-月报/YYYY-MM-月总结.md` → 8️⃣ 下月3件事），提取本月量化目标和周分解建议。月报不存在 → 标注"月报缺失，本周计划为自列任务"，跳过月目标对齐模块。
 4. **成就更新**：运行 `achievement_tracker.py --all`，获取本周新增成就。
 5. **生成周报**，保存到 `{{OBSIDIAN_VAULT}}/1-每日计划/02-周报/2026-WXX-周报.md`：
    > ⚠️ **YAML硬约束（v2.1新增）**：文件头必须包含 YAML front matter（精简集，对齐 spec §4.1 / 文件格式规范 v2.2.0 分层）：必留 `rating`/`summary`/`date`/`type`/`source`/`complies_with` + `author: 皮叔`；建议 `title`/`tags`。⛔DO NOT 把正文数据（rating_reason/番茄/睡眠/里程碑/blockers/shadow_new_count 等）塞 YAML=双本账。YAML 缺失核心字段 = 质量检查不通过。

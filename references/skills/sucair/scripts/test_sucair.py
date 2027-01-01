@@ -97,6 +97,14 @@ class TestRuleSingleSource(unittest.TestCase):
                         "category/tags 必填须入机检字段集（M6）")
 
 
+class TestCardQualityGate(unittest.TestCase):
+    """v4.21.0 A线内容质量闸双关（#S841：优质放行 + 劣质被拦，单侧不算闭环）"""
+
+    def test_a_line_positive_and_negative(self):
+        import card_quality_gate as cg
+        self.assertEqual(cg.self_test(), 0, "A线闸 --self-test 须正例绿/负例红且逐条点名")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

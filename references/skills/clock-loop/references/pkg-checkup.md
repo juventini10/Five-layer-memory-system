@@ -390,7 +390,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
     背景：2.2.23 包内 `references/知识联邦引擎-min` 有 21 个脚本却**没有检索主脚本 `search_kb.py`**，
     而入口 `kbask` 的探测判据恰恰就是它 ⇒ 端机装完恒 exit 3「引擎不可达」，与「引擎没装」混为一谈。
   - 🔴 **隔离 HOME 才是端形态，换 MC 不叫端形态**（2026-11-29 实测反例·本闸自身差点假绿）：
-    只设 `BULUOTU_MC=<隔离MC>`、不动 `HOME` 时，`search_kb` 的布局回退会读**作者机** `~/Local_Obsidian_Vault` 真库，
+    只设 `BULUOTU_MC=<隔离MC>`、不动 `HOME` 时，`search_kb` 的布局回退会读**作者机** `[日记仓库]` 真库，
     检索照样返回 10 条真实卡 ⇒ 仪器显示全绿，端上却是空库零命中。
     ✅DO 一律 `H=$(mktemp -d) && HOME="$H" BULUOTU_MC="$H/mc" bash ...`；
     且必须补一条**正召回腿**：在 `<MC>/知识库/AI学习库` 放一张带 `card_id/topic/type` 的真卡，断言查询命中 `[1]`；
